@@ -90,54 +90,56 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         onApply={applyUpdate}
         onDismiss={dismissUpdate}
       />
-      {/* Hero Section */}
-      <div data-tour="public-hero" className="relative text-center max-w-4xl mx-auto min-h-[100dvh] flex flex-col justify-center items-center py-8 space-y-5">
-        {heroBadge && (
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/30 shadow-xs backdrop-blur-md mb-1 animate-in fade-in">
-            <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span>{heroBadge}</span>
-          </div>
-        )}
-
-        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-content-primary tracking-tight leading-[1.25] sm:leading-[1.2] text-balance">
-          {heroHeading}
-        </h1>
-
-        <p className="text-sm sm:text-base text-content-secondary max-w-2xl mx-auto leading-relaxed text-balance">
-          {heroSubheading}
-        </p>
-
-        <div className="pt-2 flex flex-wrap items-center justify-center gap-3.5">
-          {heroCms?.primary_cta_label_ar && (
-            <a
-              href={sanitizeCtaUrl(heroCms.primary_cta_url, '#catalog')}
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all cursor-pointer"
-            >
-              <span>{isAr ? heroCms.primary_cta_label_ar : heroCms.primary_cta_label_en}</span>
-              <Arrow className="w-4 h-4 rtl:rotate-0" />
-            </a>
+      {/* Hero Section (100dvh Viewport Frame) */}
+      <div data-tour="public-hero" className="relative text-center max-w-4xl mx-auto min-h-[calc(100dvh-8.5rem)] flex flex-col justify-between items-center pt-2 sm:pt-4 pb-2">
+        <div className="w-full space-y-4 sm:space-y-5">
+          {heroBadge && (
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/30 shadow-xs backdrop-blur-md mb-1 animate-in fade-in">
+              <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>{heroBadge}</span>
+            </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setIsHowItWorksOpen(true)}
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-surface-primary/80 hover:bg-surface-elevated border border-border-subtle hover:border-primary/40 text-content-primary font-bold text-sm shadow-xs backdrop-blur-md transition-all hover:-translate-y-0.5 cursor-pointer"
-          >
-            <span>{isAr ? (heroCms?.secondary_cta_label_ar || 'كيف يعمل كَنزين؟') : (heroCms?.secondary_cta_label_en || 'How KNZiN Works')}</span>
-          </button>
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-content-primary tracking-tight leading-[1.25] sm:leading-[1.2] text-balance">
+            {heroHeading}
+          </h1>
+
+          <p className="text-sm sm:text-base text-content-secondary max-w-2xl mx-auto leading-relaxed text-balance">
+            {heroSubheading}
+          </p>
+
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3.5">
+            {heroCms?.primary_cta_label_ar && (
+              <a
+                href={sanitizeCtaUrl(heroCms.primary_cta_url, '#catalog')}
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all cursor-pointer"
+              >
+                <span>{isAr ? heroCms.primary_cta_label_ar : heroCms.primary_cta_label_en}</span>
+                <Arrow className="w-4 h-4 rtl:rotate-0" />
+              </a>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsHowItWorksOpen(true)}
+              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-surface-primary/80 hover:bg-surface-elevated border border-border-subtle hover:border-primary/40 text-content-primary font-bold text-sm shadow-xs backdrop-blur-md transition-all hover:-translate-y-0.5 cursor-pointer"
+            >
+              <span>{isAr ? (heroCms?.secondary_cta_label_ar || 'كيف يعمل كَنزين؟') : (heroCms?.secondary_cta_label_en || 'How KNZiN Works')}</span>
+            </button>
+          </div>
+
+          {(isAr ? heroCms?.price_display_override_ar : heroCms?.price_display_override_en) && (
+            <div className="pt-1">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-surface-secondary border border-border-subtle text-content-secondary">
+                <Ticket className="w-3.5 h-3.5 text-brand-gold" />
+                <span>{isAr ? heroCms.price_display_override_ar : heroCms.price_display_override_en}</span>
+              </span>
+            </div>
+          )}
         </div>
 
-        {(isAr ? heroCms?.price_display_override_ar : heroCms?.price_display_override_en) && (
-          <div className="pt-1">
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-surface-secondary border border-border-subtle text-content-secondary">
-              <Ticket className="w-3.5 h-3.5 text-brand-gold" />
-              <span>{isAr ? heroCms.price_display_override_ar : heroCms.price_display_override_en}</span>
-            </span>
-          </div>
-        )}
-
         {/* Mesopotamian Prestige Institutional Trust & Iraqi Payment Strip */}
-        <div className="pt-6 border-t border-border-subtle/60 max-w-4xl mx-auto w-full">
+        <div className="pt-4 border-t border-border-subtle/60 max-w-4xl mx-auto w-full mt-auto pb-1">
           <div className="flex flex-wrap items-center justify-center gap-y-3 gap-x-6 text-xs text-content-muted">
             <div className="inline-flex items-center gap-1.5 font-medium text-content-secondary">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
