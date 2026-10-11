@@ -23,6 +23,7 @@ import {
   DollarSign,
   PlayCircle,
   ExternalLink,
+  BookMarked,
 } from 'lucide-react';
 
 export default function AdminCoursesPage() {
@@ -380,14 +381,25 @@ export default function AdminCoursesPage() {
             </p>
           </div>
 
-          <Link
-            href={`/${locale}/admin/courses/new`}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary-hover transition-colors shadow-xs"
-            data-testid="create-course-button"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{isAr ? 'إضافة دورة تدريبية جديدة' : 'Add New Course'}</span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href={`/${locale}/admin/courses/guide`}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-content-primary font-bold text-sm transition-colors shadow-xs"
+              data-testid="course-guide-button"
+            >
+              <BookMarked className="w-4 h-4 text-primary" />
+              <span>{isAr ? 'دليل إعداد المناهج' : 'Authoring Guide'}</span>
+            </Link>
+
+            <Link
+              href={`/${locale}/admin/courses/new`}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary-hover transition-colors shadow-xs"
+              data-testid="create-course-button"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isAr ? 'إضافة دورة جديدة' : 'Add New Course'}</span>
+            </Link>
+          </div>
         </div>
 
         {/* KPI Cards */}

@@ -1,14 +1,12 @@
 import { CourseData } from '@/components/catalog/CourseCard';
 import { DetailedCourse } from '@/hooks/useCatalog';
-import { DETAILED_COURSES_MOCK, FALLBACK_COURSES } from '@/data/mock-courses';
 
-export { FALLBACK_COURSES, DETAILED_COURSES_MOCK };
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://knzin-backend.onrender.com/api/v1';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
 
 /**
  * Fetch catalog courses on the server with Next.js Data Cache (revalidate every 5 mins).
- * Falls back gracefully if backend is unreachable during build or cold start.
+ * Returns real courses if available, or an empty list if empty or unreachable.
+ * Never falls back to mock or archived reference courses.
  */
 export async function getCatalogCoursesServer(): Promise<CourseData[]> {
   try {
@@ -21,24 +19,26 @@ export async function getCatalogCoursesServer(): Promise<CourseData[]> {
     });
 
     if (!res.ok) {
-      console.warn(`[server-catalog] Catalog API returned HTTP ${res.status}, using fallback.`);
-      return FALLBACK_COURSES;
+      console.warn(`[server-catalog] Catalog API returned HTTP ${res.status}`);
+      return [];
     }
 
     const json = await res.json();
-    if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
+    if (json.status === 'success' && Array.isArray(json.data)) {
       return json.data;
     }
 
-    return FALLBACK_COURSES;
+    return [];
   } catch (error) {
-    console.warn('[server-catalog] Catalog fetch error, using fallback:', error);
-    return FALLBACK_COURSES;
+    console.warn('[server-catalog] Catalog fetch error:', error);
+    return [];
   }
 }
 
 /**
  * Fetch detailed course by slug on the server with Next.js Data Cache.
+ * Returns null if the course does not exist or backend is unavailable.
+ * Never falls back to mock or archived reference courses.
  */
 export async function getCourseDetailServer(slug: string): Promise<DetailedCourse | null> {
   try {
@@ -51,8 +51,7 @@ export async function getCourseDetailServer(slug: string): Promise<DetailedCours
     });
 
     if (!res.ok) {
-      const detailedFallback = DETAILED_COURSES_MOCK.find((c) => c.slug === slug);
-      return detailedFallback || null;
+      return null;
     }
 
     const json = await res.json();
@@ -60,11 +59,9 @@ export async function getCourseDetailServer(slug: string): Promise<DetailedCours
       return json.data;
     }
 
-    const detailedFallback = DETAILED_COURSES_MOCK.find((c) => c.slug === slug);
-    return detailedFallback || null;
+    return null;
   } catch (error) {
-    console.warn(`[server-catalog] Course detail fetch error for "${slug}", using fallback:`, error);
-    const detailedFallback = DETAILED_COURSES_MOCK.find((c) => c.slug === slug);
-    return detailedFallback || null;
+    console.warn(`[server-catalog] Course detail fetch error for "${slug}":`, error);
+    return null;
   }
 }

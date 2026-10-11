@@ -38,6 +38,7 @@ import {
   X,
   RotateCcw,
   Archive,
+  HelpCircle,
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/lib/image';
 import { uploadAdminImage } from '@/lib/api/media';
@@ -186,14 +187,7 @@ export default function CourseDetailPage() {
           }))
         );
       } else {
-        setOutcomes([
-          {
-            title_ar: 'إتقان الصقل الميكانيكي ومعالجة الخدوش',
-            title_en: 'Rotary & Dual-Action Paint Correction Mastery',
-            desc_ar: 'العمل بأجهزة الروتاري والديوال أكشن واختيار المعاجين المناسبة.',
-            desc_en: 'Hands-on correction with rotary and dual-action polishers.',
-          },
-        ]);
+        setOutcomes([]);
       }
     }
   }, [course]);
@@ -254,10 +248,10 @@ export default function CourseDetailPage() {
   };
 
   const handleSaveOutcomes = async () => {
-    const valid = outcomes.filter((o) => o.title_ar.trim() || o.title_en.trim());
+    const valid = outcomes.filter((o) => o.title_ar.trim() || o.title_en.trim() || o.desc_ar.trim() || o.desc_en.trim());
     try {
       await updateCourse({
-        outcomes: valid,
+        outcomes: valid.length > 0 ? valid : [],
       });
       showSuccess(isAr ? 'تم حفظ مخرجات المنهاج ("ما ستتقنه") بنجاح.' : 'Learning outcomes saved successfully.');
     } catch (err: any) {
@@ -559,6 +553,15 @@ export default function CourseDetailPage() {
               <Trash2 className="w-3.5 h-3.5" />
               <span>{isAr ? 'حذف / أرشفة الدورة' : 'Delete / Archive'}</span>
             </button>
+
+            <Link
+              href={`/${locale}/admin/courses/guide`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary hover:text-primary-hover transition-colors shadow-2xs"
+              data-testid="admin-authoring-guide-link"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-primary" />
+              <span>{isAr ? 'دليل إعداد المناهج' : 'Authoring Guide'}</span>
+            </Link>
           </div>
         </div>
 
@@ -967,27 +970,46 @@ export default function CourseDetailPage() {
                 </button>
               </div>
 
-              <div className="space-y-4">
-                {outcomes.map((outcome, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 bg-surface-elevated/50 border border-border-subtle rounded-xl space-y-3 relative group"
+              {outcomes.length === 0 ? (
+                <div className="text-center py-8 px-4 border border-dashed border-border-subtle rounded-xl bg-surface-elevated/30 space-y-2">
+                  <Sparkles className="w-8 h-8 text-content-muted mx-auto opacity-50" />
+                  <p className="text-xs text-content-secondary font-medium">
+                    {isAr ? 'لم تتم إضافة أي مخرجات تدريبية بعد.' : 'No learning outcomes added yet.'}
+                  </p>
+                  <p className="text-[11px] text-content-muted max-w-sm mx-auto">
+                    {isAr
+                      ? 'المخرجات التدريبية اختيارية ولكنها توضح المهارات المهنية والعملية المكتسبة للطلاب.'
+                      : 'Learning outcomes are optional but highlight practical vocational skills for students.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAddOutcome}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-xs font-bold transition-colors cursor-pointer mt-1"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-primary">
-                        {isAr ? `المخرج المهني #${idx + 1}` : `Learning Outcome #${idx + 1}`}
-                      </span>
-                      {outcomes.length > 1 && (
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'إضافة مخرج تدريبي' : 'Add Learning Outcome'}</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {outcomes.map((outcome, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 bg-surface-elevated/50 border border-border-subtle rounded-xl space-y-3 relative group"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-primary">
+                          {isAr ? `المخرج المهني #${idx + 1}` : `Learning Outcome #${idx + 1}`}
+                        </span>
                         <button
                           type="button"
                           onClick={() => handleRemoveOutcome(idx)}
-                          className="text-content-muted hover:text-rose-400 transition-colors p-1"
+                          className="text-content-muted hover:text-rose-400 transition-colors p-1 cursor-pointer"
                           title={isAr ? 'حذف هذا المخرج' : 'Remove outcome'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      )}
-                    </div>
+                      </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
@@ -1043,7 +1065,8 @@ export default function CourseDetailPage() {
                   </div>
                 ))}
               </div>
-            </div>
+            )}
+          </div>
 
             <div className="flex justify-end">
               <button

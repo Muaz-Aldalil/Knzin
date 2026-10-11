@@ -23,6 +23,7 @@ import {
   Upload,
   X,
   AlertTriangle,
+  HelpCircle,
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/lib/image';
 import { uploadAdminImage } from '@/lib/api/media';
@@ -82,10 +83,10 @@ export default function CreateCoursePage() {
     }
   };
 
-  // Pricing & subscription
-  const [priceDollars, setPriceDollars] = useState('10.00');
-  const [promotionalTickets, setPromotionalTickets] = useState('15');
-  const [displayPriceLabel, setDisplayPriceLabel] = useState('13,000 د.ع');
+  // Pricing & subscription (clean blank initial state with instructional placeholders)
+  const [priceDollars, setPriceDollars] = useState('');
+  const [promotionalTickets, setPromotionalTickets] = useState('');
+  const [displayPriceLabel, setDisplayPriceLabel] = useState('');
 
   // Descriptions
   const [descAr, setDescAr] = useState('');
@@ -93,15 +94,8 @@ export default function CreateCoursePage() {
   const [curriculumSummaryAr, setCurriculumSummaryAr] = useState('');
   const [curriculumSummaryEn, setCurriculumSummaryEn] = useState('');
 
-  // Outcomes builder
-  const [outcomes, setOutcomes] = useState<OutcomeItem[]>([
-    {
-      title_ar: 'إتقان المهارات العملية',
-      title_en: 'Practical Skill Mastery',
-      desc_ar: 'تطبيق مباشر وفق المعايير المهنية المعاصرة.',
-      desc_en: 'Direct hands-on execution following modern professional standards.',
-    },
-  ]);
+  // Outcomes builder (starts empty, no hardcoded sample outcomes)
+  const [outcomes, setOutcomes] = useState<OutcomeItem[]>([]);
 
   const handlePriceChange = (val: string) => {
     setPriceDollars(val);
@@ -213,6 +207,15 @@ export default function CreateCoursePage() {
               </p>
             </div>
           </div>
+
+          <Link
+            href={`/${locale}/admin/courses/guide`}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary hover:text-primary-hover transition-colors shadow-2xs shrink-0"
+            data-testid="admin-authoring-guide-link"
+          >
+            <HelpCircle className="w-4 h-4 text-primary" />
+            <span>{isAr ? 'دليل إعداد المناهج' : 'Authoring Guide'}</span>
+          </Link>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -526,26 +529,46 @@ export default function CreateCoursePage() {
               </button>
             </div>
 
-            <div className="space-y-4">
-              {outcomes.map((outcome, idx) => (
-                <div
-                  key={idx}
-                  className="p-4 bg-surface-elevated/50 border border-border-subtle rounded-xl space-y-3 relative group"
+            {outcomes.length === 0 ? (
+              <div className="text-center py-6 px-4 rounded-xl border border-dashed border-border-subtle bg-surface-elevated/30 space-y-2">
+                <Sparkles className="w-6 h-6 text-content-muted mx-auto" />
+                <p className="text-xs text-content-secondary font-medium">
+                  {isAr ? 'لم تتم إضافة أي مخرجات تدريبية بعد.' : 'No learning outcomes added yet.'}
+                </p>
+                <p className="text-[11px] text-content-muted max-w-sm mx-auto">
+                  {isAr
+                    ? 'المخرجات التدريبية اختيارية ولكنها تزيد من إقبال الطلاب بتوضيح المهارات العملية المكتسبة.'
+                    : 'Learning outcomes are optional but help students understand concrete vocational skills.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleAddOutcome}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-xs font-bold transition-colors cursor-pointer mt-1"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-primary">
-                      {isAr ? `المخرج #${idx + 1}` : `Outcome #${idx + 1}`}
-                    </span>
-                    {outcomes.length > 1 && (
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'إضافة مخرج تدريبي' : 'Add Learning Outcome'}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {outcomes.map((outcome, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 bg-surface-elevated/50 border border-border-subtle rounded-xl space-y-3 relative group"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-primary">
+                        {isAr ? `المخرج #${idx + 1}` : `Outcome #${idx + 1}`}
+                      </span>
                       <button
                         type="button"
                         onClick={() => handleRemoveOutcome(idx)}
-                        className="text-content-muted hover:text-rose-400 transition-colors p-1"
+                        className="text-content-muted hover:text-rose-400 transition-colors p-1 cursor-pointer"
+                        title={isAr ? 'حذف هذا المخرج' : 'Remove outcome'}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                    )}
-                  </div>
+                    </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input
@@ -583,7 +606,8 @@ export default function CreateCoursePage() {
                 </div>
               ))}
             </div>
-          </div>
+          )}
+        </div>
 
           {/* Action Buttons */}
           <div className="flex items-center justify-end gap-3 pt-2">

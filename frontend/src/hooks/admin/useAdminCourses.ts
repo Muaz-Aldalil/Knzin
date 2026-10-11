@@ -48,7 +48,7 @@ export interface UpdateCoursePayload {
   is_active?: boolean;
   curriculum_summary_ar?: string;
   curriculum_summary_en?: string;
-  outcomes?: OutcomeItem[];
+  outcomes?: OutcomeItem[] | null;
 }
 
 export interface CreateCoursePartPayload {
