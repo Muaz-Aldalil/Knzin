@@ -7,6 +7,8 @@ import { DetailedCourse, useCourseDetail } from '@/hooks/useCatalog';
 import { getLessonContent } from '@/lib/course-content';
 import { LessonHeader } from '@/components/lesson/LessonHeader';
 import { LessonVideoPlayer } from '@/components/lesson/LessonVideoPlayer';
+import { LessonPdfStage } from '@/components/lesson/LessonPdfStage';
+import { LessonUnavailableStage } from '@/components/lesson/LessonUnavailableStage';
 import { LessonTabs } from '@/components/lesson/LessonTabs';
 import { LessonSidebar, SidebarPartItem } from '@/components/lesson/LessonSidebar';
 import { LessonFooterNav } from '@/components/lesson/LessonFooterNav';
@@ -112,6 +114,16 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       ? currentPartData.title_ar
       : currentPartData.title_en
     : `الجزء ${partNumber}`;
+
+  const isAr = locale === 'ar';
+  const rawResourceTypes = currentPartData?.resource_types ?? ['video', 'pdf'];
+  const hasVideo = currentPartData?.has_video ?? rawResourceTypes.includes('video');
+  const hasPdf = currentPartData?.has_pdf ?? (rawResourceTypes.includes('pdf') && !!currentPartData?.pdf_url);
+  const pdfUrl = currentPartData?.pdf_url || '';
+  const pdfTitle = (locale === 'ar' ? currentPartData?.pdf_title_ar : currentPartData?.pdf_title_en)
+    || currentPartData?.pdf_title_ar
+    || currentPartData?.pdf_title_en
+    || (isAr ? 'دليل ومستند الدرس التدريبي' : 'Lesson Study Guide & Document');
 
   const summary = extendedContent
     ? locale === 'ar'
@@ -240,21 +252,45 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       <div className="flex flex-col lg:flex-row items-start gap-8">
         {/* Left Column (Main Stage: Video + Tabs) */}
         <div className="flex-1 w-full space-y-6">
-          <LessonVideoPlayer
-            videoUrl={streamUrl || extendedContent?.videoUrl || ''}
-            durationSeconds={extendedContent?.duration_seconds || (currentPartData?.duration_minutes || 45) * 60}
-            partNumber={partNumber}
-            partTitle={partTitle}
-            courseTitle={courseTitle}
-            courseSlug={slug}
-            isUnlocked={isUnlocked}
-            startSeconds={startSeconds}
-            watermarkData={watermark}
-            pricing={pricing}
-            nextPart={nextPart}
-            onBuyPart={handleBuyPart}
-            onBuyBundle={handleBuyBundle}
-          />
+          {hasVideo ? (
+            <LessonVideoPlayer
+              videoUrl={isUnlocked ? (streamUrl || currentPartData?.video_url || '') : ''}
+              durationSeconds={extendedContent?.duration_seconds || (currentPartData?.duration_minutes || 45) * 60}
+              partNumber={partNumber}
+              partTitle={partTitle}
+              courseTitle={courseTitle}
+              courseSlug={slug}
+              isUnlocked={isUnlocked}
+              startSeconds={startSeconds}
+              watermarkData={watermark}
+              pricing={pricing}
+              nextPart={nextPart}
+              onBuyPart={handleBuyPart}
+              onBuyBundle={handleBuyBundle}
+            />
+          ) : hasPdf ? (
+            <LessonPdfStage
+              pdfUrl={pdfUrl}
+              pdfTitle={pdfTitle}
+              partNumber={partNumber}
+              partTitle={partTitle}
+              courseTitle={courseTitle}
+              courseSlug={slug}
+              isUnlocked={isUnlocked}
+              pricing={pricing}
+              onBuyPart={handleBuyPart}
+              onBuyBundle={handleBuyBundle}
+            />
+          ) : (
+            <LessonUnavailableStage
+              partNumber={partNumber}
+              partTitle={partTitle}
+              courseTitle={courseTitle}
+              courseSlug={slug}
+              nextPart={nextPart}
+              previousPart={previousPart}
+            />
+          )}
 
           <LessonTabs
             summary={summary}

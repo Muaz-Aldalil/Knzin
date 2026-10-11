@@ -3,8 +3,8 @@ import Link from 'next/link';
 export default function GlobalNotFound() {
   return (
     <html lang="ar" dir="rtl">
-      <body className="min-h-screen bg-slate-50 dark:bg-[#070e1b] flex items-center justify-center p-6 font-sans">
-        <div className="max-w-md w-full text-center space-y-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 rounded-2xl shadow-2xl">
+      <body className="min-h-screen bg-slate-50 dark:bg-black flex items-center justify-center p-6 font-sans">
+        <div className="max-w-md w-full text-center space-y-4 bg-white dark:bg-surface border border-slate-200 dark:border-border-subtle p-8 rounded-2xl shadow-2xl">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 text-2xl font-black">
             404
           </div>

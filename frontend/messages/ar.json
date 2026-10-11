@@ -433,5 +433,18 @@
     "coPrizeBtn": "محاكاة فوز تذكرة إحالة بالجائزة الكبرى",
     "recentTransactionsTitle": "سجل المعاملات التجريبية الأخيرة",
     "openSimulator": "فتح المحاكي"
+  },
+  "tour": {
+    "stepBadge": "خطوة {current} من {total}",
+    "close": "إغلاق الجولة",
+    "skip": "تخطي الجولة",
+    "prev": "السابق",
+    "next": "التالي",
+    "finish": "فهمت، إنهاء",
+    "interactiveTour": "الجولة الإرشادية التفاعلية",
+    "adminTour": "دليل المشرف التفاعلي",
+    "startTour": "بدء الجولة",
+    "tourCompleted": "تم إكمال الجولة بنجاح",
+    "tourReplay": "إعادة تشغيل الجولة الإرشادية"
   }
 }

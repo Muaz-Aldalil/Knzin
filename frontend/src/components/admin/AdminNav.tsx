@@ -111,6 +111,7 @@ export function AdminNav({ capabilities, onItemClick }: AdminNavProps) {
               key={group.id}
               href={targetPath}
               onClick={onItemClick}
+              data-tour={`admin-nav-${group.id}`}
               data-testid={`admin-nav-item-${group.id}`}
               className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
                 isActive
@@ -141,6 +142,7 @@ export function AdminNav({ capabilities, onItemClick }: AdminNavProps) {
               onClick={() => toggleGroup(group.id)}
               aria-expanded={isExpanded}
               aria-controls={`group-children-${group.id}`}
+              data-tour={`admin-nav-${group.id}`}
               data-testid={`admin-nav-group-${group.id}`}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer text-start ${
                 hasActiveChild

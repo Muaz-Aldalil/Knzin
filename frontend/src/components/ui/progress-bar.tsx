@@ -27,7 +27,7 @@ export function ProgressBar({
   return (
     <div className={cn('w-full space-y-1.5', className)} {...props}>
       {(label || showPercentage) && (
-        <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+        <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-content-secondary">
           {label && <span>{label}</span>}
           {showPercentage && <span className="font-mono">{Math.round(clampedValue)}%</span>}
         </div>
@@ -39,7 +39,7 @@ export function ProgressBar({
         aria-valuemax={100}
         aria-label={label || 'تقدم الدورة'}
         className={cn(
-          'w-full bg-slate-200/90 dark:bg-slate-800 rounded-full overflow-hidden',
+          'w-full bg-slate-200/90 dark:bg-surface-secondary rounded-full overflow-hidden',
           heightClasses[size]
         )}
       >

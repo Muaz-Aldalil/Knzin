@@ -27,6 +27,12 @@ export interface CoursePartData {
   resource_types: string[];
   duration_minutes: number;
   is_free?: boolean;
+  video_url?: string | null;
+  pdf_url?: string | null;
+  pdf_title_ar?: string | null;
+  pdf_title_en?: string | null;
+  has_video?: boolean;
+  has_pdf?: boolean;
 }
 
 interface CoursePartListProps {

@@ -16,7 +16,7 @@ export const buttonVariantClasses: Record<ButtonVariant, string> = {
   accent:
     'bg-accent hover:bg-accent-hover text-slate-950 font-black shadow-sm shadow-accent/25 border border-accent active:scale-[0.98]',
   outline:
-    'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98]',
+    'bg-white dark:bg-surface border border-slate-300 dark:border-border-subtle text-slate-800 dark:text-content-primary hover:bg-slate-50 dark:hover:bg-surface-secondary active:scale-[0.98]',
   text:
     'bg-transparent hover:bg-primary-light/60 dark:hover:bg-primary/10 text-primary font-bold border border-transparent',
 };

@@ -29,6 +29,8 @@ class CoursePartResource extends JsonResource
             'part_promotional_tickets' => (int) $this->part_promotional_tickets,
             'display_price_label' => $this->display_price_label,
             'resource_types' => $this->resource_types ?? ['video', 'pdf'],
+            'has_video' => in_array('video', $this->resource_types ?? ['video', 'pdf'], true),
+            'has_pdf' => in_array('pdf', $this->resource_types ?? ['video', 'pdf'], true) && !empty($this->pdf_url),
             'duration_minutes' => (int) $this->duration_minutes,
             'is_free' => $isFree,
             'is_active' => (bool) $this->is_active,

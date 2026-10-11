@@ -275,6 +275,80 @@ class AdminCourseManagementTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_disable_video_while_preserving_video_url_and_pdf(): void
+    {
+        $course = Course::factory()->create();
+        $part = CoursePart::create([
+            'course_id' => $course->id,
+            'part_number' => 2,
+            'title_ar' => 'الجزء الثاني: فحص الهيكل',
+            'title_en' => 'Part 2: Chassis Inspection',
+            'syllabus_ar' => 'منهاج تفصيلي',
+            'syllabus_en' => 'Detailed syllabus',
+            'part_price_cents' => 200,
+            'part_promotional_tickets' => 1,
+            'resource_types' => ['video', 'pdf'],
+            'video_url' => 'https://stream.knzin.com/lessons/chassis-inspection.m3u8',
+            'pdf_url' => 'https://storage.knzin.com/course-materials/chassis-guide.pdf',
+            'pdf_title_ar' => 'دليل فحص الهيكل.pdf',
+            'pdf_title_en' => 'Chassis_Inspection_Guide.pdf',
+            'is_free' => false,
+            'is_active' => true,
+        ]);
+
+        // Disable video by setting resource_types to ['pdf']
+        $response = $this->withHeaders($this->adminHeaders)
+            ->patchJson("/api/v1/admin/courses/{$course->id}/parts/{$part->id}", [
+                'resource_types' => ['pdf'],
+            ]);
+
+        $response->assertStatus(200);
+        $this->assertEquals(['pdf'], $response->json('data.resource_types'));
+        $this->assertFalse($response->json('data.has_video'));
+        $this->assertTrue($response->json('data.has_pdf'));
+
+        // Crucial invariant: video_url must NOT be erased or destroyed
+        $freshPart = $part->fresh();
+        $this->assertEquals(['pdf'], $freshPart->resource_types);
+        $this->assertEquals('https://stream.knzin.com/lessons/chassis-inspection.m3u8', $freshPart->video_url);
+        $this->assertEquals('https://storage.knzin.com/course-materials/chassis-guide.pdf', $freshPart->pdf_url);
+        $this->assertEquals('دليل فحص الهيكل.pdf', $freshPart->pdf_title_ar);
+    }
+
+    public function test_admin_can_re_enable_video_restoring_saved_stream(): void
+    {
+        $course = Course::factory()->create();
+        $part = CoursePart::create([
+            'course_id' => $course->id,
+            'part_number' => 2,
+            'title_ar' => 'الجزء الثاني: فحص الهيكل',
+            'title_en' => 'Part 2: Chassis Inspection',
+            'syllabus_ar' => 'منهاج تفصيلي',
+            'syllabus_en' => 'Detailed syllabus',
+            'part_price_cents' => 200,
+            'part_promotional_tickets' => 1,
+            'resource_types' => ['pdf'], // Currently video disabled
+            'video_url' => 'https://stream.knzin.com/lessons/chassis-inspection.m3u8',
+            'pdf_url' => 'https://storage.knzin.com/course-materials/chassis-guide.pdf',
+            'is_free' => false,
+            'is_active' => true,
+        ]);
+
+        // Re-enable video without sending video_url again
+        $response = $this->withHeaders($this->adminHeaders)
+            ->patchJson("/api/v1/admin/courses/{$course->id}/parts/{$part->id}", [
+                'resource_types' => ['video', 'pdf'],
+            ]);
+
+        $response->assertStatus(200);
+        $this->assertTrue($response->json('data.has_video'));
+        $this->assertTrue($response->json('data.has_pdf'));
+
+        $freshPart = $part->fresh();
+        $this->assertContains('video', $freshPart->resource_types);
+        $this->assertEquals('https://stream.knzin.com/lessons/chassis-inspection.m3u8', $freshPart->video_url);
+    }
+
     public function test_admin_can_reorder_parts_atomically(): void
     {
         $course = Course::factory()->create();

@@ -21,6 +21,8 @@ class UpdateCoursePartRequest extends AdminFormRequest
             'pdf_url' => ['nullable', 'string', 'max:1000', new SafeMediaUrl()],
             'pdf_title_ar' => ['nullable', 'string', 'max:255'],
             'pdf_title_en' => ['nullable', 'string', 'max:255'],
+            'resource_types' => ['nullable', 'array'],
+            'resource_types.*' => ['string', 'in:video,pdf'],
             'is_free' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
         ];

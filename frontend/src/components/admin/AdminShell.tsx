@@ -24,14 +24,16 @@ import {
   Sun,
   Moon,
   HelpCircle,
+  Sparkles,
 } from 'lucide-react';
+import { useTour } from '@/components/tour/TourProvider';
 
 interface AdminShellProps {
   children: React.ReactNode;
 }
 
 export function AdminShell({ children }: AdminShellProps) {
-
+  const { startTour } = useTour();
   const {
     user,
     capabilities,
@@ -124,7 +126,7 @@ export function AdminShell({ children }: AdminShellProps) {
     <AdminFeedbackProvider>
       <div className="min-h-screen bg-app-bg text-content-primary flex flex-col md:flex-row scroll-pt-16 md:scroll-pt-20" dir={isAr ? 'rtl' : 'ltr'}>
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 lg:w-72 bg-surface border-e border-border-subtle shrink-0 sticky top-0 h-screen z-20">
+      <aside data-tour="admin-sidebar" className="hidden md:flex flex-col w-64 lg:w-72 bg-surface border-e border-border-subtle shrink-0 sticky top-0 h-screen z-20">
         <div className="p-6 border-b border-border-subtle flex items-center justify-between">
           <Link href={`/${locale}/admin`} className="block">
             <span className="font-bold text-lg text-content-primary block leading-tight">
@@ -155,7 +157,7 @@ export function AdminShell({ children }: AdminShellProps) {
           <AdminNav capabilities={capabilities} />
         </div>
 
-        {/* Desktop Sidebar Controls: Theme, Language, How It Works */}
+        {/* Desktop Sidebar Controls: Theme, Language, Admin Tour Guide */}
         <div className="p-3 border-t border-border-subtle space-y-1.5 bg-surface-elevated/20">
           <button
             type="button"
@@ -187,16 +189,17 @@ export function AdminShell({ children }: AdminShellProps) {
           </button>
           <button
             type="button"
-            onClick={() => setIsHowItWorksOpen(true)}
+            onClick={() => startTour('admin')}
+            data-tour="admin-sidebar-guide"
             data-testid="admin-sidebar-how-it-works"
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-brand-gold/30 bg-brand-gold/10 hover:bg-brand-gold/20 text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
           >
             <div className="flex items-center gap-2">
-              <HelpCircle className="w-4 h-4 text-primary" />
-              <span>{tHowItWorks('trigger')}</span>
+              <Sparkles className="w-4 h-4 text-brand-gold" />
+              <span className="font-bold text-brand-gold">{isAr ? 'دليل المشرف التفاعلي' : 'Admin Interactive Tour'}</span>
             </div>
-            <span className="text-[10px] text-primary font-bold">
-              {isAr ? 'دليل كَنزين' : 'Guide'}
+            <span className="text-[10px] text-brand-gold font-bold px-2 py-0.5 rounded-full bg-brand-gold/20">
+              {isAr ? 'بدء الجولة' : 'Start'}
             </span>
           </button>
         </div>
@@ -332,17 +335,18 @@ export function AdminShell({ children }: AdminShellProps) {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  setIsHowItWorksOpen(true);
+                  startTour('admin');
                 }}
+                data-tour="admin-drawer-guide"
                 data-testid="admin-drawer-how-it-works"
-                className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
+                className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-brand-gold/30 bg-brand-gold/10 hover:bg-brand-gold/20 text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
               >
                 <div className="flex items-center gap-2">
-                  <HelpCircle className="w-4 h-4 text-primary" />
-                  <span>{tHowItWorks('trigger')}</span>
+                  <Sparkles className="w-4 h-4 text-brand-gold" />
+                  <span className="font-bold text-brand-gold">{isAr ? 'دليل المشرف التفاعلي' : 'Admin Interactive Tour'}</span>
                 </div>
-                <span className="text-[10px] text-primary font-bold">
-                  {isAr ? 'دليل كَنزين' : 'Guide'}
+                <span className="text-[10px] text-brand-gold font-bold px-2 py-0.5 rounded-full bg-brand-gold/20">
+                  {isAr ? 'بدء الجولة' : 'Start'}
                 </span>
               </button>
             </div>

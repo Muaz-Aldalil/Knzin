@@ -60,4 +60,95 @@ class AdminMediaUploadTest extends TestCase
 
         $response->assertStatus(422);
     }
+
+    public function test_admin_can_upload_valid_course_pdf(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create(['status' => 'active', 'auth_provider' => 'google']);
+        $admin->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'bootstrap');
+        $token = $admin->createToken('admin_token')->plainTextToken;
+
+        // Create a genuine PDF file with %PDF- magic bytes header
+        $pdfContent = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF";
+        $file = UploadedFile::fake()->createWithContent('lesson-guide.pdf', $pdfContent);
+
+        $response = $this->withHeaders(['Authorization' => "Bearer {$token}", 'Accept' => 'application/json'])
+            ->post('/api/v1/admin/media/upload-pdf', [
+                'pdf' => $file,
+            ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonStructure([
+            'status',
+            'data' => [
+                'url',
+                'relative_url',
+                'filename',
+                'original_name',
+                'size_bytes',
+            ],
+        ]);
+
+        $this->assertEquals('lesson-guide.pdf', $response->json('data.original_name'));
+        $filename = $response->json('data.filename');
+        $this->assertStringEndsWith('.pdf', $filename);
+        Storage::disk('public')->assertExists("course-materials/{$filename}");
+    }
+
+    public function test_upload_pdf_rejects_fake_or_non_pdf_files(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create(['status' => 'active', 'auth_provider' => 'google']);
+        $admin->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'bootstrap');
+        $token = $admin->createToken('admin_token')->plainTextToken;
+
+        // File named .pdf but containing plain text without %PDF- magic header
+        $fakePdf = UploadedFile::fake()->createWithContent('malicious.pdf', 'NOT_A_REAL_PDF_HEADER');
+
+        $response = $this->withHeaders(['Authorization' => "Bearer {$token}", 'Accept' => 'application/json'])
+            ->post('/api/v1/admin/media/upload-pdf', [
+                'pdf' => $fakePdf,
+            ]);
+
+        $response->assertStatus(422);
+    }
+
+    public function test_upload_pdf_rejects_oversized_files(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create(['status' => 'active', 'auth_provider' => 'google']);
+        $admin->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'bootstrap');
+        $token = $admin->createToken('admin_token')->plainTextToken;
+
+        // 26MB is over 25MB limit (25600 KB)
+        $largeFile = UploadedFile::fake()->create('huge-book.pdf', 26000, 'application/pdf');
+
+        $response = $this->withHeaders(['Authorization' => "Bearer {$token}", 'Accept' => 'application/json'])
+            ->post('/api/v1/admin/media/upload-pdf', [
+                'pdf' => $largeFile,
+            ]);
+
+        $response->assertStatus(422);
+    }
+
+    public function test_unauthorized_user_cannot_upload_pdf(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create(['status' => 'active', 'auth_provider' => 'google']);
+        $token = $user->createToken('user_token')->plainTextToken;
+
+        $pdfContent = "%PDF-1.4\n%%EOF";
+        $file = UploadedFile::fake()->createWithContent('lesson-guide.pdf', $pdfContent);
+
+        $response = $this->withHeaders(['Authorization' => "Bearer {$token}", 'Accept' => 'application/json'])
+            ->post('/api/v1/admin/media/upload-pdf', [
+                'pdf' => $file,
+            ]);
+
+        $response->assertStatus(403);
+    }
 }

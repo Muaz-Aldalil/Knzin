@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
@@ -7,6 +8,7 @@ import { routing } from '@/i18n/routing';
 import QueryProvider from '@/components/providers/QueryProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import NavigationProgressBar from '@/components/layout/NavigationProgressBar';
+import { TourProvider } from '@/components/tour/TourProvider';
 import { SiteFrame } from '@/components/layout/SiteFrame';
 
 const tajawal = Tajawal({
@@ -47,7 +49,9 @@ export default async function LocaleLayout({
       <head>
         <link rel="preconnect" href="https://knzin-backend.onrender.com" crossOrigin="" />
         <link rel="dns-prefetch" href="https://knzin-backend.onrender.com" />
-        <script
+        <Script
+          id="knzin-theme-init"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
@@ -71,10 +75,12 @@ export default async function LocaleLayout({
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ThemeProvider>
             <QueryProvider>
-              <NavigationProgressBar />
-              <SiteFrame>
-                {children}
-              </SiteFrame>
+              <TourProvider>
+                <NavigationProgressBar />
+                <SiteFrame>
+                  {children}
+                </SiteFrame>
+              </TourProvider>
             </QueryProvider>
           </ThemeProvider>
         </NextIntlClientProvider>

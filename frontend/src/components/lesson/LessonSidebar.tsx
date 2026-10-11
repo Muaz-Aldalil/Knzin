@@ -65,13 +65,13 @@ export function LessonSidebar({
       </div>
 
       {/* Course Overview Card & Progress Track */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-3">
+      <div className="p-4 rounded-2xl bg-white dark:bg-surface border border-slate-200/90 dark:border-border-subtle shadow-sm space-y-3">
         <div className="flex items-center gap-2">
           <div className="text-primary flex items-center justify-center shrink-0">
             <Layers className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-xs font-black text-secondary dark:text-white truncate">
+            <h3 className="text-xs font-black text-secondary dark:text-content-primary truncate">
               {courseTitle}
             </h3>
             <span className="text-[11px] text-slate-400">
@@ -90,9 +90,9 @@ export function LessonSidebar({
       </div>
 
       {/* Curriculum Parts Tree */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
-        <div className="p-3.5 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between">
-          <span className="text-xs font-extrabold text-secondary dark:text-white">
+      <div className="rounded-2xl bg-white dark:bg-surface border border-slate-200/90 dark:border-border-subtle overflow-hidden shadow-sm divide-y divide-slate-100 dark:divide-divider">
+        <div className="p-3.5 bg-slate-50/70 dark:bg-surface-secondary/40 flex items-center justify-between">
+          <span className="text-xs font-extrabold text-secondary dark:text-content-primary">
             {locale === 'ar' ? 'فهرس الأجزاء' : 'Curriculum Parts'}
           </span>
           <span className="text-[11px] font-bold text-slate-400">
@@ -120,7 +120,7 @@ export function LessonSidebar({
                 className={`flex items-center justify-between p-3 rounded-xl transition-all text-start group ${
                   isActive
                     ? 'bg-primary-light/80 dark:bg-primary/10 border border-primary/30'
-                    : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 border border-transparent'
+                    : 'hover:bg-slate-50 dark:hover:bg-surface-secondary/60 border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -139,7 +139,7 @@ export function LessonSidebar({
                         className={`text-xs font-bold truncate ${
                           isActive
                             ? 'text-primary dark:text-primary-light'
-                            : 'text-slate-800 dark:text-slate-200'
+                            : 'text-slate-800 dark:text-content-primary'
                         }`}
                       >
                         {part.title}

@@ -91,7 +91,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         onDismiss={dismissUpdate}
       />
       {/* Hero Section */}
-      <div className="relative text-center max-w-4xl mx-auto pt-4 sm:pt-8 space-y-5">
+      <div data-tour="public-hero" className="relative text-center max-w-4xl mx-auto min-h-[100dvh] flex flex-col justify-center items-center py-8 space-y-5">
         {heroBadge && (
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/30 shadow-xs backdrop-blur-md mb-1 animate-in fade-in">
             <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -449,7 +449,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
 
       {/* State 4: Courses Grid (Instant render from frame 1) */}
       {!isLoading && !isError && courses && courses.length > 0 && (
-        <div id="catalog" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 scroll-mt-20">
+        <div id="catalog" data-tour="public-catalog" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 scroll-mt-20">
           {courses.map((course) => (
             <CourseCard
               key={course.id}

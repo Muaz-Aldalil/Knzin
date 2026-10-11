@@ -59,10 +59,30 @@
   - Precode 6-Pillar Architecture codified in `docs/precode/main-landing/` (`01-PRD.md`, `02-TRD.md`, `03-APP_FLOW.md`, `04-DESIGN_BRIEF.md`, `05-BACKEND_SCHEMA.md`, `06-IMPLEMENTATION_PLAN.md`).
   - `npx tsc --noEmit`: 0 errors.
   - HTTP 200 live render verified on `http://localhost:3000/ar`.
+- [x] **Feature 014: Admin PDF Uploads and Per-Lesson Video Enable/Disable**
+  - Specification & Planning: `specs/014-admin-pdf-and-lesson-video-control/` (`spec.md`, `plan.md`, `tasks.md`).
+  - Pre-code 6-Pillar grounding referenced: `docs/precode/main-landing/01-PRD.md` through `06-IMPLEMENTATION_PLAN.md`.
+  - Admin PDF upload endpoint: `POST /api/v1/admin/media/upload-pdf` with magic `%PDF-` byte inspection, MIME type validation, 25MB file size limit, and UUID storage under `public/course-materials/`.
+  - Granular per-lesson video toggle via `resource_types` JSON persistence, strictly preserving `video_url` without wiping data, and never detaching `pdf_url`.
+  - Learner stage dynamic switch: Replaced mock video fallback leak with `LessonPdfStage` (certified PDF viewer, download button, and unentitled paywall lock CTA) and `LessonUnavailableStage` (intentional localized empty state with navigation links).
+  - Coverage update: `AdminRoutesCapabilityCoverageTest` updated to assert 48 protected admin routes with `admin.capability:manage_platform_settings`.
+  - Invariant tests: `AdminPdfAndLessonVideoControlInvariants.test.ts` (11/11 passed).
+- [x] **Feature 015: First-Visit User & Admin Journeys**
+  - Specification & Planning: `specs/015-first-visit-user-and-admin-journeys/` (`spec.md`, `plan.md`, `tasks.md`).
+  - Pre-code 6-Pillar grounding applied: `docs/precode/main-landing/01-PRD.md` through `06-IMPLEMENTATION_PLAN.md`.
+  - Progressive Interactive Spotlight Tour: SVG cutout mask, glowing hairline focus ring, floating card with CSS Logical Properties (RTL/LTR), keyboard navigation (`Escape`, `Enter`), and auto-scroll target tracking.
+  - Public User Journey: 4 progressive steps highlighting real DOM elements (`public-hero`, `public-catalog`, `header-tickets`, `header-menu`) explaining vocational education ($2 part, $10 bundle) and promotional draws without lottery framing.
+  - Admin Operations Journey: 5 capability-gated operational steps (`admin-dashboard-header`, `admin-nav-courses`, `admin-nav-landing_cms`, `admin-nav-users`, `admin-sidebar-guide`), strictly filtered per admin capability without privilege leakage.
+  - Surface Integrations & Bridges: Replay available via user dropdown HUD, `HowItWorksModal` footer ("بدء الجولة التفاعلية على الموقع"), and `AdminShell` sidebar/drawer ("دليل المشرف التفاعلي"). Replaced misplaced consumer HowItWorks modal in `AdminShell`.
+  - Contextual Guidance: Created `ContextualTip` component (`knzin_tip_<id>` storage) and integrated in `PartModal` for video toggle and PDF link preservation.
+  - Zero-Overhead Isolated Persistence: Client-side `localStorage` keys (`knzin_public_tour_v1` and `knzin_admin_tour_v1`) without schema migrations or cross-interference.
+  - Invariant tests: `FirstVisitUserAndAdminJourneysInvariants.test.ts` (14/14 passed).
 - [x] **Full Backend Test Suite**:
-  - `php artisan test` executed: 365+ tests passed, 0 failures.
+  - `php artisan test` executed: 388 tests passed (7,280 assertions), 0 failures.
 - [x] **Full Frontend Build & Typecheck**:
-  - `npm run build` executed: 149 routes compiled successfully with Turbopack, 0 TypeScript errors.
+  - `npm test` executed: 249 tests passed across 70 suites, 0 failures.
+  - `npx tsc --noEmit`: 0 TypeScript errors.
+  - `npm run build` executed: 103 routes compiled successfully with Turbopack, 0 errors.
 
 ---
 

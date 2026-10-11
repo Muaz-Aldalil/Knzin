@@ -109,27 +109,27 @@
 }
 
 .dark {
-  /* Dark Mode Semantic Roles (Deep Midnight Navy - Not flat black) */
-  --bg-app: #070e1b;
-  --surface-primary: #0d1b2e;
-  --surface-secondary: #132640;
-  --surface-elevated: #183052;
-  --surface-muted: #0a1525;
+  /* Dark Mode Semantic Roles (AMOLED Black & Obsidian Surface Hierarchy) */
+  --bg-app: #000000;
+  --surface-primary: #0a0d14;
+  --surface-secondary: #121622;
+  --surface-elevated: #161c28;
+  --surface-muted: #06080d;
 
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-muted: #7e8d9f;
 
-  --border-subtle: #1e3656;
-  --border-strong: #2c4d79;
-  --divider: #162c49;
+  --border-subtle: #18202d;
+  --border-strong: #253144;
+  --divider: #121822;
 
-  --input-bg: #0a1728;
-  --input-border: #1e3656;
-  --input-focus: rgba(59, 140, 247, 0.5);
+  --input-bg: #07090f;
+  --input-border: #18202d;
+  --input-focus: rgba(24, 119, 242, 0.45);
 
-  --overlay-backdrop: rgba(3, 7, 18, 0.8);
-  --shadow-elevation: 0 8px 30px -4px rgba(0, 0, 0, 0.5), 0 4px 10px -2px rgba(0, 0, 0, 0.3);
+  --overlay-backdrop: rgba(0, 0, 0, 0.85);
+  --shadow-elevation: 0 8px 30px -4px rgba(0, 0, 0, 0.7), 0 4px 10px -2px rgba(0, 0, 0, 0.5);
 
   /* shadcn Dark Variables */
   --background: var(--bg-app);
@@ -145,7 +145,7 @@
   --muted: var(--surface-secondary);
   --muted-foreground: var(--text-muted);
   --accent-token: #fbbf24;
-  --accent-foreground: #070e1b;
+  --accent-foreground: #000000;
   --destructive: #f87171;
   --destructive-foreground: #ffffff;
   --border: var(--border-subtle);

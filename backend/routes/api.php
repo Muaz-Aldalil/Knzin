@@ -274,6 +274,7 @@ Route::prefix('v1')->group(function () {
 
             // Media & Asset Uploads
             Route::post('/media/upload-image', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadImage']);
+            Route::post('/media/upload-pdf', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadPdf']);
         });
 
         // Users & Capabilities, and Centralized Audit Logs (manage_admin_capabilities)

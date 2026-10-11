@@ -41,8 +41,9 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/lib/image';
-import { uploadAdminImage } from '@/lib/api/media';
+import { uploadAdminImage, uploadAdminPdf } from '@/lib/api/media';
 import { isSafeMediaUrl, sanitizeMediaUrl, validateMediaUrlInput } from '@/lib/safe-url';
+import { ContextualTip } from '@/components/tour/ContextualTip';
 
 export default function CourseDetailPage() {
   const locale = useLocale();
@@ -152,6 +153,9 @@ export default function CourseDetailPage() {
   const [partTickets, setPartTickets] = useState('1');
   const [partVideoUrlError, setPartVideoUrlError] = useState<string | null>(null);
   const [partPdfUrlError, setPartPdfUrlError] = useState<string | null>(null);
+  const [partVideoEnabled, setPartVideoEnabled] = useState(true);
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+  const pdfFileInputRef = useRef<HTMLInputElement>(null);
 
   // Delete course confirmation
   const [isDeleteCourseOpen, setIsDeleteCourseOpen] = useState(false);
@@ -284,6 +288,58 @@ export default function CourseDetailPage() {
     });
   };
 
+  const handlePdfFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      showWarning(isAr ? 'يرجى اختيار ملف مستند بصيغة PDF فقط.' : 'Please select a valid PDF document.');
+      return;
+    }
+
+    if (file.size > 25 * 1024 * 1024) {
+      showWarning(isAr ? 'حجم ملف الـ PDF كبير جداً. الحد الأقصى المسموح هو 25 ميغابايت.' : 'PDF file is too large. Max allowed size is 25MB.');
+      return;
+    }
+
+    setIsUploadingPdf(true);
+    try {
+      const data = await uploadAdminPdf(file);
+      if (data?.url) {
+        setPartPdfUrl(data.url);
+        setPartPdfUrlError(null);
+        // Suggest titles if currently empty
+        const baseName = file.name.replace(/\.[^/.]+$/, '');
+        if (!partPdfTitleAr.trim()) {
+          setPartPdfTitleAr(baseName);
+        }
+        if (!partPdfTitleEn.trim()) {
+          setPartPdfTitleEn(baseName);
+        }
+        showSuccess(isAr ? 'تم رفع ملف الـ PDF بنجاح.' : 'PDF document uploaded successfully.');
+      }
+    } catch (err: any) {
+      console.error(err);
+      showError(err?.message || (isAr ? 'فشل رفع ملف الـ PDF.' : 'Failed to upload PDF.'));
+    } finally {
+      setIsUploadingPdf(false);
+      if (pdfFileInputRef.current) {
+        pdfFileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleRemovePdf = () => {
+    setPartPdfUrl('');
+    setPartPdfTitleAr('');
+    setPartPdfTitleEn('');
+    setPartPdfUrlError(null);
+    if (pdfFileInputRef.current) {
+      pdfFileInputRef.current.value = '';
+    }
+    showSuccess(isAr ? 'تم إزالة ملف الـ PDF المرفق.' : 'PDF document detached.');
+  };
+
   const handleOpenAddPart = () => {
     setEditingPart(null);
     const nextNumber = (course?.parts?.length || 0) + 1;
@@ -294,6 +350,7 @@ export default function CourseDetailPage() {
     setPartDuration('45');
     // First part defaults to free preview if no parts yet
     setPartIsFree(nextNumber === 1);
+    setPartVideoEnabled(true);
     setPartVideoUrl('');
     setPartPdfUrl('');
     setPartPdfTitleAr('');
@@ -302,6 +359,7 @@ export default function CourseDetailPage() {
     setPartTickets('1');
     setPartVideoUrlError(null);
     setPartPdfUrlError(null);
+    setIsUploadingPdf(false);
     setIsPartModalOpen(true);
   };
 
@@ -313,6 +371,8 @@ export default function CourseDetailPage() {
     setPartSyllabusEn(part.syllabus_en || '');
     setPartDuration(String(part.duration_minutes || 45));
     setPartIsFree(!!part.is_free);
+    const hasVideo = (part.resource_types ?? ['video', 'pdf']).includes('video');
+    setPartVideoEnabled(hasVideo);
     setPartVideoUrl(part.video_url || '');
     setPartPdfUrl(part.pdf_url || '');
     setPartPdfTitleAr(part.pdf_title_ar || '');
@@ -321,6 +381,7 @@ export default function CourseDetailPage() {
     setPartTickets(String(part.part_promotional_tickets || 1));
     setPartVideoUrlError(null);
     setPartPdfUrlError(null);
+    setIsUploadingPdf(false);
     setIsPartModalOpen(true);
   };
 
@@ -349,6 +410,14 @@ export default function CourseDetailPage() {
       }
     }
 
+    const resourceTypes: string[] = [];
+    if (partVideoEnabled) {
+      resourceTypes.push('video');
+    }
+    if (partPdfUrl.trim()) {
+      resourceTypes.push('pdf');
+    }
+
     const payload: any = {
       title_ar: partTitleAr.trim(),
       title_en: partTitleEn.trim() || partTitleAr.trim(),
@@ -356,6 +425,7 @@ export default function CourseDetailPage() {
       syllabus_en: partSyllabusEn.trim() || undefined,
       duration_minutes: parseInt(partDuration, 10) || 45,
       is_free: partIsFree,
+      resource_types: resourceTypes,
       video_url: partVideoUrl.trim() || null,
       pdf_url: partPdfUrl.trim() || null,
       pdf_title_ar: partPdfTitleAr.trim() || null,
@@ -1463,12 +1533,55 @@ export default function CourseDetailPage() {
                   </div>
                 )}
 
-                {/* Video Resource */}
+                {/* Contextual Tip: Media Management & Persistence */}
+                <ContextualTip
+                  tipId="course_part_media"
+                  titleAr="إدارة وسائط الدرس وحفظ الروابط"
+                  titleEn="Lesson Media & Link Preservation"
+                  descAr="يمكنك تعطيل الفيديو وجعل الـ PDF هو المادة الأساسية للدرس دون فقدان رابط الفيديو المحفوظ. سيظل الرابط آمناً ويمكنك إعادة تفعيله في أي وقت."
+                  descEn="You can disable video to make the PDF the primary study material without losing your saved video URL. The link remains preserved and can be re-enabled anytime."
+                />
+
+                {/* Video Resource & Toggle */}
                 <div className="p-4 bg-surface-elevated/30 border border-border-subtle rounded-xl space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
-                    <Video className="w-4 h-4 text-primary" />
-                    <span>{isAr ? 'إدارة الفيديو والتشغيل المحمي' : 'Video Resource Management'}</span>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
+                      <Video className="w-4 h-4 text-primary" />
+                      <span>{isAr ? 'إدارة الفيديو والتشغيل المحمي' : 'Video Resource Management'}</span>
+                    </div>
+
+                    {/* Per-Lesson Video Enable/Disable Toggle */}
+                    <div className="flex items-center gap-2">
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={partVideoEnabled}
+                          onChange={(e) => setPartVideoEnabled(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
+                      </label>
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                        partVideoEnabled
+                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                          : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                      }`}>
+                        {partVideoEnabled
+                          ? isAr ? 'الفيديو مفعّل' : 'Video Enabled'
+                          : isAr ? 'الفيديو معطّل (الـ PDF أساسي)' : 'Video Disabled (PDF Primary)'}
+                      </span>
+                    </div>
                   </div>
+
+                  <p className="text-[11px] text-content-muted">
+                    {partVideoEnabled
+                      ? isAr
+                        ? 'سيتم عرض مشغل الفيديو المعتمد كالمحتوى الأساسي للدرس في مشغل الطلاب.'
+                        : 'Standard authenticated video player will render as primary content in learner view.'
+                      : isAr
+                        ? 'تم تعطيل الفيديو لهذا الدرس؛ سيتم عرض ملف الـ PDF كالمادة الأساسية بدلاً منه مع الحفاظ على الرابط المحفوظ.'
+                        : 'Video is disabled; the attached PDF guide will render as primary stage material while keeping saved video URL intact.'}
+                  </p>
 
                   <div>
                     <label className="block text-[11px] font-semibold text-content-muted mb-1">
@@ -1495,18 +1608,77 @@ export default function CourseDetailPage() {
                     )}
                     <span className="text-[10px] text-content-muted mt-1 block">
                       {isAr
-                        ? 'إذا ترك فارغاً، سيتم تشغيل فيديو المسار الافتراضي المحدد للمنهاج.'
-                        : 'If empty, default course video stream is used.'}
+                        ? 'الرابط يُحفظ دائماً حتى عند تعطيل الفيديو، ويمكن استعادته فوراً دون إعادة الإدخال.'
+                        : 'URL is preserved even when video is disabled, and will be restored immediately when re-enabled.'}
                     </span>
                   </div>
                 </div>
 
-                {/* PDF Resource */}
+                {/* PDF Resource & Local Upload */}
                 <div className="p-4 bg-surface-elevated/30 border border-border-subtle rounded-xl space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
-                    <FileText className="w-4 h-4 text-emerald-400" />
-                    <span>{isAr ? 'ملف الـ PDF المرفق للدرس' : 'PDF Study Guide / Syllabus'}</span>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
+                      <FileText className="w-4 h-4 text-emerald-400" />
+                      <span>{isAr ? 'ملف الـ PDF المرفق للدرس' : 'PDF Study Guide / Syllabus'}</span>
+                    </div>
+
+                    {/* Local PDF Upload Trigger */}
+                    <div>
+                      <input
+                        ref={pdfFileInputRef}
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        onChange={handlePdfFileSelect}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => pdfFileInputRef.current?.click()}
+                        disabled={isUploadingPdf}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary transition-colors disabled:opacity-50"
+                      >
+                        {isUploadingPdf ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>{isAr ? 'جاري الرفع...' : 'Uploading...'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>{partPdfUrl ? (isAr ? 'استبدال ملف PDF' : 'Replace PDF') : (isAr ? 'رفع ملف PDF' : 'Upload PDF')}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Attached PDF Banner if present */}
+                  {partPdfUrl && (
+                    <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-lg flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span className="text-xs font-bold text-emerald-300 truncate">
+                          {partPdfTitleAr || partPdfTitleEn || (isAr ? 'مستند PDF مرفق' : 'Attached PDF Document')}
+                        </span>
+                        <a
+                          href={partPdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] text-primary hover:underline shrink-0 flex items-center gap-0.5"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span>{isAr ? 'معاينة' : 'Preview'}</span>
+                        </a>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemovePdf}
+                        className="text-xs text-rose-400 hover:text-rose-300 font-bold shrink-0 px-2 py-0.5 rounded hover:bg-rose-500/10 transition-colors"
+                      >
+                        {isAr ? 'إزالة' : 'Remove'}
+                      </button>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -1537,7 +1709,7 @@ export default function CourseDetailPage() {
 
                   <div>
                     <label className="block text-[11px] font-semibold text-content-muted mb-1">
-                      {isAr ? 'رابط ملف الـ PDF' : 'PDF Document URL'}
+                      {isAr ? 'رابط ملف الـ PDF (تلقائي عند الرفع أو مخصص)' : 'PDF Document URL (Auto on upload or custom)'}
                     </label>
                     <input
                       type="text"

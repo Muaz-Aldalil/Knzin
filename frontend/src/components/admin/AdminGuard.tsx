@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAdminSession } from '@/hooks/admin/useAdminSession';
 import { AdminCapability } from '@/types/admin';
 import { ShieldAlert, LogIn, Loader2 } from 'lucide-react';
@@ -13,11 +13,16 @@ interface AdminGuardProps {
 }
 
 export function AdminGuard({ children, requiredCapability }: AdminGuardProps) {
+  const [isMounted, setIsMounted] = useState(false);
   const { session, capabilities, isLoading, isUnauthenticated, isForbidden, can } = useAdminSession();
   const locale = useLocale();
   const isAr = locale === 'ar';
 
-  if (isLoading) {
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isMounted || isLoading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-4">
         <Loader2 className="w-10 h-10 animate-spin text-primary" />

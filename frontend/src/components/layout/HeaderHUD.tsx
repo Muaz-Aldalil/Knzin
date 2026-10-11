@@ -22,7 +22,9 @@ import {
   Gift,
   Shield,
   Globe,
+  Sparkles,
 } from 'lucide-react';
+import { useTour } from '@/components/tour/TourProvider';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -88,6 +90,7 @@ export default function HeaderHUD() {
   const router = useRouter();
   const { user: authUser, token, logout } = useAuth();
   const { isAdmin, capabilities } = useAdminAccess(token);
+  const { startTour } = useTour();
 
   const user = React.useMemo<AuthUser | null>(
     () =>
@@ -308,6 +311,7 @@ export default function HeaderHUD() {
           {/* Ticket Counter HUD — opens TicketLedgerDrawer without navigating */}
           <button
             type="button"
+            data-tour="header-tickets"
             onClick={() => setIsTicketsDrawerOpen(true)}
             className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary text-xs font-medium transition-colors cursor-pointer shrink-0"
             title={isRtl ? 'دفتر تذاكر السحب الترويجية' : 'Promotional Raffle Tickets Ledger'}
@@ -364,7 +368,10 @@ export default function HeaderHUD() {
           {/* Primary Dropdown Menu (Theme, Language, How It Works, Account/Actions) */}
           <div className="hidden lg:flex items-center shrink-0">
             <DropdownMenu modal={false}>
-              <DropdownMenuTrigger className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:bg-surface-elevated transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer">
+              <DropdownMenuTrigger
+                data-tour="header-menu"
+                className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:bg-surface-elevated transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+              >
                 <UserIcon className="w-3.5 h-3.5 text-content-muted" />
                 <span className="max-w-[100px] truncate">
                   {user ? firstName : t('guestBadge')}
@@ -412,6 +419,16 @@ export default function HeaderHUD() {
                 >
                   <HelpCircle className="w-4 h-4 text-primary" />
                   <span>{tHowItWorks('trigger')}</span>
+                </DropdownMenuItem>
+
+                {/* 4. Interactive Tour Replay Trigger */}
+                <DropdownMenuItem
+                  onClick={() => startTour('public')}
+                  data-testid="header-start-tour"
+                  className="flex items-center gap-2 cursor-pointer font-bold text-brand-gold hover:text-brand-gold hover:bg-brand-gold/10"
+                >
+                  <Sparkles className="w-4 h-4 text-brand-gold" />
+                  <span>{isRtl ? 'الجولة الإرشادية التفاعلية' : 'Interactive Tour'}</span>
                 </DropdownMenuItem>
 
                 <DropdownMenuSeparator />

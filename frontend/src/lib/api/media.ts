@@ -35,3 +35,39 @@ export async function uploadAdminImage(
     filename: resolved.filename || '',
   };
 }
+
+export interface UploadPdfResponse {
+  url: string;
+  relative_url: string;
+  filename: string;
+  original_name: string;
+  size_bytes: number;
+}
+
+/**
+ * Uploads a PDF course document from the admin device to backend storage.
+ */
+export async function uploadAdminPdf(file: File): Promise<UploadPdfResponse> {
+  const formData = new FormData();
+  formData.append('pdf', file);
+
+  const res = await apiClient<any>('/admin/media/upload-pdf', {
+    method: 'POST',
+    body: formData,
+  });
+
+  const resolved = res?.data?.url ? res.data : (res?.url ? res : res?.data);
+
+  if (!resolved || !resolved.url) {
+    throw new Error('PDF uploaded successfully but server returned an invalid URL format.');
+  }
+
+  return {
+    url: resolved.url,
+    relative_url: resolved.relative_url || resolved.url,
+    filename: resolved.filename || '',
+    original_name: resolved.original_name || file.name,
+    size_bytes: resolved.size_bytes || file.size,
+  };
+}
+

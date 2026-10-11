@@ -10,7 +10,8 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { BookOpen, Ticket, Trophy } from 'lucide-react';
+import { BookOpen, Ticket, Trophy, Sparkles } from 'lucide-react';
+import { useTour } from '@/components/tour/TourProvider';
 
 interface HowItWorksModalProps {
   open: boolean;
@@ -21,6 +22,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
   open,
   onOpenChange,
 }) => {
+  const { startTour } = useTour();
   const t = useTranslations('howItWorks');
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -146,11 +148,24 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
           })}
         </div>
 
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border-subtle">
+          <button
+            type="button"
+            onClick={() => {
+              onOpenChange(false);
+              startTour('public');
+            }}
+            data-testid="how-it-works-start-tour"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl bg-brand-gold/15 hover:bg-brand-gold/25 text-brand-gold border border-brand-gold/30 shadow-xs transition-all cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-brand-gold" />
+            <span>{isAr ? 'بدء الجولة التفاعلية على الموقع' : 'Start Interactive Tour on Site'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="w-full sm:w-auto px-6 py-2.5 text-sm font-medium rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+            className="w-full sm:w-auto px-6 py-2.5 text-xs sm:text-sm font-medium rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-primary border border-border-subtle shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
           >
             {t('close')}
           </button>

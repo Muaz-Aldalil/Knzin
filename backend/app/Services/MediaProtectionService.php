@@ -24,11 +24,16 @@ class MediaProtectionService
         $partNumber = (int) $part->part_number;
         $isFree = (bool) ($part->is_free ?? ($partNumber === 1));
 
+        $hasVideo = in_array('video', $part->resource_types ?? ['video', 'pdf'], true);
+
         // Free preview part (part 1 by default, or any part configured as free by admin)
         if ($isFree) {
-            $streamUrl = !empty($part->video_url)
-                ? $part->video_url
-                : url("/api/v1/media/stream/{$course->slug}/{$partNumber}");
+            $streamUrl = '';
+            if ($hasVideo) {
+                $streamUrl = !empty($part->video_url)
+                    ? $part->video_url
+                    : url("/api/v1/media/stream/{$course->slug}/{$partNumber}");
+            }
 
             return [
                 'course_slug' => $course->slug,
@@ -36,9 +41,10 @@ class MediaProtectionService
                 'part_title_ar' => $part->title_ar,
                 'part_title_en' => $part->title_en,
                 'duration_seconds' => (int) ($part->duration_minutes ? $part->duration_minutes * 60 : 2700),
+                'has_video' => $hasVideo,
                 'stream' => [
                     'stream_url' => $streamUrl,
-                    'format' => 'hls',
+                    'format' => $hasVideo ? 'hls' : 'none',
                     'expires_at' => null,
                     'validity_seconds' => null,
                 ],
@@ -71,16 +77,19 @@ class MediaProtectionService
 
         $expiresAt = Carbon::now('UTC')->addSeconds(self::TOKEN_VALIDITY_SECONDS);
 
-        $signedStreamUrl = !empty($part->video_url)
-            ? $part->video_url
-            : URL::temporarySignedRoute(
-                'api.media.stream',
-                $expiresAt,
-                [
-                    'courseSlug' => $course->slug,
-                    'partNumber' => $partNumber,
-                ]
-            );
+        $signedStreamUrl = '';
+        if ($hasVideo) {
+            $signedStreamUrl = !empty($part->video_url)
+                ? $part->video_url
+                : URL::temporarySignedRoute(
+                    'api.media.stream',
+                    $expiresAt,
+                    [
+                        'courseSlug' => $course->slug,
+                        'partNumber' => $partNumber,
+                    ]
+                );
+        }
 
         return [
             'course_slug' => $course->slug,
@@ -88,11 +97,12 @@ class MediaProtectionService
             'part_title_ar' => $part->title_ar,
             'part_title_en' => $part->title_en,
             'duration_seconds' => (int) ($part->duration_minutes ? $part->duration_minutes * 60 : 2700),
+            'has_video' => $hasVideo,
             'stream' => [
                 'stream_url' => $signedStreamUrl,
-                'format' => 'hls',
-                'expires_at' => $expiresAt->toIso8601String(),
-                'validity_seconds' => self::TOKEN_VALIDITY_SECONDS,
+                'format' => $hasVideo ? 'hls' : 'none',
+                'expires_at' => $hasVideo ? $expiresAt->toIso8601String() : null,
+                'validity_seconds' => $hasVideo ? self::TOKEN_VALIDITY_SECONDS : null,
             ],
             'watermark' => [
                 'account_email' => $user->email,

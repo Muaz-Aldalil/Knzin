@@ -433,5 +433,18 @@
     "coPrizeBtn": "Simulate 40% Co-Prize Win",
     "recentTransactionsTitle": "Recent Simulated Transactions",
     "openSimulator": "Open Simulator"
+  },
+  "tour": {
+    "stepBadge": "Step {current} of {total}",
+    "close": "Close Tour",
+    "skip": "Skip Tour",
+    "prev": "Previous",
+    "next": "Next",
+    "finish": "Got it, Finish",
+    "interactiveTour": "Interactive Tour",
+    "adminTour": "Admin Interactive Tour",
+    "startTour": "Start Tour",
+    "tourCompleted": "Tour completed successfully",
+    "tourReplay": "Replay Interactive Tour"
   }
 }

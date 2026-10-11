@@ -118,7 +118,7 @@ export default function Footer() {
   return (
     <footer
       dir={isAr ? 'rtl' : 'ltr'}
-      className="w-full bg-[#0b1e3a] dark:bg-[#070e1b] text-slate-300 border-t border-slate-700/60 dark:border-slate-800 transition-colors"
+      className="w-full bg-[#0b1e3a] dark:bg-black text-slate-300 border-t border-slate-700/60 dark:border-border-subtle transition-colors"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-8">
         {/* =========================================================================
