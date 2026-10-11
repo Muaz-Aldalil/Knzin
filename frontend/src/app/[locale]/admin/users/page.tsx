@@ -9,7 +9,16 @@ import { DataTable, Column } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { CapabilityManager } from '@/components/admin/CapabilityManager';
 import { formatDate } from '@/lib/admin/format';
-import { UserCheck, Search, Shield, X, ShieldAlert } from 'lucide-react';
+import { UserCheck, Search, Shield, ShieldCheck, X, ShieldAlert, Copy, Check } from 'lucide-react';
+
+const CAPABILITY_LABELS: Record<string, { ar: string; en: string }> = {
+  manage_admin_capabilities: { ar: 'إدارة المشرفين', en: 'Manage Admins' },
+  manage_platform_settings: { ar: 'إعدادات المنصة', en: 'Platform Settings' },
+  adjudicate_affiliate_coprize: { ar: 'جوائز الشركاء', en: 'Partner Co-Prizes' },
+  settle_affiliate_payout: { ar: 'تسوية الأرباح', en: 'Affiliate Payouts' },
+  issue_kyc_approval: { ar: 'توثيق الهوية KYC', en: 'KYC Approval' },
+  issue_draw_audit_approval: { ar: 'نزاهة السحب', en: 'Draw Audit' },
+};
 
 export default function AdminUsersPage() {
   const locale = useLocale();
@@ -20,6 +29,7 @@ export default function AdminUsersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const {
     users,
@@ -29,6 +39,13 @@ export default function AdminUsersPage() {
     revokeCapability,
     refetch,
   } = useAdminUsers(page, activeSearch);
+
+  const handleCopyId = (id: string | number) => {
+    const strId = String(id);
+    navigator.clipboard?.writeText(strId);
+    setCopiedId(strId);
+    setTimeout(() => setCopiedId(null), 1800);
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,42 +57,98 @@ export default function AdminUsersPage() {
     {
       key: 'id',
       header: isAr ? 'المعرف' : 'ID',
-      render: (item) => <span className="font-mono text-xs font-bold text-content-primary">#{item.id}</span>,
+      className: 'min-w-[125px] whitespace-nowrap',
+      render: (item) => {
+        const idStr = String(item.id);
+        const isCopied = copiedId === idStr;
+        return (
+          <div className="flex items-center gap-1.5 whitespace-nowrap group">
+            <span
+              className="font-mono text-xs font-bold text-content-primary bg-surface-elevated px-2 py-0.5 rounded-md border border-border-subtle inline-block select-all"
+              title={idStr}
+            >
+              <bdi dir="ltr">#{idStr.slice(0, 8)}</bdi>
+            </span>
+            <button
+              type="button"
+              onClick={() => handleCopyId(item.id)}
+              className="p-1 rounded hover:bg-surface-elevated text-content-muted hover:text-content-primary transition-colors cursor-pointer"
+              title={isAr ? 'نسخ المعرف الكامل' : 'Copy Full UUID'}
+            >
+              {isCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />}
+            </button>
+          </div>
+        );
+      },
     },
     {
       key: 'email',
       header: isAr ? 'البريد الإلكتروني' : 'User Email',
+      className: 'min-w-[200px] max-w-[280px]',
       render: (item) => (
-        <div>
-          <span className="font-bold text-content-primary block">{item.email}</span>
-          <span className="font-mono text-xs text-primary">{item.learner_code}</span>
+        <div className="space-y-0.5 py-0.5 min-w-0">
+          <span
+            className="font-bold text-content-primary text-sm block truncate"
+            title={item.email}
+          >
+            {item.email}
+          </span>
+          {item.learner_code && (
+            <span className="font-mono text-xs text-primary block truncate font-medium">
+              <bdi dir="ltr">{item.learner_code}</bdi>
+            </span>
+          )}
         </div>
       ),
     },
     {
       key: 'status',
       header: isAr ? 'الحالة' : 'Status',
+      className: 'min-w-[100px] whitespace-nowrap text-center',
       render: (item) => <StatusBadge status={item.status} />,
     },
     {
       key: 'capabilities',
       header: isAr ? 'الصلاحيات الإدارية' : 'Admin Capabilities',
+      className: 'min-w-[240px]',
       render: (item) => {
-        const caps = item.capabilities || [];
+        const caps = item.capabilities || item.active_capabilities || [];
         if (caps.length === 0) {
-          return <span className="text-xs text-content-muted">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>;
+          return <span className="text-xs text-content-muted whitespace-nowrap">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>;
+        }
+
+        // If user has all 6 capabilities -> display Super Admin badge
+        if (caps.length >= 6) {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs font-bold whitespace-nowrap shadow-2xs">
+              <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>{isAr ? 'مشرف عام (كامل الصلاحيات)' : 'Super Admin (All 6)'}</span>
+            </span>
+          );
         }
 
         return (
-          <div className="flex flex-wrap gap-1">
-            {caps.map((c) => (
+          <div className="flex flex-wrap gap-1 max-w-[320px]">
+            {caps.slice(0, 3).map((c) => {
+              const label = CAPABILITY_LABELS[c] ? (isAr ? CAPABILITY_LABELS[c].ar : CAPABILITY_LABELS[c].en) : c;
+              return (
+                <span
+                  key={c}
+                  title={c}
+                  className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[11px] font-medium whitespace-nowrap"
+                >
+                  {label}
+                </span>
+              );
+            })}
+            {caps.length > 3 && (
               <span
-                key={c}
-                className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[10px] font-mono"
+                className="px-1.5 py-0.5 rounded-md bg-surface-elevated text-content-muted border border-border-subtle text-[11px] font-medium whitespace-nowrap"
+                title={caps.slice(3).map(c => CAPABILITY_LABELS[c] ? (isAr ? CAPABILITY_LABELS[c].ar : CAPABILITY_LABELS[c].en) : c).join(', ')}
               >
-                {c}
+                +{caps.length - 3} {isAr ? 'أخرى' : 'more'}
               </span>
-            ))}
+            )}
           </div>
         );
       },
@@ -83,67 +156,112 @@ export default function AdminUsersPage() {
     {
       key: 'created_at',
       header: isAr ? 'تاريخ التسجيل' : 'Registered At',
+      className: 'min-w-[160px] whitespace-nowrap',
       render: (item) => (
-        <span className="text-xs text-content-secondary">{formatDate(item.created_at, locale)}</span>
+        <span className="text-xs text-content-secondary font-medium whitespace-nowrap">
+          {formatDate(item.created_at, locale)}
+        </span>
       ),
     },
     {
       key: 'actions',
       header: isAr ? 'الإجراءات' : 'Actions',
+      className: 'min-w-[150px] whitespace-nowrap text-end',
       render: (item) => (
-        <button
-          onClick={() => setSelectedUser(item)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary transition-colors"
-          data-testid={`manage-user-caps-${item.id}`}
-        >
-          <Shield className="w-3.5 h-3.5 text-primary" />
-          <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
-        </button>
+        <div className="flex items-center justify-end whitespace-nowrap">
+          <button
+            onClick={() => setSelectedUser(item)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs cursor-pointer active:scale-95"
+            data-testid={`manage-user-caps-${item.id}`}
+          >
+            <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
+          </button>
+        </div>
       ),
     },
   ];
 
   const renderUserMobileCard = (item: UserItem) => {
-    const caps = item.capabilities || [];
+    const caps = item.capabilities || item.active_capabilities || [];
+    const isSuperAdmin = caps.length >= 6;
+    const idStr = String(item.id);
+    const isCopied = copiedId === idStr;
 
     return (
-      <div className="space-y-3" data-testid={`user-card-${item.id}`}>
+      <div className="space-y-3.5 p-1" data-testid={`user-card-${item.id}`}>
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <span className="font-bold text-content-primary text-sm block truncate">{item.email}</span>
-            <span className="font-mono text-xs text-primary">{item.learner_code}</span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-2">
+              <span
+                className="font-mono text-[11px] font-bold text-content-primary bg-surface-elevated px-2 py-0.5 rounded border border-border-subtle inline-block select-all shrink-0"
+                title={idStr}
+              >
+                <bdi dir="ltr">#{idStr.slice(0, 8)}</bdi>
+              </span>
+              <button
+                type="button"
+                onClick={() => handleCopyId(item.id)}
+                className="p-1 rounded hover:bg-surface-elevated text-content-muted hover:text-content-primary transition-colors cursor-pointer"
+                title={isAr ? 'نسخ المعرف' : 'Copy ID'}
+              >
+                {isCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+              </button>
+              <StatusBadge status={item.status} />
+            </div>
+            <span className="font-bold text-content-primary text-sm block truncate" title={item.email}>
+              {item.email}
+            </span>
+            {item.learner_code && (
+              <span className="font-mono text-xs text-primary block truncate font-medium">
+                <bdi dir="ltr">{item.learner_code}</bdi>
+              </span>
+            )}
           </div>
-          <StatusBadge status={item.status} />
         </div>
 
-        <div className="p-2.5 rounded-xl bg-surface-elevated/60 border border-border-subtle text-xs space-y-1.5">
-          <span className="text-[11px] text-content-muted block">{isAr ? 'الصلاحيات الإدارية:' : 'Capabilities:'}</span>
+        <div className="p-3 rounded-xl bg-surface-elevated/60 border border-border-subtle text-xs space-y-2">
+          <div className="flex items-center justify-between text-[11px] text-content-muted">
+            <span>{isAr ? 'الصلاحيات الإدارية:' : 'Capabilities:'}</span>
+            <span>{caps.length} {isAr ? 'صلاحيات' : 'caps'}</span>
+          </div>
+
           {caps.length === 0 ? (
-            <span className="text-xs text-content-muted">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>
+            <span className="text-xs text-content-muted block">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>
+          ) : isSuperAdmin ? (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs font-bold whitespace-nowrap">
+              <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>{isAr ? 'مشرف عام (كامل الصلاحيات)' : 'Super Admin (All 6)'}</span>
+            </div>
           ) : (
             <div className="flex flex-wrap gap-1">
-              {caps.map((c: string) => (
-                <span
-                  key={c}
-                  className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[10px] font-mono"
-                >
-                  {c}
-                </span>
-              ))}
+              {caps.map((c: string) => {
+                const label = CAPABILITY_LABELS[c] ? (isAr ? CAPABILITY_LABELS[c].ar : CAPABILITY_LABELS[c].en) : c;
+                return (
+                  <span
+                    key={c}
+                    className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[10px] font-medium whitespace-nowrap"
+                  >
+                    {label}
+                  </span>
+                );
+              })}
             </div>
           )}
-          <span className="text-[10px] text-content-muted block pt-1 border-t border-border-subtle">
-            {isAr ? 'تاريخ التسجيل: ' : 'Registered: '}{formatDate(item.created_at, locale)}
-          </span>
+
+          <div className="text-[10px] text-content-muted pt-1.5 border-t border-border-subtle flex items-center justify-between">
+            <span>{isAr ? 'تاريخ التسجيل:' : 'Registered:'}</span>
+            <span className="font-medium text-content-secondary">{formatDate(item.created_at, locale)}</span>
+          </div>
         </div>
 
-        <div className="pt-1">
+        <div className="pt-0.5">
           <button
             onClick={() => setSelectedUser(item)}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary transition-colors"
+            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors cursor-pointer active:scale-98 shadow-2xs"
             data-testid={`manage-user-caps-${item.id}`}
           >
-            <Shield className="w-3.5 h-3.5 text-primary" />
+            <Shield className="w-4 h-4 text-primary shrink-0" />
             <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
           </button>
         </div>
@@ -158,7 +276,7 @@ export default function AdminUsersPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-content-primary flex items-center gap-3">
-              <UserCheck className="w-7 h-7 text-primary" />
+              <UserCheck className="w-7 h-7 text-primary shrink-0" />
               <span>{isAr ? 'المستخدمون والصلاحيات الإدارية' : 'Users & Access Control'}</span>
             </h1>
             <p className="text-sm text-content-secondary mt-1">
@@ -169,20 +287,20 @@ export default function AdminUsersPage() {
           </div>
 
           {/* Search */}
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-            <div className="relative">
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder={isAr ? 'بحث بالبريد أو المعرف...' : 'Search email or ID...'}
-                className="w-64 ps-10 pe-4 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary focus:outline-hidden transition-colors"
+                className="w-full sm:w-64 ps-10 pe-4 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary focus:outline-hidden transition-colors"
               />
               <Search className="w-4 h-4 text-content-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-primary text-white font-bold text-xs hover:bg-primary-hover transition-colors"
+              className="px-4 py-2 rounded-xl bg-primary text-white font-bold text-xs hover:bg-primary-hover transition-colors shrink-0 cursor-pointer"
             >
               {isAr ? 'بحث' : 'Search'}
             </button>
@@ -193,7 +311,7 @@ export default function AdminUsersPage() {
                   setSearchTerm('');
                   setActiveSearch('');
                 }}
-                className="p-2 rounded-xl border border-border-subtle text-content-muted hover:text-content-primary"
+                className="p-2 rounded-xl border border-border-subtle text-content-muted hover:text-content-primary shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -212,6 +330,8 @@ export default function AdminUsersPage() {
           onPageChange={(p) => setPage(p)}
           emptyMessage={isAr ? 'لم يتم العثور على مستخدمين.' : 'No users found.'}
           mobileRenderer={renderUserMobileCard}
+          breakpoint="lg"
+          minWidth="min-w-[960px]"
         />
 
         {/* Capability Manager Dialog */}
@@ -223,13 +343,25 @@ export default function AdminUsersPage() {
               await grantCapability({ userId: selectedUser.id, capability: cap, justification: just });
               // update local selected user
               setSelectedUser((prev) =>
-                prev ? { ...prev, capabilities: [...(prev.capabilities || []), cap as any] } : null
+                prev
+                  ? {
+                      ...prev,
+                      capabilities: [...(prev.capabilities || prev.active_capabilities || []), cap as any],
+                      active_capabilities: [...(prev.capabilities || prev.active_capabilities || []), cap as any],
+                    }
+                  : null
               );
             }}
             onRevoke={async (cap, reason) => {
               await revokeCapability({ userId: selectedUser.id, capability: cap, reason });
               setSelectedUser((prev) =>
-                prev ? { ...prev, capabilities: (prev.capabilities || []).filter((c) => c !== cap) } : null
+                prev
+                  ? {
+                      ...prev,
+                      capabilities: (prev.capabilities || prev.active_capabilities || []).filter((c) => c !== cap),
+                      active_capabilities: (prev.capabilities || prev.active_capabilities || []).filter((c) => c !== cap),
+                    }
+                  : null
               );
             }}
             onClose={() => setSelectedUser(null)}

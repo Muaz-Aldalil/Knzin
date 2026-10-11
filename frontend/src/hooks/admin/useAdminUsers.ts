@@ -5,13 +5,14 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { AdminCapability } from '@/types/admin';
 
 export interface UserItem {
-  id: number;
+  id: string | number;
   email: string;
   display_name: string | null;
   learner_code: string;
   status: 'active' | 'suspended';
   created_at: string;
-  capabilities: AdminCapability[];
+  capabilities?: AdminCapability[];
+  active_capabilities?: AdminCapability[];
 }
 
 export interface UsersResponse {
@@ -29,7 +30,7 @@ export function useAdminUsers(page = 1, search = '') {
 
   const query = useQuery<UsersResponse, ApiError>({
     queryKey: ['admin', 'users', page, search],
-    queryFn: () => {
+    queryFn: async () => {
       const params = new URLSearchParams({
         page: String(page),
         per_page: '15',
@@ -37,12 +38,17 @@ export function useAdminUsers(page = 1, search = '') {
       if (search.trim()) {
         params.append('search', search.trim());
       }
-      return apiClient<UsersResponse>(`/admin/users?${params.toString()}`);
+      const res = await apiClient<UsersResponse>(`/admin/users?${params.toString()}`);
+      const normalizedItems = (res.items || []).map((u: any) => ({
+        ...u,
+        capabilities: u.capabilities ?? u.active_capabilities ?? [],
+      }));
+      return { ...res, items: normalizedItems };
     },
     staleTime: 15 * 1000,
   });
 
-  const grantMutation = useMutation<any, ApiError, { userId: number; capability: string; justification?: string }>({
+  const grantMutation = useMutation<any, ApiError, { userId: string | number; capability: string; justification?: string }>({
     mutationFn: ({ userId, capability, justification }) =>
       apiClient<any>(`/admin/users/${userId}/capabilities`, {
         method: 'POST',
@@ -50,10 +56,11 @@ export function useAdminUsers(page = 1, search = '') {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'access'] });
     },
   });
 
-  const revokeMutation = useMutation<any, ApiError, { userId: number; capability: string; reason: string }>({
+  const revokeMutation = useMutation<any, ApiError, { userId: string | number; capability: string; reason: string }>({
     mutationFn: ({ userId, capability, reason }) =>
       apiClient<any>(`/admin/users/${userId}/capabilities/${capability}`, {
         method: 'DELETE',
@@ -61,6 +68,7 @@ export function useAdminUsers(page = 1, search = '') {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'access'] });
     },
   });
 

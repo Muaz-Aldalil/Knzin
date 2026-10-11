@@ -24,6 +24,7 @@ class AdminUserResource extends JsonResource
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'orders_count' => $this->orders_count ?? 0,
             'active_capabilities' => $activeCapabilities,
+            'capabilities' => $activeCapabilities,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

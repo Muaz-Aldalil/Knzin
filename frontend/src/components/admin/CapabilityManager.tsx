@@ -55,7 +55,7 @@ const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string
 
 interface CapabilityManagerProps {
   user: UserItem;
-  currentUserId?: number;
+  currentUserId?: string | number;
   onGrant: (capability: string, justification?: string) => Promise<any>;
   onRevoke: (capability: string, reason: string) => Promise<any>;
   onClose: () => void;
@@ -76,7 +76,7 @@ export function CapabilityManager({
   const [grantingCap, setGrantingCap] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const isSelf = currentUserId === user.id;
+  const isSelf = currentUserId === user.id || (!!currentUserId && String(currentUserId) === String(user.id));
 
   const handleGrant = async (capKey: string) => {
     try {
@@ -148,7 +148,8 @@ export function CapabilityManager({
         {/* Capabilities Grid */}
         <div className="space-y-3 max-h-[60vh] overflow-y-auto px-1">
           {ALL_CAPABILITIES.map((cap) => {
-            const hasCap = (user.capabilities || []).includes(cap.key);
+            const userCaps = user.capabilities || user.active_capabilities || [];
+            const hasCap = userCaps.includes(cap.key);
 
             return (
               <div
