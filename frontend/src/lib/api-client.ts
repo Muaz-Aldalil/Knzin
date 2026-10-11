@@ -93,9 +93,19 @@ export async function apiClient<T = any>(
   const data: JSendResponse<T> = await response.json();
 
   if (data.status === 'fail') {
+    const rawError = (data as any).error;
+    const msg =
+      (data as any).message ||
+      (typeof rawError === 'string' ? rawError : rawError?.message) ||
+      'Request failed';
+    const code =
+      (data as any).code ||
+      (typeof rawError === 'object' ? rawError?.code : undefined) ||
+      'ERR_FAIL';
+
     throw new ApiError(
-      data.message,
-      data.code,
+      msg,
+      code,
       response.status,
       data.errors,
       (data as any).pricing || (data as any).data

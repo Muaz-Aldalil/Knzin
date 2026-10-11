@@ -195,8 +195,9 @@ class PaymentWebhookTest extends TestCase
             'Accept' => 'text/html,application/xhtml+xml',
         ]);
 
+        $expectedFrontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/');
         $response->assertStatus(302);
-        $response->assertRedirect("/ar/order-summary/{$order->order_number}");
+        $response->assertRedirect("{$expectedFrontendUrl}/ar/order-summary/{$order->order_number}");
     }
 
     public function test_cross_gateway_duplicate_payment_transitions_to_duplicate_charge_flagged(): void

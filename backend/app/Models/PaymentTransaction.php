@@ -16,6 +16,7 @@ class PaymentTransaction extends Model
         'gateway',
         'gateway_transaction_id',
         'amount_iqd',
+        'amount_cents',
         'currency',
         'status',
         'checkout_url',
@@ -29,6 +30,7 @@ class PaymentTransaction extends Model
     {
         return [
             'amount_iqd' => 'integer',
+            'amount_cents' => 'integer',
             'attempt_number' => 'integer',
             'gateway_response' => 'array',
             'expires_at' => 'datetime',

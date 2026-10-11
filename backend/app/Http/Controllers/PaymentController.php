@@ -15,7 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
 class PaymentController extends ApiController
 {
     public function __construct(
-        protected PaymentGatewayManager $paymentManager
+        protected PaymentGatewayManager $paymentManager,
+        protected \App\Services\OrderService $orderService
     ) {}
 
     /**
@@ -24,7 +25,7 @@ class PaymentController extends ApiController
     public function pay(Request $request, string $orderNumber): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'gateway' => 'required|string|in:zaincash,asiahawala,simulator',
+            'gateway' => 'required|string|in:zaincash,asiahawala,simulator,stripe',
             'locale' => 'nullable|string|in:ar,en',
         ]);
 
@@ -103,11 +104,16 @@ class PaymentController extends ApiController
             $lastAttempt = PaymentTransaction::where('order_id', $order->id)->max('attempt_number') ?? 0;
             $attemptNumber = $lastAttempt + 1;
 
+            $isStripe = ($gateway === 'stripe');
+            $currency = $isStripe ? 'USD' : 'IQD';
+            $amountCents = $order->total_amount_cents ?: ($isStripe ? 200 : null);
+
             $transaction = PaymentTransaction::create([
                 'order_id' => $order->id,
                 'gateway' => $gateway,
                 'amount_iqd' => $order->paid_amount_gateway,
-                'currency' => 'IQD',
+                'amount_cents' => $amountCents,
+                'currency' => $currency,
                 'status' => 'initiated',
                 'attempt_number' => $attemptNumber,
                 'expires_at' => now()->addMinutes(config('payments.session_ttl_minutes', 30)),
@@ -132,6 +138,7 @@ class PaymentController extends ApiController
                         'gateway_transaction_id' => $transaction->gateway_transaction_id,
                         'checkout_url' => $transaction->checkout_url,
                         'amount_iqd' => (int) $transaction->amount_iqd,
+                        'amount_cents' => $transaction->amount_cents ? (int) $transaction->amount_cents : null,
                         'currency' => $transaction->currency,
                         'expires_at' => $transaction->expires_at->toIso8601String(),
                     ],
@@ -184,6 +191,49 @@ class PaymentController extends ApiController
 
         /** @var PaymentTransaction|null $latestTxn */
         $latestTxn = $order->paymentTransactions()->latest('created_at')->first();
+
+        // Active Reconciliation / Auto-check with gateway if order is pending and has an initiated transaction
+        if ($order->status === 'pending' && $latestTxn && $latestTxn->status === 'initiated' && $latestTxn->gateway_transaction_id) {
+            try {
+                $driver = $this->paymentManager->driver($latestTxn->gateway);
+                $remoteStatus = $driver->checkStatus($latestTxn);
+
+                if ($remoteStatus === 'success') {
+                    DB::transaction(function () use ($order, $latestTxn) {
+                        /** @var Order $lockedOrder */
+                        $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
+                        /** @var PaymentTransaction $lockedTxn */
+                        $lockedTxn = PaymentTransaction::where('id', $latestTxn->id)->lockForUpdate()->firstOrFail();
+
+                        if ($lockedOrder->status === 'completed') {
+                            $lockedTxn->update([
+                                'status' => 'duplicate_charge_flagged',
+                                'paid_at' => now(),
+                            ]);
+                            return;
+                        }
+
+                        $lockedTxn->update([
+                            'status' => 'success',
+                            'paid_at' => now(),
+                        ]);
+
+                        $this->orderService->fulfillOrder($lockedOrder);
+                    });
+
+                    $order->refresh();
+                    $latestTxn->refresh();
+                } elseif (in_array($remoteStatus, ['failed', 'canceled', 'cancelled'], true)) {
+                    $latestTxn->update(['status' => 'failed']);
+                    $latestTxn->refresh();
+                } elseif ($remoteStatus === 'expired') {
+                    $latestTxn->update(['status' => 'expired']);
+                    $latestTxn->refresh();
+                }
+            } catch (\Throwable $e) {
+                Log::warning("paymentStatus active check failed for order {$orderNumber}: " . $e->getMessage());
+            }
+        }
 
         return response()->json([
             'success' => true,

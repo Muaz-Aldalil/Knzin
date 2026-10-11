@@ -187,6 +187,59 @@ class PaymentWebhookController extends ApiController
     }
 
     /**
+     * Handle Stripe server-to-server webhook (HMAC-SHA256 signed).
+     */
+    public function stripe(Request $request): JsonResponse
+    {
+        $driver = $this->paymentManager->driver('stripe');
+        $verification = $driver->verifyWebhook($request);
+
+        if (!($verification['verified'] ?? false)) {
+            Log::warning('Stripe webhook signature verification failed: ' . ($verification['error'] ?? 'unknown'));
+
+            return response()->json([
+                'success' => false,
+                'status' => 'fail',
+                'error' => [
+                    'code' => 'ERR_SIGNATURE_VERIFICATION_FAILED',
+                    'message' => 'فشل التحقق من التوقيع الرقمي لبوابة سترايب',
+                    'message_en' => 'Stripe cryptographic signature verification failed',
+                ],
+            ], Response::HTTP_UNAUTHORIZED);
+        }
+
+        $eventId = $verification['raw_data']['id'] ?? $verification['gateway_transaction_id'] ?? (string) Str::uuid();
+        $idempotencyKey = 'stripe_' . $eventId;
+        $transactionRef = $verification['transaction_id'] ?? $verification['gateway_transaction_id'] ?? null;
+
+        $existingWebhook = PaymentWebhook::where('idempotency_key', $idempotencyKey)->first();
+        if ($existingWebhook && $existingWebhook->processed) {
+            return response()->json([
+                'status' => 'ok',
+                'message' => 'Duplicate webhook acknowledged',
+            ], Response::HTTP_OK);
+        }
+
+        $webhookLog = $existingWebhook ?? PaymentWebhook::create([
+            'gateway' => 'stripe',
+            'event_type' => $verification['event_type'] ?? 'checkout.session.completed',
+            'idempotency_key' => $idempotencyKey,
+            'payload' => $verification['raw_data'] ?? [],
+            'headers' => $request->headers->all(),
+            'signature_verified' => true,
+            'processed' => false,
+            'ip_hash' => hash('sha256', (string) $request->ip()),
+        ]);
+
+        return $this->processTransactionFulfillment(
+            gateway: 'stripe',
+            transactionRef: $transactionRef,
+            verification: $verification,
+            webhookLog: $webhookLog
+        );
+    }
+
+    /**
      * Internal atomic fulfillment handler executing DB transactions, row-level locks,
      * replay protection, and double charge anomaly shielding.
      */
@@ -261,6 +314,7 @@ class PaymentWebhookController extends ApiController
                     'transaction_id' => $transaction->id,
                     'gateway' => $gateway,
                     'amount_iqd' => $transaction->amount_iqd,
+                    'amount_cents' => $transaction->amount_cents,
                 ]);
 
                 $webhookLog->update([
@@ -276,22 +330,41 @@ class PaymentWebhookController extends ApiController
 
             // 3. Process outcome
             if (($verification['status'] ?? 'failed') === 'success') {
-                // Verify amount if returned
-                if (!empty($verification['amount_iqd']) && (int) $verification['amount_iqd'] !== (int) $transaction->amount_iqd) {
-                    $webhookLog->update([
-                        'processed' => false,
-                        'error_message' => 'ERR_AMOUNT_MISMATCH',
-                    ]);
+                // Verify amount in USD cents for Stripe or IQD for telco gateways
+                if ($gateway === 'stripe' || $transaction->currency === 'USD') {
+                    if (!empty($verification['amount_cents']) && (int) $verification['amount_cents'] !== (int) $transaction->amount_cents) {
+                        $webhookLog->update([
+                            'processed' => false,
+                            'error_message' => 'ERR_AMOUNT_MISMATCH',
+                        ]);
 
-                    return response()->json([
-                        'success' => false,
-                        'status' => 'fail',
-                        'error' => [
-                            'code' => 'ERR_AMOUNT_MISMATCH',
-                            'message' => 'المبلغ المدفوع لا يتطابق مع قيمة الطلب',
-                            'message_en' => 'Paid amount does not match order amount',
-                        ],
-                    ], Response::HTTP_UNPROCESSABLE_ENTITY);
+                        return response()->json([
+                            'success' => false,
+                            'status' => 'fail',
+                            'error' => [
+                                'code' => 'ERR_AMOUNT_MISMATCH',
+                                'message' => 'المبلغ المدفوع بالدولار لا يتطابق مع قيمة الطلب',
+                                'message_en' => 'Paid USD amount does not match order amount',
+                            ],
+                        ], Response::HTTP_UNPROCESSABLE_ENTITY);
+                    }
+                } else {
+                    if (!empty($verification['amount_iqd']) && (int) $verification['amount_iqd'] !== (int) $transaction->amount_iqd) {
+                        $webhookLog->update([
+                            'processed' => false,
+                            'error_message' => 'ERR_AMOUNT_MISMATCH',
+                        ]);
+
+                        return response()->json([
+                            'success' => false,
+                            'status' => 'fail',
+                            'error' => [
+                                'code' => 'ERR_AMOUNT_MISMATCH',
+                                'message' => 'المبلغ المدفوع لا يتطابق مع قيمة الطلب',
+                                'message_en' => 'Paid amount does not match order amount',
+                            ],
+                        ], Response::HTTP_UNPROCESSABLE_ENTITY);
+                    }
                 }
 
                 $transaction->update([
@@ -340,7 +413,8 @@ class PaymentWebhookController extends ApiController
 
             if ($transaction && $transaction->order) {
                 $locale = 'ar';
-                return redirect("/{$locale}/order-summary/{$transaction->order->order_number}");
+                $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/');
+                return redirect()->away("{$frontendUrl}/{$locale}/order-summary/{$transaction->order->order_number}");
             }
         }
 

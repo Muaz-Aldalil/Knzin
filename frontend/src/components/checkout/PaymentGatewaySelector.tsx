@@ -2,14 +2,15 @@
 
 import React from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Smartphone, Wallet, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Smartphone, Wallet, ShieldCheck, CheckCircle2, CreditCard } from 'lucide-react';
 
-export type PaymentGatewayType = 'zaincash' | 'asiahawala' | 'simulator';
+export type PaymentGatewayType = 'zaincash' | 'asiahawala' | 'stripe' | 'simulator';
 
 interface PaymentGatewaySelectorProps {
   selectedGateway: PaymentGatewayType;
   onSelectGateway: (gateway: PaymentGatewayType) => void;
   amountIqd: number;
+  amountUsdCents?: number;
   disabled?: boolean;
 }
 
@@ -17,6 +18,7 @@ export default function PaymentGatewaySelector({
   selectedGateway,
   onSelectGateway,
   amountIqd,
+  amountUsdCents = 200,
   disabled = false,
 }: PaymentGatewaySelectorProps) {
   const t = useTranslations('payment');
@@ -24,6 +26,7 @@ export default function PaymentGatewaySelector({
   const isRtl = locale === 'ar';
 
   const formattedAmount = amountIqd.toLocaleString();
+  const formattedUsd = `$${(amountUsdCents / 100).toFixed(2)}`;
 
   const isSimulatorAllowed = 
     process.env.NODE_ENV !== 'production' || 
@@ -35,6 +38,7 @@ export default function PaymentGatewaySelector({
       title: t('zaincash'),
       description: t('zaincashDesc'),
       badge: isRtl ? 'المحفظة الأولى' : 'Most Popular',
+      priceLabel: `${formattedAmount} ${isRtl ? 'د.ع' : 'IQD'}`,
       colorClasses: {
         border: 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20 dark:border-emerald-500/60',
         badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
@@ -48,6 +52,7 @@ export default function PaymentGatewaySelector({
       title: t('asiahawala'),
       description: t('asiahawalaDesc'),
       badge: isRtl ? 'آسيا سيل' : 'Asia Cell',
+      priceLabel: `${formattedAmount} ${isRtl ? 'د.ع' : 'IQD'}`,
       colorClasses: {
         border: 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20 dark:border-indigo-500/60',
         badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300',
@@ -56,12 +61,27 @@ export default function PaymentGatewaySelector({
       },
       icon: Smartphone,
     },
+    {
+      id: 'stripe' as PaymentGatewayType,
+      title: t('stripe'),
+      description: t('stripeDesc'),
+      badge: isRtl ? 'بطاقات عالمية / Apple Pay' : 'Cards & Apple Pay',
+      priceLabel: `${formattedUsd} USD`,
+      colorClasses: {
+        border: 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-500/60',
+        badge: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+        iconBg: 'bg-blue-600 text-white',
+        ring: 'ring-2 ring-blue-500',
+      },
+      icon: CreditCard,
+    },
     ...(isSimulatorAllowed ? [
       {
         id: 'simulator' as PaymentGatewayType,
         title: t('simulator'),
         description: t('simulatorDesc'),
         badge: isRtl ? 'تجريبي' : 'Sandbox',
+        priceLabel: `${formattedAmount} ${isRtl ? 'د.ع' : 'IQD'}`,
         colorClasses: {
           border: 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20 dark:border-amber-500/60',
           badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
@@ -80,7 +100,7 @@ export default function PaymentGatewaySelector({
           {t('gatewaySelectorTitle')}
         </label>
         <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-          {formattedAmount} {isRtl ? 'د.ع' : 'IQD'}
+          {selectedGateway === 'stripe' ? `${formattedUsd} USD` : `${formattedAmount} ${isRtl ? 'د.ع' : 'IQD'}`}
         </span>
       </div>
 
@@ -123,9 +143,14 @@ export default function PaymentGatewaySelector({
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {gw.description}
-                </p>
+                <div className="flex items-center justify-between mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    {gw.description}
+                  </p>
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 ms-2 shrink-0">
+                    {gw.priceLabel}
+                  </span>
+                </div>
               </div>
 
               <div className="shrink-0 flex items-center justify-center">

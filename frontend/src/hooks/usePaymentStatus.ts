@@ -6,7 +6,7 @@ import { apiClient, ApiError } from '@/lib/api-client';
 
 export interface LatestPaymentTransaction {
   id: string;
-  gateway: 'zaincash' | 'asiahawala' | 'simulator';
+  gateway: 'zaincash' | 'asiahawala' | 'stripe' | 'simulator';
   gateway_transaction_id?: string | null;
   status: 'initiated' | 'processing' | 'success' | 'failed' | 'expired' | 'duplicate_charge_flagged';
   paid_at?: string | null;

@@ -7,9 +7,14 @@ import { useLocale } from 'next-intl';
 interface DeveloperAttributionProps {
   className?: string;
   logoSize?: number;
+  textColor?: string;
 }
 
-export function DeveloperAttribution({ className = '', logoSize = 64 }: DeveloperAttributionProps) {
+export function DeveloperAttribution({
+  className = '',
+  logoSize = 64,
+  textColor = 'text-slate-800 dark:text-slate-200',
+}: DeveloperAttributionProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const currentYear = new Date().getFullYear();
@@ -42,7 +47,7 @@ export function DeveloperAttribution({ className = '', logoSize = 64 }: Develope
         href={companyUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-xs sm:text-sm font-semibold tracking-wide text-slate-800 dark:text-slate-200 hover:opacity-90 hover:underline decoration-[#00bcd4]/40 underline-offset-4 transition-all focus:outline-none focus:ring-2 focus:ring-[#00bcd4]/50 rounded-sm"
+        className={`text-xs sm:text-sm font-semibold tracking-wide ${textColor} hover:opacity-90 hover:underline decoration-[#00bcd4]/40 underline-offset-4 transition-all focus:outline-none focus:ring-2 focus:ring-[#00bcd4]/50 rounded-sm`}
       >
         {isAr ? (
           <span className="inline-flex items-center gap-1.5" dir="rtl">

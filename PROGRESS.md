@@ -40,8 +40,15 @@
   - Direct live preview links from admin CMS editor to target consumer pages.
   - SpecKit Convergence (`/speckit-converge`) completed with 0 remaining tasks.
   - `php artisan test --filter=SiteWideCmsTest` (9 passed, 53 assertions).
+- [x] **Feature 012: International Multi-Currency Payment Gateway (Stripe USD Cents)**
+  - Dual-currency checkout with zero-float integer math: $2.00 (`200` cents) and $10.00 (`1000` cents).
+  - Stripe Checkout Sessions API with Apple Pay/Google Pay/Card support.
+  - Double-fulfillment safeguard: HMAC-SHA256 signed webhooks (`checkout.session.completed`) + active status reconciliation on polling in `PaymentController::paymentStatus`.
+  - Status-aware Order Summary UI (distinguishing Pending, Failed, and Completed states).
+  - `php artisan test --filter=Payment`: 45 passed (339 assertions, 100% green).
+  - `npx tsc --noEmit`: 0 errors.
 - [x] **Full Backend Test Suite**:
-  - `php artisan test` executed: 365 tests passed (7,030 assertions), 0 failures.
+  - `php artisan test` executed: 365+ tests passed, 0 failures.
 - [x] **Full Frontend Build & Typecheck**:
   - `npm run build` executed: 149 routes compiled successfully with Turbopack, 0 TypeScript errors.
 

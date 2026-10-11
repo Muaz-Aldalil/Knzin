@@ -621,8 +621,8 @@ class LandingCmsService
             'checkout_cart' => [
                 'trust_badge_ar' => 'شراء آمن ومحمي 100%',
                 'trust_badge_en' => '100% Secure & Protected Purchase',
-                'trust_headline_ar' => 'دفع إلكتروني فوري ومضمون عبر زين كاش وآسيا حوالة',
-                'trust_headline_en' => 'Instant & Guaranteed Mobile Checkout via Zain Cash & AsiaHawala',
+                'trust_headline_ar' => 'دفع إلكتروني فوري ومضمون عبر البطاقات البنكية، زين كاش، وآسيا حوالة',
+                'trust_headline_en' => 'Instant & Guaranteed Checkout via Cards, Apple Pay, ZainCash & AsiaHawala',
                 'trust_description_ar' => 'تصلك محتويات الدورة فور تأكيد الدفع مع تذاكر السحب الترويجية المجانية مباشرة في حسابك.',
                 'trust_description_en' => 'Course access and your free promotional sweepstakes tickets are credited instantly upon payment confirmation.',
                 'ticket_gift_notice_ar' => 'هذه التذاكر هي هدايا تسويقية مجانية بالكامل مرفقة بالدورة التدريبية.',

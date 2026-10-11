@@ -94,10 +94,11 @@ export default function PaymentStatusMonitor({
       setRetryError(null);
 
       const payData = await apiClient<{
-        success: boolean;
-        data: {
-          checkout_url: string;
-          gateway_transaction_id: string;
+        checkout_url?: string;
+        gateway_transaction_id?: string;
+        data?: {
+          checkout_url?: string;
+          gateway_transaction_id?: string;
         };
       }>(`/checkout/orders/${orderNumber}/pay`, {
         method: 'POST',
@@ -107,8 +108,10 @@ export default function PaymentStatusMonitor({
         }),
       });
 
-      if (payData?.data?.checkout_url) {
-        window.location.href = payData.data.checkout_url;
+      const checkoutUrl = payData?.checkout_url || payData?.data?.checkout_url;
+
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
       } else {
         refetch();
       }
@@ -188,8 +191,15 @@ export default function PaymentStatusMonitor({
   }
 
   // 2. Failed State: Recovery Actions (Decision D-7)
-  if (isFailed) {
+  const isCanceledParam = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('canceled') === 'true';
+
+  if (isFailed || isCanceledParam) {
     const latestGateway = data?.latest_transaction?.gateway || initialGateway;
+    const failureDesc = isCanceledParam && !data?.latest_transaction?.error_message
+      ? (isRtl 
+          ? 'تم إلغاء جلسة الدفع عبر البطاقة. بيانات طلبك محفوظة، ويمكنك إعادة المحاولة أو تجربة طريقة دفع أخرى.' 
+          : 'Payment session was cancelled. Your order is preserved; you can retry below or switch payment methods.')
+      : (data?.latest_transaction?.error_message || t('paymentFailedDesc'));
 
     return (
       <div className="p-6 rounded-2xl bg-rose-50/60 dark:bg-rose-950/20 border-2 border-rose-500/30 text-center animate-in fade-in duration-200">
@@ -198,11 +208,11 @@ export default function PaymentStatusMonitor({
         </div>
 
         <h3 className="text-lg font-black text-rose-900 dark:text-rose-200 mb-1">
-          {t('paymentFailedTitle')}
+          {isCanceledParam ? (isRtl ? 'تم إلغاء عملية الدفع' : 'Payment Cancelled') : t('paymentFailedTitle')}
         </h3>
 
         <p className="text-xs sm:text-sm text-rose-700 dark:text-rose-300/90 max-w-md mx-auto mb-5">
-          {data?.latest_transaction?.error_message || t('paymentFailedDesc')}
+          {failureDesc}
         </p>
 
         {retryError && (

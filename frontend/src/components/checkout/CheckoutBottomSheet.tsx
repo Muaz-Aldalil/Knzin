@@ -156,12 +156,12 @@ export default function CheckoutBottomSheet({
 
       // Immediately initiate gateway checkout session (Feature 007 - US5)
       try {
-        setIsInitiatingPayment(true);
         const payResult = await apiClient<{
-          success: boolean;
-          data: {
-            checkout_url: string;
-            gateway_transaction_id: string;
+          checkout_url?: string;
+          gateway_transaction_id?: string;
+          data?: {
+            checkout_url?: string;
+            gateway_transaction_id?: string;
           };
         }>(`/checkout/orders/${order.order_number}/pay`, {
           method: 'POST',
@@ -171,10 +171,12 @@ export default function CheckoutBottomSheet({
           }),
         });
 
-        // For live external gateways in production (e.g. ZainCash, AsiaHawala), redirect to provider portal
-        if (selectedGateway !== 'simulator' && payResult?.data?.checkout_url && !payResult.data.checkout_url.startsWith('/')) {
+        const checkoutUrl = payResult?.checkout_url || payResult?.data?.checkout_url;
+
+        // For live external gateways (e.g. Stripe, ZainCash, AsiaHawala), redirect to provider portal
+        if (selectedGateway !== 'simulator' && checkoutUrl && !checkoutUrl.startsWith('/')) {
           onClose();
-          window.location.href = payResult.data.checkout_url;
+          window.location.href = checkoutUrl;
           return;
         }
       } catch (payErr) {
@@ -437,6 +439,7 @@ export default function CheckoutBottomSheet({
                 selectedGateway={selectedGateway}
                 onSelectGateway={setSelectedGateway}
                 amountIqd={item.itemType === 'bundle' ? 13000 : 2600}
+                amountUsdCents={item.itemType === 'bundle' ? 1000 : 200}
                 disabled={isLoading || isInitiatingPayment}
               />
             </div>
@@ -475,9 +478,13 @@ export default function CheckoutBottomSheet({
                 </>
               ) : (
                 <span>
-                  {isRtl
-                    ? `الانتقال للدفع الآن (${(item.itemType === 'bundle' ? 13000 : 2600).toLocaleString()} د.ع)`
-                    : `Proceed to Pay (${(item.itemType === 'bundle' ? 13000 : 2600).toLocaleString()} IQD)`
+                  {selectedGateway === 'stripe'
+                    ? (isRtl
+                        ? `الانتقال للدفع بالبطاقة ($${((item.itemType === 'bundle' ? 1000 : 200) / 100).toFixed(2)} USD)`
+                        : `Proceed to Pay with Card ($${((item.itemType === 'bundle' ? 1000 : 200) / 100).toFixed(2)} USD)`)
+                    : (isRtl
+                        ? `الانتقال للدفع الآن (${(item.itemType === 'bundle' ? 13000 : 2600).toLocaleString()} د.ع)`
+                        : `Proceed to Pay (${(item.itemType === 'bundle' ? 13000 : 2600).toLocaleString()} IQD)`)
                   }
                 </span>
               )}

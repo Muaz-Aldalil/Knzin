@@ -5,6 +5,7 @@ namespace App\Services\Payments;
 use App\Contracts\PaymentGatewayInterface;
 use App\Services\Payments\Drivers\AsiaHawalaDriver;
 use App\Services\Payments\Drivers\SimulatorDriver;
+use App\Services\Payments\Drivers\StripeDriver;
 use App\Services\Payments\Drivers\ZainCashDriver;
 use Illuminate\Support\Manager;
 
@@ -44,5 +45,13 @@ class PaymentGatewayManager extends Manager
     public function createAsiahawalaDriver(): PaymentGatewayInterface
     {
         return $this->container->make(AsiaHawalaDriver::class);
+    }
+
+    /**
+     * Create the Stripe driver instance.
+     */
+    public function createStripeDriver(): PaymentGatewayInterface
+    {
+        return $this->container->make(StripeDriver::class);
     }
 }

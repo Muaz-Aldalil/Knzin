@@ -3,8 +3,9 @@
 import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { CheckCircle2, Ticket, Clock, CreditCard, ShieldCheck, ArrowRight, Smartphone } from 'lucide-react';
+import { CheckCircle2, Ticket, Clock, CreditCard, ShieldCheck, ArrowRight, Smartphone, AlertCircle } from 'lucide-react';
 import { CreatedOrder } from '@/hooks/useCheckout';
+import { usePaymentStatus } from '@/hooks/usePaymentStatus';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import PaymentStatusMonitor from './PaymentStatusMonitor';
 
@@ -19,6 +20,9 @@ export default function OrderSummaryCard({ order }: OrderSummaryCardProps) {
   const tCommon = useTranslations('common');
   const { data: cmsData } = useSiteWideCms();
   const cartCms = cmsData?.sections?.checkout_cart;
+
+  const { isCompleted, isFailed } = usePaymentStatus(order.order_number);
+  const effectivelyCompleted = isCompleted || order.status === 'completed';
 
   const formattedExpiresAt = new Date(order.expires_at).toLocaleString(
     locale === 'ar' ? 'ar-IQ' : 'en-US',
@@ -37,24 +41,68 @@ export default function OrderSummaryCard({ order }: OrderSummaryCardProps) {
 
   return (
     <div className="max-w-2xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-      {/* Top Success Banner */}
-      <div className="bg-gradient-to-r from-success to-emerald-700 p-6 text-white text-center">
-        <div className="flex items-center justify-center mx-auto mb-3">
-          <CheckCircle2 className="w-12 h-12 text-white" />
+      {/* Top Banner: Status-Aware */}
+      {effectivelyCompleted ? (
+        <div className="bg-gradient-to-r from-success to-emerald-700 p-6 text-white text-center">
+          <div className="flex items-center justify-center mx-auto mb-3">
+            <CheckCircle2 className="w-12 h-12 text-white" />
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            {celebrationTitle}
+          </h1>
+          {celebrationDesc && (
+            <p className="text-xs text-white/90 mt-1 max-w-md mx-auto">
+              {celebrationDesc}
+            </p>
+          )}
+          <div className="inline-flex items-center gap-1.5 mt-2 text-xs font-bold text-white bg-white/20 px-3 py-1 rounded-full">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{isAr ? 'تم تأكيد الدفع بنجاح' : 'Payment Confirmed'}</span>
+          </div>
         </div>
-        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-          {celebrationTitle}
-        </h1>
-        {celebrationDesc && (
+      ) : (isFailed || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('canceled') === 'true')) ? (
+        <div className="bg-gradient-to-r from-rose-600 to-rose-800 p-6 text-white text-center">
+          <div className="flex items-center justify-center mx-auto mb-3">
+            <AlertCircle className="w-12 h-12 text-white" />
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('canceled') === 'true'
+              ? (isAr ? 'تم إلغاء عملية الدفع' : 'Payment Cancelled')
+              : (isAr ? 'بانتظار إتمام الدفع' : 'Payment Incomplete')}
+          </h1>
           <p className="text-xs text-white/90 mt-1 max-w-md mx-auto">
-            {celebrationDesc}
+            {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('canceled') === 'true'
+              ? (isAr
+                  ? 'لقد قمت بإلغاء جلسة الدفع. بيانات طلبك وتذاكرك محفوظة، ويمكنك إعادة المحاولة بالأسفل أو اختيار طريقة دفع أخرى.'
+                  : 'You have cancelled the payment session. Your order is preserved; you can retry below or choose another payment method.')
+              : (isAr
+                  ? 'لم تكتمل عملية الدفع بعد. يمكنك إعادة المحاولة بالأسفل لتفعيل محتوى الدورة وتذاكر السحب.'
+                  : 'Payment was not completed yet. Please retry below to unlock your course and sweepstakes tickets.')}
           </p>
-        )}
-        <div className="inline-flex items-center gap-1.5 mt-2 text-xs font-bold text-white">
-          <Clock className="w-3.5 h-3.5" />
-          <span>{t('statusPending')}</span>
+          <div className="inline-flex items-center gap-1.5 mt-2 text-xs font-bold text-white bg-white/20 px-3 py-1 rounded-full">
+            <Clock className="w-3.5 h-3.5" />
+            <span>{t('statusPending')}</span>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="bg-gradient-to-r from-slate-800 to-slate-900 p-6 text-white text-center">
+          <div className="flex items-center justify-center mx-auto mb-3">
+            <Clock className="w-12 h-12 text-amber-400" />
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            {isAr ? 'تفاصيل الطلب وتأكيد الدفع' : 'Order Details & Payment Confirmation'}
+          </h1>
+          <p className="text-xs text-slate-300 mt-1 max-w-md mx-auto">
+            {isAr
+              ? 'يرجى إتمام عملية الدفع لتفعيل محتوى الدورة التدريبية وتخصيص تذاكر السحب الترويجية في حسابك.'
+              : 'Please complete payment to unlock your course content and promotional sweepstakes tickets.'}
+          </p>
+          <div className="inline-flex items-center gap-1.5 mt-2 text-xs font-bold text-amber-300 bg-amber-500/20 border border-amber-500/30 px-3 py-1 rounded-full">
+            <Clock className="w-3.5 h-3.5" />
+            <span>{t('statusPending')}</span>
+          </div>
+        </div>
+      )}
 
       <div className="p-6 space-y-6">
         {/* Real-Time Payment Status Monitor & Celebration UX (Feature 007) */}

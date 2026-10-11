@@ -83,6 +83,7 @@ Route::prefix('v1')->group(function () {
     // Payment Webhook Ingestion Endpoints (Feature 007)
     Route::match(['get', 'post'], '/payments/webhooks/zaincash', [PaymentWebhookController::class, 'zaincash']);
     Route::post('/payments/webhooks/asiahawala', [PaymentWebhookController::class, 'asiahawala']);
+    Route::post('/payments/webhooks/stripe', [PaymentWebhookController::class, 'stripe']);
 
     // Payment Sandbox Simulator & Financial Testing Tools (Feature 007 / 010)
     if (!app()->isProduction() || config('payments.simulator_enabled', false)) {

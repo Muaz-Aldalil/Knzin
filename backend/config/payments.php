@@ -7,7 +7,7 @@ return [
     | Default Payment Gateway Driver
     |--------------------------------------------------------------------------
     |
-    | Supported: "simulator", "zaincash", "asiahawala"
+    | Supported: "simulator", "zaincash", "asiahawala", "stripe"
     |
     */
     'default' => env('PAYMENT_DEFAULT_GATEWAY', 'simulator'),
@@ -48,6 +48,7 @@ return [
     */
     'http_timeout_seconds' => 10,
     'http_retries' => 2,
+    'ssl_verify' => (bool) env('PAYMENTS_SSL_VERIFY', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------
@@ -92,6 +93,14 @@ return [
         'simulator' => [
             'name' => 'KNZiN Deterministic Payment Sandbox Simulator',
             'callback_url' => 'http://127.0.0.1:8000/api/v1/payments/webhooks/simulator',
+        ],
+
+        'stripe' => [
+            'key' => env('STRIPE_KEY'),
+            'secret' => env('STRIPE_SECRET'),
+            'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+            'api_base' => env('STRIPE_API_BASE', 'https://api.stripe.com'),
+            'checkout_session_url' => env('STRIPE_CHECKOUT_SESSION_URL', 'https://api.stripe.com/v1/checkout/sessions'),
         ],
     ],
 

@@ -144,6 +144,23 @@ Ratified the comprehensive 31-section KNZiN Agent Constitution and Engineering O
 4. **Database & SSL Resilience:** External managed MySQL 8 database with SSL TLS certificate authority support (`MYSQL_SSL_CA_CONTENT` injected automatically to `storage/ca.pem` on container boot).
 5. **Proxy Security & Evidentiary Integrity:** `trustProxies` in `bootstrap/app.php` restricted to RFC1918 private networking (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) to ensure legal shield consent IP (`terms_agreed_ip`) cannot be spoofed by malicious clients.
 
+---
+
+## [DEC-010] International Multi-Currency Payment Architecture (Stripe Checkout in USD Cents)
+**Status:** IMPLEMENTED  
+**Date:** 2026-10-10  
+
+### Context
+KNZiN serves domestic Iraqi learners via local mobile wallets (ZainCash, AsiaHawala in IQD) and international learners across the Arab world and diaspora via international credit/debit cards and Apple Pay/Google Pay via Stripe.
+
+### Decision
+1. **Zero-Float Subunit Integer Math:** All Stripe transactions and order lines are strictly priced in integer USD cents (`amount_cents` unsigned `BIGINT`), e.g., $2.00 = `200` cents, $10.00 = `1000` cents. Float arithmetic is strictly forbidden.
+2. **Hosted Stripe Checkout Sessions:** The platform initiates payments via Stripe Checkout Sessions API (`POST /v1/checkout/sessions`) with `mode = 'payment'` and redirects buyers to Stripe's secure, PCI-compliant hosted checkout portal.
+3. **Double-Fulfillment Safeguard (Webhook + Active Polling Reconcile):**
+   - **Primary Driver:** Authoritative server-to-server webhook `checkout.session.completed` signed with `Stripe-Signature` HMAC-SHA256 with 5-minute replay tolerance.
+   - **Active Fail-Safe Polling:** In `PaymentController::paymentStatus`, whenever a pending order has an initiated transaction, the backend actively queries Stripe API `checkStatus()`. When Stripe returns `paid`, the order and transaction are fulfilled immediately on the spot, ensuring seamless user experience even if webhooks are delayed.
+4. **Fulfillment Atomicity & Entitlements:** Upon verified payment, the backend wraps mutations in an ACID transaction: marks order `completed`, records course entitlements (`course_entitlements`), credits affiliate commissions, and dispatches asynchronous cryptographic ticket minting (`GenerateTicketsJob`).
+
 
 
 
