@@ -45,12 +45,12 @@ export function ResumeHeroCard() {
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-      <Card className="border border-border-subtle bg-surface-primary p-4 sm:p-5 rounded-xl">
+      <Card className="border border-border-subtle/80 hover:border-primary/30 bg-surface-primary shadow-md p-5 sm:p-6 rounded-2xl transition-all">
         <div className="flex flex-col md:flex-row items-center justify-between gap-5">
           {/* Left: Thumbnail & Details */}
           <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
             {/* Video Cover Thumbnail */}
-            <div className="relative w-full sm:w-40 h-24 shrink-0 rounded-lg overflow-hidden bg-slate-900 border border-border-subtle group">
+            <div className="relative w-full sm:w-44 h-26 shrink-0 rounded-xl overflow-hidden bg-slate-900 border border-border-subtle group">
               {data.cover_image_url ? (
                 <Image
                   src={data.cover_image_url}
@@ -65,20 +65,20 @@ export function ResumeHeroCard() {
                 </div>
               )}
               <div className="absolute inset-0 bg-slate-950/20 flex items-center justify-center">
-                <span className="flex size-8 items-center justify-center rounded-full bg-primary text-white">
+                <span className="flex size-9 items-center justify-center rounded-full bg-primary text-white shadow-md">
                   <Play className="w-4 h-4 fill-current ms-0.5" />
                 </span>
               </div>
-              <div className="absolute bottom-1.5 end-1.5 bg-slate-950/80 px-1.5 py-0.5 rounded text-[10px] font-mono text-white font-medium flex items-center gap-1">
+              <div className="absolute bottom-1.5 end-1.5 bg-slate-950/80 px-2 py-0.5 rounded text-[10px] font-mono text-white font-medium flex items-center gap-1">
                 <Clock className="w-2.5 h-2.5 text-accent" />
-                {formatTime(data.watch_seconds)}
+                <bdi dir="ltr">{formatTime(data.watch_seconds)}</bdi>
               </div>
             </div>
 
             {/* Titles & Status */}
             <div className="flex flex-col gap-1 text-center sm:text-start">
               <div className="flex items-center justify-center sm:justify-start gap-2">
-                <span className="text-xs font-semibold text-primary">
+                <span className="text-xs font-bold text-primary">
                   {isRtl ? 'متابعة التدريب' : 'Continue Training'}
                 </span>
                 <span className="text-content-muted">·</span>
@@ -98,7 +98,7 @@ export function ResumeHeroCard() {
               <div className="mt-1.5 w-full max-w-xs flex items-center gap-2.5">
                 <Progress value={data.percent_complete} className="h-1.5 flex-1" />
                 <span className="text-xs font-mono font-semibold text-content-secondary shrink-0">
-                  {data.percent_complete}%
+                  <bdi dir="ltr">{data.percent_complete}%</bdi>
                 </span>
               </div>
             </div>

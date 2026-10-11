@@ -24,7 +24,7 @@ export const MOCK_ACTIVE_DRAWS: DrawItem[] = [
     title: 'السحب الساعي السريع (100$ كاش)',
     status: 'active',
     starts_at: getPastDate(25),
-    ends_at: getFutureDate(35),
+    ends_at: getFutureDate(4 * 60),
     badge_label: 'سحب مضمون ومجدول رسمياً',
     broadcast_url: null,
     total_eligible_tickets: 420,

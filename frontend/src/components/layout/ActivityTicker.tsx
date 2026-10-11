@@ -29,8 +29,10 @@ export function ActivityTicker() {
     return null;
   }
 
-  // Map CMS announcements if present
-  const cmsEvents: ActivityEvent[] = (siteShell?.ticker_announcements || []).map((item) => ({
+  // Map CMS announcements if present (sanitizing deprecated references)
+  const cmsEvents: ActivityEvent[] = (siteShell?.ticker_announcements || [])
+    .filter((item) => !item.text_ar?.includes('تويوتا هايلاندر') && !item.text_en?.toLowerCase().includes('highlander'))
+    .map((item) => ({
     id: `cms_${item.id}`,
     type: 'bulletin' as ActivityEventType,
     text_ar: item.text_ar,

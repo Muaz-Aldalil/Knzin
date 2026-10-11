@@ -47,6 +47,18 @@
   - Status-aware Order Summary UI (distinguishing Pending, Failed, and Completed states).
   - `php artisan test --filter=Payment`: 45 passed (339 assertions, 100% green).
   - `npx tsc --noEmit`: 0 errors.
+- [x] **Feature 013: Main Landing Page Elevation (Mesopotamian Prestige via Stitch MCP)**
+  - Elevated `http://localhost:3000/ar` with Stitch MCP design system tokens (`Mesopotamian Prestige`).
+  - Hero Section upgraded with glowing pill badge, authoritative typography, and institutional Iraqi payment/trust strip (ZainCash, AsiaHawala, Qi Card, FastPay).
+  - Promotional Grand Prize Banner & `HeroGrandPrizeCountdown` upgraded with golden luxury glassmorphism, Level 3 elevation, and numeric isolation architecture (`<bdi dir="ltr" class="font-mono">`).
+  - Educational Vision manifesto card (`TheHookSection`) elevated with institutional seal, subtle ambient light flares, and refined quote framing.
+  - Promotional Ticket Ladder restyled into high-trust voucher stubs with visual perforation and gold bonus highlight.
+  - Partner Program & Free Ticket cards elevated with dual-tier badges and clear conversion CTAs.
+  - FaqAccordion upgraded with subtle hairline borders, category icons, and embedded KYC compliance card.
+  - Strictly preserved HeaderHUD (nav) and Certified Curricula & Courses (`courses_display` / `CourseCard`).
+  - Precode 6-Pillar Architecture codified in `docs/precode/main-landing/` (`01-PRD.md`, `02-TRD.md`, `03-APP_FLOW.md`, `04-DESIGN_BRIEF.md`, `05-BACKEND_SCHEMA.md`, `06-IMPLEMENTATION_PLAN.md`).
+  - `npx tsc --noEmit`: 0 errors.
+  - HTTP 200 live render verified on `http://localhost:3000/ar`.
 - [x] **Full Backend Test Suite**:
   - `php artisan test` executed: 365+ tests passed, 0 failures.
 - [x] **Full Frontend Build & Typecheck**:

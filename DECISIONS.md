@@ -161,8 +161,21 @@ KNZiN serves domestic Iraqi learners via local mobile wallets (ZainCash, AsiaHaw
    - **Active Fail-Safe Polling:** In `PaymentController::paymentStatus`, whenever a pending order has an initiated transaction, the backend actively queries Stripe API `checkStatus()`. When Stripe returns `paid`, the order and transaction are fulfilled immediately on the spot, ensuring seamless user experience even if webhooks are delayed.
 4. **Fulfillment Atomicity & Entitlements:** Upon verified payment, the backend wraps mutations in an ACID transaction: marks order `completed`, records course entitlements (`course_entitlements`), credits affiliate commissions, and dispatches asynchronous cryptographic ticket minting (`GenerateTicketsJob`).
 
+---
 
+## [DEC-011] Main Landing Page Elevation (Mesopotamian Prestige via Stitch MCP)
+**Status:** IMPLEMENTED  
+**Date:** 2026-10-11  
 
+### Context
+The main landing page (`http://localhost:3000/ar`) required an aesthetic overhaul to bridge vocational edtech credibility with promotional sweepstakes excitement, while strictly preserving the navigation header (`HeaderHUD`) and the course catalog grid (`courses_display` / `CourseCard`).
 
-
-
+### Decision
+1. **Design System Alignment:** Adopted Stitch MCP's `Mesopotamian Prestige` design system (`assets/0f8ba92367bf4574adced547ff1b78df`), merging Modern Fintech Rigor with Gulf Luxury Glassmorphism:
+   - Deep midnight navy base (`#070e1b`, `#0d1b2e`, `#101c33`) with hairline borders (`#1e3656`).
+   - Educational brand blue (`#1877f2`) for progression actions and amber-gold (`#f5b301`) for sweepstakes tiers.
+   - High-trust emerald (`#10b981`) for verified compliance, accreditation, and legal licensing.
+2. **Numeric Isolation Architecture:** Enforced `<bdi dir="ltr" class="font-mono">` tags for all transaction amounts, currency conversions (USD/IQD), ticket ladder rates, countdown timers, and completion percentages to prevent bidirectional layout shifting and punctuation flipping in RTL.
+3. **Iraqi National Payment & Trust Strip:** Embedded instant trust cues directly into the hero and promotional cards, highlighting national payment channels (ZainCash, AsiaHawala, Qi Card, FastPay) and regulatory compliance shields.
+4. **Strict Scope Boundary Preservation:** Nav header and Certified Curricula & Courses section left 100% untouched to ensure zero regressions to existing dynamic course enrollment flows.
+5. **The 6 Pre-Coding Pillars Battery:** Complete specification codified under `docs/precode/main-landing/` covering `01-PRD.md`, `02-TRD.md`, `03-APP_FLOW.md`, `04-DESIGN_BRIEF.md`, `05-BACKEND_SCHEMA.md`, and `06-IMPLEMENTATION_PLAN.md` with zero placeholder tokens.

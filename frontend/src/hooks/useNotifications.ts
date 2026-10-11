@@ -38,8 +38,9 @@ export function useNotifications(
   const unreadCountQuery = useQuery<UnreadCountResponse>({
     queryKey: ['notifications', 'unread-count'],
     queryFn: () => fetchUnreadCount(),
+    enabled: hasToken,
     staleTime: 60 * 1000,
-    refetchInterval: 2 * 60 * 1000, // Poll every 2m in background
+    refetchInterval: hasToken ? 2 * 60 * 1000 : false, // Poll every 2m in background only when authenticated
     refetchOnWindowFocus: false,
   });
 

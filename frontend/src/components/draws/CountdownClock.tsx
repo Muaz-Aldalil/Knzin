@@ -20,6 +20,11 @@ export function CountdownClock({
   showDays = true,
 }: CountdownClockProps) {
   const t = useTranslations('draws');
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const {
     days,
@@ -34,7 +39,7 @@ export function CountdownClock({
     onExpire,
   });
 
-  if (isLocked) {
+  if (mounted && isLocked) {
     return null;
   }
 

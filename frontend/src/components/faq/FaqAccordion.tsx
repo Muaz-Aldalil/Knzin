@@ -122,23 +122,23 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
     >
       {/* Section Header */}
       <div className="text-center max-w-3xl mx-auto space-y-3">
-        <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary">
-          <HelpCircle className="w-3.5 h-3.5" />
-          <span>{t('heading')}</span>
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/25 shadow-xs backdrop-blur-md">
+          <HelpCircle className="w-3.5 h-3.5 text-primary" />
+          <span>{isAr ? 'الأسئلة الشائعة والضمانات القانونية' : 'FAQ & Legal Guarantees'}</span>
         </div>
         <h2
           id="faq-heading"
-          className="text-2xl sm:text-3xl font-extrabold tracking-tight text-content-primary"
+          className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-content-primary"
         >
           {t('heading')}
         </h2>
-        <p className="text-sm sm:text-base text-content-secondary leading-relaxed">
+        <p className="text-sm sm:text-base text-content-secondary leading-relaxed max-w-2xl mx-auto">
           {t('subheading')}
         </p>
       </div>
 
       {/* Accordion Categories */}
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-5">
         <Accordion
           type="multiple"
           defaultValue={defaultValues}
@@ -150,12 +150,14 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
             return (
               <div
                 key={category.id}
-                className="rounded-2xl border border-border-subtle bg-surface-primary shadow-xs overflow-hidden transition-all duration-200"
+                className="rounded-2xl border border-border-subtle hover:border-primary/30 bg-surface-primary shadow-sm overflow-hidden transition-all duration-200"
               >
                 {/* Category Header */}
-                <div className="flex items-center gap-2.5 px-5 py-3.5 bg-surface-secondary/50 border-b border-border-subtle">
-                  <Icon className="w-5 h-5 text-primary shrink-0" />
-                  <h3 className="font-bold text-sm sm:text-base text-content-primary">
+                <div className="flex items-center gap-3 px-6 py-4 bg-surface-secondary/70 border-b border-border-subtle/80">
+                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
+                    <Icon className="w-4 h-4 text-primary shrink-0" />
+                  </div>
+                  <h3 className="font-extrabold text-sm sm:text-base text-content-primary">
                     {category.title}
                   </h3>
                 </div>
@@ -166,12 +168,12 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
                     <AccordionItem
                       key={item.id}
                       value={item.id}
-                      className="border-b-0 px-2"
+                      className="border-b-0 px-2 sm:px-4"
                     >
-                      <AccordionTrigger className="text-start py-3.5 px-3 text-sm sm:text-base hover:no-underline">
+                      <AccordionTrigger className="text-start py-4 px-3 text-sm sm:text-base font-bold text-content-primary hover:text-primary transition-colors hover:no-underline">
                         <span>{item.question}</span>
                       </AccordionTrigger>
-                      <AccordionContent className="text-content-secondary text-sm leading-relaxed px-3 pb-4">
+                      <AccordionContent className="text-content-secondary text-sm leading-relaxed px-3 pb-5">
                         <bdi className="block">{item.answer}</bdi>
                       </AccordionContent>
                     </AccordionItem>
@@ -180,7 +182,7 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
 
                 {/* Embedded KYC Compliance Highlight */}
                 {category.id === 'kyc' && renderedKycSlot && (
-                  <div className="p-4 border-t border-border-subtle bg-surface-secondary/30">
+                  <div className="p-5 border-t border-border-subtle bg-surface-secondary/40">
                     {renderedKycSlot}
                   </div>
                 )}

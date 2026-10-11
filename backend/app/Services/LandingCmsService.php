@@ -279,8 +279,8 @@ class LandingCmsService
             ],
             'promotional_banner' => [
                 'is_visible' => true,
-                'headline_ar' => 'سحب كَنزين الكبرى: سيارة تويوتا هايلاندر 2026',
-                'headline_en' => 'KNZiN Grand Draw: Toyota Highlander 2026',
+                'headline_ar' => 'سحب كَنزين الكبرى: جوائز ترويجية كبرى',
+                'headline_en' => 'KNZiN Grand Draw: Major Promotional Rewards',
                 'subheadline_ar' => 'كل دورة تدريبية تشتريها تمنحك تذاكر سحب مجانية بدون أي تكلفة إضافية!',
                 'subheadline_en' => 'Every vocational course purchased grants you free promotional draw tickets at no extra cost!',
                 'banner_image_url' => '',
@@ -397,8 +397,8 @@ class LandingCmsService
                         'type' => 'countdown_alert',
                         'highlight_label_ar' => 'تنبيه السحب',
                         'highlight_label_en' => 'Draw Alert',
-                        'text_ar' => 'سحب كَنزين الكبرى القادم: سيارة تويوتا هايلاندر 2026',
-                        'text_en' => 'Upcoming Grand Draw: Toyota Highlander 2026',
+                        'text_ar' => 'سحب كَنزين الكبرى القادم: جوائز ترويجية وسيارات كبرى للمتعلمين',
+                        'text_en' => 'Upcoming Grand Draw: Major promotional prizes and luxury cars for learners',
                     ],
                     [
                         'id' => 'ticker-3',

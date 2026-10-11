@@ -27,55 +27,51 @@ export const TheHookSection: React.FC = () => {
     <section
       id="vision"
       aria-labelledby="vision-heading"
-      className="scroll-mt-20 sm:scroll-mt-24 my-8 sm:my-12 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full"
+      className="scroll-mt-20 sm:scroll-mt-24 my-10 sm:my-16 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto w-full text-center space-y-6"
     >
-      <div className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-b from-surface-secondary/90 via-surface/80 to-surface-secondary/90 p-6 sm:p-10 shadow-2xl backdrop-blur-xl">
-        {/* Ambient Decorative Lighting */}
-        <div className="absolute -top-24 -start-24 w-64 h-64 bg-primary/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -end-24 w-64 h-64 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Badge */}
+      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/25 shadow-xs backdrop-blur-md">
+        <Sparkles className="w-3.5 h-3.5 text-primary" />
+        <span>{t('badge')}</span>
+      </div>
 
-        <div className="relative z-10 flex flex-col items-center text-center space-y-6">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 text-primary text-xs font-bold tracking-wide">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{t('badge')}</span>
-          </div>
+      {/* Main Title */}
+      <h2
+        id="vision-heading"
+        className="text-2xl sm:text-3xl lg:text-4xl font-black text-content-primary tracking-tight leading-snug text-balance"
+      >
+        {title}
+      </h2>
 
-          {/* Heading */}
-          <h2
-            id="vision-heading"
-            className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-content-primary tracking-tight"
-          >
-            {title}
-          </h2>
+      {/* Decorative Quote Mark */}
+      <div className="flex justify-center pt-1">
+        <Quote className="w-8 h-8 text-primary/40 opacity-80 rotate-180" />
+      </div>
 
-          {/* Canonical Founder Quote */}
-          <div className="relative max-w-3xl my-2">
-            <Quote className="w-8 h-8 text-primary/30 mx-auto mb-3 opacity-60 rotate-180" />
-            <blockquote className="text-base sm:text-lg lg:text-xl font-medium text-content-primary/95 leading-relaxed sm:leading-loose">
-              «{quote}»
-            </blockquote>
-            {authorName && (
-              <div className="mt-3 text-center">
-                <p className="text-xs font-bold text-content-primary">{authorName}</p>
-                {authorTitle && (
-                  <p className="text-[11px] text-content-secondary mt-0.5">{authorTitle}</p>
-                )}
-              </div>
-            )}
-          </div>
+      {/* Quote Narrative */}
+      <blockquote className="text-base sm:text-lg lg:text-xl font-medium text-content-primary/95 leading-relaxed sm:leading-loose text-balance max-w-2xl mx-auto">
+        {quote}
+      </blockquote>
 
-          {/* CTA Link / Exploration Prompt */}
-          <div className="pt-2">
-            <a
-              href="#catalog"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-semibold transition-all duration-200 shadow-md shadow-primary/25 hover:shadow-lg group"
-            >
-              <span>{t('cta')}</span>
-              <ArrowDown className="w-3.5 h-3.5 text-white group-hover:translate-y-0.5 transition-transform" />
-            </a>
-          </div>
+      {/* Founder Attribution */}
+      {authorName && (
+        <div className="pt-2 flex flex-col items-center justify-center">
+          <p className="text-sm font-extrabold text-content-primary">{authorName}</p>
+          {authorTitle && (
+            <p className="text-xs text-content-secondary mt-0.5">{authorTitle}</p>
+          )}
         </div>
+      )}
+
+      {/* CTA Action */}
+      <div className="pt-3">
+        <a
+          href="#catalog"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-all duration-200 shadow-md shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 group cursor-pointer"
+        >
+          <span>{t('cta')}</span>
+          <ArrowDown className="w-4 h-4 text-white group-hover:translate-y-0.5 transition-transform" />
+        </a>
       </div>
     </section>
   );
