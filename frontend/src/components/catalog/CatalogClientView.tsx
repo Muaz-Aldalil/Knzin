@@ -91,7 +91,11 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         onDismiss={dismissUpdate}
       />
       {/* Hero Section (100dvh Viewport Frame) */}
-      <div data-tour="public-hero" className="relative text-center max-w-4xl mx-auto min-h-[calc(100dvh-8.5rem)] flex flex-col justify-between items-center pt-2 sm:pt-4 pb-2">
+      <div data-tour="public-hero" className="relative text-center max-w-4xl mx-auto min-h-[calc(100dvh-6.5rem)] flex flex-col justify-between items-center pt-6 sm:pt-10 pb-4">
+        {/* Subtle Ambient Radial Spotlight (Mesopotamian Prestige) */}
+        <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-primary/10 dark:bg-primary/20 rounded-full blur-[100px] -z-10" />
+
+        {/* Top Hero Body: Authority Badge, Headline, Value Prop & CTAs */}
         <div className="w-full space-y-4 sm:space-y-5">
           {heroBadge && (
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/30 shadow-xs backdrop-blur-md mb-1 animate-in fade-in">
@@ -139,7 +143,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         </div>
 
         {/* Mesopotamian Prestige Institutional Trust & Iraqi Payment Strip */}
-        <div className="pt-4 border-t border-border-subtle/60 max-w-4xl mx-auto w-full mt-auto pb-1">
+        <div className="pt-4 border-t border-border-subtle/60 max-w-4xl mx-auto w-full mt-auto pb-2">
           <div className="flex flex-wrap items-center justify-center gap-y-3 gap-x-6 text-xs text-content-muted">
             <div className="inline-flex items-center gap-1.5 font-medium text-content-secondary">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -156,7 +160,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
           </div>
 
           {/* Supported Iraqi Payment Channels with Brand Color Signatures */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <span className="text-[11px] text-content-muted font-medium me-1">
               {isAr ? 'طرق الدفع العراقية المعتمدة:' : 'Supported Iraqi Payment Channels:'}
             </span>
@@ -179,6 +183,18 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-[11px] font-bold text-slate-200 shadow-2xs hover:border-slate-500 transition-colors">
               <span className="font-mono text-[10px] tracking-wider text-slate-300">VISA / MC</span>
             </span>
+          </div>
+
+          {/* Subtle Viewport Fold Navigation Indicator */}
+          <div className="mt-3 flex justify-center">
+            <a
+              href="#catalog"
+              aria-label={isAr ? 'الانتقال إلى الجوائز والمساقات' : 'Scroll to prizes & courses'}
+              className="inline-flex items-center gap-1.5 text-xs text-content-muted hover:text-primary transition-colors group cursor-pointer"
+            >
+              <span className="text-[11px] font-medium">{isAr ? 'استكشف جوائز كَنزين والمساقات' : 'Explore prizes & courses'}</span>
+              <ChevronDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform animate-bounce text-primary" />
+            </a>
           </div>
         </div>
       </div>

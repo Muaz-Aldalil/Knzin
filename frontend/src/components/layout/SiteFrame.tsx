@@ -20,11 +20,13 @@ export function SiteFrame({ children }: SiteFrameProps) {
     return <div className="min-h-screen">{children}</div>;
   }
 
+  const isHome = pathname === '/' || pathname === '/ar' || pathname === '/en';
+
   return (
     <>
       <HeaderHUD />
       <ActivityTicker />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 overflow-x-clip">
+      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? 'pt-0 pb-8' : 'py-8'} overflow-x-clip`}>
         {children}
       </main>
       {!isAuth && <Footer />}
