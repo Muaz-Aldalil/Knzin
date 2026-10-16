@@ -55,3 +55,12 @@ scratch/
 tools/
 *.exe
 
+# Agent tooling installed into the project folder, not project source.
+# 431 files of unrelated skill definitions (incl. compiled .pyc) that belong to
+# the developer machine, not the product repository.
+.agents/
+
+# Personal screenshot dropbox, including WhatsApp camera-roll images.
+# Never commit these: the repository is public.
+Ali/
+

@@ -60,9 +60,9 @@ class AffiliateAttributionService
             ],
             'incentives' => [
                 'buyer_promotional_tickets_part' => 1,
-                'buyer_promotional_tickets_bundle' => 15,
+                'buyer_promotional_tickets_bundle' => 12,
                 'buyer_surcharge' => false,
-                'notice_ar' => 'ستحصل على جميع مميزات الدورة وتذاكر السحب الترويجي كاملة دون أي نقصان.',
+                'notice_ar' => 'ستحصل على جميع مميزات الدورة وتذاكر السحب المرفقة كاملة دون أي نقصان.',
             ],
         ];
     }
@@ -131,7 +131,7 @@ class AffiliateAttributionService
             'buyer_user_id' => $order->user_id,
             'referral_code' => $resolved['referral_code'],
             'campaign_tag' => $campaignTag,
-            'commission_rate_bps' => app(\App\Services\PlatformSettingsService::class)->get('affiliate.commission_rate_bps', 2500),
+            'commission_rate_bps' => app(\App\Services\PlatformSettingsService::class)->get('affiliate.commission_rate_bps', 4000),
             'attribution_type' => 'cookie',
             'ip_hash' => $ipHash,
             'user_agent_hash' => $uaHash,

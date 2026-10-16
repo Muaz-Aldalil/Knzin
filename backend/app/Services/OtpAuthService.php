@@ -116,14 +116,19 @@ class OtpAuthService
             'email' => $normalizedEmail,
             'expires_in_seconds' => self::CODE_TTL_SECONDS,
             'dev_code' => $exposeDevCode ? $code : null,
+            'dev_otp' => $exposeDevCode ? $code : null,
         ];
     }
 
     /**
      * Validate supplied OTP code, verify user, merge guest assets, and issue Sanctum token.
      */
-    public function verifyOtp(string $email, string $code): array
-    {
+    public function verifyOtp(
+        string $email,
+        string $code,
+        ?string $referralCode = null,
+        ?string $deviceFingerprint = null
+    ): array {
         $normalizedEmail = strtolower(trim($email));
         $cacheKey = 'otp_auth:' . sha1($normalizedEmail);
 
@@ -164,17 +169,30 @@ class OtpAuthService
         // Immediately invalidate code to prevent replay
         Cache::forget($cacheKey);
 
+        // Check if there is an unverified guest record with this email to preserve referred_by_user_id
+        $guestUser = User::where('email', $normalizedEmail)
+            ->where('auth_provider', 'guest')
+            ->where('status', 'active')
+            ->first();
+
         // Find or create verified user record
         $user = User::where('email', $normalizedEmail)
             ->where('auth_provider', 'google')
             ->first();
 
         if (!$user) {
-            // Check if there is an unverified guest record with this email
-            $guestUser = User::where('email', $normalizedEmail)
-                ->where('auth_provider', 'guest')
-                ->where('status', 'active')
-                ->first();
+            // Anti-Sybil guard: enforce max 1 account per device fingerprint on new registration
+            $cleanFp = $deviceFingerprint ? trim($deviceFingerprint) : null;
+            if (!empty($cleanFp)) {
+                $existingOnDevice = User::where('registration_device_fingerprint', $cleanFp)
+                    ->where('email', '!=', $normalizedEmail)
+                    ->exists();
+                if ($existingOnDevice) {
+                    throw ValidationException::withMessages([
+                        'device_fingerprint' => ['لا يمكن إنشاء أكثر من حساب واحد من نفس الجهاز (Anti-Sybil Protection).'],
+                    ]);
+                }
+            }
 
             $displayName = $guestUser?->display_name && $guestUser->display_name !== 'ضيف'
                 ? $guestUser->display_name
@@ -187,12 +205,37 @@ class OtpAuthService
                 'provider_id' => 'email_otp_' . md5($normalizedEmail),
                 'status' => 'active',
                 'email_verified_at' => now(),
+                'referred_by_user_id' => $guestUser?->referred_by_user_id,
+                'registration_device_fingerprint' => $cleanFp,
             ]);
         } else {
             $user->update([
                 'status' => 'active',
                 'email_verified_at' => $user->email_verified_at ?? now(),
+                'referred_by_user_id' => $user->referred_by_user_id ?? $guestUser?->referred_by_user_id,
             ]);
+        }
+
+        // Attach referral_code (or direct referrer UUID) if provided and not yet attributed
+        if (empty($user->referred_by_user_id) && !empty($referralCode)) {
+            $directReferrer = User::where('id', $referralCode)->orWhere('learner_code', $referralCode)->first();
+            if ($directReferrer && $directReferrer->id !== $user->id) {
+                $user->update(['referred_by_user_id' => $directReferrer->id]);
+            } else {
+                $attributionService = app(\App\Services\AffiliateAttributionService::class);
+                $resolved = $attributionService->resolveReferralCode($referralCode);
+                if ($resolved && !$attributionService->isSelfReferral($resolved['referrer_id'], $user->id, $user->email)) {
+                    $user->update(['referred_by_user_id' => $resolved['referrer_id']]);
+                }
+            }
+        }
+
+        // Trigger idempotent 1-ticket-per-5-verified-signups bonus evaluation for referrer
+        if (!empty($user->referred_by_user_id)) {
+            $referrer = User::find($user->referred_by_user_id);
+            if ($referrer) {
+                app(\App\Services\TicketMintingService::class)->mintReferralSignupBonusTickets($referrer);
+            }
         }
 
         // Auto-provision demo admin capabilities if enabled
@@ -241,8 +284,8 @@ class OtpAuthService
                             'order_number' => 'ORD-DEMO-' . strtoupper(\Illuminate\Support\Str::random(6)),
                             'status' => 'completed',
                             'total_amount_cents' => $course->bundle_price_cents ?? 1000,
-                            'currency' => 'IQD',
-                            'tickets_allocated' => $course->bundle_promotional_tickets ?? 15,
+                            'currency' => 'USD',
+                            'tickets_allocated' => $course->bundle_promotional_tickets ?? 12,
                             'tickets_minting_status' => 'completed',
                         ]);
 
@@ -251,7 +294,7 @@ class OtpAuthService
                             'course_id' => $course->id,
                             'item_type' => 'bundle',
                             'price_cents' => $course->bundle_price_cents ?? 1000,
-                            'promotional_tickets_granted' => $course->bundle_promotional_tickets ?? 15,
+                            'promotional_tickets_granted' => $course->bundle_promotional_tickets ?? 12,
                         ]);
 
                         app(\App\Services\EntitlementService::class)->grantAfterFulfillment($order);

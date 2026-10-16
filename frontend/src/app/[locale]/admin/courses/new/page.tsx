@@ -352,8 +352,8 @@ export default function CreateCoursePage() {
                 )}
 
                 {coverImageUrl && !coverImageError && isSafeMediaUrl(coverImageUrl) && (
-                  <div className="mt-2.5 flex items-center gap-3 p-2.5 bg-surface-elevated/60 border border-border-subtle rounded-xl">
-                    <div className="relative w-16 h-10 rounded-lg overflow-hidden bg-slate-900 border border-border-subtle shrink-0 flex items-center justify-center">
+                  <div className="mt-2.5 flex items-center gap-3 p-2.5 bg-surface-elevated/60 rounded-xl">
+                    <div className="relative w-16 h-10 rounded-lg overflow-hidden bg-surface border border-border-subtle shrink-0 flex items-center justify-center">
                       {!previewError ? (
                         <img
                           src={sanitizeMediaUrl(coverImageUrl)}
@@ -543,9 +543,9 @@ export default function CreateCoursePage() {
                 <button
                   type="button"
                   onClick={handleAddOutcome}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-xs font-bold transition-colors cursor-pointer mt-1"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 text-content-primary border border-border-subtle text-xs font-bold transition-colors cursor-pointer mt-1"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 text-primary" />
                   <span>{isAr ? 'إضافة مخرج تدريبي' : 'Add Learning Outcome'}</span>
                 </button>
               </div>
@@ -554,7 +554,7 @@ export default function CreateCoursePage() {
                 {outcomes.map((outcome, idx) => (
                   <div
                     key={idx}
-                    className="p-4 bg-surface-elevated/50 border border-border-subtle rounded-xl space-y-3 relative group"
+                    className="p-4 bg-surface-elevated/60 rounded-xl space-y-3 relative group"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-primary">

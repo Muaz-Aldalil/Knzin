@@ -115,8 +115,8 @@ export function AdminNav({ capabilities, onItemClick }: AdminNavProps) {
               data-testid={`admin-nav-item-${group.id}`}
               className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
                 isActive
-                  ? 'bg-primary/10 text-primary font-bold'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-elevated/70'
+                  ? 'bg-surface-secondary text-primary font-bold'
+                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60'
               }`}
             >
               <IconComponent
@@ -146,8 +146,8 @@ export function AdminNav({ capabilities, onItemClick }: AdminNavProps) {
               data-testid={`admin-nav-group-${group.id}`}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer text-start ${
                 hasActiveChild
-                  ? 'bg-primary/5 text-primary font-semibold'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-elevated/60'
+                  ? 'bg-surface-secondary/60 text-primary font-semibold'
+                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -185,8 +185,8 @@ export function AdminNav({ capabilities, onItemClick }: AdminNavProps) {
                       data-testid={`admin-nav-subitem-${sub.id}`}
                       className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all duration-150 cursor-pointer ${
                         isSubActive
-                          ? 'bg-primary/10 text-primary font-bold'
-                          : 'text-content-muted hover:text-content-primary hover:bg-surface-elevated/50'
+                          ? 'bg-surface-secondary text-primary font-bold'
+                          : 'text-content-muted hover:text-content-primary hover:bg-surface-secondary/50'
                       }`}
                     >
                       {SubIcon && (

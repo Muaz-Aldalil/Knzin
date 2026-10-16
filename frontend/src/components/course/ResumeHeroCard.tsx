@@ -45,7 +45,7 @@ export function ResumeHeroCard() {
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-      <Card className="border border-border-subtle/80 hover:border-primary/30 bg-surface-primary shadow-md p-5 sm:p-6 rounded-2xl transition-all">
+      <Card className="border border-border-subtle hover:border-border bg-surface shadow-xs p-5 sm:p-6 rounded-2xl transition-all">
         <div className="flex flex-col md:flex-row items-center justify-between gap-5">
           {/* Left: Thumbnail & Details */}
           <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">

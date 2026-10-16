@@ -27,9 +27,14 @@ class User extends Authenticatable
         'auth_provider',
         'provider_id',
         'avatar_url',
+        'country_code',
+        'referred_by_user_id',
         'status',
         'merged_into_user_id',
         'email_verified_at',
+        'interest_answers_json',
+        'interest_quiz_completed_at',
+        'registration_device_fingerprint',
     ];
 
     /**
@@ -50,6 +55,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'interest_answers_json' => 'array',
+            'interest_quiz_completed_at' => 'datetime',
         ];
     }
 

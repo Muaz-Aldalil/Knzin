@@ -324,7 +324,7 @@ export default function AdminLandingCmsHubPage() {
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                   selectedCategory === cat.id
-                    ? 'bg-primary text-black shadow'
+                    ? 'bg-primary text-white shadow-xs'
                     : 'bg-surface border border-border-subtle text-content-secondary hover:text-content-primary hover:border-primary/30'
                 }`}
               >
@@ -344,15 +344,15 @@ export default function AdminLandingCmsHubPage() {
               <Link
                 key={sec.id}
                 href={`/${locale}${sec.path}`}
-                className="group p-5 rounded-2xl bg-surface border border-border-subtle hover:border-primary/40 hover:shadow-lg transition-all flex flex-col justify-between"
+                className="group p-5 rounded-2xl bg-surface border border-border-subtle hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
+                    <div className="w-10 h-10 rounded-xl bg-surface-secondary flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
                       <Icon className="w-5 h-5" />
                     </div>
                     {sec.targetRoute && (
-                      <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-surface-secondary border border-border-subtle text-content-secondary group-hover:border-primary/30 transition-colors">
+                      <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-surface-secondary text-content-secondary transition-colors">
                         {sec.targetLabel || sec.targetRoute}
                       </span>
                     )}

@@ -10,7 +10,7 @@ interface PayoutSettleDialogProps {
   payout: PayoutRecord | null;
   isOpen: boolean;
   isLoading: boolean;
-  onSettle: (referenceNumber: string, receiptFile: File, notes?: string) => Promise<void>;
+  onSettle: (referenceNumber?: string, receiptFile?: File | null, notes?: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -45,18 +45,10 @@ export function PayoutSettleDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!referenceNumber.trim()) {
-      setError(isAr ? 'رقم الحوالة أو المرجع إلزامي.' : 'Reference number is mandatory.');
-      return;
-    }
-    if (!receiptFile) {
-      setError(isAr ? 'إرفاق وصل التحويل إلزامي.' : 'Receipt file upload is mandatory.');
-      return;
-    }
 
     try {
       setError(null);
-      await onSettle(referenceNumber.trim(), receiptFile, notes.trim() || undefined);
+      await onSettle(referenceNumber.trim() || undefined, receiptFile, notes.trim() || undefined);
       onClose();
     } catch (err: any) {
       setError(err?.message || (isAr ? 'فشلت عملية التسوية.' : 'Settlement failed.'));
@@ -71,12 +63,12 @@ export function PayoutSettleDialog({
         data-testid="payout-settle-dialog"
       >
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-surface-elevated text-emerald-500 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <div>
             <h3 className="text-lg font-bold text-content-primary">
-              {isAr ? 'تسوية وإتمام طلب السحب' : 'Settle Affiliate Payout'}
+              {isAr ? 'تسوية وإتمام طلب السحب (تصفير المبلغ)' : 'Settle Affiliate Payout'}
             </h3>
             <p className="text-xs text-content-secondary mt-0.5">
               {isAr ? 'رقم الطلب: ' : 'Payout: '}
@@ -86,14 +78,14 @@ export function PayoutSettleDialog({
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-surface-elevated border border-border-subtle text-rose-400 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {/* Payout Summary Info */}
-        <div className="p-4 rounded-xl bg-surface-elevated/50 border border-border-subtle space-y-2 text-xs">
+        <div className="p-4 rounded-xl bg-surface-elevated/60 space-y-2 text-xs">
           <div className="flex justify-between items-center">
             <span className="text-content-secondary">{isAr ? 'المبلغ المطلوب:' : 'Amount:'}</span>
             <MoneyText cents={payout.amount_cents} className="text-sm font-bold text-emerald-400" />
@@ -105,43 +97,42 @@ export function PayoutSettleDialog({
           {payout.recipient_details && (
             <div className="pt-2 border-t border-border-subtle space-y-1">
               <span className="font-semibold text-content-primary block">
-                {isAr ? 'بيانات المستلم المعتمدة:' : 'Recipient Details:'}
+                {isAr ? 'بيانات المستلم للتواصل والتحويل:' : 'Recipient Contact & Transfer Details:'}
               </span>
               <p className="font-mono text-content-secondary truncate">
                 {payout.recipient_details.account_name || payout.recipient_details.recipient_name} •{' '}
-                {payout.recipient_details.account_number || payout.recipient_details.phone}
+                {payout.recipient_details.account_number || payout.recipient_details.phone || payout.recipient_details.phone_number}
               </p>
             </div>
           )}
         </div>
 
-        {/* Reference Number Field */}
+        {/* Reference Number Field (Optional) */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-content-primary block">
-            {isAr ? 'رقم مرجع الحوالة / MTCN (إلزامي):' : 'Transaction Reference / MTCN (Mandatory):'}
+            {isAr ? 'رقم مرجع الحوالة / MTCN (اختياري):' : 'Transaction Reference / MTCN (Optional):'}
           </label>
           <input
             type="text"
-            required
             maxLength={128}
             value={referenceNumber}
             onChange={(e) => setReferenceNumber(e.target.value)}
-            placeholder={isAr ? 'مثال: WU-982341098 أو ZC-202610-09' : 'e.g. MTCN-12345678'}
+            placeholder={isAr ? 'اتركه فارغاً لتوليد مرجع يدوي تلقائي أو أدخل رقم الحوالة' : 'Leave blank for auto reference or enter MTCN'}
             className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden"
             data-testid="input-settle-reference"
           />
         </div>
 
-        {/* Receipt Upload Field */}
+        {/* Receipt Upload Field (Optional) */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-content-primary block">
-            {isAr ? 'وصل التحويل البنكي / صورة الإشعار (إلزامي):' : 'Receipt / Transfer Slip (Mandatory):'}
+            {isAr ? 'صورة الإشعار / الوصل (اختياري):' : 'Receipt / Transfer Slip (Optional):'}
           </label>
           <div className="flex items-center gap-3">
             <label className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-border-subtle hover:border-primary cursor-pointer bg-surface-elevated text-xs text-content-secondary hover:text-content-primary transition-colors">
               <Upload className="w-4 h-4 text-primary" />
               <span className="truncate">
-                {receiptFile ? receiptFile.name : isAr ? 'اختر صورة الوصل (JPG, PNG, WebP)' : 'Choose receipt file'}
+                {receiptFile ? receiptFile.name : isAr ? 'اختر صورة الوصل (اختياري)' : 'Choose receipt file (optional)'}
               </span>
               <input
                 type="file"
@@ -152,11 +143,6 @@ export function PayoutSettleDialog({
               />
             </label>
           </div>
-          <p className="text-[11px] text-content-muted">
-            {isAr
-              ? 'يتم تخزين الوصل في قرص سحابي خاص ومحمي تماماً، ويتم حساب بصمة SHA-256 للمطابقة.'
-              : 'Stored in isolated private disk with cryptographic SHA-256 checksum.'}
-          </p>
         </div>
 
         {/* Optional Notes */}
@@ -168,7 +154,7 @@ export function PayoutSettleDialog({
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder={isAr ? 'ملاحظات داخلية للفريق...' : 'Internal reference note...'}
+            placeholder={isAr ? 'مثال: تم التحويل عبر ويسترن يونيون / تواصل مباشر...' : 'Internal reference note...'}
             className="w-full px-3.5 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary text-xs focus:border-primary focus:outline-hidden"
           />
         </div>
@@ -185,12 +171,12 @@ export function PayoutSettleDialog({
           </button>
           <button
             type="submit"
-            disabled={!referenceNumber.trim() || !receiptFile || isLoading}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-xs transition-colors disabled:opacity-40 disabled:pointer-events-none"
+            disabled={isLoading}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-xs transition-colors disabled:opacity-40 cursor-pointer"
             data-testid="confirm-settle-button"
           >
             {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>{isAr ? 'تأكيد التسوية والتحويل' : 'Confirm Settlement'}</span>
+            <span>{isAr ? 'تأكيد التسوية بضغطة واحدة' : 'Confirm Settlement'}</span>
           </button>
         </div>
       </form>

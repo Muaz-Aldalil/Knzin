@@ -125,15 +125,15 @@ describe('Learner Playback & Primary Stage Switch Invariants', () => {
     );
   });
 
-  it('LessonPlayerClientView conditionally switches between LessonVideoPlayer, LessonPdfStage, and LessonUnavailableStage', () => {
+  it('LessonPlayerClientView conditionally switches between LessonAudioPdfStage, LessonVideoPlayer, and LessonUnavailableStage', () => {
     const playerViewPath = path.resolve(frontendRoot, 'src/components/lesson/LessonPlayerClientView.tsx');
     const content = fs.readFileSync(playerViewPath, 'utf8');
 
-    assert.ok(content.includes('LessonPdfStage'), 'Must import and use LessonPdfStage');
+    assert.ok(content.includes('LessonAudioPdfStage'), 'Must import and use LessonAudioPdfStage');
     assert.ok(content.includes('LessonUnavailableStage'), 'Must import and use LessonUnavailableStage');
-    assert.ok(content.includes('{hasVideo ? ('), 'Must render LessonVideoPlayer when hasVideo is true');
-    assert.ok(content.includes(') : hasPdf ? ('), 'Must render LessonPdfStage when video is disabled and PDF exists');
-    assert.ok(content.includes(') : ('), 'Must render LessonUnavailableStage when neither video nor PDF exists');
+    assert.ok(content.includes('{hasAudio || hasPdf ? ('), 'Must render LessonAudioPdfStage when audio or PDF exists');
+    assert.ok(content.includes(') : hasVideo ? ('), 'Must render LessonVideoPlayer when hasVideo is true');
+    assert.ok(content.includes(') : ('), 'Must render LessonUnavailableStage when no media exists');
   });
 
   it('LessonPdfStage component protects paid documents with paywall lock overlay', () => {

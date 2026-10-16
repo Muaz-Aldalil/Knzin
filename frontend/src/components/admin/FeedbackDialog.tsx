@@ -59,23 +59,23 @@ export function FeedbackDialog({
   const config = {
     success: {
       icon: CheckCircle2,
-      iconWrapper: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-lg shadow-emerald-500/10',
-      button: 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-950/30',
+      iconWrapper: 'bg-surface-secondary text-emerald-500',
+      button: 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-2xs',
     },
     error: {
       icon: XCircle,
-      iconWrapper: 'bg-rose-500/10 text-rose-500 border border-rose-500/20 shadow-lg shadow-rose-500/10',
-      button: 'bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-950/30',
+      iconWrapper: 'bg-surface-secondary text-rose-500',
+      button: 'bg-rose-600 hover:bg-rose-500 text-white shadow-2xs',
     },
     warning: {
       icon: AlertTriangle,
-      iconWrapper: 'bg-amber-500/10 text-amber-400 border border-amber-500/20 shadow-lg shadow-amber-500/10',
-      button: 'bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-950/30',
+      iconWrapper: 'bg-surface-secondary text-amber-500',
+      button: 'bg-amber-500 hover:bg-amber-600 text-white shadow-2xs',
     },
     info: {
       icon: Info,
-      iconWrapper: 'bg-blue-500/10 text-blue-400 border border-blue-500/20 shadow-lg shadow-blue-500/10',
-      button: 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-950/30',
+      iconWrapper: 'bg-surface-secondary text-blue-500',
+      button: 'bg-primary hover:bg-primary-hover text-white shadow-2xs',
     },
   }[type];
 

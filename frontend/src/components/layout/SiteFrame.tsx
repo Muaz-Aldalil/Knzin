@@ -1,11 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import HeaderHUD from '@/components/layout/HeaderHUD';
 import { ActivityTicker } from '@/components/layout/ActivityTicker';
 import { FloatingWhatsAppButton } from '@/components/layout/FloatingWhatsAppButton';
+import { HowItWorksBottomBar } from '@/components/layout/HowItWorksBottomBar';
 import Footer from '@/components/layout/Footer';
+import { captureReferralFromUrl } from '@/lib/referral-cookie';
 
 interface SiteFrameProps {
   children: React.ReactNode;
@@ -16,6 +18,10 @@ export function SiteFrame({ children }: SiteFrameProps) {
   const isAdmin = pathname?.includes('/admin');
   const isAuth = pathname?.includes('/auth/login') || pathname?.includes('/auth/callback');
 
+  useEffect(() => {
+    captureReferralFromUrl();
+  }, [pathname]);
+
   if (isAdmin) {
     return <div className="min-h-screen">{children}</div>;
   }
@@ -25,11 +31,14 @@ export function SiteFrame({ children }: SiteFrameProps) {
   return (
     <>
       <HeaderHUD />
-      <ActivityTicker />
-      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? 'pt-0 pb-8' : 'py-8'} overflow-x-clip`}>
-        {children}
-      </main>
-      {!isAuth && <Footer />}
+      {!isAuth && <ActivityTicker />}
+      <div className="flex-1 flex flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-12">
+        <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? 'pt-0 pb-8' : 'py-8'} overflow-x-clip`}>
+          {children}
+        </main>
+        {!isAuth && <Footer />}
+      </div>
+      {!isAuth && <HowItWorksBottomBar />}
       <FloatingWhatsAppButton />
     </>
   );

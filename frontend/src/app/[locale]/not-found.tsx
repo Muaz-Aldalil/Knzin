@@ -32,7 +32,7 @@ export default function LocalizedNotFound() {
 
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-6 space-y-6">
-      <div className="w-20 h-20 rounded-3xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-inner">
+      <div className="w-20 h-20 rounded-3xl bg-surface-secondary flex items-center justify-center text-primary">
         <FileQuestion className="w-10 h-10" />
       </div>
 
@@ -48,14 +48,14 @@ export default function LocalizedNotFound() {
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-bold shadow-md transition-colors"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-bold shadow-xs transition-colors"
         >
           <Home className="w-4 h-4" />
           <span>{homeBtn}</span>
         </Link>
         <Link
           href="/search"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle hover:bg-surface-elevated text-content-primary text-sm font-bold transition-colors"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-primary text-sm font-bold transition-colors"
         >
           <Compass className="w-4 h-4" />
           <span>{searchBtn}</span>

@@ -70,8 +70,17 @@ class AffiliateDashboardController extends Controller
                 ->where('referrer_user_id', $user->id);
         })->count();
 
-        // 7. Active dynamic admin threshold
-        $minPayoutCents = (int) $this->settingsService->get('affiliate.payout_min_cents', 5000);
+        // 6b. Verified referred signups and 1-ticket-per-3-signups progress
+        $verifiedSignupsCount = \App\Models\User::where('referred_by_user_id', $user->id)
+            ->whereNotNull('email_verified_at')
+            ->count();
+        $signupThreshold = max(1, (int) config('knzin.affiliate.signup_ticket_threshold', 3));
+        $signupBonusTicketsEarned = Ticket::where('user_id', $user->id)
+            ->where('source_type', 'referral_signup_bonus')
+            ->count();
+
+        // 7. Active dynamic admin threshold ($15.00 = 1500 cents default)
+        $minPayoutCents = (int) $this->settingsService->get('affiliate.payout_min_cents', 1500);
 
         // 8. Referral URLs (pointing to Next.js Frontend catalog where cookies are captured)
         $baseUrl = rtrim((string) config('app.frontend_url', 'http://127.0.0.1:3000'), '/');
@@ -140,13 +149,19 @@ class AffiliateDashboardController extends Controller
                     'total_withdrawn_formatted' => sprintf('$%.2f', $totalWithdrawnCents / 100),
                     'total_referred_orders_count' => $referredOrdersCount,
                     'active_co_prize_tickets_count' => $activeCoPrizeTicketsCount,
+                    'verified_signups_count' => $verifiedSignupsCount,
+                    'signup_progress_current' => $verifiedSignupsCount % $signupThreshold,
+                    'signup_progress_target' => $signupThreshold,
+                    'signup_bonus_tickets_earned' => $signupBonusTicketsEarned,
                 ],
                 'commission_policy' => [
-                    'sales_commission_rate_percent' => round(((int) $this->settingsService->get('affiliate.commission_rate_bps', 2500)) / 100, 2),
+                    'sales_commission_rate_percent' => round(((int) $this->settingsService->get('affiliate.commission_rate_bps', 4000)) / 100, 2),
                     'minimum_payout_cents' => $minPayoutCents,
                     'minimum_payout_formatted' => sprintf('$%.2f', $minPayoutCents / 100),
-                    'maturation_hold_hours' => (int) config('knzin.affiliate.maturation_hours', 24),
+                    'maturation_hold_hours' => (int) config('knzin.affiliate.maturation_hours', 0),
                     'co_prize_share_percent' => 40,
+                    'signup_ticket_threshold' => $signupThreshold,
+                    'payout_methods' => config('knzin.affiliate.payout_methods', ['mastercard', 'western_union', 'usdt']),
                 ],
                 'recent_conversions' => $recentConversions,
             ],

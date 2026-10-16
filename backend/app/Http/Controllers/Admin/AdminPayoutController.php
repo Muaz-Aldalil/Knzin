@@ -69,17 +69,24 @@ class AdminPayoutController extends ApiController
 
         $stagedReceipt = null;
         try {
-            $stagedReceipt = $this->receiptStorage->stage($request->file('receipt'));
+            if ($request->hasFile('receipt')) {
+                $stagedReceipt = $this->receiptStorage->stage($request->file('receipt'));
+            }
+
+            $referenceNumber = trim((string) ($request->input('reference_number') ?? ''));
+            if ($referenceNumber === '') {
+                $referenceNumber = 'MANUAL-TRANSFER-' . now()->format('YmdHis');
+            }
 
             $auditContext = $request->auditContext(AdminCapabilities::SETTLE_AFFILIATE_PAYOUT);
 
             $settled = $this->payoutService->settlePayout(
                 payout: $payout,
-                adminReferenceNumber: (string) $request->input('reference_number'),
+                adminReferenceNumber: $referenceNumber,
                 adminId: $request->user()->id,
                 adminNotes: $request->input('notes'),
-                receiptPath: $stagedReceipt->path,
-                receiptSha256: $stagedReceipt->sha256,
+                receiptPath: $stagedReceipt?->path,
+                receiptSha256: $stagedReceipt?->sha256,
                 auditContext: $auditContext
             );
 

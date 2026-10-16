@@ -6,15 +6,28 @@ import { useActivityFeed } from '@/hooks/useActivityFeed';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { ActivityEventType, ActivityEvent } from '@/types/activity';
 
+export function countryCodeToFlagEmoji(code?: string | null): string {
+  if (!code || typeof code !== 'string' || code.trim().length !== 2) {
+    return '🌐';
+  }
+  const clean = code.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(clean)) {
+    return '🌐';
+  }
+  return String.fromCodePoint(
+    ...clean.split('').map((char) => 127397 + char.charCodeAt(0))
+  );
+}
+
 function getBadgeStyles(type: ActivityEventType): string {
   switch (type) {
     case 'enrollment':
-      return 'text-emerald-600 dark:text-emerald-400 font-bold';
+      return 'text-emerald-400 font-bold';
     case 'countdown_alert':
-      return 'text-amber-600 dark:text-amber-400 font-bold';
+      return 'text-amber-400 font-bold';
     case 'bulletin':
     default:
-      return 'text-blue-600 dark:text-blue-400 font-bold';
+      return 'text-primary font-bold';
   }
 }
 
@@ -35,6 +48,7 @@ export function ActivityTicker() {
     .map((item) => ({
     id: `cms_${item.id}`,
     type: 'bulletin' as ActivityEventType,
+    country_code: null,
     text_ar: item.text_ar,
     text_en: item.text_en,
     highlight_label_ar: (locale === 'ar' ? item.highlight_label_ar : item.highlight_label_en) || (locale === 'ar' ? 'إعلان المنصة' : 'Announcement'),
@@ -73,14 +87,18 @@ export function ActivityTicker() {
             const isAr = locale === 'ar';
             const label = isAr ? event.highlight_label_ar : event.highlight_label_en;
             const text = isAr ? event.text_ar : event.text_en;
+            const flagEmoji = countryCodeToFlagEmoji(event.country_code);
 
             return (
               <div
                 key={`${event.id}-${idx}`}
                 className="inline-flex items-center gap-2 mx-5 text-xs text-content-primary"
               >
+                <span aria-hidden="true" className="text-sm leading-none select-none">
+                  {flagEmoji}
+                </span>
                 <span
-                  className={`inline-flex items-center text-[11px] ${getBadgeStyles(
+                  className={`inline-flex items-center bg-transparent border-0 p-0 text-[11px] ${getBadgeStyles(
                     event.type
                   )}`}
                 >

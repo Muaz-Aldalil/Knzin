@@ -61,14 +61,14 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-3xl" data-testid="admin-settings-form">
       {successMessage && (
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm flex items-center gap-3">
+        <div className="p-4 rounded-xl bg-emerald-500/10 text-emerald-400 text-sm flex items-center gap-3">
           <CheckCircle2 className="w-5 h-5 shrink-0" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm flex items-center gap-3">
+        <div className="p-4 rounded-xl bg-rose-500/10 text-rose-400 text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{errorMessage}</span>
         </div>
@@ -154,7 +154,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
           <span>{isAr ? 'ثوابت المنظومة المحمية (للقراءة فقط)' : 'Protected System Invariants (Read-Only)'}</span>
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-          <div className="p-4 rounded-xl bg-surface-card border border-border-subtle">
+          <div className="p-4 rounded-xl bg-surface-card">
             <span className="text-xs text-content-secondary block mb-1">
               {isAr ? 'فترة استحقاق الأرباح (Maturation Hold)' : 'Commission Maturation Period'}
             </span>
@@ -165,7 +165,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
               {isAr ? 'محددة بالنظام لحماية عمليات الشراء ولا تعدل عبر الواجهة.' : 'Hardened contract invariant.'}
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-surface-card border border-border-subtle">
+          <div className="p-4 rounded-xl bg-surface-card">
             <span className="text-xs text-content-secondary block mb-1">
               {isAr ? 'حصة الشريك في الجائزة الكبرى (Co-Prize)' : 'Grand Prize Co-Share Pool'}
             </span>

@@ -30,6 +30,8 @@ class CoursePart extends Model
         'title_en',
         'syllabus_ar',
         'syllabus_en',
+        'preview_summary_ar',
+        'preview_summary_en',
         'part_price_cents',
         'part_promotional_tickets',
         'display_price_label',
@@ -41,6 +43,9 @@ class CoursePart extends Model
         'pdf_url',
         'pdf_title_ar',
         'pdf_title_en',
+        'audio_url',
+        'audio_title_ar',
+        'audio_title_en',
     ];
 
     /**

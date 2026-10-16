@@ -8,6 +8,7 @@ export type ActivityEventType = 'enrollment' | 'countdown_alert' | 'bulletin';
 export interface ActivityEvent {
   id: string; // e.g. "evt_ord_9f8b2c1d3e4a"
   type: ActivityEventType;
+  country_code?: string | null;
   text_ar: string;
   text_en: string;
   highlight_label_ar: string;

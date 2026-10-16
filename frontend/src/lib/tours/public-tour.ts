@@ -12,9 +12,9 @@ export const PUBLIC_TOUR: TourDefinition = {
       titleAr: 'مرحباً بك في كَنزين (KNZiN)',
       titleEn: 'Welcome to KNZiN',
       descAr:
-        'المنصة الأولى للتدريب المهني العملي في العراق. نعلّمك مهارات العمل الحر المطلوبة في السوق، وتحصل مع كل اشتراك على تذاكر سحب ترويجية مجانية لفرصة ربح تمويل مشروعك.',
+        'المنصة الرائدة للتدريب المهني العملي. نعلّمك مهارات العمل الحر المطلوبة في السوق، وتحصل مع كل اشتراك على تذاكر سحب ترويجية مجانية لفرصة ربح تمويل مشروعك.',
       descEn:
-        "Iraq's premier practical vocational training platform. Learn high-demand freelance and trade skills, and receive complimentary promotional draw tickets with every purchase.",
+        'The premier practical vocational training platform. Learn high-demand freelance and trade skills, and receive complimentary promotional draw tickets with every purchase.',
       placement: 'bottom',
       hintAr: 'تعليم مهني معتمد • تذاكر ترويجية مجانية',
       hintEn: 'Accredited Training • Free Promotional Tickets',
@@ -25,9 +25,9 @@ export const PUBLIC_TOUR: TourDefinition = {
       titleAr: 'الدورات المهنية ونظام الأجزاء',
       titleEn: 'Vocational Courses & Modular Units',
       descAr:
-        'اختر المساق الذي يناسب طموحك. يمكنك شراء جزء تدريبي مستقل بـ 2$ مع تذكرة سحب مجانية، أو اقتناء الحقيبة الشاملة بـ 10$ والحصول على 15 تذكرة سحب!',
+        'اختر المساق الذي يناسب طموحك. يمكنك شراء جزء تدريبي مستقل بـ 2$ مع تذكرة سحب مجانية، أو اقتناء الحقيبة الشاملة بـ 10$ والحصول على 12 تذكرة سحب!',
       descEn:
-        'Choose your desired curriculum. Enroll in individual parts for $2 (1 ticket) or unlock the complete comprehensive bundle for $10 with 15 promotional draw tickets!',
+        'Choose your desired curriculum. Enroll in individual parts for $2 (1 ticket) or unlock the complete comprehensive bundle for $10 with 12 promotional draw tickets!',
       placement: 'top',
       hintAr: '2$ للجزء الواحد أو 10$ للحقيبة الكاملة',
       hintEn: '$2 per part or $10 for full bundle',

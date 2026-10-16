@@ -87,7 +87,7 @@ class AffiliatePayoutService
             $pendingCents = $this->calculatePendingBalance($user->id);
 
             // 3. Resolve current active Admin threshold at this exact moment
-            $activeThresholdCents = (int) $this->settingsService->get('affiliate.payout_min_cents', 5000);
+            $activeThresholdCents = (int) $this->settingsService->get('affiliate.payout_min_cents', 1500);
 
             // 4. Invariant: Available balance must meet or exceed the active Admin threshold
             if ($availableCents < $activeThresholdCents) {
@@ -296,6 +296,136 @@ class AffiliatePayoutService
             }
 
             return $locked->fresh();
+        });
+    }
+
+    /**
+     * Zero out an affiliate's available balance in 1 click after manual Western Union / WhatsApp transfer.
+     * Atomically settles any pending payout requests and creates a completed payout + cleared debit for any remaining balance.
+     */
+    public function zeroAffiliateBalance(
+        User $affiliate,
+        User $admin,
+        ?string $notes = null,
+        ?string $referenceNumber = null,
+        ?AdminAuditContext $auditContext = null
+    ): array {
+        return DB::transaction(function () use ($affiliate, $admin, $notes, $referenceNumber, $auditContext) {
+            $lockedUser = User::where('id', $affiliate->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedUser->id === $admin->id) {
+                abort(response()->json([
+                    'status' => 'fail',
+                    'code' => 'ERR_SELF_SETTLEMENT_FORBIDDEN',
+                    'message' => 'Administrators cannot settle or zero their own affiliate balance.',
+                ], 403));
+            }
+
+            $ref = trim((string) ($referenceNumber ?? ''));
+            if ($ref === '') {
+                $ref = 'MANUAL-ZERO-' . now()->format('YmdHis');
+            }
+            $resolvedNotes = $notes ?: 'تصفير الرصيد بعد التحويل اليدوي (ويسترن يونيون / تواصل مباشر)';
+
+            $totalZeroedCents = 0;
+            $lastPayout = null;
+
+            // 1. Settle any existing requested/processing payouts for this affiliate first
+            $openPayouts = AffiliatePayout::where('user_id', $lockedUser->id)
+                ->whereIn('status', ['requested', 'processing'])
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($openPayouts as $openPayout) {
+                $totalZeroedCents += (int) $openPayout->amount_cents;
+                $lastPayout = $this->settlePayout(
+                    payout: $openPayout,
+                    adminReferenceNumber: $ref,
+                    adminId: $admin->id,
+                    adminNotes: $resolvedNotes,
+                    receiptPath: null,
+                    receiptSha256: null,
+                    auditContext: $auditContext
+                );
+            }
+
+            // 2. Mature any pending sales_commission entries if admin is explicitly zeroing balance
+            AffiliateLedgerEntry::where('user_id', $lockedUser->id)
+                ->whereIn('entry_type', ['sales_commission', 'co_prize_credit'])
+                ->where('status', 'pending')
+                ->update(['status' => 'available']);
+
+            // 3. Check remaining available balance
+            $remainingAvailableCents = $this->calculateAvailableBalance($lockedUser->id);
+
+            if ($remainingAvailableCents > 0) {
+                $payoutNumber = 'KNZ-PAY-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+                $iqdRate = (int) $this->settingsService->get('platform.iqd_exchange_rate', 1310);
+                $amountIqd = intdiv($remainingAvailableCents * $iqdRate, 100);
+
+                $payout = AffiliatePayout::create([
+                    'payout_number' => $payoutNumber,
+                    'user_id' => $lockedUser->id,
+                    'amount_cents' => $remainingAvailableCents,
+                    'threshold_cents_at_request' => 0,
+                    'amount_iqd' => $amountIqd,
+                    'payout_method' => 'western_union',
+                    'recipient_details' => [
+                        'full_name' => $lockedUser->display_name ?: $lockedUser->email,
+                        'transfer_type' => 'admin_manual_zero_balance',
+                        'notes' => $resolvedNotes,
+                    ],
+                    'status' => 'completed',
+                    'admin_reference_number' => $ref,
+                    'admin_notes' => $resolvedNotes,
+                    'processed_by_admin_id' => $admin->id,
+                    'processed_at' => now(),
+                ]);
+
+                AffiliateLedgerEntry::create([
+                    'user_id' => $lockedUser->id,
+                    'payout_id' => $payout->id,
+                    'entry_type' => 'payout_debit',
+                    'amount_cents' => -$remainingAvailableCents,
+                    'currency' => 'USD',
+                    'status' => 'cleared',
+                    'idempotency_key' => "payout_debit_{$payout->payout_number}",
+                ]);
+
+                $totalZeroedCents += $remainingAvailableCents;
+                $lastPayout = $payout;
+
+                if ($auditContext) {
+                    $this->auditWriter->record(
+                        context: $auditContext,
+                        action: 'affiliate.balance_zeroed',
+                        targetType: 'user',
+                        targetId: $lockedUser->id,
+                        outcome: 'success',
+                        beforeState: ['available_cents' => $remainingAvailableCents],
+                        afterState: [
+                            'available_cents' => 0,
+                            'zeroed_amount_cents' => $remainingAvailableCents,
+                            'payout_number' => $payout->payout_number,
+                            'admin_reference_number' => $ref,
+                        ]
+                    );
+                }
+            }
+
+            $availableAfter = $this->calculateAvailableBalance($lockedUser->id);
+            $pendingAfter = $this->calculatePendingBalance($lockedUser->id);
+
+            return [
+                'user_id' => $lockedUser->id,
+                'zeroed_amount_cents' => $totalZeroedCents,
+                'available_cents' => $availableAfter,
+                'available_after_cents' => $availableAfter,
+                'pending_cents' => $pendingAfter,
+                'pending_after_cents' => $pendingAfter,
+                'payout_number' => $lastPayout?->payout_number,
+                'admin_reference_number' => $ref,
+            ];
         });
     }
 }

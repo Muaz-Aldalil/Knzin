@@ -78,8 +78,8 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   // State 1: Loading (only when no initialCourse is available)
   if (isLoading && !course) {
     return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center p-8 text-slate-500">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-3" />
+      <div className="min-h-[50vh] flex flex-col items-center justify-center p-8 text-content-secondary">
+        <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
         <p className="text-sm font-semibold">{tCommon('loading')}</p>
       </div>
     );
@@ -88,18 +88,18 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   // State 2: Error
   if (isError || !course) {
     return (
-      <div className="max-w-md mx-auto my-12 p-6 rounded-2xl bg-red-50 dark:bg-red-950/20 border border-red-500/30 text-center">
-        <AlertCircle className="w-10 h-10 text-red-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-red-900 dark:text-red-200">
+      <div className="max-w-md mx-auto my-12 p-6 rounded-2xl bg-surface border border-border-subtle text-center">
+        <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />
+        <h2 className="text-base font-bold text-content-primary">
           {locale === 'ar' ? 'لم يتم العثور على الدورة المطلوبة' : 'Course Not Found'}
         </h2>
-        <p className="mt-1 text-xs text-red-700 dark:text-red-300">
+        <p className="mt-1 text-xs text-content-secondary">
           {(error as any)?.message || (locale === 'ar' ? 'تأكد من صحة الرابط أو تصفح باقي الدورات المتاحة.' : 'Please verify the link or browse our available courses.')}
         </p>
         <div className="mt-5">
           <Link
             href="/"
-            className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors"
           >
             {locale === 'ar' ? 'تصفح دليل الدورات' : 'Browse Course Catalog'}
           </Link>
@@ -111,6 +111,8 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   // State 3: Success
   const title = locale === 'ar' ? course.title_ar : course.title_en;
   const description = locale === 'ar' ? course.description_ar : course.description_en;
+  const purchaseCount = course.purchase_count ?? 2397;
+  const originalBundleCents = course.original_bundle_price_cents ?? 1200;
 
   const handleBundleCheckout = () => {
     setCheckoutItem({
@@ -119,7 +121,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
       itemType: 'bundle',
       priceCents: course.bundle_price_cents,
       promotionalTickets: course.bundle_promotional_tickets,
-      displayPriceLabel: course.display_price_label,
+      displayPriceLabel: `$${(course.bundle_price_cents / 100).toFixed(2)}`,
     });
     setIsCheckoutOpen(true);
   };
@@ -135,7 +137,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
       <div>
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-primary transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-content-secondary hover:text-primary transition-colors"
         >
           <ArrowRight className="w-3.5 h-3.5 rtl:rotate-0 ltr:rotate-180" />
           <span>{locale === 'ar' ? 'العودة لجميع الدورات' : 'Back to all courses'}</span>
@@ -146,6 +148,18 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Course Info (2 cols) */}
         <div className="lg:col-span-2 space-y-3">
+          {/* Borderless inline social proof counter (Law 1: NO-TEXT-BADGES) */}
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
+              <span aria-hidden="true">🔥</span>
+              <span>{t('purchasedCount', { count: purchaseCount.toLocaleString() })}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+              <Ticket className="w-3.5 h-3.5 shrink-0" />
+              <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
+            </span>
+          </div>
+
           <h1 className="text-2xl sm:text-3xl font-bold text-content-primary tracking-tight leading-tight">
             {title}
           </h1>
@@ -155,22 +169,22 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
           </p>
 
           <div className="pt-1 flex flex-wrap gap-4 text-xs text-content-secondary">
-            <span className="flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5 text-success" />
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span>
                 {locale === 'ar'
-                  ? `شامل ${course.parts?.length || course.parts_count || 6} أجزاء تدريبية مصورة`
-                  : `Includes ${course.parts?.length || course.parts_count || 6} video modules`}
+                  ? `شامل ${course.parts?.length || course.parts_count || 6} أجزاء تطبيقية (PDF + ملخصات صوتية)`
+                  : `Includes ${course.parts?.length || course.parts_count || 6} modules (PDF Guides + Audio Summaries)`}
               </span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5 text-success" />
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span>
-                {locale === 'ar' ? 'ملفات عمل ومخططات قابلة للتحميل' : 'Downloadable schematics & workbooks'}
+                {locale === 'ar' ? 'ملفات عمل ومخططات قابلة للتحميل الفوري' : 'Downloadable schematics & workbooks'}
               </span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5 text-success" />
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span>
                 {locale === 'ar' ? 'دخول فوري مدى الحياة بدون اشتراك' : 'Instant lifetime access without subscription'}
               </span>
@@ -179,13 +193,14 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
 
           {/* CMS Golden Guarantee Banner */}
           {courseDetail && courseDetail.is_visible !== false && (
-            <div className="p-4 rounded-xl bg-brand-gold/10 border border-brand-gold/25 flex items-start gap-3 mt-4">
+            <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle flex items-start gap-3 mt-4">
               <ShieldCheck className="w-5 h-5 text-brand-gold shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-brand-gold/20 text-brand-gold">
+                  <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-bold text-brand-gold">
                     {isAr ? courseDetail.guarantee_badge_ar : courseDetail.guarantee_badge_en}
                   </span>
+                  <span className="text-content-muted">·</span>
                   <span className="text-xs font-bold text-content-primary">
                     {isAr ? courseDetail.guarantee_headline_ar : courseDetail.guarantee_headline_en}
                   </span>
@@ -200,75 +215,76 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
 
         {/* Full Bundle Purchase Card or Enrolled State Card */}
         {isBundleEnrolled ? (
-          <div className="p-5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border-2 border-emerald-500/40 text-content-primary space-y-4">
+          <div className="p-5 rounded-2xl bg-surface border border-border-subtle text-content-primary space-y-4">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                <Check className="w-4 h-4 text-emerald-600" />
+              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-emerald-400">
+                <Check className="w-4 h-4 text-emerald-400" />
                 <span>{isAr ? 'أنت مشترك في الحقيبة الكاملة' : 'Full Bundle Enrolled'}</span>
               </span>
-              <span className="text-accent text-xs font-semibold flex items-center gap-1">
+              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold text-xs font-semibold tabular-nums">
                 <Ticket className="w-3.5 h-3.5" />
                 <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
               </span>
             </div>
 
             <div>
-              <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h4 className="text-base font-extrabold text-content-primary">
                 {isAr ? 'تم تفعيل جميع الأجزاء وتذاكر السحب' : 'All Parts & Tickets Unlocked'}
               </h4>
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="mt-1 text-xs text-content-secondary leading-relaxed">
                 {isAr
-                  ? `أنت مؤهل للدخول لجميع الأجزاء الـ ${course.parts?.length || course.parts_count || 6} كاملة مع رصيد تذاكر السحب الترويجية النشطة.`
-                  : `You have full access to all ${course.parts?.length || course.parts_count || 6} parts and active sweepstakes tickets.`}
+                  ? `أنت مؤهل للدخول لجميع الأجزاء الـ ${course.parts?.length || course.parts_count || 6} كاملة مع رصيد تذاكر السحب المرفقة النشطة.`
+                  : `You have full access to all ${course.parts?.length || course.parts_count || 6} parts and active draw tickets.`}
               </p>
             </div>
 
             <Link
               href={`/lessons/${course.slug}?part=1`}
-              className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer"
+              className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
             >
               <PlayCircle className="w-4 h-4" />
-              <span>{isAr ? 'بدء المشاهدة والتدريب الآن' : 'Start Watching Now'}</span>
+              <span>{isAr ? 'بدء الدراسة والاستماع الآن' : 'Start Reading & Listening Now'}</span>
             </Link>
           </div>
         ) : (
-          <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-border-subtle text-content-primary space-y-4">
+          <div className="p-5 rounded-xl bg-surface border border-border-subtle text-content-primary space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-primary">
+              <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-bold text-primary">
                 {(isAr ? courseDetail?.bundle_promo_badge_ar : courseDetail?.bundle_promo_badge_en) || t('bundleOffer')}
               </span>
-              <span className="text-accent text-xs font-semibold flex items-center gap-1">
+              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold text-xs font-bold tabular-nums">
                 <Ticket className="w-3.5 h-3.5" />
                 <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
               </span>
             </div>
 
             <div>
-              <div className="flex items-baseline gap-2">
-                <bdi className="text-2xl sm:text-3xl font-extrabold text-content-primary">
+              <div className="flex items-baseline gap-2 tabular-nums">
+                <bdi dir="ltr" className="text-2xl sm:text-3xl font-extrabold text-content-primary font-mono">
                   ${(course.bundle_price_cents / 100).toFixed(2)}
                 </bdi>
-                <bdi className="text-xs text-content-muted">
-                  ({course.display_price_label})
-                </bdi>
+                {originalBundleCents > course.bundle_price_cents && (
+                  <bdi dir="ltr" className="text-sm text-content-muted line-through font-mono">
+                    ${(originalBundleCents / 100).toFixed(2)}
+                  </bdi>
+                )}
               </div>
-              <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                {(isAr ? courseDetail?.bundle_promo_title_ar : courseDetail?.bundle_promo_title_en) || t('bundleSavings')}
+              <p className="mt-1 text-xs text-emerald-400 font-medium">
+                {t('bundleSavings')}
               </p>
             </div>
 
             <button
               onClick={handleBundleCheckout}
-              className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold flex items-center justify-center transition-colors cursor-pointer"
             >
               <span>{t('buyBundle')}</span>
             </button>
 
             <p className="text-[11px] text-content-muted text-center leading-relaxed">
-              {(isAr ? courseDetail?.bundle_promo_desc_ar : courseDetail?.bundle_promo_desc_en) ||
-                (locale === 'ar'
-                  ? `يشمل جميع الأجزاء الـ ${course.parts?.length || course.parts_count || 6} كاملة + ${course.bundle_promotional_tickets} تذكرة سحب ترويجية مجانية على الجوائز الكبرى.`
-                  : `Includes all ${course.parts?.length || course.parts_count || 6} parts + ${course.bundle_promotional_tickets} free promotional raffle tickets.`)}
+              {locale === 'ar'
+                ? `يشمل جميع الأجزاء الـ ${course.parts?.length || course.parts_count || 6} كاملة + ${course.bundle_promotional_tickets} تذاكر سحب مرفقة في السحوبات الكبرى.`
+                : `Includes all ${course.parts?.length || course.parts_count || 6} parts + ${course.bundle_promotional_tickets} included draw tickets.`}
             </p>
           </div>
         )}

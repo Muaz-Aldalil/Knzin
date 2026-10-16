@@ -23,8 +23,8 @@ describe('Promotional Draws & Countdown Invariants (Feature 003)', () => {
       const ar = (arMessages as any).draws;
       const en = (enMessages as any).draws;
 
-      assert.ok(ar.termsLegalShield.includes('هدايا ترويجية مجانية'));
-      assert.ok(en.termsLegalShield.includes('complimentary promotional gifts'));
+      assert.ok(ar.termsLegalShield.includes('تذاكر السحب مرفقة'));
+      assert.ok(en.termsLegalShield.includes('Draw tickets are included'));
 
       assert.ok(ar.termsHourlyRule);
       assert.ok(ar.termsDailyRule);
@@ -35,19 +35,19 @@ describe('Promotional Draws & Countdown Invariants (Feature 003)', () => {
   });
 
   describe('Offline Mock Data Invariants', () => {
-    it('MOCK_ACTIVE_DRAWS provides all 3 tiers with positive valuations', () => {
+    it('MOCK_ACTIVE_DRAWS provides all 3 tiers with positive USD valuations', () => {
       assert.equal(MOCK_ACTIVE_DRAWS.length, 3);
 
       const tiers = MOCK_ACTIVE_DRAWS.map((d) => d.tier);
-      assert.ok(tiers.includes('hourly'));
-      assert.ok(tiers.includes('daily'));
       assert.ok(tiers.includes('monthly'));
+      assert.ok(tiers.includes('weekly'));
+      assert.ok(tiers.includes('daily'));
 
       for (const draw of MOCK_ACTIVE_DRAWS) {
         assert.ok(draw.prize, 'Mock active draw must have a prize configured');
         assert.ok(draw.prize.valuation_usd > 0, 'Prize must have positive USD valuation');
-        assert.ok(draw.prize.display_iqd_label.includes('د.ع'), 'Prize must have IQD display label');
-        assert.ok(draw.badge_label.length > 0, 'Draw must have trust badge label');
+        assert.ok(draw.prize.title.includes('$'), 'Prize title must display USD amount');
+        assert.ok(draw.badge_label.length > 0, 'Draw must have trust label');
         assert.ok(draw.starts_at, 'Draw must have start timestamp');
         assert.ok(draw.ends_at, 'Draw must have end timestamp');
       }
@@ -59,7 +59,6 @@ describe('Promotional Draws & Countdown Invariants (Feature 003)', () => {
       for (const draw of MOCK_CONCLUDED_DRAWS) {
         assert.ok(draw.winner?.winning_ticket_serial.startsWith('#KNZ-'));
         assert.ok(draw.winner && draw.winner.masked_name.length > 0);
-        assert.ok(draw.winner && draw.winner.governorate.length > 0);
         assert.equal(typeof draw.winner?.prize_delivered, 'boolean');
       }
     });

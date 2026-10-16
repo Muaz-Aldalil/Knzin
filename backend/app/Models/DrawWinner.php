@@ -20,6 +20,7 @@ class DrawWinner extends Model
         'draw_id',
         'prize_id',
         'winning_ticket_serial',
+        'selection_mode',
         'winner_masked_name',
         'winner_governorate',
         'prize_delivered',

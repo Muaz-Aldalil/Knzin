@@ -24,17 +24,17 @@ describe('Admin Confirmation & Safeguard Invariants', () => {
     );
   });
 
-  it('PayoutSettleDialog enforces mandatory reference number and receipt file', () => {
+  it('PayoutSettleDialog supports 1-click settlement with optional reference number and receipt file (DEC-012)', () => {
     const filePath = path.resolve(__dirname, '../components/admin/PayoutSettleDialog.tsx');
     const content = fs.readFileSync(filePath, 'utf8');
 
     assert.ok(
-      content.includes('!referenceNumber.trim()'),
-      'PayoutSettleDialog must validate non-empty referenceNumber'
+      content.includes('referenceNumber.trim()'),
+      'PayoutSettleDialog must support referenceNumber input'
     );
     assert.ok(
-      content.includes('!receiptFile'),
-      'PayoutSettleDialog must validate receiptFile presence'
+      content.includes('receiptFile'),
+      'PayoutSettleDialog must support optional receiptFile attachment'
     );
   });
 

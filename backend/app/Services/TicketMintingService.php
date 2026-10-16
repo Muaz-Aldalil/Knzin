@@ -104,11 +104,11 @@ class TicketMintingService
 
             $existingCount = Ticket::where('order_id', $order->id)->count();
 
-            // Determine entitled ticket count ($2 part = 1, $10 bundle = 15)
+            // Determine entitled ticket count ($2 part = 1, $10 bundle = 12)
             $entitledCount = (int) $lockedOrder->promotional_tickets_granted;
+            $hasBundle = $lockedOrder->items()->where('item_type', 'bundle')->exists();
             if ($entitledCount <= 0) {
-                $hasBundle = $lockedOrder->items()->where('item_type', 'bundle')->exists();
-                $entitledCount = $hasBundle ? 15 : 1;
+                $entitledCount = $hasBundle ? 12 : 1;
             }
 
             $delta = $entitledCount - $existingCount;
@@ -127,6 +127,7 @@ class TicketMintingService
 
             $orderItem = $lockedOrder->items()->first();
             $orderItemId = $orderItem?->id;
+            $sourceType = ($orderItem?->item_type === 'bundle' || $hasBundle) ? 'course_bundle' : 'course_part';
 
             $minted = 0;
             for ($index = $existingCount + 1; $index <= $entitledCount; $index++) {
@@ -141,6 +142,7 @@ class TicketMintingService
                         'order_item_id' => $orderItemId,
                         'order_ticket_index' => $index,
                         'serial_number' => $serial,
+                        'source_type' => $sourceType,
                         'issued_at' => now('UTC'),
                     ]);
                     $minted++;
@@ -156,5 +158,75 @@ class TicketMintingService
 
             return $minted;
         });
+    }
+
+    /**
+     * Evaluate verified referred signups for a referrer and idempotently mint
+     * 1 bonus draw ticket for every 3 verified signups.
+     */
+    public function mintReferralSignupBonusTickets(\App\Models\User $referrer): int
+    {
+        $threshold = max(1, (int) config('knzin.affiliate.signup_ticket_threshold', 3));
+
+        $verifiedSignupsCount = \App\Models\User::where('referred_by_user_id', $referrer->id)
+            ->whereNotNull('email_verified_at')
+            ->count();
+
+        $entitledBatches = intdiv($verifiedSignupsCount, $threshold);
+        if ($entitledBatches <= 0) {
+            return 0;
+        }
+
+        $mintedCount = 0;
+        for ($batch = 1; $batch <= $entitledBatches; $batch++) {
+            $ticket = $this->mintReferralSignupBonusTicket($referrer, $batch);
+            if ($ticket !== null) {
+                $mintedCount++;
+            }
+        }
+
+        return $mintedCount;
+    }
+
+    /**
+     * Idempotently mint a single referral signup bonus ticket for a specific 3-signup batch.
+     */
+    public function mintReferralSignupBonusTicket(\App\Models\User $referrer, int $batchNumber): ?Ticket
+    {
+        $sourceReference = "signup_bonus_{$referrer->id}_batch_{$batchNumber}";
+
+        $existing = Ticket::where('source_reference', $sourceReference)->first();
+        if ($existing) {
+            return null;
+        }
+
+        $year = (int) Carbon::now('UTC')->format('Y');
+
+        try {
+            return DB::transaction(function () use ($referrer, $sourceReference, $year) {
+                $alreadyMinted = Ticket::where('source_reference', $sourceReference)->lockForUpdate()->first();
+                if ($alreadyMinted) {
+                    return null;
+                }
+
+                [$start] = $this->allocateSequenceBlock($year, 1);
+                $permuted = $this->permuteSequence($start);
+                $serial = $this->formatSerial($year, $permuted);
+
+                return Ticket::create([
+                    'user_id' => $referrer->id,
+                    'order_id' => null,
+                    'order_item_id' => null,
+                    'order_ticket_index' => null,
+                    'serial_number' => $serial,
+                    'source_type' => 'referral_signup_bonus',
+                    'source_reference' => $sourceReference,
+                    'issued_at' => now('UTC'),
+                ]);
+            });
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            Log::warning("Referral signup bonus ticket rejected by unique constraint: {$sourceReference}");
+            return null;
+        }
     }
 }

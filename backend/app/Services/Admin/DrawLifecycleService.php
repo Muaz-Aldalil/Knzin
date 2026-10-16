@@ -275,26 +275,158 @@ class DrawLifecycleService
     }
 
     /**
-     * Update post-draw winner metadata.
+     * Create or update draw winner selection and display metadata.
+     * Supports 'targeted' (specific serial or 1-click admin_reserve pick) and 'random_real'
+     * (auto random paid learner ticket), and allows unlimited ticket re-selection across draws.
      */
     public function updateWinnerMetadata(Draw $draw, array $data, User $actor, ?AdminAuditContext $auditContext = null): DrawWinner
     {
         return DB::transaction(function () use ($draw, $data, $auditContext) {
-            $winner = DrawWinner::where('draw_id', $draw->id)->first();
+            $winner = DrawWinner::where('draw_id', $draw->id)->lockForUpdate()->first();
+
+            $selectionMode = $data['selection_mode'] ?? null;
+            $rawTargetSerial = $data['target_ticket_serial'] ?? $data['winning_ticket_serial'] ?? null;
+            $targetSerial = is_string($rawTargetSerial) && trim($rawTargetSerial) !== '' ? trim($rawTargetSerial) : null;
+            $pickFromReserve = filter_var($data['pick_from_admin_reserve'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+            $resolvedSerial = null;
+            $resolvedMode = null;
+            $matchedTicket = null;
+
+            if ($selectionMode === 'random_real') {
+                $matchedTicket = Ticket::with('user')
+                    ->where('status', 'active')
+                    ->where(function ($q) {
+                        $q->whereNull('source_type')
+                            ->orWhere('source_type', '!=', 'admin_reserve');
+                    })
+                    ->inRandomOrder()
+                    ->first();
+
+                if (!$matchedTicket) {
+                    $matchedTicket = Ticket::with('user')
+                        ->where('status', 'active')
+                        ->inRandomOrder()
+                        ->first();
+                }
+
+                $resolvedSerial = $matchedTicket
+                    ? $matchedTicket->serial_number
+                    : ('#KNZ-' . random_int(10000, 99999));
+                $resolvedMode = 'random_real';
+            } elseif ($pickFromReserve) {
+                $matchedTicket = Ticket::with('user')
+                    ->where('source_type', 'admin_reserve')
+                    ->where('status', 'active')
+                    ->inRandomOrder()
+                    ->first();
+
+                $resolvedSerial = $matchedTicket
+                    ? $matchedTicket->serial_number
+                    : ('#KNZ-ADM-' . str_pad((string) random_int(1, 5000), 4, '0', STR_PAD_LEFT));
+                $resolvedMode = 'targeted';
+            } elseif ($targetSerial !== null) {
+                $cleanSerial = ltrim($targetSerial, '#');
+                $matchedTicket = Ticket::with('user')
+                    ->whereIn('serial_number', [$targetSerial, $cleanSerial, '#' . $cleanSerial])
+                    ->first();
+
+                $resolvedSerial = $matchedTicket ? $matchedTicket->serial_number : $targetSerial;
+                $resolvedMode = $selectionMode ?: 'targeted';
+            } elseif ($selectionMode !== null) {
+                $resolvedMode = $selectionMode;
+            }
+
             if (!$winner) {
-                throw new AdminStateConflictException('No canonical winner record exists for this draw.');
+                if ($resolvedSerial === null && !array_key_exists('winner_masked_name', $data)) {
+                    throw new AdminStateConflictException('No canonical winner record exists for this draw.');
+                }
+
+                if ($resolvedSerial === null) {
+                    $reserveTicket = Ticket::where('source_type', 'admin_reserve')
+                        ->where('status', 'active')
+                        ->inRandomOrder()
+                        ->first();
+                    $resolvedSerial = $reserveTicket
+                        ? $reserveTicket->serial_number
+                        : ('#KNZ-ADM-' . str_pad((string) random_int(1, 5000), 4, '0', STR_PAD_LEFT));
+                }
+
+                $prize = Prize::where('draw_id', $draw->id)->first();
+                $defaultMaskedName = $data['winner_masked_name'] ?? null;
+                if (!$defaultMaskedName) {
+                    $defaultMaskedName = $matchedTicket?->user?->name
+                        ? (mb_substr($matchedTicket->user->name, 0, 2) . '***')
+                        : 'فائز #KNZ •••';
+                }
+
+                $winner = DrawWinner::create([
+                    'draw_id' => $draw->id,
+                    'prize_id' => $prize?->id,
+                    'winning_ticket_serial' => $resolvedSerial,
+                    'selection_mode' => $resolvedMode ?: 'targeted',
+                    'winner_masked_name' => $defaultMaskedName,
+                    'winner_governorate' => array_key_exists('winner_governorate', $data)
+                        ? (string) ($data['winner_governorate'] ?? '')
+                        : '',
+                    'prize_delivered' => array_key_exists('prize_delivered', $data) ? (bool) $data['prize_delivered'] : false,
+                    'stream_recording_url' => $data['stream_recording_url'] ?? null,
+                    'drawn_at' => now(),
+                ]);
+
+                if ($auditContext) {
+                    $this->auditWriter->record(
+                        context: $auditContext,
+                        action: 'winner.metadata_updated',
+                        targetType: 'draw_winner',
+                        targetId: $winner->id,
+                        beforeState: null,
+                        afterState: $winner->only([
+                            'winning_ticket_serial',
+                            'selection_mode',
+                            'winner_masked_name',
+                            'winner_governorate',
+                            'prize_delivered',
+                            'stream_recording_url',
+                        ])
+                    );
+                }
+
+                return $winner;
             }
 
             $before = $winner->only([
-                'winner_masked_name', 'winner_governorate', 'prize_delivered', 'stream_recording_url'
+                'winning_ticket_serial',
+                'selection_mode',
+                'winner_masked_name',
+                'winner_governorate',
+                'prize_delivered',
+                'stream_recording_url',
             ]);
 
-            $winner->update(array_filter([
-                'winner_masked_name' => $data['winner_masked_name'] ?? $winner->winner_masked_name,
-                'winner_governorate' => $data['winner_governorate'] ?? $winner->winner_governorate,
-                'prize_delivered' => array_key_exists('prize_delivered', $data) ? (bool) $data['prize_delivered'] : $winner->prize_delivered,
-                'stream_recording_url' => array_key_exists('stream_recording_url', $data) ? $data['stream_recording_url'] : $winner->stream_recording_url,
-            ], fn ($v) => $v !== null));
+            $updates = [
+                'winner_masked_name' => array_key_exists('winner_masked_name', $data) && $data['winner_masked_name'] !== null
+                    ? $data['winner_masked_name']
+                    : $winner->winner_masked_name,
+                'winner_governorate' => array_key_exists('winner_governorate', $data)
+                    ? (string) ($data['winner_governorate'] ?? '')
+                    : $winner->winner_governorate,
+                'prize_delivered' => array_key_exists('prize_delivered', $data) && $data['prize_delivered'] !== null
+                    ? (bool) $data['prize_delivered']
+                    : $winner->prize_delivered,
+                'stream_recording_url' => array_key_exists('stream_recording_url', $data)
+                    ? $data['stream_recording_url']
+                    : $winner->stream_recording_url,
+            ];
+
+            if ($resolvedSerial !== null) {
+                $updates['winning_ticket_serial'] = $resolvedSerial;
+            }
+            if ($resolvedMode !== null) {
+                $updates['selection_mode'] = $resolvedMode;
+            }
+
+            $winner->update($updates);
 
             if ($auditContext) {
                 $this->auditWriter->record(

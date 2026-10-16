@@ -62,18 +62,18 @@ export function LessonPdfStage({
   return (
     <div className="relative w-full rounded-2xl overflow-hidden border border-border-subtle bg-surface-card shadow-xl transition-all">
       {/* Top Action Bar */}
-      <div className="p-4 bg-surface-elevated/70 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 bg-surface-secondary/60 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+          <div className="p-2 rounded-xl bg-surface text-emerald-600 dark:text-emerald-400 shrink-0">
             <FileText className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                 {isAr ? 'المادة التعليمية الأساسية (PDF)' : 'Primary Lesson Material (PDF)'}
               </span>
               <span className="text-xs text-content-muted">
-                {isAr ? `الجزء ${partNumber}` : `Part ${partNumber}`}
+                • {isAr ? `الجزء ${partNumber}` : `Part ${partNumber}`}
               </span>
             </div>
             <h3 className="text-sm font-bold text-content-primary truncate mt-0.5" title={pdfTitle}>
@@ -89,7 +89,7 @@ export function LessonPdfStage({
               href={resolvedPdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-secondary hover:text-content-primary transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-secondary hover:text-content-primary transition-colors shadow-xs"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>{isAr ? 'معاينة بملء الشاشة' : 'Full Screen Preview'}</span>
@@ -114,8 +114,8 @@ export function LessonPdfStage({
         {/* State 1: Locked Paywall Overlay */}
         {!isUnlocked && (
           <div className="absolute inset-0 z-20 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-6 text-center">
-            <div className="max-w-md w-full p-6 sm:p-8 rounded-2xl bg-surface-card border border-border-subtle shadow-2xl space-y-6">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 mx-auto flex items-center justify-center">
+            <div className="max-w-md w-full p-6 sm:p-8 rounded-2xl bg-surface border border-border-subtle shadow-2xl space-y-6">
+              <div className="w-14 h-14 rounded-2xl bg-surface-secondary text-amber-500 mx-auto flex items-center justify-center">
                 <Lock className="w-7 h-7" />
               </div>
 
@@ -134,24 +134,24 @@ export function LessonPdfStage({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 {/* Single Part Purchase */}
                 {pricing && onBuyPart && (
-                  <div className="p-3.5 rounded-xl bg-surface-elevated/60 border border-border-subtle flex flex-col justify-between text-start space-y-2">
+                  <div className="p-3.5 rounded-xl bg-surface-secondary/70 flex flex-col justify-between text-start space-y-2">
                     <div>
                       <span className="text-[10px] font-bold text-content-muted block uppercase tracking-wider">
                         {isAr ? 'شراء هذا الجزء' : 'Single Part'}
                       </span>
-                      <div className="flex items-baseline gap-1 mt-1">
+                      <div className="flex items-baseline gap-1 mt-1 tabular-nums">
                         <span className="text-lg font-black text-content-primary">
                           ${((pricing.part_price_cents || 200) / 100).toFixed(2)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[11px] font-bold text-amber-400 mt-0.5">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-accent mt-0.5 tabular-nums">
                         <Ticket className="w-3 h-3" />
                         <span>+{pricing.part_promotional_tickets || 1} {isAr ? 'تذكرة سحب' : 'Ticket'}</span>
                       </div>
                     </div>
                     <Button
                       onClick={onBuyPart}
-                      className="w-full text-xs font-bold py-1.5 h-auto bg-surface-card hover:bg-surface-card/80 border border-border-subtle text-content-primary"
+                      className="w-full text-xs font-bold py-1.5 h-auto bg-surface hover:bg-surface-elevated border border-border-subtle text-content-primary"
                     >
                       {isAr ? 'شراء الجزء' : 'Unlock Part'}
                     </Button>
@@ -160,22 +160,22 @@ export function LessonPdfStage({
 
                 {/* Bundle Purchase */}
                 {pricing && onBuyBundle && (
-                  <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/30 flex flex-col justify-between text-start space-y-2">
+                  <div className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle flex flex-col justify-between text-start space-y-2">
                     <div>
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold text-primary block uppercase tracking-wider">
                           {isAr ? 'الدورة الكاملة' : 'Full Course'}
                         </span>
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-primary text-white">
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
                           {isAr ? 'أفضل قيمة' : 'Best Value'}
                         </span>
                       </div>
-                      <div className="flex items-baseline gap-1 mt-1">
+                      <div className="flex items-baseline gap-1 mt-1 tabular-nums">
                         <span className="text-lg font-black text-content-primary">
                           ${((pricing.bundle_price_cents || 1000) / 100).toFixed(2)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[11px] font-bold text-amber-400 mt-0.5">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-accent mt-0.5 tabular-nums">
                         <Ticket className="w-3 h-3" />
                         <span>+{pricing.bundle_promotional_tickets || 15} {isAr ? 'تذكرة سحب' : 'Tickets'}</span>
                       </div>

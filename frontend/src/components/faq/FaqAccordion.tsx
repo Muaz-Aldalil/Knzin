@@ -122,7 +122,7 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
     >
       {/* Section Header */}
       <div className="text-center max-w-3xl mx-auto space-y-3">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/25 shadow-xs backdrop-blur-md">
+        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
           <HelpCircle className="w-3.5 h-3.5 text-primary" />
           <span>{isAr ? 'الأسئلة الشائعة والضمانات القانونية' : 'FAQ & Legal Guarantees'}</span>
         </div>
@@ -150,11 +150,11 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
             return (
               <div
                 key={category.id}
-                className="rounded-2xl border border-border-subtle hover:border-primary/30 bg-surface-primary shadow-sm overflow-hidden transition-all duration-200"
+                className="rounded-2xl border border-border-subtle hover:border-border bg-surface shadow-xs overflow-hidden transition-all duration-200"
               >
                 {/* Category Header */}
                 <div className="flex items-center gap-3 px-6 py-4 bg-surface-secondary/70 border-b border-border-subtle/80">
-                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
+                  <div className="p-1.5 rounded-lg bg-surface text-primary">
                     <Icon className="w-4 h-4 text-primary shrink-0" />
                   </div>
                   <h3 className="font-extrabold text-sm sm:text-base text-content-primary">

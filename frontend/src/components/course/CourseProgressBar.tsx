@@ -31,7 +31,7 @@ export function CourseProgressBar({
     <aside
       aria-label="شريط التقدم والشراء السريع"
       className={cn(
-        'fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-3 px-4 shadow-2xl transition-all animate-in slide-in-from-bottom duration-300',
+        'fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-border-subtle py-3 px-4 shadow-lg transition-all animate-in slide-in-from-bottom duration-300',
         className
       )}
     >
@@ -39,10 +39,10 @@ export function CourseProgressBar({
         {/* Progress & Course Info */}
         <div className="w-full sm:w-auto flex-1 flex items-center gap-4">
           <div className="hidden md:block max-w-xs truncate">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
+            <span className="text-xs font-bold text-content-primary block truncate">
               {courseTitle}
             </span>
-            <span className="text-[11px] text-slate-500 font-medium">
+            <span className="text-[11px] text-content-muted font-medium">
               مسار مهني تدريبي معتمد
             </span>
           </div>
@@ -81,9 +81,9 @@ export function CourseProgressBar({
           ) : (
             <>
               <div className="text-start sm:text-end">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-secondary dark:text-white">
+                <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
                   <span>${bundlePriceUsd.toFixed(2)}</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent/15 text-accent text-[11px] font-black border border-accent/25">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-secondary text-accent text-[11px] font-bold">
                     <Ticket className="w-3 h-3 text-accent" />
                     <span>{promotionalTickets} تذكرة</span>
                   </span>

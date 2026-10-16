@@ -28,6 +28,13 @@ class CheckoutController extends ApiController
             $data['email'] = $authUser->email;
         }
 
+        if (empty($data['referral_code'])) {
+            $cookieRef = $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
+            if (is_string($cookieRef) && trim($cookieRef) !== '') {
+                $data['referral_code'] = trim($cookieRef);
+            }
+        }
+
         $result = $this->orderService->createOrder(
             $data,
             $request->ip(),

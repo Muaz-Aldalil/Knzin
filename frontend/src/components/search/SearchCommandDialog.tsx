@@ -273,7 +273,7 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
 
           {/* Error Message */}
           {error && (
-            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-center space-y-2">
+            <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle text-center space-y-2">
               <AlertCircle className="w-6 h-6 text-red-500 mx-auto" />
               <div className="text-xs font-bold text-red-600 dark:text-red-400">{error}</div>
             </div>
@@ -308,7 +308,7 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
                 key={idx}
                 href={result.href}
                 onClick={() => onOpenChange(false)}
-                className="group block p-4 sm:p-4.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle hover:border-primary/50 transition-colors cursor-pointer shadow-2xs hover:shadow-xs"
+                className="group block p-4 sm:p-4.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle hover:border-border transition-colors cursor-pointer shadow-2xs"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                   {/* Left Content */}
@@ -364,7 +364,7 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
 
                   {/* Right Action Button Visual (Whole Card is Clickable, Button reinforces affordance) */}
                   <div className="shrink-0 self-start sm:self-center pt-1 sm:pt-0">
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary/10 group-hover:bg-primary group-hover:text-white text-primary text-xs font-black transition-all shadow-xs group-hover:shadow-md">
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface group-hover:bg-primary group-hover:text-white text-content-primary border border-border-subtle group-hover:border-transparent text-xs font-semibold transition-colors shadow-2xs">
                       {isVideo ? (
                         <>
                           <Play className="w-3 h-3 fill-current" />

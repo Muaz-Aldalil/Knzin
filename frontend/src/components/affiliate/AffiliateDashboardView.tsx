@@ -39,7 +39,7 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
   } = useAffiliateDashboard();
 
   const activeRatePercent =
-    commissionPolicy?.sales_commission_rate_percent ?? 25;
+    commissionPolicy?.sales_commission_rate_percent ?? 40;
 
   const [ledgerPage, setLedgerPage] = useState(1);
   const [ledgerType, setLedgerType] = useState<LedgerEntryType>('all');
@@ -66,8 +66,8 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
     const onboardingDesc =
       (isAr ? affPortal?.onboarding_desc_ar : affPortal?.onboarding_desc_en) ||
       (isRtl
-        ? `سجّل الدخول للحصول على رابط الإحالة الخاص بك، ومتابعة عمولات المبيعات (${activeRatePercent}%)، ومكافأة الفوز بالجائزة الكبرى (40%).`
-        : `Sign in to access your unique referral link, track ${activeRatePercent}% sales commissions, and claim 40% co-prize rewards.`);
+        ? `سجّل الدخول للحصول على رابط الإحالة الخاص بك، ومتابعة عمولات المبيعات الفورية (${activeRatePercent}%)، ومكافأة الفوز بالجائزة الكبرى (40%).`
+        : `Sign in to access your unique referral link, track ${activeRatePercent}% instant sales commissions, and claim 40% co-prize rewards.`);
 
     const onboardingPoints =
       (isAr ? affPortal?.onboarding_points_ar : affPortal?.onboarding_points_en) || [];
@@ -112,7 +112,7 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
         {process.env.NODE_ENV === 'development' && (
           <div className="mt-8 pt-6 border-t border-border-subtle text-start">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded">
+              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-mono font-bold uppercase tracking-wider text-amber-500">
                 Dev Personas
               </span>
               <span className="text-[11px] text-content-secondary">
@@ -122,7 +122,7 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <a
                 href={`${backendUrl}/auth/google/redirect?mock_email=affiliate_a@test.knzin.com`}
-                className="flex items-center justify-between p-2.5 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors text-xs"
+                className="flex items-center justify-between p-2.5 rounded-xl border border-border-subtle bg-surface-secondary hover:bg-surface-elevated transition-colors text-xs"
               >
                 <div>
                   <div className="font-bold text-content-primary">
@@ -170,17 +170,17 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
   // State 3: Error State
   if (isDashboardError) {
     return (
-      <div className="max-w-2xl mx-auto my-12 p-6 rounded-3xl bg-rose-500/10 border border-rose-500/20 text-center">
+      <div className="max-w-2xl mx-auto my-12 p-6 rounded-3xl bg-surface border border-border-subtle text-center">
         <AlertCircle className="w-8 h-8 text-rose-500 mx-auto mb-2" />
-        <h3 className="text-base font-bold text-rose-700 dark:text-rose-400">
+        <h3 className="text-base font-bold text-content-primary">
           {isRtl ? 'تعذر تحميل بيانات الشركاء' : 'Failed to load affiliate dashboard'}
         </h3>
-        <p className="text-xs text-rose-600/80 mt-1">
+        <p className="text-xs text-content-secondary mt-1">
           {dashboardError?.message || (isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'A server error occurred.')}
         </p>
         <button
           onClick={() => refetchDashboard()}
-          className="mt-4 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors"
+          className="mt-4 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors"
           type="button"
         >
           {isRtl ? 'إعادة المحاولة' : 'Try Again'}
@@ -189,14 +189,14 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
     );
   }
 
-  const activeMinPayoutFormatted = commissionPolicy?.minimum_payout_formatted || '$50.00';
+  const activeMinPayoutFormatted = commissionPolicy?.minimum_payout_formatted || '$15.00';
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
       {/* Top Header & Program Vision */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-subtle pb-6">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-primary text-xs font-bold mb-2">
+          <div className="inline-flex items-center gap-1.5 text-primary text-xs font-semibold mb-2">
             <Sparkles className="w-3.5 h-3.5" />
             <span>{isRtl ? 'برنامج شركاء كنزيْن الرسمي' : 'Official KNZiN Partner Program'}</span>
           </div>
@@ -209,7 +209,7 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
         </div>
 
         {/* Dynamic Admin Policy Notice Banner */}
-        <div className="bg-surface-secondary border border-border-subtle rounded-2xl p-4 flex items-start gap-3 max-w-md">
+        <div className="bg-surface-secondary/70 rounded-2xl p-4 flex items-start gap-3 max-w-md">
           <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
           <div className="text-xs text-content-secondary">
             <span className="font-semibold text-content-primary block mb-0.5">
@@ -224,8 +224,8 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
 
       {/* Co-Prize 40% Partner Rules Presentation (Feature 006) */}
       {affPortal && affPortal.is_visible !== false && (
-        <div className="p-5 rounded-2xl bg-brand-gold/10 border border-brand-gold/25 flex items-start gap-4">
-          <div className="text-brand-gold shrink-0 mt-0.5">
+        <div className="p-5 rounded-2xl bg-surface-secondary/70 flex items-start gap-4">
+          <div className="p-2 rounded-xl bg-surface text-brand-gold shrink-0 mt-0.5">
             <Sparkles className="w-5 h-5" />
           </div>
           <div className="space-y-1">
@@ -243,14 +243,14 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
       {kpis && (
         <AffiliateKpiCards
           kpis={kpis}
-          minimumPayoutCents={commissionPolicy?.minimum_payout_cents}
+          minimumPayoutCents={commissionPolicy?.minimum_payout_cents || 1500}
           onRequestPayoutClick={onOpenPayoutModal || (() => setIsPayoutModalOpen(true))}
         />
       )}
 
       {/* Link Generator & Referral Tools */}
       {referralInfo && (
-        <ReferralLinkCard referralInfo={referralInfo} />
+        <ReferralLinkCard referralInfo={referralInfo} kpis={kpis} />
       )}
 
       {/* Recent Conversions (if any) */}
@@ -266,12 +266,12 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
             {recentConversions.map((conv) => (
               <div
                 key={conv.order_number}
-                className="p-4 rounded-2xl bg-surface-secondary border border-border-subtle flex flex-col justify-between"
+                className="p-4 rounded-2xl bg-surface-secondary/70 flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-center justify-between text-xs text-content-secondary mb-1">
+                  <div className="flex items-center justify-between text-xs text-content-secondary mb-1 tabular-nums">
                     <span className="font-mono">{conv.order_number}</span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    <span className="font-semibold text-emerald-500">
                       +{conv.commission_formatted}
                     </span>
                   </div>
@@ -285,17 +285,17 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
                 <div className="mt-3 pt-2 border-t border-border-subtle/50 flex items-center justify-between text-xs text-content-muted">
                   <span>
                     {conv.tickets_granted_to_buyer}{' '}
-                    {isRtl ? 'تذكرة ممنوحة للمشتري' : 'tickets granted to buyer'}
+                    {isRtl ? 'تذكرة سحب مرفقة للمشتري' : 'included draw tickets granted'}
                   </span>
                   {conv.status === 'available' ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>{isRtl ? 'متاحة للسحب' : 'Available'}</span>
+                    <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-emerald-500 font-semibold text-[11px]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                      <span>{isRtl ? 'متاحة للسحب فوراً' : 'Available'}</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold text-[11px]">
-                      <Clock className="w-3 h-3" />
-                      <span>{isRtl ? 'قيد الحجز (24 س)' : 'Pending (24h)'}</span>
+                    <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-amber-500 font-semibold text-[11px]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                      <span>{isRtl ? 'قيد المراجعة' : 'Pending'}</span>
                     </span>
                   )}
                 </div>
@@ -324,8 +324,8 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
           isOpen={isPayoutModalOpen}
           onClose={() => setIsPayoutModalOpen(false)}
           unpaidAvailableCents={kpis.unpaid_available_cents}
-          minimumPayoutCents={commissionPolicy?.minimum_payout_cents || 5000}
-          minimumPayoutFormatted={commissionPolicy?.minimum_payout_formatted || '$50.00'}
+          minimumPayoutCents={commissionPolicy?.minimum_payout_cents || 1500}
+          minimumPayoutFormatted={commissionPolicy?.minimum_payout_formatted || '$15.00'}
         />
       )}
     </div>

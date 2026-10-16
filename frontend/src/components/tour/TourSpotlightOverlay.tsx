@@ -92,7 +92,14 @@ export function TourSpotlightOverlay({
         calculatedTop = targetRect.top - popoverHeight - 12;
         calculatedLeft = targetRect.left;
       } else if (placement === 'bottom') {
-        calculatedTop = targetRect.bottom + 12;
+        if (
+          targetRect.bottom + popoverHeight + padding > viewportHeight &&
+          targetRect.top - popoverHeight - 12 >= padding
+        ) {
+          calculatedTop = targetRect.top - popoverHeight - 12;
+        } else {
+          calculatedTop = targetRect.bottom + 12;
+        }
         calculatedLeft = targetRect.left;
       } else if (placement === 'start') {
         if (isRtl) {
@@ -206,7 +213,7 @@ export function TourSpotlightOverlay({
       <div
         ref={popoverRef}
         role="document"
-        className="fixed z-50 w-[calc(100vw-32px)] sm:w-96 rounded-2xl bg-surface border border-brand-gold/40 shadow-2xl p-5 text-content-primary pointer-events-auto animate-in fade-in zoom-in-95 duration-200"
+        className="fixed z-50 w-[calc(100vw-32px)] sm:w-96 rounded-2xl bg-surface border border-border-subtle shadow-2xl p-5 text-content-primary pointer-events-auto animate-in fade-in zoom-in-95 duration-200"
         style={{
           top: popoverPos.top,
           left: popoverPos.left,
@@ -216,8 +223,8 @@ export function TourSpotlightOverlay({
         {/* Header & Step Badge */}
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-border-subtle/70">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
-              <Sparkles className="w-3 h-3" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-secondary text-content-primary">
+              <Sparkles className="w-3 h-3 text-brand-gold" />
               <span>
                 {isAr
                   ? `خطوة ${currentStepIndex + 1} من ${totalSteps}`

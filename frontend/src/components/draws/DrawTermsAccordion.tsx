@@ -63,6 +63,12 @@ export function DrawTermsAccordion({
                 <p className="leading-relaxed">{t('termsDailyRule')}</p>
               </>
             )}
+            {tier === 'weekly' && (
+              <>
+                <Calendar className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <p className="leading-relaxed">{t('termsWeeklyRule')}</p>
+              </>
+            )}
             {tier === 'monthly' && (
               <>
                 <Sparkles className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -72,7 +78,7 @@ export function DrawTermsAccordion({
           </div>
 
           {/* Canonical Legal Shield Notice */}
-          <div className="flex items-start gap-2 p-2 rounded-lg bg-primary/5 border border-primary/10 text-foreground/80">
+          <div className="flex items-start gap-2 p-2 rounded-lg bg-muted/40 text-foreground/80">
             <ShieldAlert className="h-4 w-4 text-primary shrink-0 mt-0.5" />
             <p className="text-[11px] leading-relaxed">
               {t('termsLegalShield')}

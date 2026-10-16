@@ -50,7 +50,7 @@ class AdminSettingsAndCommissionSnapshotTest extends TestCase
         $service = app(AffiliateAttributionService::class);
         $attribution1 = $service->recordAttribution($order1, $referrer->learner_code);
         $this->assertNotNull($attribution1);
-        $this->assertEquals(2500, $attribution1->commission_rate_bps);
+        $this->assertEquals(4000, $attribution1->commission_rate_bps);
 
         // 3. Update commission rate to 3000 bps (30%)
         $updateResponse = $this->withHeaders($headers)->patchJson('/api/v1/admin/settings', [
@@ -80,7 +80,7 @@ class AdminSettingsAndCommissionSnapshotTest extends TestCase
         $this->assertNotNull($attribution2);
         $this->assertEquals(3000, $attribution2->commission_rate_bps);
 
-        // 6. Pre-existing attribution 1 remains untouched at 2500 bps
-        $this->assertEquals(2500, $attribution1->fresh()->commission_rate_bps);
+        // 6. Pre-existing attribution 1 remains untouched at 4000 bps
+        $this->assertEquals(4000, $attribution1->fresh()->commission_rate_bps);
     }
 }

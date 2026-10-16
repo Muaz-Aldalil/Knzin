@@ -44,10 +44,10 @@ export function ConfirmDialog({
       <div className="bg-surface-card border border-border-subtle rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
         <div className="flex items-start gap-4">
           <div
-            className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+            className={`w-12 h-12 rounded-xl bg-surface-secondary flex items-center justify-center shrink-0 ${
               isDestructive
-                ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-                : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+                ? 'text-rose-500'
+                : 'text-amber-500'
             }`}
           >
             <AlertTriangle className="w-6 h-6" />

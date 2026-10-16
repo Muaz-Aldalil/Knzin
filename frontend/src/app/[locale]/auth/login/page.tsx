@@ -11,6 +11,12 @@ import { resolvePostLoginDestination, sanitizeRedirectTarget } from '@/lib/auth-
 import { Mail, ArrowLeft, ArrowRight, ShieldCheck, Sparkles, Loader2, KeyRound, UserCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { DeveloperAttribution } from '@/components/layout/DeveloperAttribution';
 import GoogleIdentityButton from '@/components/auth/GoogleIdentityButton';
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from '@/components/ui/input-otp';
 
 function LoginContent() {
   const locale = useLocale();
@@ -297,7 +303,7 @@ function LoginContent() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+              className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
             >
               {isLoading ? (
                 <>
@@ -368,7 +374,7 @@ function LoginContent() {
             )}
           </form>
         ) : (
-          /* Step 2: OTP Verification Form */
+          /* Step 2: Native 6-Slot OTP Verification Form */
           <form onSubmit={handleVerifyOtp} className="space-y-4">
             {/* Dev Code Helper Hint in development */}
             {devCode && (
@@ -378,29 +384,40 @@ function LoginContent() {
               </div>
             )}
 
-            <div>
-              <label htmlFor="auth-code" className="block text-xs font-semibold text-content-secondary mb-2">
+            <div className="space-y-2.5">
+              <label htmlFor="auth-code" className="block text-xs font-semibold text-content-secondary text-center">
                 {isRtl ? 'رمز التحقق (6 أرقام)' : '6-Digit Verification Code'}
               </label>
-              <input
-                id="auth-code"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                required
-                autoFocus
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="123456"
-                className="w-full text-center tracking-[0.5em] font-mono text-2xl px-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
-              />
+              <div className="flex justify-center" dir="ltr">
+                <InputOTP
+                  id="auth-code"
+                  maxLength={6}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  value={code}
+                  onChange={(val) => setCode(val.replace(/\D/g, ''))}
+                >
+                  <InputOTPGroup>
+                    <InputOTPSlot index={0} />
+                    <InputOTPSlot index={1} />
+                    <InputOTPSlot index={2} />
+                  </InputOTPGroup>
+                  <InputOTPSeparator />
+                  <InputOTPGroup>
+                    <InputOTPSlot index={3} />
+                    <InputOTPSlot index={4} />
+                    <InputOTPSlot index={5} />
+                  </InputOTPGroup>
+                </InputOTP>
+              </div>
             </div>
 
             <button
               type="submit"
               disabled={isLoading || code.trim().length !== 6}
-              className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+              className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
             >
               {isLoading ? (
                 <>

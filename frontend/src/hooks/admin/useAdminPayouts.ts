@@ -11,8 +11,8 @@ export interface AdminPayoutsResponse {
 
 export interface SettlePayoutPayload {
   payoutNumber: string;
-  referenceNumber: string;
-  receiptFile: File;
+  referenceNumber?: string;
+  receiptFile?: File | null;
   notes?: string;
 }
 
@@ -43,8 +43,12 @@ export function useAdminPayouts(status?: string, cursor?: string | null, enabled
   const settleMutation = useMutation<PayoutRecord, ApiError, SettlePayoutPayload>({
     mutationFn: ({ payoutNumber, referenceNumber, receiptFile, notes }) => {
       const formData = new FormData();
-      formData.append('reference_number', referenceNumber);
-      formData.append('receipt', receiptFile);
+      if (referenceNumber && referenceNumber.trim()) {
+        formData.append('reference_number', referenceNumber.trim());
+      }
+      if (receiptFile) {
+        formData.append('receipt', receiptFile);
+      }
       if (notes) {
         formData.append('notes', notes);
       }
@@ -57,6 +61,7 @@ export function useAdminPayouts(status?: string, cursor?: string | null, enabled
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'payouts'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'affiliates'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
     },
   });
 

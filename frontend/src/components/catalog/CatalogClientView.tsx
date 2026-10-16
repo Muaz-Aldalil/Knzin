@@ -74,13 +74,21 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
   };
 
   const siteShell = cmsData?.sections?.site_shell;
-  const heroBadge =
-    (isAr
-      ? (heroCms?.badge_ar || siteShell?.header_announcement_badge_ar)
-      : (heroCms?.badge_en || siteShell?.header_announcement_badge_en)) ||
-    (isAr ? 'منصة التدريب المهني الأولى في العراق' : "Iraq's #1 Vocational Platform");
-  const heroHeading = (isAr ? heroCms?.heading_ar : heroCms?.heading_en) || t('heading');
-  const heroSubheading = (isAr ? heroCms?.subheading_ar : heroCms?.subheading_en) || t('subheading');
+  const rawHeroBadge = isAr
+    ? (heroCms?.badge_ar || siteShell?.header_announcement_badge_ar)
+    : (heroCms?.badge_en || siteShell?.header_announcement_badge_en);
+  const sanitizedHeroBadge =
+    rawHeroBadge && !/العراق|iraq/i.test(rawHeroBadge)
+      ? rawHeroBadge
+      : (isAr ? 'منصة التدريب المهني الرقمي العالمية' : 'Global Digital Vocational Training Platform');
+  const defaultHookHeading = isAr
+    ? 'المهارة ورأس المال معاً — تعلّم مهارات العمل الحر وادخل السحب لربح تمويل مشروعك'
+    : 'Skill & Capital Together — Learn Freelance Skills & Enter the Draw to Win Your Project Funding';
+  const defaultHookSubheading = isAr
+    ? 'نحن نؤمن بأن الشباب يحتاجون إلى المهارة ورأس المال معاً. لذلك، نحن نعلمك مهارات العمل الحر، ونمنحك فرصة لربح تمويل مشروعك في نفس الوقت. اشترِ أي جزء منفصل بـ $2.00 (تذكرة سحب واحدة) أو الباقة الكاملة بـ $10.00 بدلاً من $12.00 واحصل على 12 تذكرة سحب مرفقة بدلاً من 6!'
+    : 'We believe youth need both skill and capital together. Therefore, we teach you freelance skills, while giving you the chance to win funding for your project at the same time. Buy any part for $2.00 (1 draw ticket) or the full 6-part bundle for $10.00 instead of $12.00 and get 12 included draw tickets instead of 6!';
+  const heroHeading = (isAr ? heroCms?.heading_ar : heroCms?.heading_en) || defaultHookHeading;
+  const heroSubheading = (isAr ? heroCms?.subheading_ar : heroCms?.subheading_en) || defaultHookSubheading;
 
   return (
     <div className="space-y-10 pb-12 relative" data-testid="catalog-client-view">
@@ -91,17 +99,13 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         onDismiss={dismissUpdate}
       />
       {/* Hero Section (100dvh Viewport Frame) */}
-      <div data-tour="public-hero" className="relative text-center max-w-4xl mx-auto min-h-[calc(100dvh-6.5rem)] flex flex-col justify-between items-center pt-6 sm:pt-10 pb-4">
-        {/* Subtle Ambient Radial Spotlight (Mesopotamian Prestige) */}
-        <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-primary/10 dark:bg-primary/20 rounded-full blur-[100px] -z-10" />
-
-        {/* Top Hero Body: Authority Badge, Headline, Value Prop & CTAs */}
-        <div className="w-full space-y-4 sm:space-y-5">
-          {heroBadge && (
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/30 shadow-xs backdrop-blur-md mb-1 animate-in fade-in">
-              <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>{heroBadge}</span>
-            </div>
+      <div data-tour="public-hero" className="relative text-center w-full max-w-6xl mx-auto px-4 min-h-[calc(100dvh-7rem)] flex flex-col justify-between items-center pt-3 sm:pt-4 pb-3 sm:pb-4">
+        {/* Top Hero Body: Authority Inline Text, Headline, Value Prop & CTAs */}
+        <div className="w-full max-w-3xl mx-auto flex-1 flex flex-col justify-center items-center space-y-4 sm:space-y-5 my-auto">
+          {sanitizedHeroBadge && (
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary mb-1">
+              {sanitizedHeroBadge}
+            </span>
           )}
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-content-primary tracking-tight leading-[1.25] sm:leading-[1.2] text-balance">
@@ -112,94 +116,92 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
             {heroSubheading}
           </p>
 
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3.5">
-            {heroCms?.primary_cta_label_ar && (
-              <a
-                href={sanitizeCtaUrl(heroCms.primary_cta_url, '#catalog')}
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all cursor-pointer"
-              >
-                <span>{isAr ? heroCms.primary_cta_label_ar : heroCms.primary_cta_label_en}</span>
-                <Arrow className="w-4 h-4 rtl:rotate-0" />
-              </a>
-            )}
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href={sanitizeCtaUrl(heroCms?.primary_cta_url, '#catalog')}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-colors cursor-pointer"
+            >
+              <span>
+                {isAr
+                  ? (heroCms?.primary_cta_label_ar || 'تصفح الدورات وابدأ الآن')
+                  : (heroCms?.primary_cta_label_en || 'Browse Courses & Start Now')}
+              </span>
+              <Arrow className="w-4 h-4 rtl:rotate-0" />
+            </a>
+
+            <Link
+              href={`/${locale}/raffle`}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-brand-gold hover:bg-brand-gold-hover text-brand-navy-dark font-bold text-sm transition-colors cursor-pointer"
+            >
+              <span className="w-2 h-2 rounded-full bg-brand-navy-dark animate-pulse shrink-0" />
+              <span>{isAr ? 'مشاهدة السحوبات المباشرة' : 'Watch Live Draws'}</span>
+            </Link>
 
             <button
               type="button"
               onClick={() => setIsHowItWorksOpen(true)}
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-surface-primary/80 hover:bg-surface-elevated border border-border-subtle hover:border-primary/40 text-content-primary font-bold text-sm shadow-xs backdrop-blur-md transition-all hover:-translate-y-0.5 cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary font-bold text-sm transition-colors cursor-pointer"
             >
               <span>{isAr ? (heroCms?.secondary_cta_label_ar || 'كيف يعمل كَنزين؟') : (heroCms?.secondary_cta_label_en || 'How KNZiN Works')}</span>
             </button>
           </div>
 
-          {(isAr ? heroCms?.price_display_override_ar : heroCms?.price_display_override_en) && (
-            <div className="pt-1">
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-surface-secondary border border-border-subtle text-content-secondary">
-                <Ticket className="w-3.5 h-3.5 text-brand-gold" />
-                <span>{isAr ? heroCms.price_display_override_ar : heroCms.price_display_override_en}</span>
-              </span>
-            </div>
-          )}
+          <div className="pt-1">
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-content-secondary tabular-nums">
+              {isAr
+                ? (heroCms?.price_display_override_ar || '$2.00 للجزء (تذكرة واحدة) • $10.00 للباقة الكاملة (12 تذكرة سحب مرفقة بدلاً من 6)')
+                : (heroCms?.price_display_override_en || '$2.00 / Part (1 Ticket) • $10.00 Full Bundle (12 Included Draw Tickets Instead of 6)')}
+            </span>
+          </div>
         </div>
 
-        {/* Mesopotamian Prestige Institutional Trust & Iraqi Payment Strip */}
-        <div className="pt-4 border-t border-border-subtle/60 max-w-4xl mx-auto w-full mt-auto pb-2">
-          <div className="flex flex-wrap items-center justify-center gap-y-3 gap-x-6 text-xs text-content-muted">
-            <div className="inline-flex items-center gap-1.5 font-medium text-content-secondary">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{isAr ? 'مناهج تدريب مهني معتمدة وتطبيقية' : 'Accredited Practical Vocational Syllabi'}</span>
-            </div>
-            <div className="inline-flex items-center gap-1.5 font-medium text-content-secondary">
-              <Gift className="w-4 h-4 text-brand-gold shrink-0" />
-              <span>{isAr ? 'تذاكر سحب ذهبية مجانية مع كل مساق' : 'Free Promotional Draw Tickets Included'}</span>
-            </div>
-            <div className="inline-flex items-center gap-1.5 font-medium text-content-secondary">
-              <FileCheck className="w-4 h-4 text-primary shrink-0" />
-              <span>{isAr ? 'مرخص وخاضع للضوابط الرسمية' : 'Licensed & Regulatory Compliant'}</span>
-            </div>
+        {/* Universal Trust & Global Payment Strip (Borderless Inline Items per Law 1) */}
+        <div className="pt-5 sm:pt-6 pb-2 max-w-5xl mx-auto w-full">
+          <div className="flex flex-wrap items-center justify-center gap-y-3 gap-x-6 sm:gap-x-9 text-xs sm:text-sm md:text-[15px]">
+            <span className="inline-flex items-center bg-transparent border-0 p-0 font-bold text-content-primary/90">
+              {isAr ? 'حقائب تطبيقية (PDF + ملخصات صوتية)' : 'Practical Syllabi (PDF + Audio Summaries)'}
+            </span>
+            <span className="text-content-muted">•</span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 font-bold text-content-primary/90">
+              {isAr ? 'تذاكر سحب مرفقة ($2 للجزء • $10 للباقة مع 12 تذكرة)' : 'Included Draw Tickets ($2 Part • $10 Bundle with 12 Tickets)'}
+            </span>
+            <span className="text-content-muted">•</span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 font-bold text-content-primary/90">
+              {isAr ? 'سحوبات موثقة بتشفير SHA-256' : 'SHA-256 Cryptographically Verified Draws'}
+            </span>
           </div>
 
-          {/* Supported Iraqi Payment Channels with Brand Color Signatures */}
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-            <span className="text-[11px] text-content-muted font-medium me-1">
-              {isAr ? 'طرق الدفع العراقية المعتمدة:' : 'Supported Iraqi Payment Channels:'}
+          {/* Universal Payment Channels (Borderless Inline Typography per Law 1) */}
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <span className="text-xs sm:text-sm text-content-secondary font-bold">
+              {isAr ? 'وسائل الدفع العالمية المتاحة:' : 'Supported Global Payment Channels:'}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-bold text-emerald-400 shadow-2xs hover:border-emerald-500/50 transition-colors">
-              <Wallet className="w-3.5 h-3.5 text-emerald-400" />
-              <span>زين كاش (ZainCash)</span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs sm:text-sm font-semibold text-content-primary">
+              Visa / Mastercard
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/10 border border-rose-500/25 text-[11px] font-bold text-rose-400 shadow-2xs hover:border-rose-500/50 transition-colors">
-              <Wallet className="w-3.5 h-3.5 text-rose-400" />
-              <span>آسيا حوالة (AsiaHawala)</span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs sm:text-sm font-semibold text-content-primary">
+              Apple Pay / Google Pay
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] font-bold text-amber-400 shadow-2xs hover:border-amber-500/50 transition-colors">
-              <Wallet className="w-3.5 h-3.5 text-amber-400" />
-              <span>كي كارد (Qi Card)</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/25 text-[11px] font-bold text-cyan-400 shadow-2xs hover:border-cyan-500/50 transition-colors">
-              <Wallet className="w-3.5 h-3.5 text-cyan-400" />
-              <span>فاست باي (FastPay)</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-[11px] font-bold text-slate-200 shadow-2xs hover:border-slate-500 transition-colors">
-              <span className="font-mono text-[10px] tracking-wider text-slate-300">VISA / MC</span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs sm:text-sm font-semibold text-content-primary">
+              USDT
             </span>
           </div>
 
           {/* Subtle Viewport Fold Navigation Indicator */}
-          <div className="mt-3 flex justify-center">
+          <div className="mt-3.5 flex justify-center">
             <a
               href="#catalog"
               aria-label={isAr ? 'الانتقال إلى الجوائز والمساقات' : 'Scroll to prizes & courses'}
-              className="inline-flex items-center gap-1.5 text-xs text-content-muted hover:text-primary transition-colors group cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-content-secondary hover:text-primary transition-colors group cursor-pointer font-bold"
             >
-              <span className="text-[11px] font-medium">{isAr ? 'استكشف جوائز كَنزين والمساقات' : 'Explore prizes & courses'}</span>
-              <ChevronDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform animate-bounce text-primary" />
+              <span>{isAr ? 'استكشف جوائز كَنزين والمساقات' : 'Explore prizes & courses'}</span>
+              <ChevronDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform text-primary" />
             </a>
           </div>
         </div>
       </div>
 
-      {/* Grand Prize Marquee Countdown Hero (Feature 003) */}
+      {/* Grand Prize Marquee Countdown Hero (Feature 003 / 018 3-Timer Stage) */}
       <HeroGrandPrizeCountdown />
 
       {/* Scrimba-Style Resume & Continuation Hero Banner */}
@@ -211,10 +213,10 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
       {/* Promotional Ticket Ladder (if enabled via CMS) */}
       {ladderCms?.is_visible && (
         <div className="max-w-4xl mx-auto px-4">
-          <div className="relative overflow-hidden rounded-3xl bg-surface border border-border-subtle shadow-xl p-6 sm:p-8 space-y-6">
+          <div className="relative overflow-hidden rounded-2xl bg-surface border border-border-subtle shadow-xs p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
+                <div className="p-2 rounded-xl bg-surface-secondary text-brand-gold">
                   <Ticket className="w-5 h-5" />
                 </div>
                 <div>
@@ -222,24 +224,23 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
                     {isAr ? ladderCms.title_ar : ladderCms.title_en}
                   </h2>
                   <p className="text-xs text-content-secondary">
-                    {isAr ? 'سلم التذاكر الترويجية المجانية الممنوحة مع التدريب المهني' : 'Free promotional draw tickets ladder granted with course enrollment'}
+                    {isAr ? 'سلم تذاكر السحب المرفقة مع المساقات التدريبية' : 'Included draw tickets ladder granted with course enrollment'}
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
-                <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-                <span>{isAr ? 'توزيع تذاكر شفاف 100%' : '100% Transparent Allocation'}</span>
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-content-secondary">
+                {isAr ? 'توزيع تذاكر شفاف 100%' : '100% Transparent Allocation'}
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Tier 1: Parts */}
-              <div className="p-5 rounded-2xl bg-surface-elevated/70 border border-border-subtle space-y-2 relative overflow-hidden group hover:border-border-strong transition-colors">
+              <div className="p-5 rounded-xl bg-surface-secondary/70 space-y-2 relative overflow-hidden">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-content-secondary uppercase tracking-wider">
-                    {isAr ? 'الأجزاء الفردية' : 'Individual Parts'}
+                  <span className="text-xs font-bold text-content-secondary">
+                    {isAr ? 'الأجزاء الفردية ($2.00)' : 'Individual Parts ($2.00)'}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-surface-secondary text-content-muted">
+                  <span className="text-[11px] font-medium text-content-muted">
                     {isAr ? 'مرونة في التعلم' : 'Flexible Pacing'}
                   </span>
                 </div>
@@ -247,52 +248,48 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
                   {isAr ? ladderCms.part_rate_text_ar : ladderCms.part_rate_text_en}
                 </p>
                 <p className="text-xs text-content-muted leading-relaxed">
-                  {isAr ? 'كل جزء تشتريه يمنحك تدريباً مركزاً وتذكرة سحب رقمية رسمية.' : 'Each part provides focused training plus an official digital ticket.'}
+                  {isAr ? 'كل جزء تشتريه يمنحك تدريباً مركزاً وتذكرة سحب مرفقة رسمية.' : 'Each part provides focused training plus an included official digital draw ticket.'}
                 </p>
               </div>
 
-              {/* Tier 2: Complete Bundle (Gold Highlighted) */}
-              <div className="p-5 rounded-2xl bg-gradient-to-br from-brand-gold/15 via-surface-elevated to-brand-gold/10 border-2 border-brand-gold/40 space-y-2 relative overflow-hidden shadow-md">
+              {/* Tier 2: Complete Bundle */}
+              <div className="p-5 rounded-xl bg-surface-secondary space-y-2 relative overflow-hidden">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-brand-gold uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'الباقة الكاملة للمساق' : 'Complete Course Bundle'}</span>
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
+                    {isAr ? 'الباقة الكاملة ($10.00 بدلاً من $12.00)' : 'Complete Bundle ($10.00 instead of $12.00)'}
                   </span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-brand-gold text-brand-navy-dark shadow-2xs">
-                    {isAr ? 'أعلى قيمة + تذكرة بونص' : 'Best Value + Bonus'}
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-brand-gold">
+                    {isAr ? '12 تذكرة سحب مرفقة' : '12 Included Draw Tickets'}
                   </span>
                 </div>
-                <p className="text-base sm:text-lg font-black text-brand-gold">
+                <p className="text-base sm:text-lg font-black text-content-primary">
                   {isAr ? ladderCms.bundle_rate_text_ar : ladderCms.bundle_rate_text_en}
                 </p>
                 <p className="text-xs text-content-secondary leading-relaxed">
-                  {isAr ? 'شراء كافة الأجزاء دفعة واحدة يمنحك جميع تذاكر الأجزاء وتذكرة ذهبية إضافية مجاناً!' : 'Enrolling in the full course grants all part tickets plus an exclusive bonus draw ticket!'}
+                  {isAr ? 'شراء الباقة الكاملة بـ $10.00 يمنحك الأجزاء الستة كاملة مع 12 تذكرة سحب مرفقة بدلاً من 6 فوراً!' : 'Enrolling in the $10.00 full bundle grants all 6 parts plus 12 included draw tickets instead of 6 immediately!'}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-content-muted leading-relaxed pt-1 border-t border-border-subtle/60">
+            <p className="text-xs text-content-muted leading-relaxed pt-1">
               {isAr ? ladderCms.disclaimer_ar : ladderCms.disclaimer_en}
             </p>
           </div>
         </div>
       )}
 
-      {/* Promotional Referral & Free Referral Cards (if enabled via CMS) */}
+      {/* Promotional Referral & Invite Bonus Cards (if enabled via CMS) */}
       {(referralCms?.is_visible || freeCardCms?.is_visible) && (
         <div className="max-w-5xl mx-auto px-4 grid grid-cols-1 md:grid-cols-2 gap-6">
           {referralCms?.is_visible && (
-            <div className="p-6 sm:p-7 rounded-3xl bg-surface border border-brand-gold/30 shadow-xl flex flex-col justify-between space-y-5 relative overflow-hidden hover:border-brand-gold/50 transition-all">
+            <div className="p-6 sm:p-7 rounded-2xl bg-surface border border-border-subtle shadow-xs flex flex-col justify-between space-y-5 relative overflow-hidden hover:border-border transition-colors">
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-2 text-brand-gold">
-                    <Users className="w-5 h-5" />
-                    <span className="text-xs font-extrabold uppercase tracking-wider">
-                      {isAr ? 'برنامج الشركاء والعمولات' : 'Partner & Affiliate Program'}
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
-                    {isAr ? 'أرباح نقدية' : 'Cash Payouts'}
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-extrabold text-brand-gold">
+                    {isAr ? 'شركاء الـ 40% والعمولات' : '40% Partners & Affiliate Program'}
+                  </span>
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-emerald-400">
+                    {isAr ? 'عمولة فورية 40%' : '40% Instant Cash'}
                   </span>
                 </div>
                 <h3 className="text-xl font-black text-content-primary tracking-tight">
@@ -302,21 +299,20 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
                   {isAr ? referralCms.description_ar : referralCms.description_en}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{isAr ? referralCms.commission_badge_ar : referralCms.commission_badge_en}</span>
+                <div className="flex flex-wrap items-center gap-4 pt-2">
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-content-primary">
+                    {isAr ? 'عمولة نقدية 40% ($0.80 للجزء / $4.00 للباقة)' : '40% Cash ($0.80 Part / $4.00 Bundle)'}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-gold bg-brand-gold/10 border border-brand-gold/20 px-3 py-1 rounded-full">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{isAr ? referralCms.coprize_badge_ar : referralCms.coprize_badge_en}</span>
+                  <span className="text-content-muted">•</span>
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-content-primary">
+                    {isAr ? referralCms.coprize_badge_ar : referralCms.coprize_badge_en}
                   </span>
                 </div>
               </div>
 
               <Link
                 href={`/${locale}${sanitizeCtaUrl(referralCms.cta_url, '/affiliate').startsWith('/') ? sanitizeCtaUrl(referralCms.cta_url, '/affiliate') : '/affiliate'}`}
-                className="mt-4 inline-flex items-center justify-between w-full py-3 px-5 rounded-xl bg-surface-elevated hover:bg-surface-secondary border border-border-subtle hover:border-brand-gold/40 text-xs sm:text-sm font-bold text-content-primary transition-all shadow-xs group"
+                className="mt-4 inline-flex items-center justify-between w-full py-3 px-5 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-xs sm:text-sm font-bold text-content-primary transition-colors group"
               >
                 <span>{isAr ? referralCms.cta_label_ar : referralCms.cta_label_en}</span>
                 <Arrow className="w-4 h-4 text-brand-gold group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
@@ -325,17 +321,14 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
           )}
 
           {freeCardCms?.is_visible && (
-            <div className="p-6 sm:p-7 rounded-3xl bg-surface border border-primary/30 shadow-xl flex flex-col justify-between space-y-5 relative overflow-hidden hover:border-primary/50 transition-all">
+            <div className="p-6 sm:p-7 rounded-2xl bg-surface border border-border-subtle shadow-xs flex flex-col justify-between space-y-5 relative overflow-hidden hover:border-border transition-colors">
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-2 text-primary">
-                    <Gift className="w-5 h-5" />
-                    <span className="text-xs font-extrabold uppercase tracking-wider">
-                      {isAr ? freeCardCms.badge_text_ar : freeCardCms.badge_text_en}
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                    {isAr ? 'مجاني 100%' : '100% Free'}
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-extrabold text-primary">
+                    {isAr ? 'مكافأة دعوة الأصدقاء' : 'Friend Invite Bonus'}
+                  </span>
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-primary">
+                    {isAr ? 'تذكرة مكافأة لكل 3 مسجلين' : '1 Bonus Ticket / 3 Signups'}
                   </span>
                 </div>
                 <h3 className="text-xl font-black text-content-primary tracking-tight">
@@ -346,17 +339,17 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
                 </p>
 
                 <div className="pt-2">
-                  <div className="p-3 rounded-xl bg-surface-secondary border border-border-subtle/70 text-xs text-content-muted leading-relaxed">
+                  <div className="p-3 rounded-xl bg-surface-secondary/70 text-xs text-content-muted leading-relaxed">
                     {isAr
-                      ? 'شارك رابطك التعريفي، وعند تسجيل زملائك في أي مساق مهني، تحصل أنت وهم على تذاكر سحب إضافية مجاناً!'
-                      : 'Share your referral link. When friends register for any course, both of you receive extra free draw tickets!'}
+                      ? 'شارك رابط دعوتك؛ عن كل 3 أصدقاء يسجلون ويفعلون حساباتهم عبر رابطك تحصل على تذكرة سحب إضافية كـ مكافأة دعوة!'
+                      : 'Share your invite link; for every 3 verified signups via your link, you earn 1 Invite Bonus Draw Ticket!'}
                   </div>
                 </div>
               </div>
 
               <Link
                 href={`/${locale}/affiliate#referral`}
-                className="mt-4 inline-flex items-center justify-between w-full py-3 px-5 rounded-xl bg-primary/10 hover:bg-primary/20 border border-primary/30 text-xs sm:text-sm font-bold text-primary transition-all shadow-xs group"
+                className="mt-4 inline-flex items-center justify-between w-full py-3 px-5 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-xs sm:text-sm font-bold text-content-primary transition-colors group"
               >
                 <span>{isAr ? 'انسخ وشارك رابطك الآن' : 'Copy & Share Your Link Now'}</span>
                 <Arrow className="w-4 h-4 text-primary group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
@@ -402,7 +395,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
             {[1, 2, 3].map((skeletonIdx) => (
               <div
                 key={skeletonIdx}
-                className="h-80 rounded-2xl bg-surface-primary/60 border border-border-subtle animate-pulse p-4 space-y-4"
+                className="h-80 rounded-2xl bg-surface border border-border-subtle animate-pulse p-4 space-y-4"
               >
                 <div className="h-44 rounded-xl bg-surface-secondary/70" />
                 <div className="h-4 w-3/4 rounded bg-surface-secondary/70" />
@@ -415,20 +408,20 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
 
       {/* State 2: Error (5-State UI Matrix - Pillar 3) */}
       {isError && (
-        <div className="max-w-md mx-auto p-6 sm:p-8 rounded-3xl bg-rose-950/25 border border-rose-500/30 text-center shadow-xl backdrop-blur-xl space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-full bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-400">
+        <div className="max-w-md mx-auto p-6 sm:p-8 rounded-2xl bg-surface border border-border-subtle text-center shadow-xs space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-full bg-surface-secondary flex items-center justify-center text-danger">
             <AlertCircle className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-content-primary">
             {tCommon('errorOccurred')}
           </h3>
-          <p className="text-xs text-rose-300/90 leading-relaxed max-w-sm mx-auto">
+          <p className="text-xs text-content-secondary leading-relaxed max-w-sm mx-auto">
             {(error as any)?.message || (locale === 'ar' ? 'تعذر تحميل قائمة المساقات المهنية. يرجى التحقق من الاتصال وإعادة المحاولة.' : 'Failed to load vocational courses. Please check your connection and retry.')}
           </p>
           <div className="pt-2">
             <button
               onClick={() => refetch()}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all shadow-md shadow-rose-900/30 cursor-pointer min-h-[44px]"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-xs cursor-pointer min-h-[44px]"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span>{tCommon('retry')}</span>
@@ -439,8 +432,8 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
 
       {/* State 3: Empty State (5-State UI Matrix - Pillar 3) */}
       {!isLoading && !isError && (!courses || courses.length === 0) && (
-        <div className="max-w-lg mx-auto py-16 px-6 text-center rounded-3xl bg-surface-primary/70 border border-border-subtle shadow-xl backdrop-blur-xl space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary shadow-xs">
+        <div className="max-w-lg mx-auto py-16 px-6 text-center rounded-2xl bg-surface border border-border-subtle shadow-xs space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-surface-secondary flex items-center justify-center text-primary">
             <BookOpen className="w-8 h-8" />
           </div>
           <div className="space-y-1.5">
@@ -456,7 +449,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
           <div className="pt-2">
             <button
               onClick={() => refetch()}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-surface-elevated hover:bg-surface-secondary border border-border-subtle hover:border-primary/40 text-xs sm:text-sm font-bold text-content-primary transition-all shadow-xs cursor-pointer min-h-[44px]"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle hover:border-border text-xs sm:text-sm font-bold text-content-primary transition-all cursor-pointer min-h-[44px]"
             >
               <RotateCw className="w-4 h-4 text-primary" />
               <span>{isAr ? 'تحديث القائمة' : 'Refresh List'}</span>

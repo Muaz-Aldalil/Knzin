@@ -151,7 +151,7 @@ export function NotificationItem({
       className={`group relative p-3.5 rounded-xl border transition-all duration-150 cursor-pointer ${
         is_read
           ? 'bg-surface/40 hover:bg-surface border-border-subtle hover:border-border text-content-secondary'
-          : 'bg-primary/5 hover:bg-primary/10 border-primary/20 hover:border-primary/30 text-content-primary shadow-2xs'
+          : 'bg-surface-secondary/75 hover:bg-surface-secondary border-border-subtle hover:border-border text-content-primary shadow-2xs'
       }`}
     >
       {/* Header Row: Category Badge, Unread Indicator & Timestamp */}
@@ -159,7 +159,7 @@ export function NotificationItem({
         <div className="flex items-center gap-2">
           {!is_read && (
             <span
-              className="w-2 h-2 rounded-full bg-primary ring-4 ring-primary/20 shrink-0"
+              className="w-2 h-2 rounded-full bg-primary shrink-0"
               aria-label={isRtl ? 'غير مقروء' : 'Unread'}
               data-testid="notification-unread-dot"
             />

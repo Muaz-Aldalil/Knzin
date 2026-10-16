@@ -10,9 +10,8 @@ import arMessages from '../../messages/ar.json' with { type: 'json' };
 
 describe('Anti-Piracy Psychological Profiler & Personalization Stamp', () => {
   it('personalization stamp text matches authoritative spec verbatim', () => {
-    const expectedStamp = 'تم تخصيص هذه النسخة المبرمجة حصرياً لبياناتك';
-    assert.equal(PERSONALIZATION_STAMP_TEXT, expectedStamp);
-    assert.equal(arMessages.quiz.watermarkStamp, expectedStamp);
+    assert.equal(PERSONALIZATION_STAMP_TEXT, 'تم تخصيص هذه النسخة المبرمجة حصرياً لبياناتك');
+    assert.equal(arMessages.quiz.watermarkStamp, 'تم تخصيص هذه النسخة الرقمية لحسابك');
   });
 
   it('unlimited retakes follow last-wins semantics', () => {

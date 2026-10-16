@@ -27,7 +27,9 @@ import {
   Sun,
   Moon,
   Globe,
+  Sparkles,
 } from 'lucide-react';
+import { useTour } from '@/components/tour/TourProvider';
 import { USER_MENU_ITEMS, UserMenuItemId } from '@/lib/user-menu';
 import { AdminCapability } from '@/types/admin';
 
@@ -52,6 +54,8 @@ interface MobileNavSheetProps {
   user: AuthUser | null;
   isAdmin?: boolean;
   adminCapabilities?: AdminCapability[];
+  totalTickets?: number;
+  onOpenTickets?: () => void;
   onLogout: () => void;
   isLoggingOut?: boolean;
   onGoogleLogin: () => void;
@@ -65,6 +69,8 @@ export default function MobileNavSheet({
   user,
   isAdmin = false,
   adminCapabilities = [],
+  totalTickets = 0,
+  onOpenTickets,
   onLogout,
   isLoggingOut = false,
   onGoogleLogin,
@@ -81,6 +87,7 @@ export default function MobileNavSheet({
 
   const { resolvedTheme, toggleTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+  const { startTour } = useTour();
 
   const toggleLanguage = () => {
     const nextLocale = locale === 'ar' ? 'en' : 'ar';
@@ -98,7 +105,7 @@ export default function MobileNavSheet({
       <SheetContent
         side={isRtl ? 'right' : 'left'}
         dir={isRtl ? 'rtl' : 'ltr'}
-        className="w-[85vw] sm:max-w-sm flex flex-col justify-between p-6 bg-surface border-border-subtle"
+        className="w-[85vw] sm:max-w-sm flex flex-col justify-between p-6 bg-surface border-border-subtle overflow-y-auto"
       >
         <div className="space-y-6">
           {/* Sheet Header */}
@@ -110,9 +117,6 @@ export default function MobileNavSheet({
               <div className="flex items-baseline gap-1.5">
                 <span className="font-bold text-base text-content-primary">
                   {isRtl ? 'كَنزين' : 'KNZIN'}
-                </span>
-                <span className="text-[11px] font-medium text-content-muted">
-                  {isRtl ? 'KNZIN' : 'كَنزين'}
                 </span>
               </div>
             </SheetTitle>
@@ -128,13 +132,13 @@ export default function MobileNavSheet({
               close();
               onOpenSearch();
             }}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle hover:border-border text-content-muted hover:text-content-primary transition-colors text-xs cursor-pointer text-start"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-muted hover:text-content-primary transition-colors text-xs cursor-pointer text-start"
           >
             <div className="flex items-center gap-2.5 truncate">
               <Search className="w-4 h-4 text-content-muted shrink-0" />
               <span className="truncate">{t('searchPlaceholder')}</span>
             </div>
-            <kbd className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-content-muted bg-surface-primary border border-border-subtle rounded shrink-0">
+            <kbd className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-content-muted bg-surface rounded shrink-0">
               Ctrl K
             </kbd>
           </button>
@@ -178,7 +182,7 @@ export default function MobileNavSheet({
             >
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-500" />
-                <span>{isRtl ? 'الشركاء والمسوّقين' : 'Affiliate Portal'}</span>
+                <span>{isRtl ? 'شركاء الـ 40%' : '40% Partners'}</span>
               </div>
               {isAffiliateActive && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
             </Link>
@@ -189,7 +193,7 @@ export default function MobileNavSheet({
                 close();
                 onOpenHowItWorks?.();
               }}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60 transition-colors text-start cursor-pointer border border-primary/20 bg-primary/5 mt-2"
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-content-secondary hover:text-content-primary bg-surface-secondary/60 hover:bg-surface-secondary transition-colors text-start cursor-pointer mt-2"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <BookOpen className="w-4 h-4 text-primary shrink-0" />
@@ -202,38 +206,66 @@ export default function MobileNavSheet({
                   </span>
                 </div>
               </div>
-              <span className="text-[10px] text-primary font-bold shrink-0 ms-2">
+              <span className="text-[10px] text-content-muted font-medium shrink-0 ms-2">
                 {isRtl ? '3 خطوات' : '3 Steps'}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                startTour('public');
+              }}
+              data-testid="mobile-sheet-start-tour"
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60 transition-colors text-start cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Sparkles className="w-4 h-4 text-brand-gold shrink-0" />
+                <span className="font-medium block text-xs text-content-primary truncate">
+                  {isRtl ? 'الجولة الإرشادية التفاعلية' : 'Interactive Tour'}
+                </span>
+              </div>
             </button>
           </nav>
 
           {/* Learner Account & Balances Section */}
           <div className="pt-4 border-t border-border-subtle space-y-3">
-            <div className="text-[11px] font-semibold text-content-muted uppercase tracking-wider">
+            <div className="text-xs font-medium text-content-muted">
               {isRtl ? 'المحفظة والتذاكر' : 'Wallet & Tickets'}
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <Link
-                href="/raffle"
-                onClick={close}
-                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle transition-colors"
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  onOpenTickets?.();
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary transition-colors text-start cursor-pointer"
               >
                 <Ticket className="w-4 h-4 text-accent shrink-0" />
                 <div className="truncate">
-                  <span className="font-bold text-content-primary block">0</span>
+                  <span className="font-bold text-content-primary block tabular-nums">
+                    <bdi dir="ltr">{totalTickets}</bdi>
+                  </span>
                   <span className="text-[10px] text-content-muted">{tCommon('tickets')}</span>
                 </div>
-              </Link>
+              </button>
 
-              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary border border-border-subtle">
-                <Wallet className="w-4 h-4 text-content-muted shrink-0" />
+              <Link
+                href="/affiliate"
+                onClick={close}
+                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary transition-colors"
+              >
+                <Wallet className="w-4 h-4 text-emerald-500 shrink-0" />
                 <div className="truncate">
-                  <span className="font-bold text-content-primary block">0</span>
-                  <span className="text-[10px] text-content-muted">{tCommon('currencyIqd')}</span>
+                  <span className="font-bold text-content-primary block tabular-nums">
+                    <bdi dir="ltr">$0.00</bdi>
+                  </span>
+                  <span className="text-[10px] text-content-muted">USD</span>
                 </div>
-              </div>
+              </Link>
             </div>
 
             {user ? (
@@ -253,7 +285,7 @@ export default function MobileNavSheet({
                     href="/admin"
                     onClick={close}
                     data-testid="mobile-admin-dashboard-link"
-                    className="flex items-center gap-2.5 p-2.5 rounded-xl bg-brand-gold/10 border border-brand-gold/25 text-xs font-bold text-brand-gold hover:bg-brand-gold/20 transition-colors"
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors"
                   >
                     <Shield className="w-4 h-4 text-brand-gold shrink-0" />
                     <span>{isRtl ? 'لوحة التحكم الإدارية' : 'Admin Dashboard'}</span>

@@ -24,6 +24,7 @@ class AuthController extends ApiController
     {
         $validated = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
         ]);
 
         $email = strtolower(trim($validated['email']));
@@ -41,11 +42,22 @@ class AuthController extends ApiController
                 Response::HTTP_CONFLICT
             );
         } else {
+            $referredByUserId = null;
+            $refCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+            if (!empty($refCode)) {
+                $attributionService = app(\App\Services\AffiliateAttributionService::class);
+                $resolved = $attributionService->resolveReferralCode((string) $refCode);
+                if ($resolved && !$attributionService->isSelfReferral($resolved['referrer_id'], null, $email)) {
+                    $referredByUserId = $resolved['referrer_id'];
+                }
+            }
+
             $user = User::create([
                 'email' => $email,
                 'display_name' => 'ضيف',
                 'auth_provider' => 'guest',
                 'status' => 'active',
+                'referred_by_user_id' => $referredByUserId,
             ]);
         }
 
@@ -62,6 +74,8 @@ class AuthController extends ApiController
                 'authProvider' => $user->auth_provider,
                 'is_verified' => $user->isVerified(),
                 'isVerified' => $user->isVerified(),
+                'country_code' => $user->country_code,
+                'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
             ],
         ]);
     }
@@ -96,11 +110,18 @@ class AuthController extends ApiController
         $validated = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
             'code' => ['required', 'string', 'min:6', 'max:6'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
+            'device_fingerprint' => ['nullable', 'string', 'max:128'],
         ]);
+
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $deviceFp = $validated['device_fingerprint'] ?? $request->header('X-Device-Fingerprint');
 
         $result = $this->otpAuthService->verifyOtp(
             $validated['email'],
-            $validated['code']
+            $validated['code'],
+            is_string($referralCode) ? $referralCode : null,
+            is_string($deviceFp) ? $deviceFp : null
         );
 
         $user = $result['user'];
@@ -116,6 +137,8 @@ class AuthController extends ApiController
                 'authProvider' => $user->auth_provider,
                 'is_verified' => $user->isVerified(),
                 'isVerified' => $user->isVerified(),
+                'country_code' => $user->country_code,
+                'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
             ],
             'merge_stats' => $result['merge_stats'],
         ]);
@@ -142,6 +165,8 @@ class AuthController extends ApiController
                 'authProvider' => $user->auth_provider,
                 'is_verified' => $user->isVerified(),
                 'isVerified' => $user->isVerified(),
+                'country_code' => $user->country_code,
+                'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
             ],
         ]);
     }
@@ -169,7 +194,8 @@ class AuthController extends ApiController
     {
         return $this->googleAuthService->getRedirectResponse(
             $request->input('mock_email'),
-            $request->input('redirect')
+            $request->input('redirect'),
+            $request->input('referral_code') ?? $request->input('ref') ?? $request->cookie('knzin_ref')
         );
     }
 
@@ -206,6 +232,7 @@ class AuthController extends ApiController
         $validated = $request->validate([
             'credential' => ['nullable', 'string'],
             'id_token' => ['nullable', 'string'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
         ]);
 
         $token = $validated['credential'] ?? $validated['id_token'] ?? null;
@@ -219,7 +246,12 @@ class AuthController extends ApiController
             );
         }
 
-        $result = $this->googleAuthService->verifyIdToken($token);
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+
+        $result = $this->googleAuthService->verifyIdToken(
+            $token,
+            is_string($referralCode) ? $referralCode : null
+        );
         $user = $result['user'];
 
         return $this->successResponse([
@@ -235,6 +267,8 @@ class AuthController extends ApiController
                 'authProvider' => $user->auth_provider,
                 'is_verified' => $user->isVerified(),
                 'isVerified' => $user->isVerified(),
+                'country_code' => $user->country_code,
+                'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
             ],
             'merge_stats' => $result['merge_stats'],
         ]);

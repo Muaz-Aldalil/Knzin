@@ -4,12 +4,12 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { Link } from '@/i18n/routing';
 import { useTranslations, useLocale } from 'next-intl';
-import { useGrandPrizeDraw } from '@/hooks/useDraws';
+import { useActiveDraws, useGrandPrizeDraw } from '@/hooks/useDraws';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { SeedCommitmentBadge } from './SeedCommitmentBadge';
-import { Sparkles, ArrowRight, ShieldCheck, Gift } from 'lucide-react';
+import { ArrowRight, Gift } from 'lucide-react';
 
 export function HeroGrandPrizeCountdown() {
   const t = useTranslations('draws');
@@ -18,7 +18,8 @@ export function HeroGrandPrizeCountdown() {
   const { data: cmsData } = useSiteWideCms();
   const raffleCms = cmsData?.sections?.raffle_arena;
   const bannerCms = cmsData?.sections?.promotional_banner;
-  const { grandDraw, serverTimeUtc, isLoading } = useGrandPrizeDraw();
+  const { draws, serverTimeUtc, isLoading } = useActiveDraws();
+  const { grandDraw } = useGrandPrizeDraw();
   const [isLocallyLocked, setIsLocallyLocked] = useState(false);
 
   if (isLoading || !grandDraw || !grandDraw.prize) {
@@ -27,94 +28,142 @@ export function HeroGrandPrizeCountdown() {
 
   const isLocked = isLocallyLocked || grandDraw.status === 'locked';
 
-  return (
-    <div className="relative overflow-hidden rounded-3xl border-2 border-brand-gold/40 bg-gradient-to-br from-brand-gold/15 via-surface-primary to-surface-primary p-6 sm:p-10 shadow-2xl shadow-brand-gold/10 my-8 backdrop-blur-2xl">
-      {/* Decorative Background Glow */}
-      <div className="pointer-events-none absolute -top-24 -end-24 h-96 w-96 rounded-full bg-brand-gold/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 -start-24 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
+  const monthlyDraw = draws.find((d) => d.tier === 'monthly') ?? grandDraw;
+  const weeklyDraw = draws.find((d) => d.tier === 'weekly') ?? null;
+  const dailyDraw = draws.find((d) => d.tier === 'daily') ?? null;
 
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+  const serverNowMs = new Date(serverTimeUtc).getTime();
+  const isAnyDrawWithinTenMinutes = draws.some((d) => {
+    const remainingMs = new Date(d.ends_at).getTime() - serverNowMs;
+    return remainingMs <= 10 * 60 * 1000;
+  });
+
+  const threeTierTimers = [
+    {
+      key: 'monthly',
+      draw: monthlyDraw,
+      labelAr: 'السحب الشهري الكبير',
+      labelEn: 'Monthly Grand Draw',
+      amountUsd: '$100,000',
+      poolLabelAr: 'شريط ذهبي U • 120,000 تذكرة',
+      poolLabelEn: 'Gold U-Track • 120,000 Tickets',
+      accentClass: 'text-brand-gold',
+      dotClass: 'bg-brand-gold',
+    },
+    {
+      key: 'weekly',
+      draw: weeklyDraw,
+      labelAr: 'السحب الأسبوعي الكبير',
+      labelEn: 'Weekly Major Draw',
+      amountUsd: '$30,000',
+      poolLabelAr: 'شريط أخضر U • 4,000+ تذكرة',
+      poolLabelEn: 'Green U-Track • 4,000+ Tickets',
+      accentClass: 'text-emerald-400',
+      dotClass: 'bg-emerald-400',
+    },
+    {
+      key: 'daily',
+      draw: dailyDraw,
+      labelAr: 'السحب اليومي النقدي',
+      labelEn: 'Daily Cash Draw',
+      amountUsd: '$6,000',
+      poolLabelAr: 'شريط أزرق مستقيم • 500+ تذكرة',
+      poolLabelEn: 'Blue Straight Track • 500+ Tickets',
+      accentClass: 'text-blue-400',
+      dotClass: 'bg-blue-400',
+    },
+  ];
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-border-subtle bg-surface p-5 sm:p-8 my-6 space-y-6">
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
         {/* Left Column: Copy, Valuation & Call to Action */}
-        <div className="lg:col-span-7 space-y-5 text-start">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold text-brand-gold bg-brand-gold/15 border border-brand-gold/30 shadow-xs">
-              <Sparkles className="h-3.5 w-3.5 fill-current" />
+        <div className="lg:col-span-7 space-y-4 text-start">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
               {(isAr ? raffleCms?.hero_badge_ar : raffleCms?.hero_badge_en) || t('heroMarqueeBadge')}
             </span>
-
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-content-secondary bg-surface-secondary/80 border border-border-subtle">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+            <span className="text-content-muted text-xs">•</span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-emerald-400">
               {grandDraw.badge_label}
             </span>
-          </div>
-
-          <div className="space-y-2.5">
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-content-primary leading-tight">
-              {grandDraw.prize?.title}
-            </h2>
-            <p className="text-sm md:text-base text-content-secondary leading-relaxed max-w-2xl">
-              {(isAr ? (raffleCms?.hero_description_ar || bannerCms?.subheadline_ar) : (raffleCms?.hero_description_en || bannerCms?.subheadline_en)) || t('heroMarqueeSubtitle')}
-            </p>
-          </div>
-
-          {/* Price valuation pill with numeric isolation architecture */}
-          <div className="inline-flex flex-wrap items-center gap-2.5 sm:gap-3 px-5 py-2.5 rounded-2xl bg-surface-elevated/90 border border-brand-gold/30 shadow-md">
-            <span className="text-xs text-content-secondary uppercase font-bold">
-              {t('approxIqd')}:
-            </span>
-            <span className="text-xl sm:text-2xl font-black text-content-primary">
-              <bdi dir="ltr" className="font-mono">
-                ${grandDraw.prize?.valuation_usd ? grandDraw.prize.valuation_usd.toLocaleString() : '0'}
-              </bdi>
-            </span>
-            {grandDraw.prize?.display_iqd_label && (
-              <span className="text-xs sm:text-sm font-extrabold text-brand-gold bg-brand-gold/15 px-2.5 py-1 rounded-lg border border-brand-gold/30">
-                <bdi dir="ltr" className="font-mono">
-                  {grandDraw.prize.display_iqd_label}
-                </bdi>
-              </span>
+            {isAnyDrawWithinTenMinutes && (
+              <>
+                <span className="text-content-muted text-xs">•</span>
+                <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-rose-400">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                  <span>{isAr ? 'اقترب موعد السحب المباشر!' : 'Live Draw Starting Within 10 Mins!'}</span>
+                </span>
+              </>
             )}
           </div>
 
+          <div className="space-y-2">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-content-primary leading-tight">
+              {isAr
+                ? '100,000$ كاش شهرياً • 30,000$ أسبوعياً • 6,000$ يومياً'
+                : '$100,000 Monthly • $30,000 Weekly • $6,000 Daily Cash Draws'}
+            </h2>
+            <p className="text-sm text-content-secondary leading-relaxed max-w-2xl">
+              {(isAr
+                ? (raffleCms?.hero_description_ar || bannerCms?.subheadline_ar)
+                : (raffleCms?.hero_description_en || bannerCms?.subheadline_en)) ||
+                t('heroMarqueeSubtitle')}
+            </p>
+          </div>
+
+          {/* USD-Only Prize Valuation with numeric isolation architecture */}
+          <div className="inline-flex flex-wrap items-center gap-2.5 bg-transparent border-0 p-0 tabular-nums">
+            <span className="text-xs text-content-secondary font-semibold">
+              {t('prizeValueUsd')}:
+            </span>
+            <span className="text-xl sm:text-2xl font-black text-brand-gold">
+              <bdi dir="ltr" className="tabular-nums">
+                ${grandDraw.prize?.valuation_usd ? grandDraw.prize.valuation_usd.toLocaleString() : '100,000'}
+              </bdi>
+            </span>
+          </div>
+
           {/* Action CTAs */}
-          <div className="flex flex-wrap items-center gap-3.5 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
-              href="/#catalog"
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-gradient-to-l from-brand-gold to-brand-gold-hover text-brand-navy-dark text-sm font-black shadow-lg shadow-brand-gold/25 hover:shadow-brand-gold/40 hover:-translate-y-0.5 transition-all duration-200"
+              href="/raffle"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-gold hover:bg-brand-gold-hover text-brand-navy-dark text-xs sm:text-sm font-bold transition-colors"
             >
-              <Gift className="h-4 w-4" />
-              <span>{t('browseCoursesToEnter')}</span>
+              <span className="w-2 h-2 rounded-full bg-brand-navy-dark shrink-0" />
+              <span>{isAr ? 'مشاهدة السحوبات المباشرة' : 'Watch Live Draws'}</span>
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </Link>
 
             <Link
-              href="/raffle"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-surface-primary/80 text-content-primary text-sm font-bold hover:bg-surface-elevated transition-all border border-border-subtle hover:border-brand-gold/40 hover:-translate-y-0.5 backdrop-blur-md"
+              href="/#catalog"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs sm:text-sm font-semibold transition-colors"
             >
-              <span>{t('tabActive')}</span>
-              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+              <Gift className="h-4 w-4 text-accent" />
+              <span>{t('browseCoursesToEnter')}</span>
             </Link>
           </div>
         </div>
 
         {/* Right Column: Live Countdown Box & Grand Prize Image */}
-        <div className="lg:col-span-5 flex flex-col items-center justify-center space-y-4">
-          <div className="group relative aspect-16/10 w-full max-w-md rounded-2xl overflow-hidden border-2 border-brand-gold/30 shadow-xl">
+        <div className="lg:col-span-5 flex flex-col items-center justify-center space-y-3">
+          <div className="group relative aspect-16/10 w-full max-w-md rounded-xl overflow-hidden border border-border-subtle">
             <Image
               src={grandDraw.prize?.image_url || '/assets/prizes/default.png'}
               alt={grandDraw.prize?.title || ''}
               fill
               sizes="(max-width: 768px) 100vw, 400px"
-              className="object-cover group-hover:scale-105 transition-transform duration-500"
+              className="object-cover"
               priority
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-            <div className="absolute bottom-3 inset-x-3 text-white text-xs font-bold text-center">
+            <div className="absolute inset-0 bg-black/45" />
+            <div className="absolute bottom-2.5 inset-x-3 text-white text-xs font-semibold text-center">
               {grandDraw.prize?.title}
             </div>
           </div>
 
           {/* Live Synchronized Countdown Widget */}
-          <div className="w-full max-w-md p-5 rounded-2xl bg-surface-primary/95 backdrop-blur-xl border border-brand-gold/30 shadow-lg text-center">
+          <div className="w-full max-w-md p-4 rounded-xl bg-surface-secondary/70 text-center">
             {isLocked ? (
               <PulsatingLockBadge
                 executionType={grandDraw.execution_type}
@@ -122,9 +171,8 @@ export function HeroGrandPrizeCountdown() {
               />
             ) : (
               <div className="flex flex-col items-center">
-                <span className="text-xs font-bold text-brand-gold uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{t('lockedStatus').split('•')[0]}</span>
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-semibold text-content-secondary mb-2">
+                  {t('lockedStatus').split('•')[0]}
                 </span>
                 <CountdownClock
                   targetDate={grandDraw.ends_at}
@@ -137,7 +185,7 @@ export function HeroGrandPrizeCountdown() {
             )}
 
             {grandDraw.seed_commitment_hash && (
-              <div className="pt-3 border-t border-border-subtle/60 mt-3">
+              <div className="pt-2.5 mt-2.5">
                 <SeedCommitmentBadge
                   commitmentHash={grandDraw.seed_commitment_hash}
                   revealedSeed={grandDraw.revealed_server_seed}
@@ -147,6 +195,48 @@ export function HeroGrandPrizeCountdown() {
             )}
           </div>
         </div>
+      </div>
+
+      {/* 3 Cash Draw Timers Strip ($100,000 Monthly • $30,000 Weekly • $6,000 Daily) */}
+      <div className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+        {threeTierTimers.map((tierItem) => {
+          const targetEndsAt = tierItem.draw?.ends_at ?? grandDraw.ends_at;
+          return (
+            <Link
+              key={tierItem.key}
+              href="/raffle"
+              className="flex flex-col justify-between p-4 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle transition-colors group"
+            >
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <span className={`w-2.5 h-2.5 rounded-full ${tierItem.dotClass} shrink-0`} />
+                  <span className="text-xs font-bold text-content-primary">
+                    {isAr ? tierItem.labelAr : tierItem.labelEn}
+                  </span>
+                </div>
+                <bdi dir="ltr" className={`text-base font-black tabular-nums ${tierItem.accentClass}`}>
+                  {tierItem.amountUsd}
+                </bdi>
+              </div>
+
+              <div className="py-1 flex justify-center">
+                <CountdownClock
+                  targetDate={targetEndsAt}
+                  serverTimeUtc={serverTimeUtc}
+                  size="sm"
+                  showDays={tierItem.key !== 'daily'}
+                />
+              </div>
+
+              <div className="mt-3 pt-2 flex items-center justify-between text-[11px] text-content-muted">
+                <span>{isAr ? tierItem.poolLabelAr : tierItem.poolLabelEn}</span>
+                <span className="font-bold text-primary group-hover:underline">
+                  {isAr ? 'شاهد الشريط ←' : 'View Track →'}
+                </span>
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

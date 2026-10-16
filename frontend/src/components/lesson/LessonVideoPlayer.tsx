@@ -125,7 +125,7 @@ export function LessonVideoPlayer({
             {((isAr ? lessonCms?.paywall_perks_ar : lessonCms?.paywall_perks_en) || []).length > 0 && (
               <div className="py-1 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-300">
                 {((isAr ? lessonCms?.paywall_perks_ar : lessonCms?.paywall_perks_en) || []).map((perk, idx) => (
-                  <span key={idx} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15">
+                  <span key={idx} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10">
                     <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
                     <span>{perk}</span>
                   </span>
@@ -138,7 +138,7 @@ export function LessonVideoPlayer({
               <button
                 type="button"
                 onClick={onBuyPart}
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-lg shadow-primary/30 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>{unlockButtonLabel}</span>
               </button>
@@ -146,7 +146,7 @@ export function LessonVideoPlayer({
               <button
                 type="button"
                 onClick={onBuyBundle}
-                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-accent" />
                 <span>
@@ -210,7 +210,7 @@ export function LessonVideoPlayer({
           <button
             type="button"
             aria-label="Play video"
-            className="relative z-10 w-20 h-20 rounded-full bg-primary hover:bg-primary-hover text-white flex items-center justify-center shadow-2xl shadow-primary/50 transition-all transform group-hover:scale-110 active:scale-95"
+            className="relative z-10 w-20 h-20 rounded-full bg-primary hover:bg-primary-hover text-white flex items-center justify-center shadow-xl transition-all transform group-hover:scale-105 active:scale-95"
           >
             <Play className="w-9 h-9 fill-current ms-0.5" />
           </button>
@@ -220,7 +220,7 @@ export function LessonVideoPlayer({
             <span className="font-bold drop-shadow-md truncate max-w-[70%]">
               {partTitle}
             </span>
-            <span className="px-2.5 py-1 rounded-md bg-black/80 font-mono text-xs border border-white/10">
+            <span className="px-2.5 py-1 rounded-md bg-black/80 font-mono text-xs tabular-nums">
               {formatTimestamp(durationSeconds)}
             </span>
           </div>
@@ -259,7 +259,7 @@ export function LessonVideoPlayer({
               <div className="mt-3 flex items-center justify-center gap-2">
                 <Link
                   href={`/lessons/${courseSlug || ''}-part-${nextPart.part_number}`}
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black transition-all flex items-center gap-2 shadow-lg shadow-primary/30"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black transition-all flex items-center gap-2 shadow-sm"
                 >
                   <span>{isRtl ? 'الانتقال للدرس التالي' : 'Continue to Next Lesson'}</span>
                   {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}

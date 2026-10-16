@@ -7,6 +7,8 @@ export interface DashboardSummary {
   enrolled_courses_count: number;
   completed_courses_count: number;
   total_tickets_count: number;
+  has_completed_interest_quiz?: boolean;
+  interest_quiz_topic?: string | null;
 }
 
 export interface ActiveLearningItem {

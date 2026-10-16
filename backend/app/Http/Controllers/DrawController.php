@@ -19,7 +19,7 @@ class DrawController extends ApiController
     {
         $serverTimeUtc = Carbon::now('UTC');
 
-        $draws = Draw::with('prize')
+        $draws = Draw::with(['prize', 'winner'])
             ->published()
             ->rollingWindow()
             ->orderBy('ends_at', 'asc')
@@ -42,7 +42,7 @@ class DrawController extends ApiController
             ->concluded()
             ->whereHas('winner')
             ->orderBy('ends_at', 'desc')
-            ->limit(20)
+            ->limit(10)
             ->get();
 
         return $this->successResponse([

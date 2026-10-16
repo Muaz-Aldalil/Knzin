@@ -177,8 +177,47 @@ class DashboardController extends ApiController
                 'completed_courses_count' => $completedCoursesCount,
                 'total_tickets_count' => $totalTicketsCount,
             ],
+            'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
+            'interest_answers' => $user->interest_answers_json,
             'active_learning' => $activeLearning,
             'enrolled_courses' => $enrolledCoursesMap,
+        ]);
+    }
+
+    /**
+     * Record the learner's first-purchase interest quiz answers (3-5 questions).
+     */
+    public function submitInterestQuiz(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return $this->failResponse('ERR_UNAUTHORIZED', 'Unauthenticated', [], 401);
+        }
+
+        $validated = $request->validate([
+            'answers' => ['nullable', 'array', 'min:1', 'max:5'],
+            'choice' => ['nullable', 'string', 'max:64'],
+            'country_code' => ['nullable', 'string', 'size:2'],
+        ]);
+
+        $answersPayload = $validated['answers'] ?? (isset($validated['choice']) ? ['primary_goal' => $validated['choice']] : ['completed' => true]);
+
+        $updatePayload = [
+            'interest_answers_json' => $answersPayload,
+            'interest_quiz_completed_at' => $user->interest_quiz_completed_at ?? now(),
+        ];
+
+        if (!empty($validated['country_code'])) {
+            $updatePayload['country_code'] = strtoupper($validated['country_code']);
+        }
+
+        $user->update($updatePayload);
+
+        return $this->successResponse([
+            'has_completed_interest_quiz' => true,
+            'interest_quiz_choice' => $validated['choice'] ?? null,
+            'interest_answers' => $user->interest_answers_json,
+            'completed_at' => $user->interest_quiz_completed_at?->toIso8601String(),
         ]);
     }
 }

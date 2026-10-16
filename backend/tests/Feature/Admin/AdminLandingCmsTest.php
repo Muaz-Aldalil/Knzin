@@ -52,7 +52,7 @@ class AdminLandingCmsTest extends TestCase
             ],
         ]);
 
-        $this->assertEquals('Master In-Demand Trades... And Win Your Dream Car', $response->json('data.sections.hero.heading_en'));
+        $this->assertEquals('KNZiN: Where Economic Advisors\' Expertise Meets the Opportunity to Fund Your Venture', $response->json('data.sections.hero.heading_en'));
     }
 
     public function test_admin_landing_cms_requires_manage_platform_settings_capability(): void

@@ -42,7 +42,7 @@ class TicketController extends ApiController
         // 2. Fetch active and locked promotional draws across tiers ordered by starts_at DESC (cached 15s)
         $draws = Cache::remember('active_promotional_draws', 15, function () use ($serverTimeUtc) {
             return Draw::published()
-                ->whereIn('tier', ['hourly', 'daily', 'monthly'])
+                ->whereIn('tier', ['hourly', 'daily', 'weekly', 'monthly'])
                 ->where('status', '!=', 'completed')
                 ->where('starts_at', '<=', $serverTimeUtc)
                 ->orderBy('starts_at', 'desc')
@@ -51,7 +51,7 @@ class TicketController extends ApiController
 
         $selectedDraws = [];
         $activeDraws = [];
-        foreach (['hourly', 'daily', 'monthly'] as $tier) {
+        foreach (['hourly', 'daily', 'weekly', 'monthly'] as $tier) {
             $tierDraws = $draws->where('tier', $tier);
             // Prioritize currently open window (starts_at <= serverTimeUtc < ends_at), fallback to most recent
             $draw = $tierDraws->first(fn($d) => $d->ends_at && $serverTimeUtc->gte($d->starts_at) && $serverTimeUtc->lt($d->ends_at))
@@ -77,6 +77,7 @@ class TicketController extends ApiController
 
         $hourlyDraw = $selectedDraws['hourly'] ?? null;
         $dailyDraw = $selectedDraws['daily'] ?? null;
+        $weeklyDraw = $selectedDraws['weekly'] ?? null;
         $monthlyDraw = $selectedDraws['monthly'] ?? null;
 
         $ticketsData = [];
@@ -115,6 +116,22 @@ class TicketController extends ApiController
                 ];
             }
 
+            // Evaluate Weekly eligibility: half-open interval starts_at <= issued_at < ends_at
+            if ($weeklyDraw) {
+                $inWeekly = $issuedAt->gte($weeklyDraw->starts_at) && $issuedAt->lt($weeklyDraw->ends_at);
+                $weeklyEffective = $weeklyDraw->computeEffectiveStatus();
+                $weeklyStatus = ($weeklyEffective === 'locked') ? 'locked' : ($inWeekly ? 'active' : 'concluded');
+                $weeklyEligibility = [
+                    'is_eligible' => $inWeekly,
+                    'status' => $weeklyStatus,
+                ];
+            } else {
+                $weeklyEligibility = [
+                    'is_eligible' => false,
+                    'status' => 'concluded',
+                ];
+            }
+
             // Evaluate Monthly Grand eligibility: designated calendar month interval
             if ($monthlyDraw) {
                 $inMonthly = $issuedAt->gte($monthlyDraw->starts_at) && $issuedAt->lt($monthlyDraw->ends_at);
@@ -134,11 +151,13 @@ class TicketController extends ApiController
             $ticketsData[] = [
                 'id' => $ticket->id,
                 'serial_number' => $ticket->serial_number,
+                'source_type' => $ticket->source_type ?? 'course_purchase',
                 'issued_at' => $issuedAt->toISOString(),
                 'originating_order_number' => $ticket->order?->order_number ?? '',
                 'eligibility' => [
                     'hourly' => $hourlyEligibility,
                     'daily' => $dailyEligibility,
+                    'weekly' => $weeklyEligibility,
                     'monthly' => $monthlyEligibility,
                 ],
             ];

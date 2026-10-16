@@ -93,7 +93,7 @@ export function CmsFormLayout({
               </>
             ) : isSaved ? (
               <>
-                <CheckCircle2 className="w-4 h-4 text-emerald-800" />
+                <CheckCircle2 className="w-4 h-4 text-white" />
                 <span>{isAr ? 'تم الحفظ بنجاح' : 'Saved!'}</span>
               </>
             ) : (
@@ -108,7 +108,7 @@ export function CmsFormLayout({
 
       {/* Error alert banner */}
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm flex items-center gap-3">
+        <div className="p-4 rounded-xl bg-rose-500/10 text-rose-400 text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{errorMessage}</span>
         </div>

@@ -122,40 +122,41 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-6">
+    <div className="bg-surface border border-border-subtle rounded-2xl p-6 shadow-xs">
+      <div className="flex items-center justify-between pb-4 border-b border-border-subtle mb-6">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+          <h2 className="text-lg font-bold text-content-primary flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
             {t('actionsTitle')}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-content-secondary mt-1">
             {t('actionsSubtitle')}
           </p>
         </div>
-        <span className="text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-full">
-          {transaction.status}
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-amber-500/12 text-amber-600 dark:text-amber-400 px-2.5 py-1 rounded-full">
+          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+          <span>{transaction.status}</span>
         </span>
       </div>
 
       {feedback && (
         <div
-          className={`mb-6 p-4 rounded-xl text-xs flex items-start gap-2.5 border ${
+          className={`mb-6 p-4 rounded-xl text-xs flex items-start gap-2.5 bg-surface-secondary ${
             feedback.type === 'success'
-              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+              ? 'text-emerald-600 dark:text-emerald-400'
               : feedback.type === 'error'
-              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
-              : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800/60'
+              ? 'text-danger'
+              : 'text-primary'
           }`}
         >
           {feedback.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
           ) : feedback.type === 'error' ? (
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           ) : (
-            <RefreshCw className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
+            <RefreshCw className="w-4 h-4 shrink-0 mt-0.5" />
           )}
-          <span className="font-medium leading-relaxed">{feedback.message}</span>
+          <span className="font-medium leading-relaxed text-content-primary">{feedback.message}</span>
         </div>
       )}
 
@@ -164,16 +165,16 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
         <button
           onClick={handleInstantSuccess}
           disabled={isSuccessLoading || isCompleted}
-          className="flex items-start gap-3.5 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/20 hover:bg-emerald-100/60 dark:hover:bg-emerald-950/40 transition text-start disabled:opacity-50 disabled:cursor-not-allowed group"
+          className="flex items-start gap-3.5 p-4 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary transition text-start disabled:opacity-50 disabled:cursor-not-allowed group cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
             {isSuccessLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
           </div>
           <div>
-            <div className="text-sm font-bold text-emerald-900 dark:text-emerald-300">
+            <div className="text-sm font-bold text-content-primary">
               {t('btnSuccess')}
             </div>
-            <p className="text-xs text-emerald-700/80 dark:text-emerald-400/80 mt-1 leading-relaxed">
+            <p className="text-xs text-content-secondary mt-1 leading-relaxed">
               {t('btnSuccessDesc')}
             </p>
           </div>
@@ -183,16 +184,16 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
         <button
           onClick={handlePaymentFailure}
           disabled={isFailureLoading || isTerminal}
-          className="flex items-start gap-3.5 p-4 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-100/60 dark:hover:bg-rose-950/40 transition text-start disabled:opacity-50 disabled:cursor-not-allowed group"
+          className="flex items-start gap-3.5 p-4 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary transition text-start disabled:opacity-50 disabled:cursor-not-allowed group cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 rounded-lg bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
             {isFailureLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <XCircle className="w-5 h-5" />}
           </div>
           <div>
-            <div className="text-sm font-bold text-rose-900 dark:text-rose-300">
+            <div className="text-sm font-bold text-content-primary">
               {t('btnFail')}
             </div>
-            <p className="text-xs text-rose-700/80 dark:text-rose-400/80 mt-1 leading-relaxed">
+            <p className="text-xs text-content-secondary mt-1 leading-relaxed">
               {t('btnFailDesc')}
             </p>
           </div>
@@ -201,16 +202,16 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
         {/* 3. Carrier Timeout / Dropout */}
         <button
           onClick={handleCarrierDropout}
-          className="flex items-start gap-3.5 p-4 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100/60 dark:hover:bg-amber-950/40 transition text-start group"
+          className="flex items-start gap-3.5 p-4 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary transition text-start group cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
             <WifiOff className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-sm font-bold text-amber-900 dark:text-amber-300">
+            <div className="text-sm font-bold text-content-primary">
               {t('btnTimeout')}
             </div>
-            <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-1 leading-relaxed">
+            <p className="text-xs text-content-secondary mt-1 leading-relaxed">
               {t('btnTimeoutDesc')}
             </p>
           </div>
@@ -220,16 +221,16 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
         <button
           onClick={handleAmountTampering}
           disabled={isTamperLoading}
-          className="flex items-start gap-3.5 p-4 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/50 dark:bg-purple-950/20 hover:bg-purple-100/60 dark:hover:bg-purple-950/40 transition text-start disabled:opacity-50 group"
+          className="flex items-start gap-3.5 p-4 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary transition text-start disabled:opacity-50 group cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-lg bg-purple-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 rounded-lg bg-purple-500/15 text-purple-500 flex items-center justify-center shrink-0">
             {isTamperLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ShieldAlert className="w-5 h-5" />}
           </div>
           <div>
-            <div className="text-sm font-bold text-purple-900 dark:text-purple-300">
+            <div className="text-sm font-bold text-content-primary">
               {t('btnTamper')}
             </div>
-            <p className="text-xs text-purple-700/80 dark:text-purple-400/80 mt-1 leading-relaxed">
+            <p className="text-xs text-content-secondary mt-1 leading-relaxed">
               {t('btnTamperDesc')}
             </p>
           </div>
@@ -239,16 +240,16 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
         <button
           onClick={handleDuplicateReplay}
           disabled={isReplayLoading}
-          className="flex items-start gap-3.5 p-4 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/50 dark:bg-sky-950/20 hover:bg-sky-100/60 dark:hover:bg-sky-950/40 transition text-start disabled:opacity-50 group"
+          className="flex items-start gap-3.5 p-4 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary transition text-start disabled:opacity-50 group cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 rounded-lg bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
             {isReplayLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Copy className="w-5 h-5" />}
           </div>
           <div>
-            <div className="text-sm font-bold text-sky-900 dark:text-sky-300">
+            <div className="text-sm font-bold text-content-primary">
               {t('btnReplay')}
             </div>
-            <p className="text-xs text-sky-700/80 dark:text-sky-400/80 mt-1 leading-relaxed">
+            <p className="text-xs text-content-secondary mt-1 leading-relaxed">
               {t('btnReplayDesc')}
             </p>
           </div>
@@ -258,16 +259,16 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
         <button
           onClick={handleManualReconcile}
           disabled={isReconcileLoading || isCompleted}
-          className="flex items-start gap-3.5 p-4 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/50 dark:bg-indigo-950/20 hover:bg-indigo-100/60 dark:hover:bg-indigo-950/40 transition text-start disabled:opacity-50 group"
+          className="flex items-start gap-3.5 p-4 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary transition text-start disabled:opacity-50 group cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
             {isReconcileLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <RefreshCw className="w-5 h-5" />}
           </div>
           <div>
-            <div className="text-sm font-bold text-indigo-900 dark:text-indigo-300">
+            <div className="text-sm font-bold text-content-primary">
               {t('btnReconcile')}
             </div>
-            <p className="text-xs text-indigo-700/80 dark:text-indigo-400/80 mt-1 leading-relaxed">
+            <p className="text-xs text-content-secondary mt-1 leading-relaxed">
               {t('btnReconcileDesc')}
             </p>
           </div>
@@ -277,16 +278,16 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
         <button
           onClick={handleSimulateRefund}
           disabled={isRefundLoading || !isCompleted}
-          className="flex items-start gap-3.5 p-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-start disabled:opacity-50 group md:col-span-2"
+          className="flex items-start gap-3.5 p-4 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary transition text-start disabled:opacity-50 group md:col-span-2 cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 rounded-lg bg-surface text-content-secondary flex items-center justify-center shrink-0">
             {isRefundLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <RotateCcw className="w-5 h-5" />}
           </div>
           <div>
-            <div className="text-sm font-bold text-slate-900 dark:text-white">
+            <div className="text-sm font-bold text-content-primary">
               {t('btnRefund')}
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+            <p className="text-xs text-content-secondary mt-1 leading-relaxed">
               {t('btnRefundDesc')}
             </p>
           </div>

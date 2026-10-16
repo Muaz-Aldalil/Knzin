@@ -66,6 +66,17 @@ export async function apiClient<T = any>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  if (typeof window !== 'undefined') {
+    try {
+      const refBackup = localStorage.getItem('knzin_ref_backup');
+      if (refBackup && !headers['X-Referral-Code']) {
+        headers['X-Referral-Code'] = refBackup;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
 
   const response = await fetch(url, {

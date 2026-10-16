@@ -75,10 +75,10 @@ export function RaffleArenaCmsContent() {
     (isRtl ? 'شراء الدورة الكاملة (6 أجزاء)' : 'Full 6-Part Course Bundle');
   const bundleDesc =
     (isAr ? content?.bundle_desc_ar : content?.bundle_desc_en) ||
-    (isRtl ? 'وفر 2$ أو 3,000 د.ع واحصل على باقة 15 تذكرة مجاناً' : 'Save $2 or 3,000 IQD and receive 15 free promotional tickets');
+    (isRtl ? 'وفر 2$ واحصل على باقة 12 تذكرة سحب مرفقة بدلاً من 6' : 'Save $2 and receive 12 included promotional draw tickets instead of 6');
   const bundleBadge =
     (isAr ? content?.bundle_badge_ar : content?.bundle_badge_en) ||
-    (isRtl ? '15 تذكرة سحب مجانية ترويجية (مكافأة 9 تذاكر إضافية)' : '15 Free Promotional Tickets (9 Bonus Tickets)');
+    (isRtl ? '12 تذكرة سحب مرفقة (مكافأة 6 تذاكر إضافية)' : '12 Included Promotional Tickets (6 Bonus Tickets)');
   const bundlePerks =
     (isAr ? content?.bundle_perks_ar : content?.bundle_perks_en) || [
       isRtl ? 'تغطية شاملة لكل أدوات وورش المهنة' : 'Full vocational workshop and safety mastery',
@@ -120,13 +120,13 @@ export function RaffleArenaCmsContent() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-3 max-w-xl">
             <div className="flex items-center gap-3">
-              <Badge variant="outline" className="text-content-secondary gap-1.5 font-medium text-xs">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>{heroBadge}</span>
-              </Badge>
-              <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-content-secondary font-semibold text-xs">
+                {heroBadge}
+              </span>
+              <span className="text-content-muted text-xs">•</span>
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
                 {isRtl ? 'شفافية 100%' : '100% Transparency'}
-              </Badge>
+              </span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-bold text-content-primary leading-tight">
@@ -164,9 +164,9 @@ export function RaffleArenaCmsContent() {
                 <Ticket className="w-4 h-4 text-accent" />
                 <span>{singleTitle}</span>
               </CardTitle>
-              <span className="text-xs font-semibold text-content-muted">
-                {isRtl ? '2.00$ / 2,000 د.ع' : '$2.00 / 2,000 IQD'}
-              </span>
+              <bdi dir="ltr" className="text-xs font-semibold text-content-muted tabular-nums">
+                $2.00 USD
+              </bdi>
             </div>
             <CardDescription className="text-xs">
               {singleDesc}
@@ -197,9 +197,9 @@ export function RaffleArenaCmsContent() {
                 <Ticket className="w-4 h-4 text-accent" />
                 <span>{bundleTitle}</span>
               </CardTitle>
-              <span className="text-xs font-semibold text-primary">
-                {isRtl ? '10.00$ / 13,000 د.ع' : '$10.00 / 13,000 IQD'}
-              </span>
+              <bdi dir="ltr" className="text-xs font-semibold text-primary tabular-nums">
+                $10.00 USD
+              </bdi>
             </div>
             <CardDescription className="text-xs">
               {bundleDesc}

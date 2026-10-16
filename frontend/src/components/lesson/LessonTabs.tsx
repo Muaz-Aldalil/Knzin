@@ -306,7 +306,7 @@ export function LessonTabs({
     <div className="space-y-6">
       <Tabs defaultValue="content" className="w-full">
         {/* shadcn TabsList */}
-        <TabsList className="w-full justify-start h-12 p-1 bg-surface-secondary border border-border-subtle rounded-xl overflow-x-auto scrollbar-none">
+        <TabsList className="w-full justify-start h-12 p-1 bg-surface-secondary rounded-xl overflow-x-auto scrollbar-none">
           <TabsTrigger value="content" className="gap-2 px-4 py-2">
             <FileText className="w-4 h-4 text-primary" />
             <span>{isRtl ? 'محتوى الدرس' : 'Lesson Content'}</span>
@@ -315,7 +315,7 @@ export function LessonTabs({
           <TabsTrigger value="checklist" className="gap-2 px-4 py-2">
             <ClipboardCheck className="w-4 h-4 text-accent" />
             <span>{isRtl ? 'قائمة الفحص المهني' : 'Safety Checklist'}</span>
-            <Badge variant="accent" size="sm" className="px-1.5 py-0 text-[10px] font-black">
+            <Badge variant="accent" size="sm" className="px-1.5 py-0 text-[10px] font-black tabular-nums">
               {completedTasksCount}/{tasks.length}
             </Badge>
           </TabsTrigger>
@@ -324,7 +324,7 @@ export function LessonTabs({
             <FolderArchive className="w-4 h-4 text-content-secondary" />
             <span>{isRtl ? 'الملفات والمخططات' : 'Resources'}</span>
             {resources.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-surface text-content-secondary border border-border-subtle">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-surface text-content-secondary tabular-nums">
                 {resources.length}
               </span>
             )}
@@ -334,7 +334,7 @@ export function LessonTabs({
             <ListTodo className="w-4 h-4 text-content-secondary" />
             <span>{isRtl ? 'ملاحظاتي ومهامي' : 'My Notes & To-Do'}</span>
             {todoItems.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-surface text-content-secondary border border-border-subtle">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-surface text-content-secondary tabular-nums">
                 {todoItems.filter((i) => i.completed).length}/{todoItems.length}
               </span>
             )}
@@ -363,7 +363,7 @@ export function LessonTabs({
               <ul className="space-y-2.5">
                 {keyPoints.map((point, index) => (
                   <li key={index} className="flex items-start gap-2.5 text-xs sm:text-sm text-content-secondary">
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-secondary text-content-primary text-[10px] font-bold mt-0.5">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-secondary text-content-primary text-[10px] font-bold mt-0.5 tabular-nums">
                       {index + 1}
                     </span>
                     <span className="leading-relaxed">{point}</span>
@@ -375,8 +375,8 @@ export function LessonTabs({
 
           {/* Pro Tip */}
           {proTip && (
-            <div className="p-4 rounded-xl border border-border-subtle bg-surface-secondary/40 text-content-primary flex items-start gap-3.5">
-              <div className="p-1.5 rounded-lg bg-surface-primary text-accent shrink-0 mt-0.5">
+            <div className="p-4 rounded-xl bg-surface-secondary/70 text-content-primary flex items-start gap-3.5">
+              <div className="p-1.5 rounded-lg bg-surface text-accent shrink-0 mt-0.5">
                 <Lightbulb className="w-4 h-4" />
               </div>
               <div className="space-y-1">
@@ -422,8 +422,8 @@ export function LessonTabs({
                   onClick={() => toggleChecklistItem(idx)}
                   className={`p-3.5 rounded-lg border transition-colors cursor-pointer flex items-start gap-3 select-none ${
                     isChecked
-                      ? 'bg-emerald-500/5 border-emerald-500/30'
-                      : 'bg-surface-primary border-border-subtle hover:border-border'
+                      ? 'bg-surface-secondary/70 border-border-subtle'
+                      : 'bg-surface border-border-subtle hover:border-border'
                   }`}
                 >
                   <div
@@ -461,7 +461,7 @@ export function LessonTabs({
           </h3>
 
           {downloadError && (
-            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-500/20 text-xs text-red-600">
+            <div className="p-3 rounded-lg bg-surface-secondary text-xs text-rose-600 dark:text-rose-400">
               {downloadError}
             </div>
           )}
@@ -486,7 +486,7 @@ export function LessonTabs({
                   type="button"
                   onClick={() => handleDownloadResource(res.id)}
                   disabled={downloadingId === res.id}
-                  className="p-3 rounded-lg border border-border-subtle bg-surface-primary hover:border-border transition-colors flex items-center justify-between gap-3 group text-start w-full cursor-pointer disabled:opacity-70"
+                  className="p-3 rounded-lg border border-border-subtle bg-surface hover:border-border transition-colors flex items-center justify-between gap-3 group text-start w-full cursor-pointer disabled:opacity-70"
                 >
                   <div className="flex items-center gap-3">
                     <div className="p-2 rounded-md bg-surface-secondary text-primary">
@@ -529,7 +529,7 @@ export function LessonTabs({
                   {isRtl ? 'قائمة مهام وملاحظات التطبيق العملي' : 'Practical To-Do & Execution Notes'}
                 </h3>
                 {todoItems.length > 0 && (
-                  <span className="text-[11px] font-bold text-primary">
+                  <span className="text-[11px] font-bold text-primary tabular-nums">
                     {todoItems.filter((i) => i.completed).length} / {todoItems.length} {isRtl ? 'منجز' : 'done'}
                   </span>
                 )}
@@ -572,7 +572,7 @@ export function LessonTabs({
                 <button
                   type="button"
                   onClick={handleClearCompleted}
-                  className="px-2.5 py-1.5 rounded-lg border border-border-subtle hover:bg-red-50 dark:hover:bg-red-950/20 text-content-muted hover:text-red-600 text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg border border-border-subtle hover:bg-surface-secondary text-content-muted hover:text-rose-600 text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{isRtl ? 'مسح المكتمل' : 'Clear Done'}</span>
@@ -623,7 +623,7 @@ export function LessonTabs({
                   key={idx}
                   type="button"
                   onClick={() => handleAddTodo(suggestion)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-secondary/70 hover:bg-primary/10 hover:text-primary text-[11px] font-medium text-content-secondary border border-border-subtle transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-secondary/80 hover:bg-surface-elevated hover:text-primary text-[11px] font-medium text-content-secondary transition-all cursor-pointer"
                 >
                   <Plus className="w-3 h-3 opacity-60" />
                   <span>{suggestion}</span>
@@ -635,7 +635,7 @@ export function LessonTabs({
           {/* Filter Bar */}
           {todoItems.length > 0 && (
             <div className="flex items-center justify-between gap-2 pt-2">
-              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-surface-secondary/50 border border-border-subtle text-xs">
+              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-surface-secondary text-xs">
                 {(['all', 'active', 'completed'] as const).map((mode) => (
                   <button
                     key={mode}
@@ -652,7 +652,7 @@ export function LessonTabs({
                       : mode === 'active'
                       ? isRtl ? 'قيد التنفيذ' : 'Active'
                       : isRtl ? 'المكتملة' : 'Completed'}
-                    <span className="ms-1 text-[10px] opacity-75">
+                    <span className="ms-1 text-[10px] opacity-75 tabular-nums">
                       (
                       {mode === 'all'
                         ? todoItems.length

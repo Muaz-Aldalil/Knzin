@@ -148,10 +148,10 @@ function SearchResultsContent() {
         {/* Top Header & Search Bar */}
         <div className="space-y-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-secondary dark:text-white">
+            <h1 className="text-2xl sm:text-3xl font-black text-content-primary">
               {heroHeadline}
             </h1>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-sm text-content-secondary mt-1">
               {heroSubtitle}
             </p>
           </div>
@@ -175,7 +175,7 @@ function SearchResultsContent() {
             <button
               type="button"
               onClick={() => handleSearchSubmit(query)}
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black transition-all shadow-md shadow-primary/20 shrink-0 cursor-pointer"
+              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black transition-all shadow-xs shrink-0 cursor-pointer"
             >
               {locale === 'ar' ? 'بحث' : 'Search'}
             </button>
@@ -184,7 +184,7 @@ function SearchResultsContent() {
           {/* Suggested Queries Chips */}
           {searchCms?.is_visible !== false && suggestedQueries && suggestedQueries.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap text-xs">
-              <span className="text-slate-400 font-medium">
+              <span className="text-content-muted font-medium">
                 {locale === 'ar' ? 'مقترحات شائعة:' : 'Suggestions:'}
               </span>
               {suggestedQueries.map((sq, idx) => (
@@ -192,7 +192,7 @@ function SearchResultsContent() {
                   key={idx}
                   type="button"
                   onClick={() => handleSearchSubmit(sq)}
-                  className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 hover:bg-primary-light hover:text-primary dark:hover:bg-primary/10 text-slate-600 dark:text-slate-300 font-medium transition-colors border border-slate-200/60 dark:border-slate-700/60 cursor-pointer"
+                  className="px-3 py-1 rounded-full bg-surface-secondary hover:bg-surface-elevated text-content-secondary hover:text-content-primary font-medium transition-colors cursor-pointer"
                 >
                   {sq}
                 </button>
@@ -202,7 +202,7 @@ function SearchResultsContent() {
 
           {/* Search Tips if configured */}
           {tipsItems && tipsItems.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+            <div className="p-3.5 rounded-xl bg-surface-secondary/70 text-xs space-y-1">
               {tipsTitle && (
                 <span className="font-bold text-content-primary block">
                   {tipsTitle}
@@ -219,12 +219,12 @@ function SearchResultsContent() {
 
       {/* Results Header: Count & Sort */}
       {data && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-black text-secondary dark:text-white">
+            <span className="text-sm font-black text-content-primary">
               {locale === 'ar' ? `النتائج (${data.count})` : `Results (${data.count})`}
             </span>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-content-muted">
               {locale === 'ar'
                 ? `عبر ${data.courseCount} دورات تدريبية`
                 : `across ${data.courseCount} courses`}
@@ -233,14 +233,14 @@ function SearchResultsContent() {
 
           {/* Sort Selector */}
           <div className="flex items-center gap-2 self-start sm:self-auto">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-xs text-slate-500 font-medium">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-content-muted" />
+            <span className="text-xs text-content-secondary font-medium">
               {locale === 'ar' ? 'الترتيب حسب:' : 'Sort by:'}
             </span>
             <select
               value={sort}
               onChange={(e) => handleSortChange(e.target.value as SortOption)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary"
+              className="px-3 py-1.5 rounded-lg border border-border-subtle bg-surface text-xs font-bold text-content-primary focus:outline-none focus:ring-1 focus:ring-primary"
             >
               <option value="relevance">{locale === 'ar' ? 'الأكثر صلة' : 'Most Relevant'}</option>
               <option value="newest">{locale === 'ar' ? 'الأحدث' : 'Newest'}</option>
@@ -260,11 +260,11 @@ function SearchResultsContent() {
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse space-y-3"
+              className="p-5 rounded-2xl bg-surface border border-border-subtle animate-pulse space-y-3"
             >
-              <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4" />
-              <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-3/4" />
-              <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
+              <div className="h-4 bg-surface-secondary rounded w-1/4" />
+              <div className="h-5 bg-surface-secondary rounded w-3/4" />
+              <div className="h-3 bg-surface-secondary rounded w-1/2" />
             </div>
           ))}
         </div>
@@ -272,9 +272,9 @@ function SearchResultsContent() {
 
       {/* State 2: Error */}
       {error && (
-        <div className="p-6 rounded-2xl bg-red-50 dark:bg-red-950/20 border border-red-500/30 text-center space-y-2">
-          <AlertCircle className="w-8 h-8 text-red-600 mx-auto" />
-          <h3 className="text-sm font-bold text-red-900 dark:text-red-200">{error}</h3>
+        <div className="p-6 rounded-2xl bg-surface border border-border-subtle text-center space-y-2">
+          <AlertCircle className="w-8 h-8 text-danger mx-auto" />
+          <h3 className="text-sm font-bold text-content-primary">{error}</h3>
           <button
             type="button"
             onClick={() => handleSearchSubmit(query)}
@@ -287,16 +287,16 @@ function SearchResultsContent() {
 
       {/* State 3: Empty State */}
       {!isLoading && data && data.results.length === 0 && (
-        <div className="p-12 text-center rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 space-y-4">
-          <div className="text-slate-400 flex items-center justify-center mx-auto">
+        <div className="p-12 text-center rounded-2xl bg-surface border border-border-subtle space-y-4">
+          <div className="text-content-muted flex items-center justify-center mx-auto">
             <Search className="w-10 h-10" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-bold text-secondary dark:text-white">
+            <h3 className="text-base font-bold text-content-primary">
               {(isAr ? searchCms?.empty_title_ar : searchCms?.empty_title_en) ||
                 (locale === 'ar' ? 'لم يتم العثور على نتائج مباشرة' : 'No direct matches found')}
             </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-content-secondary max-w-md mx-auto">
               {(isAr ? searchCms?.empty_desc_ar : searchCms?.empty_desc_en) ||
                 (locale === 'ar'
                   ? 'جرّب البحث بكلمات أخرى أو تصفح الدورات المهنية الشاملة المتاحة في الدليل.'
@@ -323,7 +323,7 @@ function SearchResultsContent() {
                 <Link
                   key={idx}
                   href={result.href}
-                  className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-primary/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5 group cursor-pointer block"
+                  className="p-5 rounded-2xl bg-surface border border-border-subtle hover:border-border hover:bg-surface-secondary/40 transition-all shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-5 group cursor-pointer block"
                 >
                   <div className="space-y-2.5 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -335,18 +335,18 @@ function SearchResultsContent() {
                         {result.courseTitle}
                       </span>
 
-                      <span className="text-xs text-slate-400">•</span>
+                      <span className="text-xs text-content-muted">•</span>
 
-                      <span className="text-xs text-slate-500 font-semibold">
+                      <span className="text-xs text-content-secondary font-semibold">
                         {result.label}
                       </span>
                     </div>
 
-                    <h3 className="text-base font-bold text-secondary dark:text-white group-hover:text-primary transition-colors">
+                    <h3 className="text-base font-bold text-content-primary group-hover:text-primary transition-colors">
                       {result.lessonTitle}
                     </h3>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                    <p className="text-xs text-content-secondary leading-relaxed max-w-2xl">
                       {result.reason}
                     </p>
 
@@ -359,7 +359,7 @@ function SearchResultsContent() {
 
                   <div className="shrink-0 self-start md:self-center">
                     <span
-                      className="px-5 py-2.5 rounded-xl bg-primary group-hover:bg-primary-hover text-white text-xs font-black shadow-md shadow-primary/20 transition-all flex items-center gap-2 whitespace-nowrap"
+                      className="px-5 py-2.5 rounded-xl bg-primary group-hover:bg-primary-hover text-white text-xs font-black shadow-xs transition-all flex items-center gap-2 whitespace-nowrap"
                     >
                       <Play className="w-3.5 h-3.5 fill-white" />
                       <span>{locale === 'ar' ? 'مشاهدة اللحظة' : 'Watch Moment'}</span>
@@ -374,7 +374,7 @@ function SearchResultsContent() {
               <Link
                 key={idx}
                 href={result.href}
-                className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-primary/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-all shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5 group cursor-pointer block"
+                className="p-5 rounded-2xl bg-surface border border-border-subtle hover:border-border hover:bg-surface-secondary/40 transition-all shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-5 group cursor-pointer block"
               >
                 <div className="space-y-2.5 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -382,32 +382,32 @@ function SearchResultsContent() {
                       <span>درس مهني</span>
                     </Badge>
 
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <span className="text-xs font-bold text-content-primary">
                       {result.courseTitle}
                     </span>
 
-                    <span className="text-xs text-slate-400">•</span>
+                    <span className="text-xs text-content-muted">•</span>
 
-                    <span className="text-xs text-slate-500 font-semibold">
+                    <span className="text-xs text-content-secondary font-semibold">
                       {result.label}
                     </span>
                   </div>
 
-                  <h3 className="text-base font-bold text-secondary dark:text-white group-hover:text-primary transition-colors">
+                  <h3 className="text-base font-bold text-content-primary group-hover:text-primary transition-colors">
                     {result.lessonTitle}
                   </h3>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                  <p className="text-xs text-content-secondary leading-relaxed max-w-2xl">
                     {result.reason}
                   </p>
 
                   {/* Key Points snippet */}
-                  <div className="flex items-center gap-4 text-xs text-slate-500 flex-wrap">
+                  <div className="flex items-center gap-4 text-xs text-content-secondary flex-wrap">
                     <span className="flex items-center gap-1 text-success font-medium">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{result.keyPoints[0] || 'شرح تطبيقي عملي'}</span>
                     </span>
-                    <span className="flex items-center gap-1 text-slate-400">
+                    <span className="flex items-center gap-1 text-content-muted">
                       <Clock className="w-3 h-3" />
                       <span>{Math.round(result.durationSeconds / 60)} دقيقة</span>
                     </span>
@@ -416,7 +416,7 @@ function SearchResultsContent() {
 
                 <div className="shrink-0 self-start md:self-center">
                   <span
-                    className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 group-hover:border-primary text-secondary dark:text-slate-200 group-hover:text-primary text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap"
+                    className="px-5 py-2.5 rounded-xl bg-surface-secondary group-hover:bg-primary text-content-primary group-hover:text-white text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap"
                   >
                     <span>{locale === 'ar' ? 'فتح الجزء' : 'Open Part'}</span>
                     <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180 ltr:rotate-0" />

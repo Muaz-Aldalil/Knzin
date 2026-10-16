@@ -14,7 +14,7 @@ export interface ReferralInfo {
 export interface AffiliateKpis {
   unpaid_available_cents: number;
   unpaid_available_formatted: string;
-  unpaid_available_iqd: number;
+  unpaid_available_iqd?: number;
   unpaid_pending_cents: number;
   unpaid_pending_formatted: string;
   total_earned_cents: number;
@@ -23,6 +23,10 @@ export interface AffiliateKpis {
   total_withdrawn_formatted: string;
   total_referred_orders_count: number;
   active_co_prize_tickets_count: number;
+  verified_signups_count?: number;
+  signup_progress_current?: number;
+  signup_progress_target?: number;
+  signup_bonus_tickets_earned?: number;
 }
 
 export interface CommissionPolicy {

@@ -55,7 +55,7 @@ export function LessonHeader({
       {/* Breadcrumbs */}
       <nav
         aria-label="Breadcrumb"
-        className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap"
+        className="flex items-center gap-1.5 text-xs text-content-muted flex-wrap"
       >
         <Link href="/" className="hover:text-primary transition-colors">
           {locale === 'ar' ? 'الرئيسية' : 'Home'}
@@ -65,7 +65,7 @@ export function LessonHeader({
           {courseTitle}
         </Link>
         <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
-        <span className="text-secondary dark:text-white font-bold">
+        <span className="text-content-primary font-bold">
           {locale === 'ar' ? `الجزء ${partNumber}` : `Part ${partNumber}`}
         </span>
       </nav>
@@ -73,7 +73,7 @@ export function LessonHeader({
       {/* Main Title Row & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="space-y-2 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap">
             <Badge variant="video">
               {locale === 'ar' ? `الجزء ${partNumber} من 6` : `Part ${partNumber} of 6`}
             </Badge>
@@ -84,17 +84,17 @@ export function LessonHeader({
                 : (locale === 'ar' ? 'معاينة مجانية' : 'Free Preview')}
             </Badge>
 
-            <span className="flex items-center gap-1 text-xs text-slate-500 font-medium">
+            <span className="flex items-center gap-1 text-xs text-content-muted font-medium tabular-nums">
               <Clock className="w-3.5 h-3.5" />
               <span>{durationMinutes} {locale === 'ar' ? 'دقيقة' : 'min'}</span>
             </span>
           </div>
 
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-secondary dark:text-white leading-tight">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-content-primary leading-tight">
             {partTitle}
           </h1>
 
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
+          <p className="text-sm text-content-secondary leading-relaxed max-w-3xl">
             {summary}
           </p>
         </div>
@@ -107,8 +107,8 @@ export function LessonHeader({
             aria-label="Bookmark lesson"
             className={`p-2.5 rounded-xl border transition-all ${
               isBookmarked
-                ? 'bg-accent/15 border-accent text-accent'
-                : 'border-slate-200 dark:border-slate-800 text-slate-500 hover:text-primary hover:border-primary/40 bg-white dark:bg-slate-900'
+                ? 'bg-surface-secondary border-border-subtle text-accent'
+                : 'border-border-subtle text-content-secondary hover:text-content-primary hover:bg-surface-secondary bg-surface'
             }`}
           >
             <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-accent' : ''}`} />
@@ -118,7 +118,7 @@ export function LessonHeader({
             type="button"
             onClick={handleShare}
             aria-label="Share lesson link"
-            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-primary hover:border-primary/40 bg-white dark:bg-slate-900 transition-all flex items-center gap-1"
+            className="p-2.5 rounded-xl border border-border-subtle text-content-secondary hover:text-content-primary hover:bg-surface-secondary bg-surface transition-all flex items-center gap-1"
           >
             {copied ? <Check className="w-4 h-4 text-success" /> : <Share2 className="w-4 h-4" />}
           </button>

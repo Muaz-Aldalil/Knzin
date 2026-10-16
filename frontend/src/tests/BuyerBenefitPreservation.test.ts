@@ -7,19 +7,19 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 describe('Buyer Benefit Preservation Invariants (Feature 006)', () => {
-  it('canonical ticket grants are strictly preserved: $2 part = 1 ticket, $10 bundle = 15 tickets', () => {
+  it('canonical ticket grants are strictly preserved: $2 part = 1 ticket, $10 bundle = 12 tickets', () => {
     const partPriceCents = 200; // $2.00
     const bundlePriceCents = 1000; // $10.00
 
     const canonicalPartTickets = 1;
-    const canonicalBundleTickets = 15;
+    const canonicalBundleTickets = 12;
 
     // Simulate referred checkout state calculation
     const referredPartTickets = canonicalPartTickets;
     const referredBundleTickets = canonicalBundleTickets;
 
     assert.equal(referredPartTickets, 1, 'Referred part purchase must yield exactly 1 promotional ticket');
-    assert.equal(referredBundleTickets, 15, 'Referred bundle purchase must yield exactly 15 promotional tickets');
+    assert.equal(referredBundleTickets, 12, 'Referred bundle purchase must yield exactly 12 promotional tickets');
   });
 
   it('referral entrance imposes zero price markup or ticket deduction', () => {

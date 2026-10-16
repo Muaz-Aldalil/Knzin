@@ -28,10 +28,14 @@ export interface CoursePartData {
   duration_minutes: number;
   is_free?: boolean;
   video_url?: string | null;
+  audio_url?: string | null;
+  audio_duration_seconds?: number | null;
   pdf_url?: string | null;
+  pdf_page_count?: number | null;
   pdf_title_ar?: string | null;
   pdf_title_en?: string | null;
   has_video?: boolean;
+  has_audio?: boolean;
   has_pdf?: boolean;
 }
 
@@ -55,7 +59,6 @@ export default function CoursePartList({
   const locale = useLocale();
   const isRtl = locale === 'ar';
   const t = useTranslations('catalog');
-  const tCommon = useTranslations('common');
 
   return (
     <div className="space-y-6">
@@ -67,25 +70,24 @@ export default function CoursePartList({
           </h3>
           <p className="text-xs text-content-secondary mt-0.5">
             {isRtl
-              ? 'مخطط المنهاج المهني العملي مقسم لأجزاء تدريبية مركزة'
-              : 'Practical vocational curriculum divided into focused modular parts'}
+              ? 'مخطط المنهاج التطبيقي مقسم لأجزاء مركزة (ملفات PDF + ملخصات صوتية)'
+              : 'Practical curriculum divided into focused modular parts (PDFs + Audio Summaries)'}
           </p>
         </div>
-        <span className="text-xs text-content-muted font-bold">
-          {parts.length} {isRtl ? 'أجزاء تدريبية' : 'Training Parts'}
+        <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs text-content-muted font-bold tabular-nums">
+          {parts.length} {isRtl ? 'أجزاء تطبيقية' : 'Training Parts'}
         </span>
       </div>
 
       {/* Vertex-style Timeline Curriculum with shadcn Accordion */}
       <div className="relative rounded-2xl border border-border-subtle bg-surface shadow-sm overflow-hidden divide-y divide-border-subtle">
         <Accordion type="multiple" defaultValue={['part-1']} className="w-full">
-          {parts.map((part, index) => {
+          {parts.map((part) => {
             const partTitle = isRtl ? part.title_ar : part.title_en;
             const syllabus = isRtl ? part.syllabus_ar : part.syllabus_en;
             const isFirstFree = part.is_free !== undefined ? part.is_free : (part.part_number === 1);
             const isPartAccessible = isCourseEnrolled || isFirstFree;
             const lessonHref = `/lessons/${courseSlug || 'course'}?part=${part.part_number}`;
-            const isLast = index === parts.length - 1;
 
             return (
               <AccordionItem
@@ -96,13 +98,13 @@ export default function CoursePartList({
                 <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   {/* Left: Timeline Node & Title */}
                   <div className="flex items-start gap-4 flex-1">
-                    {/* Node circle with vertical connector line */}
+                    {/* Node circle on neutral dark surface per Law 2 */}
                     <div className="relative flex flex-col items-center shrink-0">
                       <span
-                        className={`flex size-9 items-center justify-center rounded-xl text-xs font-black shadow-sm ${
+                        className={`flex size-9 items-center justify-center rounded-xl text-xs font-black font-mono tabular-nums bg-surface-secondary ${
                           isPartAccessible
-                            ? 'bg-success text-white shadow-success/20'
-                            : 'bg-primary/10 text-primary border border-primary/20'
+                            ? 'text-emerald-400'
+                            : 'text-content-secondary'
                         }`}
                       >
                         {part.part_number}
@@ -110,26 +112,28 @@ export default function CoursePartList({
                     </div>
 
                     <div className="space-y-1.5 flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-3 flex-wrap">
                         {isPartAccessible ? (
-                          <Badge variant="success" size="sm" className="font-semibold text-[11px]">
-                            <span>{isCourseEnrolled ? (isRtl ? 'متاح للمشاهدة' : 'Unlocked') : (isRtl ? 'معاينة مجانية' : 'Free Preview')}</span>
-                          </Badge>
+                          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-emerald-400 font-semibold text-[11px]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                            <span>{isCourseEnrolled ? (isRtl ? 'متاح للدراسة' : 'Unlocked') : (isRtl ? 'معاينة مفتوحة' : 'Free Preview')}</span>
+                          </span>
                         ) : (
-                          <Badge variant="outline" size="sm" icon={<Lock className="w-3 h-3 text-content-muted shrink-0" />} className="font-medium text-[11px]">
+                          <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-medium text-content-muted">
+                            <Lock className="w-3 h-3 text-content-muted shrink-0" />
                             <span>{isRtl ? `الجزء ${part.part_number}` : `Part ${part.part_number}`}</span>
-                          </Badge>
+                          </span>
                         )}
 
-                        <span className="flex items-center gap-1 text-[11px] font-mono text-content-muted">
+                        <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-mono text-content-muted tabular-nums">
                           <Clock className="w-3 h-3" />
                           <span>{part.duration_minutes} {isRtl ? 'دقيقة' : 'min'}</span>
                         </span>
 
                         {!isFirstFree && (
-                          <span className="flex items-center gap-1 text-[11px] font-semibold text-accent">
+                          <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-bold text-brand-gold tabular-nums">
                             <Ticket className="w-3 h-3" />
-                            <span>{part.part_promotional_tickets} {isRtl ? 'تذكرة سحب' : 'Ticket'}</span>
+                            <span>{part.part_promotional_tickets} {isRtl ? 'تذكرة سحب مرفقة' : 'Included Ticket'}</span>
                           </span>
                         )}
                       </div>
@@ -140,7 +144,7 @@ export default function CoursePartList({
                     </div>
                   </div>
 
-                  {/* Right: Actions & Pricing */}
+                  {/* Right: Actions & USD-Only Pricing */}
                   <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border-subtle">
                     {isPartAccessible ? (
                       <Link
@@ -148,16 +152,13 @@ export default function CoursePartList({
                         className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5"
                       >
                         <PlayCircle className="w-4 h-4" />
-                        <span>{isRtl ? 'مشاهدة الدرس' : 'Watch Lesson'}</span>
+                        <span>{isRtl ? 'فتح المحتوى' : 'Open Content'}</span>
                       </Link>
                     ) : (
                       <div className="flex items-center gap-3">
                         <div className="text-start md:text-end">
-                          <bdi className="text-sm sm:text-base font-bold text-content-primary block">
+                          <bdi dir="ltr" className="text-sm sm:text-base font-extrabold text-content-primary font-mono tabular-nums block">
                             ${(part.part_price_cents / 100).toFixed(2)}
-                          </bdi>
-                          <bdi className="text-[11px] text-content-muted font-mono block">
-                            {part.display_price_label}
                           </bdi>
                         </div>
 
@@ -174,12 +175,12 @@ export default function CoursePartList({
                               partTitle,
                               priceCents: part.part_price_cents,
                               promotionalTickets: part.part_promotional_tickets,
-                              displayPriceLabel: part.display_price_label,
+                              displayPriceLabel: `$${(part.part_price_cents / 100).toFixed(2)}`,
                             })
                           }
-                          className="font-medium text-xs rounded-lg"
+                          className="font-bold text-xs rounded-lg"
                         >
-                          {isRtl ? 'فتح الجزء' : 'Unlock Part'}
+                          {isRtl ? 'فتح الجزء ($2.00)' : 'Unlock ($2.00)'}
                         </Button>
                       </div>
                     )}
@@ -188,20 +189,20 @@ export default function CoursePartList({
 
                 {/* Collapsible Syllabus Details via Accordion */}
                 <AccordionTrigger className="px-5 py-2 text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-transparent">
-                  <span>{isRtl ? 'تفاصيل المحاور والمهارات المشروحة' : 'View Syllabus Breakdown'}</span>
+                  <span>{isRtl ? 'تفاصيل المحاور والملفات المرفقة' : 'View Syllabus & Included Files'}</span>
                 </AccordionTrigger>
-                <AccordionContent className="px-5 pb-4 text-xs sm:text-sm text-content-secondary leading-relaxed bg-surface-secondary/30 rounded-xl mx-4 mb-3 border border-border-subtle/50">
+                <AccordionContent className="px-5 pb-4 text-xs sm:text-sm text-content-secondary leading-relaxed bg-surface-secondary/50 rounded-xl mx-4 mb-3">
                   <p className="font-medium pt-2">{syllabus}</p>
-                  <div className="mt-3 flex items-center gap-2 flex-wrap text-[11px] text-content-muted">
-                    <span className="font-bold">{isRtl ? 'الملحقات المتوفرة:' : 'Included:'}</span>
-                    <span className="px-2 py-0.5 rounded bg-surface border border-border-subtle">
-                      {isRtl ? 'فيديو تدريبي عالي الدقة' : 'HD Video Lecture'}
+                  <div className="mt-3 flex items-center gap-3 flex-wrap text-[11px] text-content-muted">
+                    <span className="font-bold text-content-primary">{isRtl ? 'المحتوى المرفق:' : 'Included:'}</span>
+                    <span className="inline-flex items-center bg-transparent border-0 p-0 text-content-secondary">
+                      {isRtl ? '• دليل تطبيقي (PDF)' : '• Practical Guide (PDF)'}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-surface border border-border-subtle">
-                      {isRtl ? 'قائمة الفحص والسلامة' : 'Safety Checklist'}
+                    <span className="inline-flex items-center bg-transparent border-0 p-0 text-content-secondary">
+                      {isRtl ? '• ملخص صوتي مركّز (MP3)' : '• Audio Summary (MP3)'}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-surface border border-border-subtle">
-                      {isRtl ? 'مخططات ورش العمل' : 'Schematic Diagrams'}
+                    <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold font-semibold">
+                      {isRtl ? '• تذكرة سحب مرفقة' : '• Included Draw Ticket'}
                     </span>
                   </div>
                 </AccordionContent>

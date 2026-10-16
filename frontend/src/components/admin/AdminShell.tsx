@@ -158,12 +158,12 @@ export function AdminShell({ children }: AdminShellProps) {
         </div>
 
         {/* Desktop Sidebar Controls: Theme, Language, Admin Tour Guide */}
-        <div className="p-3 border-t border-border-subtle space-y-1.5 bg-surface-elevated/20">
+        <div className="p-3 border-t border-border-subtle space-y-1.5">
           <button
             type="button"
             onClick={toggleTheme}
             data-testid="admin-sidebar-theme"
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-border-subtle bg-surface-elevated hover:bg-surface text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
           >
             <div className="flex items-center gap-2">
               {isDark ? <Sun className="w-4 h-4 text-accent" /> : <Moon className="w-4 h-4 text-blue-500" />}
@@ -177,7 +177,7 @@ export function AdminShell({ children }: AdminShellProps) {
             type="button"
             onClick={toggleLocale}
             data-testid="admin-sidebar-language"
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-border-subtle bg-surface-elevated hover:bg-surface text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
           >
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 text-primary" />
@@ -192,20 +192,20 @@ export function AdminShell({ children }: AdminShellProps) {
             onClick={() => startTour('admin')}
             data-tour="admin-sidebar-guide"
             data-testid="admin-sidebar-how-it-works"
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-brand-gold/30 bg-brand-gold/10 hover:bg-brand-gold/20 text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
           >
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-brand-gold" />
-              <span className="font-bold text-brand-gold">{isAr ? 'دليل المشرف التفاعلي' : 'Admin Interactive Tour'}</span>
+              <span className="font-semibold text-content-primary">{isAr ? 'دليل المشرف التفاعلي' : 'Admin Interactive Tour'}</span>
             </div>
-            <span className="text-[10px] text-brand-gold font-bold px-2 py-0.5 rounded-full bg-brand-gold/20">
+            <span className="text-[10px] text-content-secondary font-semibold px-2 py-0.5 rounded-full bg-surface">
               {isAr ? 'بدء الجولة' : 'Start'}
             </span>
           </button>
         </div>
 
         {/* User Footer Profile */}
-        <div className="p-4 border-t border-border-subtle bg-surface-elevated/40">
+        <div className="p-4 border-t border-border-subtle bg-surface-secondary/40">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-bold text-content-primary truncate">
@@ -213,7 +213,7 @@ export function AdminShell({ children }: AdminShellProps) {
               </p>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span className="text-xs text-content-secondary truncate">
+                <span className="text-xs text-content-secondary truncate tabular-nums">
                   {capabilities.length} {isAr ? 'صلاحيات مفعلة' : 'Capabilities'}
                 </span>
               </div>
@@ -255,7 +255,7 @@ export function AdminShell({ children }: AdminShellProps) {
           </Link>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-lg bg-surface-elevated text-content-primary cursor-pointer"
+            className="p-2 rounded-lg bg-surface-secondary text-content-primary cursor-pointer"
             aria-label={isAr ? 'فتح قائمة التنقل' : 'Toggle navigation menu'}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -281,7 +281,7 @@ export function AdminShell({ children }: AdminShellProps) {
               </span>
               <button
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-elevated transition-colors cursor-pointer"
+                className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-secondary transition-colors cursor-pointer"
                 aria-label={isAr ? 'إغلاق القائمة' : 'Close menu'}
               >
                 <X className="w-5 h-5" />
@@ -307,7 +307,7 @@ export function AdminShell({ children }: AdminShellProps) {
                 type="button"
                 onClick={toggleTheme}
                 data-testid="admin-drawer-theme"
-                className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-border-subtle bg-surface-elevated hover:bg-surface text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
+                className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
               >
                 <div className="flex items-center gap-2">
                   {isDark ? <Sun className="w-4 h-4 text-accent" /> : <Moon className="w-4 h-4 text-blue-500" />}
@@ -321,7 +321,7 @@ export function AdminShell({ children }: AdminShellProps) {
                 type="button"
                 onClick={toggleLocale}
                 data-testid="admin-drawer-language"
-                className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-border-subtle bg-surface-elevated hover:bg-surface text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
+                className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
               >
                 <div className="flex items-center gap-2">
                   <Globe className="w-4 h-4 text-primary" />
@@ -339,13 +339,13 @@ export function AdminShell({ children }: AdminShellProps) {
                 }}
                 data-tour="admin-drawer-guide"
                 data-testid="admin-drawer-how-it-works"
-                className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-brand-gold/30 bg-brand-gold/10 hover:bg-brand-gold/20 text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
+                className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
               >
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-brand-gold" />
-                  <span className="font-bold text-brand-gold">{isAr ? 'دليل المشرف التفاعلي' : 'Admin Interactive Tour'}</span>
+                  <span className="font-semibold text-content-primary">{isAr ? 'دليل المشرف التفاعلي' : 'Admin Interactive Tour'}</span>
                 </div>
-                <span className="text-[10px] text-brand-gold font-bold px-2 py-0.5 rounded-full bg-brand-gold/20">
+                <span className="text-[10px] text-content-secondary font-semibold px-2 py-0.5 rounded-full bg-surface">
                   {isAr ? 'بدء الجولة' : 'Start'}
                 </span>
               </button>
@@ -395,7 +395,7 @@ export function AdminShell({ children }: AdminShellProps) {
             <Link
               href={`/${locale}`}
               data-testid="admin-topbar-view-platform"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-elevated/50 hover:bg-surface-elevated text-xs font-bold text-primary hover:text-primary-hover transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors"
               title={isAr ? 'عرض المنصة للجمهور' : 'View Platform'}
             >
               <Eye className="w-4 h-4 text-primary" />

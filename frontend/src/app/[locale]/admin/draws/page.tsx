@@ -44,12 +44,13 @@ export default function AdminDrawsPage() {
       header: isAr ? 'النشر' : 'Visibility',
       render: (item) => (
         <span
-          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
             item.is_published
-              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-              : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+              ? 'bg-emerald-500/10 text-emerald-400'
+              : 'bg-amber-500/10 text-amber-500'
           }`}
         >
+          <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
           {item.is_published ? (isAr ? 'منشور' : 'Published') : (isAr ? 'مسودة' : 'Draft')}
         </span>
       ),
@@ -107,17 +108,18 @@ export default function AdminDrawsPage() {
             <span className="font-mono text-[11px] text-content-muted">#{item.id}</span>
           </div>
           <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
               item.is_published
-                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+                ? 'bg-emerald-500/10 text-emerald-400'
+                : 'bg-amber-500/10 text-amber-500'
             }`}
           >
+            <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
             {item.is_published ? (isAr ? 'منشور' : 'Published') : (isAr ? 'مسودة' : 'Draft')}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-xl bg-surface-elevated/60 border border-border-subtle text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-xl bg-surface-elevated/60 text-xs">
           <div>
             <span className="text-[11px] text-content-muted block">{isAr ? 'الالتزام التشفيري' : 'Cryptographic Proof'}</span>
             {(item.server_seed_hash || item.seed_commitment_hash) ? (
@@ -179,7 +181,7 @@ export default function AdminDrawsPage() {
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl border border-border-subtle text-xs w-fit">
+        <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs w-fit">
           {['all', 'upcoming', 'locked', 'completed'].map((status) => (
             <button
               key={status}

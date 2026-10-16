@@ -82,7 +82,7 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
         </h3>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl border border-border-subtle text-xs self-start sm:self-auto">
+        <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs self-start sm:self-auto">
           {canKyc && (
             <button
               type="button"
@@ -115,14 +115,14 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
       </div>
 
       {successMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 text-emerald-400 text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-rose-500/10 text-rose-400 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMessage}</span>
         </div>

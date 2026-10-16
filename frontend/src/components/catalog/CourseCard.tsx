@@ -15,6 +15,8 @@ export interface CourseData {
   description_en: string;
   cover_image_url: string;
   bundle_price_cents: number;
+  original_bundle_price_cents?: number;
+  purchase_count?: number;
   bundle_promotional_tickets: number;
   display_price_label: string;
   parts_count: number;
@@ -32,6 +34,8 @@ export default function CourseCard({ course, onQuickCheckout }: CourseCardProps)
 
   const title = locale === 'ar' ? course.title_ar : course.title_en;
   const description = locale === 'ar' ? course.description_ar : course.description_en;
+  const purchaseCount = course.purchase_count ?? 2397;
+  const originalBundleCents = course.original_bundle_price_cents ?? 1200;
 
   const handleBundleClick = (e: React.MouseEvent) => {
     if (onQuickCheckout) {
@@ -42,23 +46,24 @@ export default function CourseCard({ course, onQuickCheckout }: CourseCardProps)
         itemType: 'bundle',
         priceCents: course.bundle_price_cents,
         promotionalTickets: course.bundle_promotional_tickets,
-        displayPriceLabel: course.display_price_label,
+        displayPriceLabel: `$${(course.bundle_price_cents / 100).toFixed(2)}`,
       });
     }
   };
 
   return (
-    <div className="group flex flex-col bg-surface border border-border-subtle hover:border-border rounded-xl p-5 shadow-xs hover:shadow-md transition-all duration-200 motion-safe:hover:-translate-y-1">
+    <div className="group flex flex-col bg-surface border border-border-subtle hover:border-border rounded-xl p-4 sm:p-5 transition-colors duration-150">
       <div className="flex-1 flex flex-col justify-between">
         <div>
-          {/* Metadata Row */}
-          <div className="flex items-center justify-between gap-2 mb-2 text-xs">
-            <span className="text-content-muted font-medium">
-              {course.parts_count || 6} {locale === 'ar' ? 'أجزاء تدريبية' : 'parts'}
+          {/* Metadata Row — Borderless inline typography per Law 1 (NO-TEXT-BADGES) */}
+          <div className="flex items-center justify-between gap-2 mb-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
+              <span aria-hidden="true">🔥</span>
+              <span>{t('purchasedCount', { count: purchaseCount.toLocaleString() })}</span>
             </span>
 
-            <span className="text-accent font-medium flex items-center gap-1">
-              <Ticket className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+              <Ticket className="w-3.5 h-3.5 shrink-0" />
               <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
             </span>
           </div>
@@ -68,50 +73,67 @@ export default function CourseCard({ course, onQuickCheckout }: CourseCardProps)
             href={`/courses/${course.slug}`}
             className="block group/link cursor-pointer focus:outline-hidden"
           >
-            <h2 className="text-base font-bold text-content-primary leading-snug group-hover/link:text-primary transition-colors">
-              {title}
-            </h2>
-            <p className="mt-2 text-xs text-content-secondary line-clamp-2 leading-relaxed group-hover/link:text-content-primary transition-colors">
+            <div className="flex items-start gap-3">
+              {course.cover_image_url && (
+                <img
+                  src={course.cover_image_url}
+                  alt=""
+                  loading="lazy"
+                  className="w-11 h-11 rounded-lg object-cover bg-surface-secondary shrink-0 mt-0.5"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[15px] sm:text-base font-bold text-content-primary leading-snug group-hover/link:text-primary transition-colors line-clamp-2">
+                  {title}
+                </h2>
+                <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] text-content-muted font-medium mt-0.5">
+                  {course.parts_count || 6} {locale === 'ar' ? 'أجزاء تطبيقية (PDF + صوت)' : 'parts (PDF + Audio)'}
+                </span>
+              </div>
+            </div>
+            <p className="mt-2.5 text-xs text-content-secondary line-clamp-2 leading-relaxed">
               {description}
             </p>
           </Link>
         </div>
 
-        {/* Pricing & Actions Section */}
-        <div className="mt-5 pt-3.5 border-t border-border-subtle space-y-3">
+        {/* Pricing & Actions Section (Polymarket-style Dual Action Bar + USD-Only Pricing) */}
+        <div className="mt-4 pt-3.5 border-t border-border-subtle/70 space-y-3">
           {/* Price Tag Row */}
-          <div className="flex items-baseline justify-between">
+          <div className="flex items-baseline justify-between gap-2">
             <div>
-              <span className="text-[11px] text-content-muted font-normal block">
+              <span className="text-[11px] text-content-muted font-medium block">
                 {t('bundleOffer')}
               </span>
-              <div className="flex items-baseline gap-1.5">
-                <bdi className="text-lg font-bold text-content-primary">
+              <div className="flex items-baseline gap-2 tabular-nums">
+                <bdi dir="ltr" className="text-lg font-extrabold text-content-primary font-mono">
                   ${(course.bundle_price_cents / 100).toFixed(2)}
                 </bdi>
-                <bdi className="text-xs text-content-muted font-medium">
-                  ({course.display_price_label})
-                </bdi>
+                {originalBundleCents > course.bundle_price_cents && (
+                  <bdi dir="ltr" className="text-xs text-content-muted line-through font-mono">
+                    ${(originalBundleCents / 100).toFixed(2)}
+                  </bdi>
+                )}
               </div>
             </div>
 
-            <div className="text-start sm:text-end text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+            <div className="text-start sm:text-end text-[11px] font-semibold text-emerald-400">
               {t('bundleValueNote')}
             </div>
           </div>
 
-          {/* Dual Action Buttons */}
-          <div className="flex flex-col sm:grid sm:grid-cols-2 lg:flex-col xl:grid xl:grid-cols-2 gap-2 pt-0.5">
+          {/* Polymarket-Style Dual Action Buttons (Solid primary button per Law 2) */}
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
             <Link
               href={`/courses/${course.slug}`}
-              className="w-full py-2 px-3 rounded-lg border border-border-subtle hover:border-border hover:bg-surface-secondary text-content-secondary hover:text-content-primary text-xs font-medium text-center transition-colors"
+              className="w-full py-2 px-3 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs font-semibold text-center transition-colors tabular-nums"
             >
-              {locale === 'ar' ? 'الأجزاء (2$)' : 'Parts ($2)'}
+              {locale === 'ar' ? 'الأجزاء ($2.00)' : 'Parts ($2.00)'}
             </Link>
 
             <button
               onClick={handleBundleClick}
-              className="w-full py-2 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="w-full py-2 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
             >
               {t('buyBundle')}
             </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 
 export interface AdminAffiliateItem {
@@ -45,7 +45,14 @@ export interface AdminAffiliateLedgerResponse {
   next_cursor: string | null;
 }
 
+export interface ZeroBalancePayload {
+  userId: number | string;
+  notes?: string;
+}
+
 export function useAdminAffiliates(page = 1, search = '') {
+  const queryClient = useQueryClient();
+
   const query = useQuery<AdminAffiliatesResponse, ApiError>({
     queryKey: ['admin', 'affiliates', page, search],
     queryFn: () => {
@@ -61,6 +68,20 @@ export function useAdminAffiliates(page = 1, search = '') {
     staleTime: 30 * 1000,
   });
 
+  const zeroBalanceMutation = useMutation<any, ApiError, ZeroBalancePayload>({
+    mutationFn: ({ userId, notes }) =>
+      apiClient<any>(`/admin/affiliates/${userId}/zero-balance`, {
+        method: 'POST',
+        body: JSON.stringify({ notes }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'affiliates'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'affiliate-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'payouts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
+    },
+  });
+
   return {
     affiliates: query.data?.items ?? [],
     meta: query.data?.meta ?? null,
@@ -68,6 +89,8 @@ export function useAdminAffiliates(page = 1, search = '') {
     isError: query.isError,
     error: query.error,
     refetch: query.refetch,
+    zeroBalance: zeroBalanceMutation.mutateAsync,
+    isZeroingBalance: zeroBalanceMutation.isPending,
   };
 }
 

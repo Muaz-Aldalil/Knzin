@@ -7,25 +7,63 @@ import { AdminGuard } from '@/components/admin/AdminGuard';
 import { DataTable, Column } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { MoneyText } from '@/components/admin/MoneyText';
+import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { formatDate } from '@/lib/admin/format';
-import { Users, Search, BookOpen, X, ArrowDownLeft, ArrowUpRight, ShieldAlert } from 'lucide-react';
+import { Users, Search, BookOpen, X, CheckCircle2, Loader2 } from 'lucide-react';
 
 export default function AdminAffiliatesPage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<AdminAffiliateItem | null>(null);
+  const [zeroingUser, setZeroingUser] = useState<AdminAffiliateItem | null>(null);
+  const [zeroNotes, setZeroNotes] = useState('');
 
-  const { affiliates, meta, isLoading, isError, error } = useAdminAffiliates(page, activeSearch);
+  const {
+    affiliates,
+    meta,
+    isLoading,
+    zeroBalance,
+    isZeroingBalance,
+  } = useAdminAffiliates(page, activeSearch);
   const { ledgerItems, isLoading: isLedgerLoading } = useAdminAffiliateLedger(selectedUser?.user_id ?? null);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
     setActiveSearch(searchTerm);
+  };
+
+  const handleConfirmZeroBalance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!zeroingUser) return;
+    try {
+      await zeroBalance({
+        userId: zeroingUser.user_id,
+        notes: zeroNotes.trim() || undefined,
+      });
+      showSuccess(
+        isAr
+          ? `تم تصفير رصيد المسوق (${zeroingUser.email}) وتسجيل التحويل اليدوي بنجاح.`
+          : `Zeroed balance for ${zeroingUser.email} and recorded manual settlement.`
+      );
+      if (selectedUser && selectedUser.user_id === zeroingUser.user_id) {
+        setSelectedUser({
+          ...selectedUser,
+          available_cents: 0,
+          pending_cents: 0,
+          pending_payout_count: 0,
+        });
+      }
+      setZeroingUser(null);
+      setZeroNotes('');
+    } catch (err: any) {
+      showError(err?.message || (isAr ? 'تعذر تصفير الرصيد.' : 'Failed to zero balance.'));
+    }
   };
 
   const columns: Column<AdminAffiliateItem>[] = [
@@ -78,20 +116,40 @@ export default function AdminAffiliatesPage() {
     {
       key: 'actions',
       header: isAr ? 'الإجراءات' : 'Actions',
-      render: (item) => (
-        <button
-          onClick={() => setSelectedUser(item)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-semibold text-content-primary transition-colors"
-          data-testid={`inspect-ledger-${item.user_id}`}
-        >
-          <BookOpen className="w-3.5 h-3.5 text-primary" />
-          <span>{isAr ? 'عرض السجل' : 'View Ledger'}</span>
-        </button>
-      ),
+      render: (item) => {
+        const hasBalanceToZero = (item.available_cents ?? 0) > 0 || (item.pending_cents ?? 0) > 0;
+        return (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setSelectedUser(item)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-semibold text-content-primary transition-colors cursor-pointer"
+              data-testid={`inspect-ledger-${item.user_id}`}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-primary" />
+              <span>{isAr ? 'عرض السجل' : 'View Ledger'}</span>
+            </button>
+            {hasBalanceToZero && (
+              <button
+                type="button"
+                onClick={() => {
+                  setZeroNotes('');
+                  setZeroingUser(item);
+                }}
+                data-testid={`zero-balance-btn-${item.user_id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{isAr ? 'تصفير الرصيد (تحويل يدوي)' : 'Zero Balance'}</span>
+              </button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
   const renderAffiliateMobileCard = (item: AdminAffiliateItem) => {
+    const hasBalanceToZero = (item.available_cents ?? 0) > 0 || (item.pending_cents ?? 0) > 0;
     return (
       <div className="space-y-3" data-testid={`affiliate-card-${item.user_id}`}>
         <div className="flex items-start justify-between gap-3">
@@ -99,7 +157,7 @@ export default function AdminAffiliatesPage() {
             <span className="font-bold text-content-primary text-sm block truncate">
               {item.email}
             </span>
-            <span className="font-mono text-xs text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20 inline-block mt-0.5">
+            <span className="font-mono text-xs text-primary inline-block mt-0.5">
               {item.referral_code}
             </span>
           </div>
@@ -131,15 +189,28 @@ export default function AdminAffiliatesPage() {
           </div>
         </div>
 
-        <div className="pt-1">
+        <div className="pt-1 flex flex-col sm:flex-row gap-2">
           <button
             onClick={() => setSelectedUser(item)}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-semibold text-content-primary transition-colors"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-semibold text-content-primary transition-colors cursor-pointer"
             data-testid={`inspect-ledger-${item.user_id}`}
           >
             <BookOpen className="w-3.5 h-3.5 text-primary" />
             <span>{isAr ? 'عرض السجل المالي' : 'View Financial Ledger'}</span>
           </button>
+          {hasBalanceToZero && (
+            <button
+              type="button"
+              onClick={() => {
+                setZeroNotes('');
+                setZeroingUser(item);
+              }}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{isAr ? 'تصفير الرصيد (تم الدفع)' : 'Zero Balance (Paid)'}</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -153,12 +224,12 @@ export default function AdminAffiliatesPage() {
           <div>
             <h1 className="text-2xl font-bold text-content-primary flex items-center gap-3">
               <Users className="w-7 h-7 text-primary" />
-              <span>{isAr ? 'دليل المسوقين وأرصدة الشركاء' : 'Affiliate Oversight & Balances'}</span>
+              <span>{isAr ? 'دليل المسوقين وأرصدة شركاء الـ 40%' : '40% Partners Oversight & Balances'}</span>
             </h1>
             <p className="text-sm text-content-secondary mt-1">
               {isAr
-                ? 'استعراض الأرصدة التراكمية وسجلات المعاملات المالية الموثقة دون إمكانية التعديل المباشر.'
-                : 'Read-only financial balance projections and immutable ledger audit histories.'}
+                ? 'استعراض الأرصدة التراكمية وسجلات المعاملات المالية مع إمكانية تصفير الرصيد بضغطة واحدة بعد التحويل اليدوي أو عبر ويسترن يونيون.'
+                : 'Inspect partner balances and ledger histories, or zero out balances in 1 click after manual or Western Union settlement.'}
             </p>
           </div>
 
@@ -176,7 +247,7 @@ export default function AdminAffiliatesPage() {
             </div>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-primary text-white font-bold text-xs hover:bg-primary-hover transition-colors"
+              className="px-4 py-2 rounded-xl bg-primary text-slate-950 font-bold text-xs hover:bg-primary-hover transition-colors cursor-pointer"
             >
               {isAr ? 'بحث' : 'Search'}
             </button>
@@ -208,12 +279,79 @@ export default function AdminAffiliatesPage() {
           mobileRenderer={renderAffiliateMobileCard}
         />
 
+        {/* 1-Click Balance Zeroing Confirmation Modal */}
+        {zeroingUser && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <form
+              onSubmit={handleConfirmZeroBalance}
+              className="bg-surface-card border border-border-subtle rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+              data-testid="zero-balance-dialog"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-surface-elevated text-emerald-400 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-content-primary">
+                    {isAr ? 'تصفير رصيد المسوق بعد التحويل اليدوي' : 'Zero Affiliate Balance (Manual Payout)'}
+                  </h3>
+                  <p className="text-xs text-content-secondary mt-0.5">{zeroingUser.email}</p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-elevated/60 border border-border-subtle text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-content-secondary">{isAr ? 'الرصيد المتاح حالياً:' : 'Available Balance:'}</span>
+                  <MoneyText cents={zeroingUser.available_cents} className="font-bold text-content-primary" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-content-secondary">{isAr ? 'رصيد قيد الاستحقاق:' : 'Pending Balance:'}</span>
+                  <MoneyText cents={zeroingUser.pending_cents} className="font-bold text-amber-400" />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-content-secondary block">
+                  {isAr ? 'ملاحظات التحويل اليدوي (اختياري):' : 'Manual Payout Note (Optional):'}
+                </label>
+                <input
+                  type="text"
+                  value={zeroNotes}
+                  onChange={(e) => setZeroNotes(e.target.value)}
+                  placeholder={isAr ? 'مثال: تم التسليم عبر ويسترن يونيون / تواصل مباشر...' : 'e.g. Paid via Western Union / WhatsApp...'}
+                  className="w-full px-3.5 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-xs text-content-primary focus:border-primary focus:outline-hidden"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
+                <button
+                  type="button"
+                  onClick={() => setZeroingUser(null)}
+                  disabled={isZeroingBalance}
+                  className="px-4 py-2 rounded-xl border border-border-subtle text-xs font-semibold text-content-secondary hover:text-content-primary"
+                >
+                  {isAr ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isZeroingBalance}
+                  data-testid="confirm-zero-balance-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isZeroingBalance && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isAr ? 'تأكيد تصفير الرصيد ($0.00)' : 'Confirm Zero Balance ($0.00)'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
         {/* Immutable Ledger Drawer / Modal */}
         {selectedUser && (
           <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-end p-0">
             <div className="w-full max-w-2xl bg-surface-card h-full border-s border-border-subtle shadow-2xl flex flex-col">
               {/* Drawer Header */}
-              <div className="p-6 border-b border-border-subtle flex items-start justify-between">
+              <div className="p-6 border-b border-border-subtle flex items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-lg text-content-primary">
@@ -225,12 +363,27 @@ export default function AdminAffiliatesPage() {
                   </div>
                   <p className="text-xs text-content-secondary mt-1">{selectedUser.email}</p>
                 </div>
-                <button
-                  onClick={() => setSelectedUser(null)}
-                  className="p-2 rounded-xl border border-border-subtle hover:bg-surface-elevated text-content-secondary"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  {((selectedUser.available_cents ?? 0) > 0 || (selectedUser.pending_cents ?? 0) > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setZeroNotes('');
+                        setZeroingUser(selectedUser);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'تصفير الرصيد' : 'Zero Balance'}</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setSelectedUser(null)}
+                    className="p-2 rounded-xl border border-border-subtle hover:bg-surface-elevated text-content-secondary"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               {/* Ledger Summary Stats */}
@@ -266,43 +419,40 @@ export default function AdminAffiliatesPage() {
                     {isAr ? 'لا توجد حركات مسجلة لهذا الحساب.' : 'No ledger entries for this account.'}
                   </p>
                 ) : (
-                  ledgerItems.map((entry) => {
-                    const isCredit = entry.amount_cents > 0;
-                    return (
-                      <div
-                        key={entry.id}
-                        className="p-4 rounded-xl bg-surface-elevated border border-border-subtle flex items-start justify-between gap-4"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-content-primary">
-                              {entry.entry_type}
-                            </span>
-                            <StatusBadge status={entry.status} />
-                          </div>
-                          <div className="text-xs text-content-secondary">
-                            {entry.order_number && (
-                              <span>{isAr ? `طلب: ${entry.order_number}` : `Order: ${entry.order_number}`} • </span>
-                            )}
-                            {entry.payout_number && (
-                              <span>{isAr ? `سحب: ${entry.payout_number}` : `Payout: ${entry.payout_number}`} • </span>
-                            )}
-                            <span>{formatDate(entry.created_at, locale)}</span>
-                          </div>
+                  ledgerItems.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="p-4 rounded-xl bg-surface-elevated border border-border-subtle flex items-start justify-between gap-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-content-primary">
+                            {entry.entry_type}
+                          </span>
+                          <StatusBadge status={entry.status} />
                         </div>
-
-                        <div className="text-end">
-                          <MoneyText cents={entry.amount_cents} showSign className="text-base" />
-                          {entry.matures_at && (
-                            <span className="text-[10px] text-content-muted block mt-0.5">
-                              {isAr ? 'استحقاق: ' : 'Matures: '}
-                              {formatDate(entry.matures_at, locale)}
-                            </span>
+                        <div className="text-xs text-content-secondary">
+                          {entry.order_number && (
+                            <span>{isAr ? `طلب: ${entry.order_number}` : `Order: ${entry.order_number}`} • </span>
                           )}
+                          {entry.payout_number && (
+                            <span>{isAr ? `سحب: ${entry.payout_number}` : `Payout: ${entry.payout_number}`} • </span>
+                          )}
+                          <span>{formatDate(entry.created_at, locale)}</span>
                         </div>
                       </div>
-                    );
-                  })
+
+                      <div className="text-end">
+                        <MoneyText cents={entry.amount_cents} showSign className="text-base" />
+                        {entry.matures_at && (
+                          <span className="text-[10px] text-content-muted block mt-0.5">
+                            {isAr ? 'استحقاق: ' : 'Matures: '}
+                            {formatDate(entry.matures_at, locale)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))
                 )}
               </div>
             </div>
@@ -312,3 +462,4 @@ export default function AdminAffiliatesPage() {
     </AdminGuard>
   );
 }
+

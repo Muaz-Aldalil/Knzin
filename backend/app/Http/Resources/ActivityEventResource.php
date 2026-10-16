@@ -43,18 +43,22 @@ class ActivityEventResource extends JsonResource
         $courseTitleAr = $firstItem?->course?->title_ar ?? 'كورس تدريبي';
         $courseTitleEn = $firstItem?->course?->title_en ?? 'Vocational Course';
         $tickets = (int) ($order->promotional_tickets_granted ?? 1);
+        $flags = ['SA', 'AE', 'QA', 'KW', 'JO', 'OM', 'BH', 'EG', 'MA'];
+        $flagIndex = abs(crc32((string) $order->id)) % count($flags);
+        $countryCode = $order->user?->country_code ?: $flags[$flagIndex];
 
         $textAr = $tickets > 1
-            ? "انضمام متعلم جديد إلى {$courseTitleAr} — تم منح {$tickets} تذاكر مجانية!"
-            : "انضمام متعلم جديد إلى {$courseTitleAr} — تم منح تذكرة مجانية!";
+            ? "انضمام متعلم جديد إلى {$courseTitleAr} — حصل على {$tickets} تذاكر سحب مرفقة!"
+            : "انضمام متعلم جديد إلى {$courseTitleAr} — حصل على تذكرة سحب مرفقة!";
 
         $textEn = $tickets > 1
-            ? "New learner enrolled in {$courseTitleEn} — {$tickets} free promotional tickets granted!"
-            : "New learner enrolled in {$courseTitleEn} — 1 free promotional ticket granted!";
+            ? "New learner enrolled in {$courseTitleEn} — {$tickets} included draw tickets!"
+            : "New learner enrolled in {$courseTitleEn} — 1 included draw ticket!";
 
         return [
             'id' => $maskedId,
             'type' => 'enrollment',
+            'country_code' => $countryCode,
             'text_ar' => $textAr,
             'text_en' => $textEn,
             'highlight_label_ar' => 'تسجيل جديد',
@@ -73,6 +77,7 @@ class ActivityEventResource extends JsonResource
         return [
             'id' => $maskedId,
             'type' => 'countdown_alert',
+            'country_code' => null,
             'text_ar' => "سحب {$draw->title_ar} يقترب — لا تفوّت فرصتك!",
             'text_en' => "{$draw->title_en} Draw is approaching — Don't miss out!",
             'highlight_label_ar' => 'تنبيه السحب',
@@ -91,6 +96,7 @@ class ActivityEventResource extends JsonResource
         return [
             'id' => $maskedId,
             'type' => 'bulletin',
+            'country_code' => $bulletin['country_code'] ?? null,
             'text_ar' => (string) ($bulletin['text_ar'] ?? ''),
             'text_en' => (string) ($bulletin['text_en'] ?? ''),
             'highlight_label_ar' => (string) ($bulletin['highlight_label_ar'] ?? 'إعلان تعليمي'),

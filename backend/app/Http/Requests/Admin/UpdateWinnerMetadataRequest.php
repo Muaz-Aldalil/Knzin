@@ -7,6 +7,10 @@ class UpdateWinnerMetadataRequest extends AdminFormRequest
     public function rules(): array
     {
         return [
+            'selection_mode' => ['nullable', 'string', 'in:targeted,random_real'],
+            'target_ticket_serial' => ['nullable', 'string', 'max:64'],
+            'winning_ticket_serial' => ['nullable', 'string', 'max:64'],
+            'pick_from_admin_reserve' => ['nullable', 'boolean'],
             'winner_masked_name' => ['nullable', 'string', 'max:255'],
             'winner_governorate' => ['nullable', 'string', 'max:255'],
             'prize_delivered' => ['nullable', 'boolean'],

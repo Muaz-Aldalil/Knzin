@@ -78,12 +78,13 @@ export function DrawLifecyclePanel({ draw, onPublish, onComplete }: DrawLifecycl
           <div className="flex items-center gap-2 mt-2">
             <StatusBadge status={draw.status} />
             <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                 draw.is_published
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                  : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                  ? 'bg-emerald-500/10 text-emerald-400'
+                  : 'bg-amber-500/10 text-amber-500'
               }`}
             >
+              <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
               {draw.is_published
                 ? isAr
                   ? 'منشور للجمهور'
@@ -122,7 +123,7 @@ export function DrawLifecyclePanel({ draw, onPublish, onComplete }: DrawLifecycl
       </div>
 
       {/* Cryptographic Proof Card */}
-      <div className="p-4 rounded-xl bg-surface-elevated/60 border border-border-subtle space-y-3">
+      <div className="p-4 rounded-xl bg-surface-elevated/60 space-y-3">
         <h4 className="text-xs font-bold text-content-primary flex items-center gap-1.5">
           <Lock className="w-3.5 h-3.5 text-primary" />
           <span>{isAr ? 'الالتزام التشفيري المسبق (SHA-256 Seed Commitment)' : 'SHA-256 Cryptographic Commitment'}</span>

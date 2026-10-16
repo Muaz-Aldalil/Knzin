@@ -107,11 +107,14 @@ export function useAuth() {
   }, []);
 
   const verifyOtp = useCallback(async (email: string, code: string): Promise<VerifyOtpResult> => {
+    const { getReferralData } = await import('@/lib/referral-cookie');
+    const referralCode = getReferralData().referralCode;
     const res = await apiClient<VerifyOtpResult>('/auth/otp/verify', {
       method: 'POST',
       body: JSON.stringify({
         email: email.trim().toLowerCase(),
         code: code.trim(),
+        ...(referralCode ? { referral_code: referralCode } : {}),
       }),
     });
 
@@ -123,9 +126,14 @@ export function useAuth() {
   }, [login]);
 
   const verifyGoogleCredential = useCallback(async (credential: string): Promise<VerifyOtpResult> => {
+    const { getReferralData } = await import('@/lib/referral-cookie');
+    const referralCode = getReferralData().referralCode;
     const res = await apiClient<VerifyOtpResult>('/auth/google/verify', {
       method: 'POST',
-      body: JSON.stringify({ credential }),
+      body: JSON.stringify({
+        credential,
+        ...(referralCode ? { referral_code: referralCode } : {}),
+      }),
     });
 
     if (res.token && res.user) {

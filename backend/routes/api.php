@@ -101,9 +101,13 @@ Route::prefix('v1')->group(function () {
         });
     }
 
-    // Learner Hub & Ticket Ledger (Feature 005)
+    // Learner Hub & Ticket Ledger (Feature 005 & Feature 017)
     Route::get('/user/dashboard', [DashboardController::class, 'index'])->middleware('auth:sanctum');
+    Route::post('/user/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
+    Route::post('/learner/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
+    Route::post('/dashboard/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
     Route::get('/user/tickets', [TicketController::class, 'index'])->middleware('auth:sanctum');
+    Route::get('/tickets', [TicketController::class, 'index'])->middleware('auth:sanctum');
 
     // Affiliate Portal Endpoints (Feature 006 - US4)
     Route::get('/affiliate/dashboard', [AffiliateDashboardController::class, 'dashboard'])->middleware('auth:sanctum');
@@ -218,8 +222,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/payouts', [\App\Http\Controllers\Admin\AdminPayoutController::class, 'index']);
         });
 
-        // Affiliate payout settlement (settle_affiliate_payout)
+        // Affiliate payout settlement & 1-click balance zeroing (settle_affiliate_payout)
         Route::middleware('admin.capability:settle_affiliate_payout')->group(function () {
+            Route::post('/affiliates/{userId}/zero-balance', [\App\Http\Controllers\Admin\AdminAffiliateController::class, 'zeroBalance']);
             Route::post('/payouts/{payoutNumber}/settle', [\App\Http\Controllers\Admin\AdminPayoutController::class, 'settle']);
             Route::post('/payouts/{payoutNumber}/reject', [\App\Http\Controllers\Admin\AdminPayoutController::class, 'reject']);
         });

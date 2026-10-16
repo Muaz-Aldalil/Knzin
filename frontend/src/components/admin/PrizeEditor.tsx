@@ -83,9 +83,9 @@ export function PrizeEditor({ prizes, isLocked, onAddPrize, onDeletePrize }: Pri
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary-hover/20 text-primary border border-primary/20 text-xs font-bold transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 text-content-primary border border-border-subtle text-xs font-bold transition-colors"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-primary" />
             <span>{isAr ? 'إضافة جائزة' : 'Add Prize'}</span>
           </button>
         )}
@@ -93,7 +93,7 @@ export function PrizeEditor({ prizes, isLocked, onAddPrize, onDeletePrize }: Pri
 
       {/* Add Prize Form */}
       {isOpen && !isLocked && (
-        <form onSubmit={handleAdd} className="p-4 rounded-xl bg-surface-elevated border border-border-subtle space-y-3">
+        <form onSubmit={handleAdd} className="p-4 rounded-xl bg-surface-elevated/60 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-bold text-content-primary block mb-1">

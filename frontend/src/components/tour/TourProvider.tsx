@@ -53,6 +53,18 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
 
   const currentStep = activeSteps[currentStepIndex] || null;
 
+  // Resolve selector to the visible element for the active responsive breakpoint
+  const getVisibleTarget = useCallback((selector: string): Element | null => {
+    if (typeof document === 'undefined') return null;
+    const nodes = Array.from(document.querySelectorAll(selector));
+    return (
+      nodes.find((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      }) || null
+    );
+  }, []);
+
   // Measure and update target rect
   const updateTargetRect = useCallback(() => {
     if (!currentStep) {
@@ -60,14 +72,14 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const el = document.querySelector(currentStep.targetSelector);
+    const el = getVisibleTarget(currentStep.targetSelector);
     if (el) {
       const rect = el.getBoundingClientRect();
       setTargetRect(rect);
     } else {
       setTargetRect(null);
     }
-  }, [currentStep]);
+  }, [currentStep, getVisibleTarget]);
 
   // Scroll target into view when step changes
   useEffect(() => {
@@ -75,7 +87,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
 
     // Small delay to allow any modal or DOM render
     const timer = setTimeout(() => {
-      const el = document.querySelector(currentStep.targetSelector);
+      const el = getVisibleTarget(currentStep.targetSelector);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
         // Recalculate after scroll finishes
@@ -86,7 +98,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     }, 100);
 
     return () => clearTimeout(timer);
-  }, [isActive, currentStep, updateTargetRect]);
+  }, [isActive, currentStep, getVisibleTarget, updateTargetRect]);
 
   // Window resize and scroll listeners to keep spotlight aligned
   useEffect(() => {

@@ -8,6 +8,7 @@ import { getLessonContent } from '@/lib/course-content';
 import { LessonHeader } from '@/components/lesson/LessonHeader';
 import { LessonVideoPlayer } from '@/components/lesson/LessonVideoPlayer';
 import { LessonPdfStage } from '@/components/lesson/LessonPdfStage';
+import { LessonAudioPdfStage } from '@/components/lesson/LessonAudioPdfStage';
 import { LessonUnavailableStage } from '@/components/lesson/LessonUnavailableStage';
 import { LessonTabs } from '@/components/lesson/LessonTabs';
 import { LessonSidebar, SidebarPartItem } from '@/components/lesson/LessonSidebar';
@@ -26,7 +27,6 @@ interface LessonPlayerClientViewProps {
 function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProps) {
   const searchParams = useSearchParams();
   const locale = useLocale();
-  const t = useTranslations('catalog');
   const tCommon = useTranslations('common');
 
   // URL state
@@ -85,18 +85,18 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
   // State 2: Error
   if (isError || !course) {
     return (
-      <div className="max-w-md mx-auto my-12 p-6 rounded-2xl bg-red-50 dark:bg-red-950/20 border border-red-500/30 text-center">
-        <AlertCircle className="w-10 h-10 text-red-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-red-900 dark:text-red-200">
+      <div className="max-w-md mx-auto my-12 p-6 rounded-2xl bg-surface border border-border-subtle text-center">
+        <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />
+        <h2 className="text-base font-bold text-content-primary">
           {locale === 'ar' ? 'لم يتم العثور على الدرس المطلوب' : 'Lesson Not Found'}
         </h2>
-        <p className="mt-1 text-xs text-red-700 dark:text-red-300">
-          {(error as any)?.message || (locale === 'ar' ? 'تأكد من صحة الرابط أو تصفح باقي الدورات المهنية.' : 'Please verify the link or browse our vocational catalog.')}
+        <p className="mt-1 text-xs text-content-secondary">
+          {(error as any)?.message || (locale === 'ar' ? 'تأكد من صحة الرابط أو تصفح باقي الدورات المتاحة.' : 'Please verify the link or browse our catalog.')}
         </p>
         <div className="mt-5">
           <Link
             href="/"
-            className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors"
           >
             {locale === 'ar' ? 'تصفح دليل الدورات' : 'Browse Course Catalog'}
           </Link>
@@ -116,14 +116,15 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
     : `الجزء ${partNumber}`;
 
   const isAr = locale === 'ar';
-  const rawResourceTypes = currentPartData?.resource_types ?? ['video', 'pdf'];
-  const hasVideo = currentPartData?.has_video ?? rawResourceTypes.includes('video');
-  const hasPdf = currentPartData?.has_pdf ?? (rawResourceTypes.includes('pdf') && !!currentPartData?.pdf_url);
+  const rawResourceTypes = currentPartData?.resource_types ?? ['pdf', 'audio'];
+  const hasAudio = currentPartData?.has_audio ?? (rawResourceTypes.includes('audio') || !!currentPartData?.audio_url);
+  const hasVideo = currentPartData?.has_video ?? (rawResourceTypes.includes('video') && !!currentPartData?.video_url);
+  const hasPdf = currentPartData?.has_pdf ?? (rawResourceTypes.includes('pdf') || !!currentPartData?.pdf_url);
   const pdfUrl = currentPartData?.pdf_url || '';
   const pdfTitle = (locale === 'ar' ? currentPartData?.pdf_title_ar : currentPartData?.pdf_title_en)
     || currentPartData?.pdf_title_ar
     || currentPartData?.pdf_title_en
-    || (isAr ? 'دليل ومستند الدرس التدريبي' : 'Lesson Study Guide & Document');
+    || (isAr ? 'الحقيبة التطبيقية ودليل الدرس (PDF)' : 'Lesson Practical Study Guide (PDF)');
 
   const summary = extendedContent
     ? locale === 'ar'
@@ -140,9 +141,9 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       ? extendedContent.keyPoints_ar
       : extendedContent.keyPoints_en
     : [
-        'إتقان المهارة المهنية الأساسية لهذا الجزء',
-        'تطبيق معايير السلامة والجودة المعتمدة',
-        'مخططات العمل وجداول القياسات العملية',
+        'إتقان المهارة التطبيقية الأساسية لهذا الجزء',
+        'تطبيق القوالب العملية وخطوات التنفيذ المباشرة',
+        'مراجعة الملخص الصوتي ودليل التطبيق العملي (PDF)',
       ];
 
   const proTip = extendedContent
@@ -150,11 +151,14 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       ? extendedContent.proTip_ar
     : extendedContent.proTip_en
     : {
-        title: 'نصيحة المهنة',
-        content: 'التزم بإرشادات السلامة ودقة القياس لتفادي إتلاف المواد والمعدات في الورشة.',
+        title: 'نصيحة تطبيقية',
+        content: 'استمع إلى الملخص الصوتي أولاً ثم طبق الخطوات مباشرة من ملف الـ PDF المرفق.',
       };
 
-  const isUnlocked = partNumber === 1 || (!isLocked && !isPlaybackLoading && !!streamUrl);
+  const isUnlocked =
+    partNumber === 1 ||
+    currentEnrolled?.entitlement_type === 'bundle' ||
+    (!isLocked && !isPlaybackLoading && !!streamUrl);
 
   // Checkout Handlers
   const handleBuyPart = () => {
@@ -168,7 +172,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       partTitle,
       priceCents: currentPartData.part_price_cents,
       promotionalTickets: currentPartData.part_promotional_tickets,
-      displayPriceLabel: currentPartData.display_price_label,
+      displayPriceLabel: `$${(currentPartData.part_price_cents / 100).toFixed(2)}`,
     });
     setIsCheckoutOpen(true);
   };
@@ -180,7 +184,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       itemType: 'bundle',
       priceCents: course.bundle_price_cents,
       promotionalTickets: course.bundle_promotional_tickets,
-      displayPriceLabel: course.display_price_label,
+      displayPriceLabel: `$${(course.bundle_price_cents / 100).toFixed(2)}`,
     });
     setIsCheckoutOpen(true);
   };
@@ -250,9 +254,23 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
 
       {/* Main Two-Column Layout */}
       <div className="flex flex-col lg:flex-row items-start gap-8">
-        {/* Left Column (Main Stage: Video + Tabs) */}
+        {/* Left Column (Main Stage: Audio + PDF or Video + Tabs) */}
         <div className="flex-1 w-full space-y-6">
-          {hasVideo ? (
+          {hasAudio || hasPdf ? (
+            <LessonAudioPdfStage
+              audioUrl={currentPartData?.audio_url}
+              audioDurationSeconds={currentPartData?.audio_duration_seconds}
+              pdfUrl={pdfUrl}
+              pdfPageCount={currentPartData?.pdf_page_count}
+              pdfTitle={pdfTitle}
+              partNumber={partNumber}
+              partTitle={partTitle}
+              courseTitle={courseTitle}
+              isUnlocked={isUnlocked}
+              onBuyPart={handleBuyPart}
+              onBuyBundle={handleBuyBundle}
+            />
+          ) : hasVideo ? (
             <LessonVideoPlayer
               videoUrl={isUnlocked ? (streamUrl || currentPartData?.video_url || '') : ''}
               durationSeconds={extendedContent?.duration_seconds || (currentPartData?.duration_minutes || 45) * 60}
@@ -265,19 +283,6 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
               watermarkData={watermark}
               pricing={pricing}
               nextPart={nextPart}
-              onBuyPart={handleBuyPart}
-              onBuyBundle={handleBuyBundle}
-            />
-          ) : hasPdf ? (
-            <LessonPdfStage
-              pdfUrl={pdfUrl}
-              pdfTitle={pdfTitle}
-              partNumber={partNumber}
-              partTitle={partTitle}
-              courseTitle={courseTitle}
-              courseSlug={slug}
-              isUnlocked={isUnlocked}
-              pricing={pricing}
               onBuyPart={handleBuyPart}
               onBuyBundle={handleBuyBundle}
             />

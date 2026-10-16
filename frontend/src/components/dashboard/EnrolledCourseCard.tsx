@@ -122,9 +122,9 @@ export function EnrolledCourseCard({ course, onUpgradeClick }: EnrolledCourseCar
             <button
               type="button"
               onClick={() => onUpgradeClick ? onUpgradeClick(course) : null}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-bold transition-colors border border-amber-500/20"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs font-semibold transition-colors cursor-pointer"
             >
-              <Lock className="w-3.5 h-3.5" />
+              <Lock className="w-3.5 h-3.5 text-accent" />
               <span>{isRtl ? 'ترقية للحقيبة الشاملة (+تذاكر مجانية)' : 'Upgrade to Full Bundle (+Tickets)'}</span>
             </button>
           )}

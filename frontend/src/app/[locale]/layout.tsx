@@ -10,6 +10,7 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import NavigationProgressBar from '@/components/layout/NavigationProgressBar';
 import { TourProvider } from '@/components/tour/TourProvider';
 import { SiteFrame } from '@/components/layout/SiteFrame';
+import { Toaster } from '@/components/ui/sonner';
 
 const tajawal = Tajawal({
   subsets: ['arabic', 'latin'],
@@ -77,6 +78,7 @@ export default async function LocaleLayout({
             <QueryProvider>
               <TourProvider>
                 <NavigationProgressBar />
+                <Toaster dir={isRtl ? 'rtl' : 'ltr'} />
                 <SiteFrame>
                   {children}
                 </SiteFrame>

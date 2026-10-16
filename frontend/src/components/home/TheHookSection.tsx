@@ -30,10 +30,9 @@ export const TheHookSection: React.FC = () => {
       className="scroll-mt-20 sm:scroll-mt-24 my-10 sm:my-16 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto w-full text-center space-y-6"
     >
       {/* Badge */}
-      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/25 shadow-xs backdrop-blur-md">
-        <Sparkles className="w-3.5 h-3.5 text-primary" />
-        <span>{t('badge')}</span>
-      </div>
+      <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-primary">
+        {t('badge')}
+      </span>
 
       {/* Main Title */}
       <h2
@@ -67,7 +66,7 @@ export const TheHookSection: React.FC = () => {
       <div className="pt-3">
         <a
           href="#catalog"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-all duration-200 shadow-md shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 group cursor-pointer"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-colors duration-200 shadow-xs hover:-translate-y-0.5 group cursor-pointer"
         >
           <span>{t('cta')}</span>
           <ArrowDown className="w-4 h-4 text-white group-hover:translate-y-0.5 transition-transform" />

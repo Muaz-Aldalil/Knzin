@@ -47,7 +47,7 @@ class GoogleAuthService
     /**
      * Generate redirect response for Google OAuth (mock or real).
      */
-    public function getRedirectResponse(?string $mockEmail = null, ?string $redirect = null): RedirectResponse
+    public function getRedirectResponse(?string $mockEmail = null, ?string $redirect = null, ?string $referralCode = null): RedirectResponse
     {
         if ($this->isMockMode()) {
             $email = $mockEmail ?: 'mock_student_' . Str::random(5) . '@example.com';
@@ -71,6 +71,9 @@ class GoogleAuthService
             ];
             if ($redirect) {
                 $params['redirect'] = $redirect;
+            }
+            if ($referralCode) {
+                $params['referral_code'] = $referralCode;
             }
             $callbackUrl = url('/api/v1/auth/google/callback') . '?' . http_build_query($params);
 
@@ -125,6 +128,23 @@ class GoogleAuthService
             $googleUser->update($updateData);
         }
 
+        // Attach referral_code if provided and not yet attributed
+        $referralCode = $request->input('referral_code') ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        if (empty($googleUser->referred_by_user_id) && !empty($referralCode)) {
+            $attributionService = app(\App\Services\AffiliateAttributionService::class);
+            $resolved = $attributionService->resolveReferralCode((string) $referralCode);
+            if ($resolved && !$attributionService->isSelfReferral($resolved['referrer_id'], $googleUser->id, $googleUser->email)) {
+                $googleUser->update(['referred_by_user_id' => $resolved['referrer_id']]);
+            }
+        }
+
+        if (!empty($googleUser->referred_by_user_id)) {
+            $referrer = User::find($googleUser->referred_by_user_id);
+            if ($referrer) {
+                app(\App\Services\TicketMintingService::class)->mintReferralSignupBonusTickets($referrer);
+            }
+        }
+
         // Execute one-way merge: re-attribute all unverified guest orders to this verified account
         $mergeStats = $this->mergeService->mergeGuestIntoGoogle($googleUser);
 
@@ -142,7 +162,7 @@ class GoogleAuthService
      * Verify Google Identity Services (GSI) ID token / credential,
      * create or update user, merge guest orders, and issue Sanctum token.
      */
-    public function verifyIdToken(string $idToken): array
+    public function verifyIdToken(string $idToken, ?string $referralCode = null): array
     {
         // 1. Mock fallback for local/testing environments when token is mock-prefixed or mock mode enabled
         if ($this->isMockMode() && str_starts_with($idToken, 'mock_')) {
@@ -227,6 +247,21 @@ class GoogleAuthService
             }
 
             $user->update($updateData);
+        }
+
+        if (empty($user->referred_by_user_id) && !empty($referralCode)) {
+            $attributionService = app(\App\Services\AffiliateAttributionService::class);
+            $resolved = $attributionService->resolveReferralCode($referralCode);
+            if ($resolved && !$attributionService->isSelfReferral($resolved['referrer_id'], $user->id, $user->email)) {
+                $user->update(['referred_by_user_id' => $resolved['referrer_id']]);
+            }
+        }
+
+        if (!empty($user->referred_by_user_id)) {
+            $referrer = User::find($user->referred_by_user_id);
+            if ($referrer) {
+                app(\App\Services\TicketMintingService::class)->mintReferralSignupBonusTickets($referrer);
+            }
         }
 
         // 4. One-way merge: re-attribute all unverified guest orders to this verified account

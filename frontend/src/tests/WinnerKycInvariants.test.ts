@@ -14,7 +14,7 @@ describe('User Story 6: Winner KYC Compliance & Legal Invariants', () => {
     'شرط تسليم الجوائز: يُلزم الفائز بتقديم إثبات هوية رسمي يطابق البيانات الأساسية (مثل البريد الإلكتروني) التي تم الشراء بها، وللإدارة الحق في حجب الجائزة في حال ثبوت تلاعب أو استخدام بطاقات دفع مسروقة.';
 
   const canonicalEnglishClause =
-    'Prize Delivery Requirement: The winner is strictly required to present official national identification matching the primary contact details (such as the verified email) used during checkout. Platform administration reserves the legal right to withhold prizes if fraudulent activity or stolen payment methods are established.';
+    'Prize Delivery Requirement: The winner is strictly required to present valid official identification matching the primary contact details (such as the verified email) used during checkout. Platform administration reserves the right to withhold prizes if fraudulent activity or stolen payment methods are established.';
 
   it('verifies verbatim match of canonical Arabic National ID legal clause', () => {
     assert.ok(arDict.kyc, 'ar.json must have kyc namespace');
@@ -25,7 +25,7 @@ describe('User Story 6: Winner KYC Compliance & Legal Invariants', () => {
     );
   });
 
-  it('verifies verbatim match of canonical English National ID legal clause', () => {
+  it('verifies verbatim match of canonical English official ID legal clause', () => {
     assert.ok(enDict.kyc, 'en.json must have kyc namespace');
     assert.equal(
       enDict.kyc.clause,
@@ -41,14 +41,14 @@ describe('User Story 6: Winner KYC Compliance & Legal Invariants', () => {
     assert.deepEqual(arKeys, enKeys, 'kyc namespace keys must match exactly across ar and en');
   });
 
-  it('validates Iraqi Consumer Protection Law No. 1 (2010) citation presence', () => {
+  it('validates international commercial compliance citation presence with zero country names', () => {
     assert.ok(
-      arDict.kyc.lawCitation.includes('2010') && arDict.kyc.lawCitation.includes('1'),
-      'Arabic law citation must reference Law No. 1 of 2010'
+      arDict.kyc.lawCitation.includes('الضوابط التجارية الدولية'),
+      'Arabic law citation must reference international commercial compliance'
     );
     assert.ok(
-      enDict.kyc.lawCitation.includes('2010') && enDict.kyc.lawCitation.includes('(1)'),
-      'English law citation must reference Law No. (1) of 2010'
+      enDict.kyc.lawCitation.includes('international commercial regulations'),
+      'English law citation must reference international commercial regulations'
     );
   });
 });

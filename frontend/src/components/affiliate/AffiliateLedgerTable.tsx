@@ -37,29 +37,29 @@ export function AffiliateLedgerTable({
     switch (status) {
       case 'available':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-semibold text-emerald-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
             <span>{t('statusAvailable')}</span>
           </span>
         );
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-            <Clock className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-semibold text-amber-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
             <span>{t('statusPending')}</span>
           </span>
         );
       case 'cleared':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-            <CheckCircle2 className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-semibold text-primary">
+            <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
             <span>{t('statusCleared')}</span>
           </span>
         );
       case 'cancelled':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
-            <XCircle className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-semibold text-rose-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
             <span>{t('statusCancelled')}</span>
           </span>
         );
@@ -72,28 +72,28 @@ export function AffiliateLedgerTable({
     switch (type) {
       case 'sales_commission':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-            <ArrowDownLeft className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-content-secondary">
+            <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             <span>{isRtl ? 'عمولة بيع' : 'Sales Commission'}</span>
           </span>
         );
       case 'co_prize_credit':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
-            <ArrowDownLeft className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-content-secondary">
+            <ArrowDownLeft className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             <span>{isRtl ? 'مكافأة فوز 40%' : '40% Co-Prize'}</span>
           </span>
         );
       case 'payout_debit':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
-            <ArrowUpRight className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-content-secondary">
+            <ArrowUpRight className="w-3.5 h-3.5 text-primary shrink-0" />
             <span>{isRtl ? 'سحب أرباح' : 'Payout Debit'}</span>
           </span>
         );
       case 'reversal_credit':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-content-secondary">
             <span>{isRtl ? 'إعادة رصيد' : 'Reversal Credit'}</span>
           </span>
         );
@@ -105,7 +105,7 @@ export function AffiliateLedgerTable({
   const formatDate = (isoString: string) => {
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString(isRtl ? 'ar-IQ' : 'en-US', {
+      return d.toLocaleDateString(isRtl ? 'ar-u-nu-latn' : 'en-US', {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
@@ -130,7 +130,7 @@ export function AffiliateLedgerTable({
         </div>
 
         {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-surface-secondary p-1 rounded-2xl border border-border-subtle">
+        <div className="flex flex-wrap items-center gap-1.5 bg-surface-secondary p-1 rounded-2xl">
           {filterOptions.map((opt) => (
             <button
               key={opt.value}

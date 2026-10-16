@@ -669,23 +669,105 @@ class CourseCatalogSeeder extends Seeder
             ],
         ];
 
-        foreach ($courses as $cData) {
-            $parts = $cData['parts'];
+        $regionalSearch = [
+            'في أجواء الصيف العراقية الحارة',
+            'في السوق العراقي',
+            'في العراق',
+            'للمستهلك العراقي',
+            'للزبائن العراقيين',
+            'والمطاعم العراقية',
+            'لحرارة الصيف العراقية',
+            'في بغداد (شارع الربيعي/باب الشرقي)، ',
+            'in Iraq',
+            'for Iraq',
+            'Iraqi summer climate',
+            'in Baghdad market, ',
+            'in IQD',
+        ];
+        $regionalReplace = [
+            'في بيئات العمل المختلفة',
+            'في الأسواق المحلية',
+            'باحترافية',
+            'للمستهلك المحلي',
+            'للعملاء',
+            'والمطاعم التجارية',
+            'لدرجات الحرارة المرتفعة',
+            'من الموردين المعتمدين، ',
+            'Professionally',
+            'for Modern Climates',
+            'high-temperature climates',
+            'from verified wholesale suppliers, ',
+            'in USD',
+        ];
+
+        foreach ($courses as $idx => $cData) {
+            $parts = array_slice($cData['parts'], 0, 6);
+            while (count($parts) < 6) {
+                $nextNum = count($parts) + 1;
+                $parts[] = [
+                    'part_number' => $nextNum,
+                    'title_ar' => "التطبيق العملي المتقدم وإدارة المشروع — الجزء {$nextNum}",
+                    'title_en' => "Advanced Practical Application & Venture Management — Part {$nextNum}",
+                    'syllabus_ar' => 'تطبيقات ميدانية متقدمة، دراسة التكلفة والتسعير بالدولار، وضمان الجودة وبناء قاعدة العملاء.',
+                    'syllabus_en' => 'Advanced field execution, USD costing and pricing strategies, quality assurance, and client acquisition.',
+                    'part_price_cents' => 200,
+                    'part_promotional_tickets' => 1,
+                    'display_price_label' => '$2.00',
+                    'resource_types' => ['pdf', 'audio', 'video'],
+                    'duration_minutes' => 45,
+                ];
+            }
             unset($cData['parts']);
 
-            $course = Course::firstOrCreate(
+            // Universal USD-only pricing, 12 Included Draw Tickets on $10 6-Part Bundle (vs 6 tickets when bought individually)
+            $cData['bundle_price_cents'] = 1000;
+            $cData['bundle_promotional_tickets'] = 12;
+            $cData['sales_base_count'] = $cData['sales_base_count'] ?? (2397 + ($idx * 43));
+            $cData['compare_at_price_cents'] = 1200;
+            $cData['compare_at_tickets'] = 6;
+            $cData['display_price_label'] = '$10.00';
+
+            $cData['title_ar'] = str_replace($regionalSearch, $regionalReplace, $cData['title_ar']);
+            $cData['title_en'] = str_replace($regionalSearch, $regionalReplace, $cData['title_en']);
+            $cData['description_ar'] = str_replace($regionalSearch, $regionalReplace, $cData['description_ar']);
+            $cData['description_en'] = str_replace($regionalSearch, $regionalReplace, $cData['description_en']);
+            $cData['short_description_ar'] = str_replace($regionalSearch, $regionalReplace, $cData['short_description_ar'] ?? Str::limit($cData['description_ar'], 160));
+            $cData['short_description_en'] = str_replace($regionalSearch, $regionalReplace, $cData['short_description_en'] ?? Str::limit($cData['description_en'], 160));
+
+            $course = Course::updateOrCreate(
                 ['slug' => $cData['slug']],
                 $cData
             );
 
-            foreach ($parts as $pData) {
+            CoursePart::where('course_id', $course->id)->where('part_number', '>', 6)->delete();
+
+            foreach ($parts as $pIdx => $pData) {
+                $partNum = $pIdx + 1;
+                $pData['part_number'] = $partNum;
                 if (!isset($pData['is_free'])) {
-                    $pData['is_free'] = ((int) $pData['part_number'] === 1);
+                    $pData['is_free'] = ($partNum === 1);
                 }
-                CoursePart::firstOrCreate(
+                $pData['title_ar'] = str_replace($regionalSearch, $regionalReplace, $pData['title_ar']);
+                $pData['title_en'] = str_replace($regionalSearch, $regionalReplace, $pData['title_en']);
+                $pData['syllabus_ar'] = str_replace($regionalSearch, $regionalReplace, $pData['syllabus_ar']);
+                $pData['syllabus_en'] = str_replace($regionalSearch, $regionalReplace, $pData['syllabus_en']);
+                $pData['part_price_cents'] = 200;
+                $pData['part_promotional_tickets'] = 1;
+                $pData['display_price_label'] = '$2.00';
+                $pData['resource_types'] = ['pdf', 'audio', 'video'];
+                $pData['pdf_url'] = $pData['pdf_url'] ?? "/storage/courses/{$course->slug}/part-{$partNum}-summary.pdf";
+                $pData['pdf_title_ar'] = $pData['pdf_title_ar'] ?? "ملف الكورس التطبيقي (PDF) — الجزء {$partNum}";
+                $pData['pdf_title_en'] = $pData['pdf_title_en'] ?? "Course Summary Guide (PDF) — Part {$partNum}";
+                $pData['audio_url'] = $pData['audio_url'] ?? "/storage/courses/{$course->slug}/part-{$partNum}-audio.mp3";
+                $pData['audio_title_ar'] = $pData['audio_title_ar'] ?? "الشرح الصوتي المدمج (MP3) — {$pData['title_ar']}";
+                $pData['audio_title_en'] = $pData['audio_title_en'] ?? "Built-In Audio Lesson (MP3) — {$pData['title_en']}";
+                $pData['preview_summary_ar'] = str_replace($regionalSearch, $regionalReplace, $pData['preview_summary_ar'] ?? $pData['syllabus_ar']);
+                $pData['preview_summary_en'] = str_replace($regionalSearch, $regionalReplace, $pData['preview_summary_en'] ?? $pData['syllabus_en']);
+
+                CoursePart::updateOrCreate(
                     [
                         'course_id' => $course->id,
-                        'part_number' => $pData['part_number'],
+                        'part_number' => $partNum,
                     ],
                     $pData
                 );

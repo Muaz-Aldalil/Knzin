@@ -44,12 +44,12 @@ export function AdminSessionTimeoutModal({
     <Dialog open={isOpen}>
       <DialogContent
         data-testid="admin-session-timeout-modal"
-        className="sm:max-w-md border-amber-500/30 bg-surface/95 backdrop-blur-md shadow-2xl"
+        className="sm:max-w-md border-border-subtle bg-surface/95 backdrop-blur-md shadow-2xl"
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
         <DialogHeader className="items-center text-center space-y-3">
-          <div className="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500">
+          <div className="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-surface-secondary text-amber-500">
             <Clock className="w-8 h-8 animate-pulse text-amber-500" />
             <span className="absolute -top-1 -end-1 flex h-3.5 w-3.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
@@ -69,7 +69,7 @@ export function AdminSessionTimeoutModal({
         </DialogHeader>
 
         {/* Big Countdown Timer */}
-        <div className="py-4 my-1 flex flex-col items-center justify-center rounded-2xl bg-surface-elevated/70 border border-border-subtle">
+        <div className="py-4 my-1 flex flex-col items-center justify-center rounded-2xl bg-surface-secondary/70">
           <span
             data-testid="admin-session-countdown-display"
             className="text-4xl font-extrabold font-mono tracking-wider text-amber-500 tabular-nums"

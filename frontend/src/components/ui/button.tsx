@@ -10,15 +10,15 @@ export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
 export const buttonVariantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary hover:bg-primary-hover text-white shadow-sm shadow-primary/25 border border-primary active:scale-[0.98]',
+    'bg-primary hover:bg-primary-hover text-white shadow-2xs active:scale-[0.98]',
   secondary:
-    'bg-secondary hover:bg-secondary-surface text-white border border-secondary-surface active:scale-[0.98]',
+    'bg-secondary hover:bg-secondary-surface text-white active:scale-[0.98]',
   accent:
-    'bg-accent hover:bg-accent-hover text-slate-950 font-black shadow-sm shadow-accent/25 border border-accent active:scale-[0.98]',
+    'bg-accent hover:bg-accent-hover text-slate-950 font-black shadow-2xs active:scale-[0.98]',
   outline:
-    'bg-white dark:bg-surface border border-slate-300 dark:border-border-subtle text-slate-800 dark:text-content-primary hover:bg-slate-50 dark:hover:bg-surface-secondary active:scale-[0.98]',
+    'bg-surface border border-border-subtle text-content-primary hover:bg-surface-secondary active:scale-[0.98]',
   text:
-    'bg-transparent hover:bg-primary-light/60 dark:hover:bg-primary/10 text-primary font-bold border border-transparent',
+    'bg-transparent hover:bg-surface-secondary text-primary font-bold',
 };
 
 export const buttonSizeClasses: Record<ButtonSize, string> = {

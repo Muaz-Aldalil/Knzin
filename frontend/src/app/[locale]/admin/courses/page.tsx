@@ -105,7 +105,7 @@ export default function AdminCoursesPage() {
             </Link>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-content-muted flex-wrap">
-            <span className="font-mono text-[11px] bg-surface-elevated px-2 py-0.5 rounded-md border border-border-subtle inline-block max-w-[220px] truncate">
+            <span className="font-mono text-[11px] bg-surface-elevated px-2 py-0.5 rounded-md inline-block max-w-[220px] truncate">
               {item.slug}
             </span>
           </div>
@@ -183,8 +183,8 @@ export default function AdminCoursesPage() {
           onClick={() => handleToggleStatus(item.id)}
           className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap w-fit cursor-pointer active:scale-95 ${
             item.is_active
-              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 shadow-2xs'
-              : 'bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 shadow-2xs'
+              ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
+              : 'bg-amber-500/10 text-amber-400 hover:bg-amber-500/20'
           }`}
           title={isAr ? 'انقر لتغيير الحالة' : 'Click to toggle status'}
         >
@@ -252,7 +252,7 @@ export default function AdminCoursesPage() {
               </Link>
             </div>
             <div className="mt-1">
-              <span className="font-mono text-xs text-content-muted bg-surface-elevated px-2 py-0.5 rounded border border-border-subtle inline-block">
+              <span className="font-mono text-xs text-content-muted bg-surface-elevated px-2 py-0.5 rounded inline-block">
                 {item.slug}
               </span>
             </div>
@@ -263,8 +263,8 @@ export default function AdminCoursesPage() {
             onClick={() => handleToggleStatus(item.id)}
             className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 ${
               item.is_active
-                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 active:scale-95'
-                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20 active:scale-95'
+                ? 'bg-emerald-500/10 text-emerald-400 active:scale-95'
+                : 'bg-amber-500/10 text-amber-400 active:scale-95'
             }`}
             title={isAr ? 'انقر لتغيير الحالة' : 'Click to toggle status'}
           >
@@ -283,7 +283,7 @@ export default function AdminCoursesPage() {
         </div>
 
         {/* Course Stats Grid */}
-        <div className="space-y-2 p-3 rounded-xl bg-surface-elevated/60 border border-border-subtle text-xs">
+        <div className="space-y-2 p-3 rounded-xl bg-surface-elevated/60 text-xs">
           <div className="flex items-start justify-between gap-3">
             {/* Pricing */}
             <div className="space-y-1">
@@ -450,7 +450,7 @@ export default function AdminCoursesPage() {
             />
           </form>
 
-          <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl border border-border-subtle text-xs w-fit">
+          <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs w-fit">
             {[
               { id: 'all', labelAr: 'الكل', labelEn: 'All' },
               { id: 'active', labelAr: 'نشط', labelEn: 'Active' },

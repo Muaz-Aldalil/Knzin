@@ -27,6 +27,24 @@ class DrawResource extends JsonResource
         }
 
         $prize = $this->prize;
+        $valuationUsd = (float) ($prize?->valuation_usd ?? 0);
+        $tierStr = strtolower((string) $this->tier);
+
+        if ($tierStr === 'monthly' || $valuationUsd >= 50000) {
+            $ribbonShape = 'u_extended_gold';
+            $themeColor = 'amber';
+            $displayPoolSize = max(120000, (int) $this->total_eligible_tickets);
+        } elseif ($tierStr === 'weekly' || ($valuationUsd >= 10000 && $valuationUsd < 50000)) {
+            $ribbonShape = 'u_curved_green';
+            $themeColor = 'emerald';
+            $displayPoolSize = max(4000, (int) $this->total_eligible_tickets);
+        } else {
+            $ribbonShape = 'straight_blue';
+            $themeColor = 'blue';
+            $displayPoolSize = max(500, (int) $this->total_eligible_tickets);
+        }
+
+        $winner = $this->relationLoaded('winner') ? $this->winner : null;
 
         return [
             'id' => (string) $this->id,
@@ -39,6 +57,12 @@ class DrawResource extends JsonResource
             'badge_label' => $badgeLabel,
             'broadcast_url' => $this->broadcast_url,
             'total_eligible_tickets' => (int) $this->total_eligible_tickets,
+            'track_config' => [
+                'ribbon_shape' => $ribbonShape,
+                'theme_color' => $themeColor,
+                'display_pool_size' => $displayPoolSize,
+                'pointer_target_serial' => $winner?->winning_ticket_serial ? (string) $winner->winning_ticket_serial : null,
+            ],
             'prize' => $prize ? [
                 'title' => $isEn ? $prize->title_en : $prize->title_ar,
                 'description' => $isEn ? $prize->description_en : $prize->description_ar,

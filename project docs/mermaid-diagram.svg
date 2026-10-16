@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1719.5339999999992 611.5999999999999" width="1719.5339999999992" height="611.5999999999999" style="--bg:#1F1F1F;--fg:#CCCCCC;--line:#CCCCCC;--accent:#0078D4;--muted:#CCCCCCCC;--surface:#181818;--border:#CCCCCC;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="TopShell" data-label="1. Sticky App Header + Live Pulse Strip (0px Wasted Space)">
+  <rect x="40" y="40" width="1639.5339999999992" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="40" width="1639.5339999999992" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="52" y="54" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">1. Sticky App Header + Live Pulse Strip (0px Wasted Space)</text>
+</g>
+<g class="subgraph" data-id="Fold1" data-label="2. Above-the-Fold Compact Bento Row (Desktop 2-Col / Mobile Swipeable)">
+  <rect x="300.9799999999998" y="184.9" width="1117.5739999999996" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="300.9799999999998" y="184.9" width="1117.5739999999996" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="312.9799999999998" y="198.9" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">2. Above-the-Fold Compact Bento Row (Desktop 2-Col / Mobile Swipeable)</text>
+</g>
+<g class="subgraph" data-id="Fold2" data-label="3. Primary Action Feed: 3-Column Polymarket Course Market Cards (Visible Without Scrolling)">
+  <rect x="54.4494999999996" y="329.8" width="1610.635" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="54.4494999999996" y="329.8" width="1610.635" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="66.4494999999996" y="343.8" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">3. Primary Action Feed: 3-Column Polymarket Course Market Cards (Visible Without Scrolling)</text>
+</g>
+<g class="subgraph" data-id="Fold3" data-label="4. Compact Utility Row (Replaces Long Promotional Sections)">
+  <rect x="275.4154999999996" y="474.7" width="1168.703" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="275.4154999999996" y="474.7" width="1168.703" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="287.4154999999996" y="488.7" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">4. Compact Utility Row (Replaces Long Promotional Sections)</text>
+</g>
+<polyline class="edge" data-from="TopShell" data-to="Fold1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="859.7669999999996,136.9 859.7669999999996,184.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Fold1" data-to="Fold2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="859.7669999999996,281.8 859.7669999999996,329.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Fold2" data-to="Fold3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="859.7669999999996,426.7 859.7669999999996,474.7" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="H1" data-label="Sticky Top Bar: Brand + Search (Ctrl+K) + 5 App Tabs + Tickets Pill + Wallet Pill" data-shape="rectangle">
+  <rect x="796.5549999999996" y="84" width="496.18299999999977" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1044.6464999999994" y="102.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Sticky Top Bar: Brand + Search (Ctrl+K) + 5 App Tabs + Tickets Pill + Wallet Pill</text>
+</g>
+<g class="node" data-id="H2" data-label="Slim 36px Live Activity &amp; Next-Draw Countdown Strip" data-shape="rectangle">
+  <rect x="1320.7379999999994" y="84" width="342.79599999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1492.1359999999993" y="102.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Slim 36px Live Activity &amp; Next-Draw Countdown Strip</text>
+</g>
+<g class="node" data-id="H3" data-label="Polymarket-Style Category &amp; Filter Rail (الكل | مشاريع خدمية | تجارة إلكترونية | مهن تقنية | السحوبات | الفائزون)" data-shape="rectangle">
+  <rect x="56" y="84" width="712.5549999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="412.27749999999986" y="102.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Polymarket-Style Category &amp; Filter Rail (الكل | مشاريع خدمية | تجارة إلكترونية | مهن تقنية | السحوبات | الفائزون)</text>
+</g>
+<g class="node" data-id="B1" data-label="Right (8 cols): Active Grand Prize + 3-Tier Countdown Strip ($100k / $50k / $500k)" data-shape="rectangle">
+  <rect x="316.9799999999998" y="228.9" width="503.59299999999973" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="568.7764999999997" y="247.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Right (8 cols): Active Grand Prize + 3-Tier Countdown Strip ($100k / $50k / $500k)</text>
+</g>
+<g class="node" data-id="B2" data-label="Left (4 cols): Hall of Fame (لوحة الفائزين) — Top 3 Verified Winners + Hourly Draw Status" data-shape="rectangle">
+  <rect x="848.5729999999994" y="228.9" width="553.981" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1125.5634999999993" y="247.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Left (4 cols): Hall of Fame (لوحة الفائزين) — Top 3 Verified Winners + Hourly Draw Status</text>
+</g>
+<g class="node" data-id="C1" data-label="Course Card Header: Category Chip + 'شارك واربح 25%' Pill + Title + PDF/Audio Format Icons" data-shape="rectangle">
+  <rect x="742.0914999999997" y="373.8" width="578.434" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1031.3084999999996" y="392.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Course Card Header: Category Chip + &#39;شارك واربح 25%&#39; Pill + Title + PDF/Audio Format Icons</text>
+</g>
+<g class="node" data-id="C2" data-label="&quot;Inline Horizontal Part Strip: [الجزء 1: شراء $2" data-shape="rectangle">
+  <rect x="1348.5254999999997" y="373.8" width="300.5589999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1498.8049999999996" y="392.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">&quot;Inline Horizontal Part Strip: [الجزء 1: شراء $2</text>
+</g>
+<g class="node" data-id="C3" data-label="1-Tap Golden Bundle CTA: 'العرض الذهبي: البكج الكامل + 15 تذكرة سحب' -&gt; Opens CheckoutBottomSheet" data-shape="rectangle">
+  <rect x="70.4494999999996" y="373.8" width="643.642" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="392.27049999999963" y="392.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">1-Tap Golden Bundle CTA: &#39;العرض الذهبي: البكج الكامل + 15 تذكرة سحب&#39; -&gt; Opens CheckoutBottomSheet</text>
+</g>
+<g class="node" data-id="U1" data-label="Smart Referral Bar: 1-Click Copy Link + WhatsApp/Facebook Share + Live Earnings Readout" data-shape="rectangle">
+  <rect x="291.4154999999996" y="518.7" width="577.6930000000001" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="580.2619999999997" y="537.1500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Smart Referral Bar: 1-Click Copy Link + WhatsApp/Facebook Share + Live Earnings Readout</text>
+</g>
+<g class="node" data-id="U2" data-label="Interactive Course Sample Widget: 15-sec Audio Player Preview + Sample PDF Modal" data-shape="rectangle">
+  <rect x="897.1084999999996" y="518.7" width="531.01" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1162.6134999999995" y="537.1500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Interactive Course Sample Widget: 15-sec Audio Player Preview + Sample PDF Modal</text>
+</g>
+</svg>

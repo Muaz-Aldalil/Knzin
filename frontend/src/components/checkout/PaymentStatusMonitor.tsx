@@ -127,26 +127,26 @@ export default function PaymentStatusMonitor({
     const promotionalTickets = data?.promotional_tickets_granted ?? 1;
 
     return (
-      <div className="relative overflow-hidden p-6 sm:p-8 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-emerald-500/10 border-2 border-emerald-500/40 dark:border-emerald-500/30 text-center animate-in zoom-in-95 duration-300">
-        <div className="absolute top-2 right-2 sm:top-4 sm:right-4 text-emerald-500/30">
-          <Sparkles className="w-10 h-10 animate-pulse" />
+      <div className="relative overflow-hidden p-6 sm:p-8 rounded-2xl bg-surface-secondary text-center animate-in zoom-in-95 duration-300">
+        <div className="absolute top-2 end-2 sm:top-4 sm:end-4 text-emerald-500/30">
+          <Sparkles className="w-8 h-8 animate-pulse" />
         </div>
 
-        <div className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-4">
-          <CheckCircle2 className="w-16 h-16" />
+        <div className="inline-flex items-center justify-center text-emerald-500 mb-4">
+          <CheckCircle2 className="w-14 h-14" />
         </div>
 
-        <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mb-2">
+        <h3 className="text-xl sm:text-2xl font-black text-content-primary mb-2">
           {t('paymentSuccessTitle')}
         </h3>
 
-        <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto mb-6">
+        <p className="text-sm text-content-secondary max-w-md mx-auto mb-6">
           {t('paymentSuccessDesc')}
         </p>
 
         {/* Tickets Badge */}
         <div className="inline-flex items-center gap-2 text-accent font-bold text-sm mb-6">
-          <Ticket className="w-5 h-5 animate-bounce" />
+          <Ticket className="w-5 h-5" />
           <span>
             {isRtl 
               ? `تم تفعيل ${promotionalTickets} تذكرة سحب ترويجية مجانية لحسابك`
@@ -167,7 +167,7 @@ export default function PaymentStatusMonitor({
                 router.push('/dashboard' as any);
               }
             }}
-            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-lg shadow-emerald-600/25 transition-all transform hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-xs transition-all transform hover:-translate-y-0.5 cursor-pointer"
           >
             <PlayCircle className="w-5 h-5" />
             <span>{t('startCourse')}</span>
@@ -180,7 +180,7 @@ export default function PaymentStatusMonitor({
               await queryClient.invalidateQueries({ queryKey: ['learner'] });
               router.push('/dashboard' as any);
             }}
-            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 font-bold text-sm shadow-sm transition-all cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-surface hover:bg-surface-elevated text-content-primary font-bold text-sm transition-all cursor-pointer"
           >
             <Ticket className="w-4 h-4 text-accent" />
             <span>{isRtl ? 'لوحة تدريبي وتذاكري' : 'My Hub & Tickets'}</span>
@@ -202,21 +202,21 @@ export default function PaymentStatusMonitor({
       : (data?.latest_transaction?.error_message || t('paymentFailedDesc'));
 
     return (
-      <div className="p-6 rounded-2xl bg-rose-50/60 dark:bg-rose-950/20 border-2 border-rose-500/30 text-center animate-in fade-in duration-200">
-        <div className="inline-flex items-center justify-center text-rose-600 dark:text-rose-400 mb-3">
-          <AlertCircle className="w-14 h-14" />
+      <div className="p-6 rounded-2xl bg-surface-secondary text-center animate-in fade-in duration-200">
+        <div className="inline-flex items-center justify-center text-danger mb-3">
+          <AlertCircle className="w-12 h-12" />
         </div>
 
-        <h3 className="text-lg font-black text-rose-900 dark:text-rose-200 mb-1">
+        <h3 className="text-lg font-black text-content-primary mb-1">
           {isCanceledParam ? (isRtl ? 'تم إلغاء عملية الدفع' : 'Payment Cancelled') : t('paymentFailedTitle')}
         </h3>
 
-        <p className="text-xs sm:text-sm text-rose-700 dark:text-rose-300/90 max-w-md mx-auto mb-5">
+        <p className="text-xs sm:text-sm text-content-secondary max-w-md mx-auto mb-5">
           {failureDesc}
         </p>
 
         {retryError && (
-          <div className="p-3 mb-4 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 text-xs font-semibold">
+          <div className="p-3 mb-4 rounded-xl bg-surface text-danger text-xs font-semibold">
             {retryError}
           </div>
         )}
@@ -227,7 +227,7 @@ export default function PaymentStatusMonitor({
             type="button"
             disabled={isRetrying}
             onClick={() => handleRetryPayment(latestGateway)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition-all disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-xs transition-all disabled:opacity-50 cursor-pointer"
           >
             {isRetrying ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -242,9 +242,9 @@ export default function PaymentStatusMonitor({
             <button
               type="button"
               onClick={onGatewayChange}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 font-bold text-sm shadow-sm transition-all cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-surface hover:bg-surface-elevated text-content-primary font-bold text-sm transition-all cursor-pointer"
             >
-              <WalletCards className="w-4 h-4 text-slate-500" />
+              <WalletCards className="w-4 h-4 text-content-secondary" />
               <span>{t('switchGateway')}</span>
             </button>
           )}
@@ -255,41 +255,41 @@ export default function PaymentStatusMonitor({
 
   // 3. Pending / Polling State
   return (
-    <div className="p-6 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-300/50 dark:border-amber-700/40 text-center animate-in fade-in duration-200">
-      <div className="inline-flex items-center justify-center text-amber-600 dark:text-amber-400 mb-3">
-        <Loader2 className="w-12 h-12 animate-spin" />
+    <div className="p-6 rounded-2xl bg-surface-secondary text-center animate-in fade-in duration-200">
+      <div className="inline-flex items-center justify-center text-amber-500 mb-3">
+        <Loader2 className="w-10 h-10 animate-spin" />
       </div>
 
-      <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">
+      <h3 className="text-base font-bold text-content-primary mb-1">
         {t('checkingPayment')}
       </h3>
 
-      <p className="text-xs text-slate-600 dark:text-slate-300 max-w-sm mx-auto mb-3">
+      <p className="text-xs text-content-secondary max-w-sm mx-auto mb-3">
         {t('paymentPendingDesc')}
       </p>
 
       {isTimedOut && (
-        <div className="p-3 mt-3 rounded-xl bg-amber-100/70 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 text-xs text-start">
+        <div className="p-3 mt-3 rounded-xl bg-surface text-content-secondary text-xs text-start">
           {t('timeoutNotice')}
         </div>
       )}
 
       {/* 1-Click Instant Mock Payment for Devs & Demo */}
       {isDemoOrPreview && (
-        <div className="mt-4 p-4 rounded-xl bg-primary/10 border-2 border-primary/30 text-start space-y-3">
+        <div className="mt-4 p-4 rounded-xl bg-surface text-start space-y-3">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-primary shrink-0" />
-            <span className="text-xs font-bold text-slate-900 dark:text-white">
+            <span className="text-xs font-bold text-content-primary">
               {isRtl ? 'بيئة تجريبية: محاكاة الدفع وتفعيل المحتوى' : 'Demo Mode: Instant Payment & Unlock'}
             </span>
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+          <p className="text-[11px] text-content-secondary">
             {isRtl
               ? 'تأكيد الدفع التجريبي فوراً لتفعيل اشتراك الدورة، فتح جميع الأجزاء المغلقة، وإصدار تذاكر السحب الترويجية في حسابك مباشرة دون انتظار البوابة.'
               : 'Instantly simulate successful payment to unlock all course parts and mint promotional tickets immediately without waiting for external gateway.'}
           </p>
           {simulateError && (
-            <div className="p-2.5 rounded-lg bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-300 text-xs font-semibold">
+            <div className="p-2.5 rounded-lg bg-surface-secondary text-danger text-xs font-semibold">
               {simulateError}
             </div>
           )}
@@ -297,7 +297,7 @@ export default function PaymentStatusMonitor({
             type="button"
             disabled={isSimulating}
             onClick={handleSimulatePayment}
-            className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             {isSimulating ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -317,7 +317,7 @@ export default function PaymentStatusMonitor({
         <button
           type="button"
           onClick={() => refetch()}
-          className="text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer"
+          className="text-xs font-semibold text-content-secondary hover:text-content-primary inline-flex items-center gap-1 cursor-pointer"
         >
           <RotateCw className="w-3.5 h-3.5" />
           <span>{isRtl ? 'تحديث يدوي للحالة' : 'Refresh status'}</span>

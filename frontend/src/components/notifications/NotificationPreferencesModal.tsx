@@ -106,13 +106,13 @@ export function NotificationPreferencesModal({
           ) : (
             <>
               {/* Mandatory Transactional Notice */}
-              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-surface-secondary text-content-secondary flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                 <div className="text-xs leading-relaxed">
-                  <p className="font-semibold mb-0.5">
+                  <p className="font-semibold text-content-primary mb-0.5">
                     {isRtl ? 'الإشعارات الإلزامية نشطة دائماً' : 'Mandatory Transactional Notices'}
                   </p>
-                  <p className="opacity-90">
+                  <p>
                     {isRtl
                       ? 'تأكيدات الشراء، أرقام التذاكر الترويجية، وتنبيهات السحب المباشر تصلك دائماً لحماية حقوقك.'
                       : 'Order receipts, sweepstakes ticket grants, and draw stream alerts are mandatory for security.'}

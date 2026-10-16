@@ -18,16 +18,16 @@ export function WinnerKycCard({ variant = 'standalone', className = '' }: Winner
     <div
       role="region"
       aria-label={t('title')}
-      className={`rounded-2xl border transition-all duration-200 ${
+      className={`rounded-2xl transition-all duration-200 ${
         isEmbedded
-          ? 'bg-amber-500/5 dark:bg-amber-500/10 border-amber-500/20 p-4'
-          : 'bg-gradient-to-br from-surface-primary to-surface-secondary/70 border-border-subtle shadow-md p-6 sm:p-8'
+          ? 'bg-surface-secondary/70 p-4'
+          : 'bg-surface border border-border-subtle shadow-xs p-6 sm:p-8'
       } ${className}`}
     >
       <div className="space-y-4">
         {/* Header with Badges */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>{t('badge')}</span>
           </div>
@@ -50,7 +50,7 @@ export function WinnerKycCard({ variant = 'standalone', className = '' }: Winner
         </div>
 
         {/* Verbatim Legal Clause Box */}
-        <div className="p-4 rounded-xl bg-surface-primary/80 border border-amber-500/20 shadow-xs">
+        <div className="p-4 rounded-xl bg-surface-secondary">
           <div className="flex items-start gap-3">
             <FileText className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <bdi className="text-xs sm:text-sm font-semibold text-content-primary leading-relaxed">

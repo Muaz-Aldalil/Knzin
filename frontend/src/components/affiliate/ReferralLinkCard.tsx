@@ -1,18 +1,27 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { Copy, Check, Link as LinkIcon, Sparkles, Tag } from 'lucide-react';
-import { ReferralInfo } from '@/hooks/useAffiliateDashboard';
+import { useTranslations, useLocale } from 'next-intl';
+import { Copy, Check, Link as LinkIcon, Sparkles, Tag, Users, Ticket } from 'lucide-react';
+import { ReferralInfo, AffiliateKpis } from '@/hooks/useAffiliateDashboard';
 
 interface ReferralLinkCardProps {
   referralInfo: ReferralInfo;
+  kpis?: AffiliateKpis | null;
 }
 
-export function ReferralLinkCard({ referralInfo }: ReferralLinkCardProps) {
+export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) {
   const t = useTranslations('affiliate');
+  const locale = useLocale();
+  const isRtl = locale === 'ar';
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [campaignTag, setCampaignTag] = useState('');
+
+  const signupCurrent = kpis?.signup_progress_current ?? 0;
+  const signupTarget = kpis?.signup_progress_target ?? 5;
+  const verifiedSignupsTotal = kpis?.verified_signups_count ?? 0;
+  const bonusTicketsEarned = kpis?.signup_bonus_tickets_earned ?? 0;
+  const progressPercent = Math.min(100, Math.round((signupCurrent / Math.max(1, signupTarget)) * 100));
 
   const copyToClipboard = async (text: string, type: string) => {
     try {
@@ -42,7 +51,7 @@ export function ReferralLinkCard({ referralInfo }: ReferralLinkCardProps) {
   return (
     <div id="referral" className="scroll-mt-24 bg-surface border border-border-subtle rounded-3xl p-6 sm:p-8 shadow-xs">
       <div className="flex items-center gap-3 mb-6">
-        <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+        <div className="w-12 h-12 rounded-2xl bg-surface-secondary text-primary flex items-center justify-center">
           <LinkIcon className="w-6 h-6" />
         </div>
         <div>
@@ -50,8 +59,46 @@ export function ReferralLinkCard({ referralInfo }: ReferralLinkCardProps) {
             {t('referralLinkCardTitle')}
           </h3>
           <p className="text-xs text-content-secondary">
-            {t('subtitle', { rate: '25%' })}
+            {t('subtitle', { rate: '40%' })}
           </p>
+        </div>
+      </div>
+
+      {/* Invite Bonus Progress Tracker (X/5 Verified Signups -> 1 Draw Ticket) */}
+      <div className="mb-6 p-4 rounded-2xl bg-surface-secondary border border-border-subtle space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-content-primary">
+            <Users className="w-4 h-4 text-primary shrink-0" />
+            <span>
+              {isRtl
+                ? `تقدم مكافأة التسجيل: ${signupCurrent} / ${signupTarget} مسجلين موثقين`
+                : `Signup Bonus Progress: ${signupCurrent} / ${signupTarget} verified signups`}
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-semibold text-brand-gold tabular-nums">
+            <Ticket className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {isRtl
+                ? `تذاكر مكافأة الدعوة المكتسبة: ${bonusTicketsEarned}`
+                : `Invite Bonus Tickets Earned: ${bonusTicketsEarned}`}
+            </span>
+          </span>
+        </div>
+        <div className="h-2 w-full rounded-full bg-surface overflow-hidden border border-border-subtle/60">
+          <div
+            className="h-full bg-primary transition-all duration-300"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+        <div className="flex items-center justify-between text-[11px] text-content-secondary">
+          <span>
+            {isRtl
+              ? 'تذكرة سحب واحدة عن كل 5 مسجلين موثقين عبر رابطك (1 حساب لكل جهاز)'
+              : '1 Draw Ticket for every 5 verified signups via your link (1 account per device)'}
+          </span>
+          <span className="tabular-nums font-mono">
+            {isRtl ? `الإجمالي: ${verifiedSignupsTotal}` : `Total: ${verifiedSignupsTotal}`}
+          </span>
         </div>
       </div>
 
@@ -62,7 +109,7 @@ export function ReferralLinkCard({ referralInfo }: ReferralLinkCardProps) {
             {referralInfo.learner_code ? `Code: ${referralInfo.learner_code}` : t('referralLinkCardTitle')}
           </label>
           <div className="flex items-center gap-2">
-            <div className="flex-1 bg-surface-secondary border border-border-subtle rounded-xl px-4 py-3 text-sm text-content-primary font-mono select-all truncate">
+            <div className="flex-1 bg-surface-secondary/70 rounded-xl px-4 py-3 text-sm text-content-primary font-mono select-all truncate">
               {referralInfo.canonical_url}
             </div>
             <button
@@ -93,12 +140,12 @@ export function ReferralLinkCard({ referralInfo }: ReferralLinkCardProps) {
               <span>{t('customSlug')}</span>
             </label>
             <div className="flex items-center gap-2">
-              <div className="flex-1 bg-surface-secondary border border-border-subtle rounded-xl px-4 py-3 text-sm text-content-primary font-mono select-all truncate">
+              <div className="flex-1 bg-surface-secondary/70 rounded-xl px-4 py-3 text-sm text-content-primary font-mono select-all truncate">
                 {referralInfo.vanity_url}
               </div>
               <button
                 onClick={() => copyToClipboard(referralInfo.vanity_url!, 'vanity')}
-                className="inline-flex items-center gap-1.5 px-4 py-3 bg-surface-elevated hover:bg-surface-secondary text-content-primary border border-border-subtle text-sm font-semibold rounded-xl transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-3 bg-surface-secondary hover:bg-surface-elevated text-content-primary text-sm font-semibold rounded-xl transition-all"
                 type="button"
               >
                 {copiedType === 'vanity' ? (
@@ -134,7 +181,7 @@ export function ReferralLinkCard({ referralInfo }: ReferralLinkCardProps) {
             {campaignTag.trim() && (
               <button
                 onClick={() => copyToClipboard(getCampaignUrl(), 'campaign')}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-surface-elevated hover:bg-surface-secondary text-content-primary border border-border-subtle text-sm font-semibold rounded-xl transition-all"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-surface-secondary hover:bg-surface-elevated text-content-primary text-sm font-semibold rounded-xl transition-all"
                 type="button"
               >
                 {copiedType === 'campaign' ? (
@@ -152,7 +199,7 @@ export function ReferralLinkCard({ referralInfo }: ReferralLinkCardProps) {
             )}
           </div>
           {campaignTag.trim() && (
-            <div className="mt-2 text-xs font-mono text-content-muted truncate bg-surface-secondary/50 p-2 rounded-lg border border-border-subtle/50">
+            <div className="mt-2 text-xs font-mono text-content-muted truncate bg-surface-secondary/70 p-2 rounded-lg">
               {getCampaignUrl()}
             </div>
           )}

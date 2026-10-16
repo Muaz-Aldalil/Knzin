@@ -99,7 +99,7 @@ export default function AdminApprovalsPage() {
         return (
           <button
             onClick={() => setRevokingApproval(item)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-bold transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition-colors"
             data-testid={`revoke-approval-${item.approval_id}`}
           >
             <XCircle className="w-3.5 h-3.5" />
@@ -135,7 +135,7 @@ export default function AdminApprovalsPage() {
           <StatusBadge status={item.status} />
         </div>
 
-        <div className="flex items-center justify-between text-xs text-content-secondary p-2.5 rounded-xl bg-surface-elevated/60 border border-border-subtle">
+        <div className="flex items-center justify-between text-xs text-content-secondary p-2.5 rounded-xl bg-surface-elevated/60">
           <span>Admin #{item.approved_by}</span>
           <span className="text-[11px] text-content-muted">{formatDate(item.created_at, locale)}</span>
         </div>
@@ -144,7 +144,7 @@ export default function AdminApprovalsPage() {
           <div className="pt-1">
             <button
               onClick={() => setRevokingApproval(item)}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-bold transition-colors"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition-colors"
               data-testid={`revoke-approval-${item.approval_id}`}
             >
               <XCircle className="w-3.5 h-3.5" />
@@ -187,7 +187,7 @@ export default function AdminApprovalsPage() {
             <h2 className="text-lg font-bold text-content-primary">
               {isAr ? 'سجل القرارات الصادرة' : 'Issued Decisions History'}
             </h2>
-            <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl border border-border-subtle text-xs overflow-x-auto scrollbar-none self-start sm:self-auto">
+            <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs overflow-x-auto scrollbar-none self-start sm:self-auto">
               {['all', 'kyc', 'draw_integrity'].map((type) => (
                 <button
                   key={type}

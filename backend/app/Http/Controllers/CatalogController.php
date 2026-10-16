@@ -13,13 +13,23 @@ class CatalogController extends ApiController
     /**
      * List all active courses with parts count and pricing.
      */
-    public function index(): JsonResponse
+    public function index(\Illuminate\Http\Request $request): JsonResponse
     {
-        $courses = Cache::remember('catalog_courses_index', 300, function () {
-            return Course::where('is_active', true)
-                ->withCount('parts')
-                ->orderBy('created_at', 'asc')
-                ->get();
+        $sort = $request->query('sort', 'bestselling');
+        $limit = min(max((int) $request->query('limit', 20), 1), 50);
+        $cacheKey = "catalog_courses_index_{$sort}_{$limit}";
+
+        $courses = Cache::remember($cacheKey, 300, function () use ($sort, $limit) {
+            $query = Course::where('is_active', true)
+                ->withCount('parts');
+
+            if ($sort === 'newest') {
+                $query->orderBy('created_at', 'desc');
+            } else {
+                $query->orderBy('sales_base_count', 'desc')->orderBy('created_at', 'asc');
+            }
+
+            return $query->limit($limit)->get();
         });
 
         return $this->successResponse(

@@ -22,26 +22,26 @@ const statusConfig: Record<
   'now-playing': {
     icon: <Play className="w-3.5 h-3.5 fill-current shrink-0" />,
     defaultLabelAr: 'قيد التشغيل الآن',
-    containerClass: 'bg-primary-light/80 text-primary border-primary/30',
-    textClass: 'text-primary font-bold',
+    containerClass: 'bg-surface-secondary text-primary',
+    textClass: 'text-primary font-semibold',
   },
   completed: {
     icon: <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />,
     defaultLabelAr: 'مكتمل بنجاح',
-    containerClass: 'bg-success-light/80 text-success border-success/30',
-    textClass: 'text-success font-bold',
+    containerClass: 'bg-surface-secondary text-success',
+    textClass: 'text-success font-semibold',
   },
   'in-progress': {
     icon: <CircleDashed className="w-3.5 h-3.5 text-accent-hover dark:text-accent animate-spin-slow shrink-0" />,
     defaultLabelAr: 'قيد التعلم',
-    containerClass: 'bg-accent/10 text-amber-800 dark:text-accent border-accent/30',
-    textClass: 'text-amber-800 dark:text-accent font-bold',
+    containerClass: 'bg-surface-secondary text-amber-700 dark:text-accent',
+    textClass: 'text-amber-700 dark:text-accent font-semibold',
   },
   locked: {
-    icon: <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />,
+    icon: <Lock className="w-3.5 h-3.5 text-content-muted shrink-0" />,
     defaultLabelAr: 'مغلق (يتطلب الشراء)',
-    containerClass: 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700',
-    textClass: 'text-slate-500 font-medium',
+    containerClass: 'bg-surface-secondary text-content-muted',
+    textClass: 'text-content-muted font-medium',
   },
 };
 
@@ -58,7 +58,7 @@ export function StatusIndicator({
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border select-none',
+        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs select-none',
         config.containerClass,
         className
       )}

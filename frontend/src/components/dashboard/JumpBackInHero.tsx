@@ -109,7 +109,7 @@ export function JumpBackInHero({ item }: JumpBackInHeroProps) {
 
               <Link
                 href={`/courses/${item.course_slug}`}
-                className="inline-flex items-center px-4 py-3 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-secondary text-sm font-semibold transition-colors border border-border-subtle"
+                className="inline-flex items-center px-4 py-3 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-secondary hover:text-content-primary text-sm font-semibold transition-colors"
               >
                 {isRtl ? 'فهرس الدورة' : 'Course Syllabus'}
               </Link>

@@ -1,0 +1,120 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const srcRoot = path.resolve(__dirname, '..');
+
+function readSrc(relPath: string): string {
+  return fs.readFileSync(path.join(srcRoot, relPath), 'utf8');
+}
+
+describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () => {
+  const headerHud = readSrc('components/layout/HeaderHUD.tsx');
+  const mobileNavSheet = readSrc('components/layout/MobileNavSheet.tsx');
+  const notificationDrawer = readSrc('components/notifications/NotificationDrawer.tsx');
+  const siteFrame = readSrc('components/layout/SiteFrame.tsx');
+  const whatsappBtn = readSrc('components/layout/FloatingWhatsAppButton.tsx');
+  const learnerDashboard = readSrc('components/dashboard/LearnerDashboardView.tsx');
+  const tourProvider = readSrc('components/tour/TourProvider.tsx');
+  const tourOverlay = readSrc('components/tour/TourSpotlightOverlay.tsx');
+
+  it('1. HeaderHUD slims mobile top bar to Brand + Search + Wallet chip and renders 5-tab fixed bottom nav', () => {
+    // Hamburger Menu icon removed from HeaderHUD
+    assert.equal(headerHud.includes('<Menu '), false);
+    assert.equal(headerHud.includes('setIsMobileMenuOpen(true)'), false);
+
+    // Persistent mobile Wallet chip in top bar (< 1024px)
+    assert.equal(headerHud.includes('href="/affiliate"'), true);
+    assert.equal(headerHud.includes('<bdi dir="ltr"'), true);
+
+    // Top Ticket button, Bell, and Guest Sign-In hidden below lg
+    assert.match(headerHud, /data-tour="header-tickets"[\s\S]*?className="hidden lg:flex/);
+    assert.equal(headerHud.includes('<div className="hidden lg:flex">'), true);
+    assert.match(headerHud, /href="\/auth\/login"[\s\S]*?className="hidden lg:inline-flex/);
+
+    // 5-tab fixed bottom navigation bar (< 1024px)
+    assert.equal(
+      headerHud.includes(
+        'className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-surface/95 backdrop-blur-md border-t border-border-subtle pb-[env(safe-area-inset-bottom)]"'
+      ),
+      true
+    );
+    assert.equal(headerHud.includes('grid-cols-5 h-16'), true);
+
+    // Mutual exclusion & responsive auto-close handlers
+    assert.equal(headerHud.includes('handleToggleMobileNotifications'), true);
+    assert.equal(headerHud.includes('handleToggleMobileProfile'), true);
+    assert.equal(headerHud.includes("window.matchMedia('(min-width: 1024px)')"), true);
+    assert.equal(headerHud.includes('knzin:open-tickets-drawer'), true);
+  });
+
+  it('2. SiteFrame and FloatingWhatsAppButton reserve bottom bar + safe-area clearance on mobile', () => {
+    assert.equal(
+      /pb-\[calc\((4|6\.5)rem\+env\(safe-area-inset-bottom\)\)\]/.test(siteFrame),
+      true
+    );
+    assert.equal(
+      whatsappBtn.includes('bottom-32 lg:bottom-14') || whatsappBtn.includes('bottom-20 lg:bottom-6'),
+      true
+    );
+  });
+
+  it('3. NotificationDrawer uses logical end-0 positioning and renders guest sign-in prompt when unauthenticated', () => {
+    assert.equal(notificationDrawer.includes('end-0'), true);
+    assert.equal(/\bleft-0\b|\bright-0\b/.test(notificationDrawer), false);
+    assert.equal(notificationDrawer.includes('Boolean(token && unreadCount > 0)'), true);
+    assert.equal(notificationDrawer.includes('{effectiveIsAdmin && ('), true);
+    assert.equal(notificationDrawer.includes('سجّل الدخول لتلقي الإشعارات'), true);
+    assert.equal(notificationDrawer.includes('Sign in to get notified'), true);
+    assert.equal(notificationDrawer.includes('href="/auth/login"'), true);
+  });
+
+  it('4. LearnerDashboardView Metric 3 (Active Raffle Tickets) opens TicketLedgerDrawer directly', () => {
+    assert.equal(
+      learnerDashboard.includes("import { TicketLedgerDrawer } from '@/components/layout/TicketLedgerDrawer'"),
+      true
+    );
+    assert.equal(learnerDashboard.includes('setIsTicketsDrawerOpen(true)'), true);
+    assert.equal(
+      learnerDashboard.includes('<bdi dir="ltr">{summary.total_tickets_count}</bdi>'),
+      true
+    );
+    assert.equal(learnerDashboard.includes('<TicketLedgerDrawer'), true);
+  });
+
+  it('5. MobileNavSheet supports vertical scrolling, Tickets drawer trigger, Wallet link, and Tour replay', () => {
+    assert.equal(mobileNavSheet.includes('overflow-y-auto'), true);
+    assert.equal(mobileNavSheet.includes('onOpenTickets'), true);
+    assert.equal(mobileNavSheet.includes('<bdi dir="ltr">{totalTickets}</bdi>'), true);
+    assert.equal(mobileNavSheet.includes('href="/affiliate"'), true);
+    assert.equal(mobileNavSheet.includes('data-testid="mobile-sheet-start-tour"'), true);
+    assert.equal(mobileNavSheet.includes("startTour('public')"), true);
+  });
+
+  it('6. TourProvider resolves visible [data-tour] targets and TourSpotlightOverlay auto-flips above bottom bar', () => {
+    assert.equal(tourProvider.includes('document.querySelectorAll(selector)'), true);
+    assert.equal(tourProvider.includes('r.width > 0 && r.height > 0'), true);
+    assert.equal(tourOverlay.includes('targetRect.top - popoverHeight - 12'), true);
+  });
+
+  it('7. Enforces CSS Logical Properties (zero physical left/right directional classes) across all 6 modified UI files', () => {
+    const physicalRegex = /\b(left|right|ml|mr|pl|pr|text-left|text-right)-/;
+    const targets = [
+      { name: 'HeaderHUD.tsx', content: headerHud },
+      { name: 'MobileNavSheet.tsx', content: mobileNavSheet },
+      { name: 'NotificationDrawer.tsx', content: notificationDrawer },
+      { name: 'SiteFrame.tsx', content: siteFrame },
+      { name: 'FloatingWhatsAppButton.tsx', content: whatsappBtn },
+      { name: 'LearnerDashboardView.tsx', content: learnerDashboard },
+    ];
+
+    for (const target of targets) {
+      assert.equal(
+        physicalRegex.test(target.content),
+        false,
+        `${target.name} contains physical directional classes`
+      );
+    }
+  });
+});

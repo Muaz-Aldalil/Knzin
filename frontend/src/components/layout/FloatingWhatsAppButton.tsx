@@ -50,7 +50,7 @@ export function FloatingWhatsAppButton() {
         type="button"
         onClick={handleClick}
         aria-label={buttonLabel}
-        className="fixed bottom-6 end-6 z-40 flex items-center justify-center w-14 h-14 rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-lg hover:shadow-2xl shadow-[#25D366]/30 hover:scale-105 active:scale-95 transition-all duration-200 focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-[#25D366]/40 cursor-pointer group"
+        className="fixed bottom-32 lg:bottom-14 end-4 sm:end-6 z-40 flex items-center justify-center w-14 h-14 rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-lg hover:shadow-2xl shadow-[#25D366]/30 hover:scale-105 active:scale-95 transition-all duration-200 focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-[#25D366]/40 cursor-pointer group"
       >
         {/* WhatsApp Brand SVG */}
         <svg

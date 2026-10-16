@@ -36,7 +36,7 @@ export function AdminGuard({ children, requiredCapability }: AdminGuardProps) {
   if (isUnauthenticated) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-6">
+        <div className="w-16 h-16 rounded-2xl bg-surface-secondary flex items-center justify-center text-amber-500 mb-6">
           <LogIn className="w-8 h-8" />
         </div>
         <h2 className="text-2xl font-bold text-content-primary mb-2">
@@ -61,7 +61,7 @@ export function AdminGuard({ children, requiredCapability }: AdminGuardProps) {
   if (isForbidden || capabilities.length === 0) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center" data-testid="admin-403-state">
-        <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 mb-6">
+        <div className="w-16 h-16 rounded-2xl bg-surface-secondary flex items-center justify-center text-rose-500 mb-6">
           <ShieldAlert className="w-8 h-8" />
         </div>
         <h2 className="text-2xl font-bold text-content-primary mb-2">
@@ -74,7 +74,7 @@ export function AdminGuard({ children, requiredCapability }: AdminGuardProps) {
         </p>
         <Link
           href={`/${locale}`}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-surface-card border border-border-subtle text-content-primary hover:bg-surface-elevated transition-colors text-sm"
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-surface border border-border-subtle text-content-primary hover:bg-surface-secondary transition-colors text-sm"
         >
           {isAr ? 'العودة للمنصة' : 'Back to Platform'}
         </Link>
@@ -86,7 +86,7 @@ export function AdminGuard({ children, requiredCapability }: AdminGuardProps) {
   if (requiredCapability && !can(requiredCapability)) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center" data-testid="admin-missing-capability-state">
-        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-6">
+        <div className="w-16 h-16 rounded-2xl bg-surface-secondary flex items-center justify-center text-amber-500 mb-6">
           <ShieldAlert className="w-8 h-8" />
         </div>
         <h2 className="text-2xl font-bold text-content-primary mb-2">

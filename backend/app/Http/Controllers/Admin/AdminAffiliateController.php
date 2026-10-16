@@ -128,4 +128,27 @@ class AdminAffiliateController extends ApiController
             'next_cursor' => $nextCursor,
         ]);
     }
+
+    /**
+     * 1-Click Balance Zeroing after manual off-platform payout transfer (Western Union / WhatsApp).
+     */
+    public function zeroBalance(Request $request, string $userId): JsonResponse
+    {
+        $affiliate = User::findOrFail($userId);
+
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
+            \App\Support\AdminCapabilities::SETTLE_AFFILIATE_PAYOUT
+        );
+
+        $result = $this->payoutService->zeroAffiliateBalance(
+            affiliate: $affiliate,
+            admin: $request->user(),
+            notes: $request->input('notes'),
+            referenceNumber: $request->input('reference_number'),
+            auditContext: $auditContext
+        );
+
+        return $this->successResponse($result);
+    }
 }

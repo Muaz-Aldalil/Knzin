@@ -31,7 +31,7 @@ export default function AdminPayoutsPage() {
     refetch,
   } = useAdminPayouts(statusFilter);
 
-  const handleSettle = async (referenceNumber: string, receiptFile: File, notes?: string) => {
+  const handleSettle = async (referenceNumber?: string, receiptFile?: File | null, notes?: string) => {
     if (!settlingPayout) return;
     await settlePayout({
       payoutNumber: settlingPayout.payout_number,
@@ -131,7 +131,7 @@ export default function AdminPayoutsPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSettlingPayout(item)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 border border-emerald-500/20 text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 text-xs font-bold transition-colors"
               data-testid={`settle-payout-${item.payout_number}`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -139,7 +139,7 @@ export default function AdminPayoutsPage() {
             </button>
             <button
               onClick={() => setRejectingPayout(item)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition-colors"
               data-testid={`reject-payout-${item.payout_number}`}
             >
               <XCircle className="w-3.5 h-3.5" />
@@ -171,7 +171,7 @@ export default function AdminPayoutsPage() {
           </div>
         </div>
 
-        <div className="p-2.5 rounded-xl bg-surface-elevated/60 border border-border-subtle text-xs space-y-1">
+        <div className="p-2.5 rounded-xl bg-surface-elevated/60 text-xs space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-content-muted">{isAr ? 'طريقة الاستلام:' : 'Method:'}</span>
             <span className="font-medium text-content-secondary capitalize">{item.payout_method}</span>
@@ -194,7 +194,7 @@ export default function AdminPayoutsPage() {
           <div className="flex items-center gap-2 pt-1">
             <button
               onClick={() => setSettlingPayout(item)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 border border-emerald-500/20 text-xs font-bold transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 text-xs font-bold transition-colors"
               data-testid={`settle-payout-${item.payout_number}`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -202,7 +202,7 @@ export default function AdminPayoutsPage() {
             </button>
             <button
               onClick={() => setRejectingPayout(item)}
-              className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-bold transition-colors shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition-colors shrink-0"
               data-testid={`reject-payout-${item.payout_number}`}
             >
               <XCircle className="w-3.5 h-3.5" />
@@ -240,7 +240,7 @@ export default function AdminPayoutsPage() {
           </div>
 
           {/* Status Filter Tabs */}
-          <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl border border-border-subtle text-xs max-w-full overflow-x-auto scrollbar-none self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs max-w-full overflow-x-auto scrollbar-none self-start sm:self-auto">
             {[
               { id: 'all', ar: 'الكل', en: 'All' },
               { id: 'requested', ar: 'جديدة (مطلوبة)', en: 'Requested' },

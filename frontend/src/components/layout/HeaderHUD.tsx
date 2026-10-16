@@ -14,7 +14,9 @@ import {
   Search,
   Trophy,
   ChevronDown,
-  Menu,
+  Home,
+  BookOpen,
+  Bell,
   Sun,
   Moon,
   HelpCircle,
@@ -129,13 +131,16 @@ export default function HeaderHUD() {
     };
 
     const handleCustomOpen = () => setIsSearchOpen(true);
+    const handleCustomTicketsOpen = () => setIsTicketsDrawerOpen(true);
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('knzin:open-search', handleCustomOpen);
+    window.addEventListener('knzin:open-tickets-drawer', handleCustomTicketsOpen);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('knzin:open-search', handleCustomOpen);
+      window.removeEventListener('knzin:open-tickets-drawer', handleCustomTicketsOpen);
     };
   }, []);
 
@@ -146,6 +151,24 @@ export default function HeaderHUD() {
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    setIsNotificationDrawerOpen(false);
+    setIsTicketsDrawerOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    mql.addEventListener('change', handleChange);
+    return () => mql.removeEventListener('change', handleChange);
   }, []);
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -173,19 +196,65 @@ export default function HeaderHUD() {
 
   const isCoursesActive = pathname === '/' || pathname.startsWith('/courses');
   const isRaffleActive = pathname.startsWith('/raffle');
-  const isReferralActive = pathname.startsWith('/affiliate#referral');
+  const isReferralActive = pathname.startsWith('/affiliate');
 
   const firstName = user ? getFirstName(user.displayName || user.email) : '';
 
+  const closeMobileDrawers = () => {
+    setIsNotificationDrawerOpen(false);
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleRouteTabClick = (targetPath: '/' | '/raffle' | '/dashboard' | '/profile') => {
+    closeMobileDrawers();
+    if (pathname === targetPath && typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleToggleMobileNotifications = () => {
+    setIsMobileMenuOpen(false);
+    setIsNotificationDrawerOpen((prev) => !prev);
+  };
+
+  const handleToggleMobileProfile = () => {
+    handleRouteTabClick('/profile');
+  };
+
+  const isDrawerActive = isNotificationDrawerOpen || isMobileMenuOpen;
+  const isCourseLearnRoute = /^\/courses\/[^/]+\/learn(?:\/|$)/.test(pathname);
+  const isHomeTabActive =
+    !isDrawerActive && !isCourseLearnRoute && (pathname === '/' || pathname.startsWith('/courses'));
+  const isDrawsTabActive =
+    !isDrawerActive && (pathname.startsWith('/raffle') || pathname.startsWith('/draws'));
+  const isLearningTabActive =
+    !isDrawerActive &&
+    (isCourseLearnRoute ||
+      pathname.startsWith('/dashboard') ||
+      pathname.startsWith('/course-player') ||
+      pathname.startsWith('/lessons') ||
+      pathname.startsWith('/tickets'));
+  const isNotificationsTabActive =
+    isNotificationDrawerOpen || (!isMobileMenuOpen && pathname.startsWith('/notifications'));
+  const isProfileTabActive =
+    !isNotificationDrawerOpen &&
+    (isMobileMenuOpen ||
+      pathname.startsWith('/affiliate') ||
+      pathname.startsWith('/account') ||
+      pathname.startsWith('/orders') ||
+      pathname.startsWith('/profile') ||
+      pathname.startsWith('/auth'));
+
   return (
-    <header
-      dir={isRtl ? 'rtl' : 'ltr'}
-      className={`sticky top-0 z-40 w-full text-content-primary transition-all duration-200 border-b ${
-        isScrolled
-          ? 'bg-surface/95 backdrop-blur-md border-border-subtle shadow-xs'
-          : 'bg-surface border-border-subtle'
-      }`}
-    >
+    <>
+      <header
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className={`sticky top-0 z-40 w-full text-content-primary transition-all duration-200 border-b ${
+          isScrolled
+            ? 'bg-surface/95 backdrop-blur-md border-border-subtle shadow-xs'
+            : 'bg-surface border-border-subtle'
+        }`}
+      >
       {/* Main Navigation Bar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Logical Start: Logo & Main Navigation */}
@@ -199,9 +268,6 @@ export default function HeaderHUD() {
             <div className="flex items-baseline gap-1.5">
               <span className="font-bold text-lg tracking-tight text-content-primary group-hover:text-primary transition-colors">
                 {isRtl ? 'كَنزين' : 'KNZIN'}
-              </span>
-              <span className="hidden sm:inline text-xs font-medium text-content-muted">
-                {isRtl ? 'KNZIN' : 'كَنزين'}
               </span>
             </div>
           </Link>
@@ -233,9 +299,9 @@ export default function HeaderHUD() {
               {t('raffle')}
             </Link>
 
-            {/* 3. Referral */}
+            {/* 3. Unified 40% Partners Link (شركاء الـ 40%) */}
             <Link
-              href="/affiliate#referral"
+              href="/affiliate"
               className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
                 isReferralActive
                   ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
@@ -244,20 +310,6 @@ export default function HeaderHUD() {
             >
               {t('referral')}
             </Link>
-
-            {/* 4. Affiliate (AUTHENTICATED ONLY) */}
-            {user && (
-              <Link
-                href="/affiliate"
-                className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
-                  pathname.startsWith('/affiliate') && !isReferralActive
-                    ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
-                    : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/70'
-                }`}
-              >
-                {isRtl ? 'الشركاء' : 'Affiliate'}
-              </Link>
-            )}
 
             {/* 5. Global Search Trigger */}
             {/* Compact button on lg (1024px - 1279px) */}
@@ -301,19 +353,30 @@ export default function HeaderHUD() {
           <button
             type="button"
             onClick={() => setIsSearchOpen(true)}
-            className="lg:hidden p-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-secondary hover:text-content-primary transition-colors cursor-pointer"
+            className="lg:hidden p-2 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary text-content-secondary hover:text-content-primary transition-colors cursor-pointer"
             aria-label={isRtl ? 'البحث الذكي' : 'Search'}
             title={isRtl ? 'البحث الذكي' : 'Search'}
           >
             <Search className="w-4 h-4" />
           </button>
 
-          {/* Ticket Counter HUD — opens TicketLedgerDrawer without navigating */}
+          {/* Mobile / Tablet persistent Wallet balance chip (< 1024px) */}
+          <Link
+            href="/affiliate"
+            className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary text-content-primary text-xs font-medium transition-colors shrink-0"
+            title={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
+            aria-label={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
+          >
+            <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <bdi dir="ltr" className="tabular-nums font-semibold">$0.00</bdi>
+          </Link>
+
+          {/* Ticket Counter HUD — opens TicketLedgerDrawer without navigating (Desktop >= 1024px) */}
           <button
             type="button"
             data-tour="header-tickets"
             onClick={() => setIsTicketsDrawerOpen(true)}
-            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary text-xs font-medium transition-colors cursor-pointer shrink-0"
+            className="hidden lg:flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary text-xs font-medium transition-colors cursor-pointer shrink-0"
             title={isRtl ? 'دفتر تذاكر السحب الترويجية' : 'Promotional Raffle Tickets Ledger'}
             aria-label={isRtl ? 'دفتر تذاكر السحب الترويجية' : 'Promotional Raffle Tickets Ledger'}
           >
@@ -321,13 +384,15 @@ export default function HeaderHUD() {
             <span>{totalTickets} <span className="hidden xl:inline text-content-muted">{tCommon('ticket')}</span></span>
           </button>
 
-          {/* Notifications HUD Bell (authenticated users / active sessions) */}
+          {/* Notifications HUD Bell (Desktop >= 1024px; mobile uses Bottom Bar Tab 4) */}
           {user && (
-            <NotificationBell
-              unreadCount={unreadCount}
-              onClick={() => setIsNotificationDrawerOpen(true)}
-              isOpen={isNotificationDrawerOpen}
-            />
+            <div className="hidden lg:flex">
+              <NotificationBell
+                unreadCount={unreadCount}
+                onClick={() => setIsNotificationDrawerOpen(true)}
+                isOpen={isNotificationDrawerOpen}
+              />
+            </div>
           )}
 
           {/* Desktop Wallet Balance HUD: Shown only for authenticated users on wide screens (>= 1280px) */}
@@ -337,15 +402,15 @@ export default function HeaderHUD() {
               title={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
             >
               <Wallet className="w-3.5 h-3.5 text-content-muted shrink-0" />
-              <span>0 {tCommon('currencyIqd')}</span>
+              <bdi dir="ltr" className="tabular-nums">$0.00</bdi>
             </div>
           )}
 
-          {/* Sign In quick button when unauthenticated (Guest) */}
+          {/* Sign In quick button when unauthenticated (Desktop >= 1024px) */}
           {!user && (
             <Link
               href="/auth/login"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-2xs cursor-pointer shrink-0"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-2xs cursor-pointer shrink-0"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>{isRtl ? 'تسجيل الدخول' : 'Sign In'}</span>
@@ -357,10 +422,10 @@ export default function HeaderHUD() {
             <Link
               href="/admin"
               data-testid="header-admin-direct-link"
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-gold/15 hover:bg-brand-gold/25 border border-brand-gold/30 text-brand-gold text-xs font-bold transition-all shadow-2xs group shrink-0"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-semibold transition-colors shrink-0"
               title={isRtl ? 'لوحة التحكم الإدارية' : 'Admin Dashboard'}
             >
-              <Shield className="w-3.5 h-3.5 text-brand-gold group-hover:scale-110 transition-transform" />
+              <Shield className="w-3.5 h-3.5 text-brand-gold shrink-0" />
               <span>{isRtl ? 'لوحة الإدارة' : 'Admin Panel'}</span>
             </Link>
           )}
@@ -425,7 +490,7 @@ export default function HeaderHUD() {
                 <DropdownMenuItem
                   onClick={() => startTour('public')}
                   data-testid="header-start-tour"
-                  className="flex items-center gap-2 cursor-pointer font-bold text-brand-gold hover:text-brand-gold hover:bg-brand-gold/10"
+                  className="flex items-center gap-2 cursor-pointer font-semibold text-content-primary hover:bg-surface-secondary"
                 >
                   <Sparkles className="w-4 h-4 text-brand-gold" />
                   <span>{isRtl ? 'الجولة الإرشادية التفاعلية' : 'Interactive Tour'}</span>
@@ -456,7 +521,7 @@ export default function HeaderHUD() {
                         <Wallet className="w-3.5 h-3.5 text-content-muted" />
                         <span>{tCommon('wallet')}</span>
                       </span>
-                      <span className="font-semibold text-content-primary">0 {tCommon('currencyIqd')}</span>
+                      <bdi dir="ltr" className="font-semibold text-content-primary tabular-nums">$0.00</bdi>
                     </div>
                     <DropdownMenuSeparator />
 
@@ -467,7 +532,7 @@ export default function HeaderHUD() {
                           <Link
                             href="/admin"
                             data-testid="header-admin-dashboard-link"
-                            className="flex items-center gap-2 w-full font-bold text-brand-gold bg-brand-gold/10 hover:bg-brand-gold/20 py-2 rounded-lg cursor-pointer transition-colors"
+                            className="flex items-center gap-2 w-full font-semibold text-content-primary hover:bg-surface-secondary py-2 rounded-lg cursor-pointer transition-colors"
                           >
                             <Shield className="w-4 h-4 text-brand-gold" />
                             <span>{isRtl ? 'لوحة التحكم الإدارية' : 'Admin Dashboard'}</span>
@@ -536,17 +601,6 @@ export default function HeaderHUD() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-
-          {/* Mobile & Tablet Hamburger Menu Trigger (< 1024px) */}
-          <button
-            type="button"
-            onClick={() => setIsMobileMenuOpen(true)}
-            className="lg:hidden p-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-secondary hover:text-content-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
-            aria-label={isRtl ? 'فتح القائمة الرئيسية' : 'Open main navigation menu'}
-            title={isRtl ? 'القائمة الرئيسية' : 'Main menu'}
-          >
-            <Menu className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
@@ -565,6 +619,8 @@ export default function HeaderHUD() {
         onGoogleLogin={handleGoogleLogin}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenHowItWorks={() => setIsHowItWorksOpen(true)}
+        totalTickets={totalTickets}
+        onOpenTickets={() => setIsTicketsDrawerOpen(true)}
       />
 
       {/* How It Works Onboarding Modal Dialog */}
@@ -586,5 +642,149 @@ export default function HeaderHUD() {
         isAdmin={isAdmin}
       />
     </header>
+
+    {/* Feature 016: 5-Tab Fixed Mobile Bottom Navigation Bar (< 1024px) */}
+    <nav
+      dir={isRtl ? 'rtl' : 'ltr'}
+      aria-label={isRtl ? 'شريط التنقل السفلي للهاتف' : 'Mobile bottom navigation'}
+      className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-surface/95 backdrop-blur-md border-t border-border-subtle pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
+        {/* Tab 1: Home / Courses */}
+        <Link
+          href="/"
+          onClick={() => handleRouteTabClick('/')}
+          aria-current={isHomeTabActive ? 'page' : undefined}
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+            isHomeTabActive
+              ? 'text-primary font-semibold'
+              : 'text-content-muted hover:text-content-primary font-medium'
+          }`}
+        >
+          {isHomeTabActive && (
+            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
+          )}
+          <Home className="w-5 h-5 shrink-0" />
+          <span className="text-[10px] leading-tight truncate max-w-full px-1">
+            {isRtl ? 'الرئيسية' : 'Home'}
+          </span>
+        </Link>
+
+        {/* Tab 2: Draws */}
+        <Link
+          href="/raffle"
+          onClick={() => handleRouteTabClick('/raffle')}
+          data-tour="nav-draws"
+          aria-current={isDrawsTabActive ? 'page' : undefined}
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+            isDrawsTabActive
+              ? 'text-primary font-semibold'
+              : 'text-content-muted hover:text-content-primary font-medium'
+          }`}
+        >
+          {isDrawsTabActive && (
+            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
+          )}
+          <Trophy className="w-5 h-5 shrink-0" />
+          <span className="text-[10px] leading-tight truncate max-w-full px-1">
+            {t('raffle')}
+          </span>
+        </Link>
+
+        {/* Tab 3: My Learning */}
+        <Link
+          href="/dashboard"
+          onClick={() => handleRouteTabClick('/dashboard')}
+          data-tour="header-tickets"
+          aria-current={isLearningTabActive ? 'page' : undefined}
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+            isLearningTabActive
+              ? 'text-primary font-semibold'
+              : 'text-content-muted hover:text-content-primary font-medium'
+          }`}
+        >
+          {isLearningTabActive && (
+            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
+          )}
+          <div className="relative flex items-center justify-center">
+            <BookOpen className="w-5 h-5 shrink-0" />
+            {Boolean(user && totalTickets > 0) && (
+              <span className="absolute -top-1.5 -end-2.5 min-w-4 h-4 px-1 rounded-full bg-brand-gold text-brand-navy-dark text-[9px] font-extrabold flex items-center justify-center ring-2 ring-surface">
+                <bdi dir="ltr">{totalTickets > 99 ? '99+' : totalTickets}</bdi>
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] leading-tight truncate max-w-full px-1">
+            {isRtl ? 'دوراتي' : 'My Learning'}
+          </span>
+        </Link>
+
+        {/* Tab 4: Notifications Drawer Toggle */}
+        <button
+          type="button"
+          onClick={handleToggleMobileNotifications}
+          aria-expanded={isNotificationsTabActive}
+          aria-label={isRtl ? 'الإشعارات' : 'Notifications'}
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+            isNotificationsTabActive
+              ? 'text-primary font-semibold'
+              : 'text-content-muted hover:text-content-primary font-medium'
+          }`}
+        >
+          {isNotificationsTabActive && (
+            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
+          )}
+          <div className="relative flex items-center justify-center">
+            <Bell className="w-5 h-5 shrink-0" />
+            {Boolean(user && unreadCount > 0) && (
+              <span className="absolute -top-1.5 -end-2 min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-surface">
+                <bdi dir="ltr">{unreadCount > 99 ? '99+' : unreadCount}</bdi>
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] leading-tight truncate max-w-full px-1">
+            {isRtl ? 'الإشعارات' : 'Alerts'}
+          </span>
+        </button>
+
+        {/* Tab 5: Account / Profile Page Route */}
+        <Link
+          href="/profile"
+          data-tour="header-menu"
+          onClick={handleToggleMobileProfile}
+          aria-current={isProfileTabActive ? 'page' : undefined}
+          aria-label={isRtl ? 'حسابي والقائمة' : 'My Account & Menu'}
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+            isProfileTabActive
+              ? 'text-primary font-semibold'
+              : 'text-content-muted hover:text-content-primary font-medium'
+          }`}
+        >
+          {isProfileTabActive && (
+            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
+          )}
+          {user ? (
+            <div
+              className={`relative w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
+                isProfileTabActive
+                  ? 'bg-surface-secondary text-primary ring-1.5 ring-primary'
+                  : 'bg-surface-secondary text-content-primary'
+              }`}
+            >
+              <span>{(firstName || user.email).charAt(0).toUpperCase()}</span>
+              {isAdmin && (
+                <span className="absolute -bottom-0.5 -end-0.5 w-2 h-2 rounded-full bg-brand-gold ring-1 ring-surface" />
+              )}
+            </div>
+          ) : (
+            <UserIcon className="w-5 h-5 shrink-0" />
+          )}
+          <span className="text-[10px] leading-tight truncate max-w-full px-1">
+            {user ? (isRtl ? 'حسابي' : 'Profile') : (isRtl ? 'الحساب' : 'Account')}
+          </span>
+        </Link>
+      </div>
+    </nav>
+    </>
   );
 }

@@ -26,7 +26,7 @@ export function DraftRestoreBanner() {
     return (
       <div
         data-testid="admin-draft-restored-success"
-        className="mb-6 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center justify-between"
+        className="mb-6 p-3.5 rounded-2xl bg-surface border border-border-subtle text-content-primary text-xs font-semibold flex items-center justify-between shadow-2xs"
       >
         <div className="flex items-center gap-2">
           <Check className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -39,7 +39,7 @@ export function DraftRestoreBanner() {
         <button
           type="button"
           onClick={() => setRestoredCount(null)}
-          className="p-1 rounded-lg hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 cursor-pointer"
+          className="p-1 rounded-lg hover:bg-surface-secondary text-content-muted hover:text-content-primary cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -63,11 +63,11 @@ export function DraftRestoreBanner() {
   return (
     <div
       data-testid="admin-draft-restore-banner"
-      className="mb-6 p-4 rounded-2xl bg-primary/10 border border-primary/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs"
+      className="mb-6 p-4 rounded-2xl bg-surface border border-border-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs"
     >
       <div className="flex items-center gap-3">
-        <div className="flex items-center justify-center text-primary shrink-0">
-          <FileEdit className="w-6 h-6 text-primary" />
+        <div className="w-9 h-9 rounded-xl bg-surface-secondary flex items-center justify-center text-primary shrink-0">
+          <FileEdit className="w-5 h-5 text-primary" />
         </div>
         <div>
           <p className="text-xs font-bold text-content-primary">

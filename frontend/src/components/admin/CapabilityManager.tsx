@@ -135,8 +135,8 @@ export function CapabilityManager({
         </div>
 
         {isSelf && (
-          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 text-xs flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 shrink-0" />
+          <div className="p-3.5 rounded-xl bg-surface-secondary text-content-secondary text-xs flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
             <span>
               {isAr
                 ? 'لا يمكنك منح أو تعديل صلاحيات حسابك الخاص لحماية نزاهة المنظومة.'
@@ -146,7 +146,7 @@ export function CapabilityManager({
         )}
 
         {/* Capabilities Grid */}
-        <div className="space-y-3 max-h-[60vh] overflow-y-auto px-1">
+        <div className="space-y-2.5 max-h-[60vh] overflow-y-auto px-1">
           {ALL_CAPABILITIES.map((cap) => {
             const userCaps = user.capabilities || user.active_capabilities || [];
             const hasCap = userCaps.includes(cap.key);
@@ -154,10 +154,10 @@ export function CapabilityManager({
             return (
               <div
                 key={cap.key}
-                className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
+                className={`p-4 rounded-2xl transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
                   hasCap
-                    ? 'bg-primary/5 border-primary/30'
-                    : 'bg-surface-elevated/40 border-border-subtle'
+                    ? 'bg-surface-secondary border border-border-subtle'
+                    : 'bg-surface-secondary/50'
                 }`}
               >
                 <div className="space-y-1 min-w-0 flex-1">
@@ -178,7 +178,7 @@ export function CapabilityManager({
                       type="button"
                       disabled={isSelf || isLoading}
                       onClick={() => setRevokingCap(cap.key)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-border-subtle text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       data-testid={`revoke-cap-${cap.key}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

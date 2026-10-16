@@ -59,58 +59,58 @@ export function CountdownClock({
         <>
           <div className="flex flex-col items-center">
             <div
-              className={`flex items-center justify-center rounded-lg bg-surface border border-border shadow-xs font-mono font-bold tracking-tight text-foreground ${slotWidth}`}
+              className={`flex items-center justify-center rounded-md bg-surface font-mono font-bold tracking-tight text-content-primary ${slotWidth}`}
               style={{ fontVariantNumeric: 'tabular-nums' }}
             >
               <bdi dir="ltr" suppressHydrationWarning>{formattedDays}</bdi>
             </div>
-            <span className={`mt-1 font-medium text-muted-foreground uppercase ${labelSize}`}>
+            <span className={`mt-1 font-medium text-content-muted uppercase ${labelSize}`}>
               {t('days')}
             </span>
           </div>
-          <span className="text-muted-foreground font-bold text-lg mb-4">:</span>
+          <span className="text-content-muted font-bold text-lg mb-4">:</span>
         </>
       )}
 
       {/* Hours Slot */}
       <div className="flex flex-col items-center">
         <div
-          className={`flex items-center justify-center rounded-lg bg-surface border border-border shadow-xs font-mono font-bold tracking-tight text-foreground ${slotWidth}`}
+          className={`flex items-center justify-center rounded-md bg-surface font-mono font-bold tracking-tight text-content-primary ${slotWidth}`}
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
           <bdi dir="ltr" suppressHydrationWarning>{formattedHours}</bdi>
         </div>
-        <span className={`mt-1 font-medium text-muted-foreground uppercase ${labelSize}`}>
+        <span className={`mt-1 font-medium text-content-muted uppercase ${labelSize}`}>
           {t('hours')}
         </span>
       </div>
 
-      <span className="text-muted-foreground font-bold text-lg mb-4">:</span>
+      <span className="text-content-muted font-bold text-lg mb-4">:</span>
 
       {/* Minutes Slot */}
       <div className="flex flex-col items-center">
         <div
-          className={`flex items-center justify-center rounded-lg bg-surface border border-border shadow-xs font-mono font-bold tracking-tight text-foreground ${slotWidth}`}
+          className={`flex items-center justify-center rounded-md bg-surface font-mono font-bold tracking-tight text-content-primary ${slotWidth}`}
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
           <bdi dir="ltr" suppressHydrationWarning>{formattedMinutes}</bdi>
         </div>
-        <span className={`mt-1 font-medium text-muted-foreground uppercase ${labelSize}`}>
+        <span className={`mt-1 font-medium text-content-muted uppercase ${labelSize}`}>
           {t('minutes')}
         </span>
       </div>
 
-      <span className="text-muted-foreground font-bold text-lg mb-4">:</span>
+      <span className="text-content-muted font-bold text-lg mb-4">:</span>
 
       {/* Seconds Slot */}
       <div className="flex flex-col items-center">
         <div
-          className={`flex items-center justify-center rounded-lg bg-surface border border-border shadow-xs font-mono font-bold tracking-tight text-primary ${slotWidth}`}
+          className={`flex items-center justify-center rounded-md bg-surface font-mono font-bold tracking-tight text-primary ${slotWidth}`}
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
           <bdi dir="ltr" suppressHydrationWarning>{formattedSeconds}</bdi>
         </div>
-        <span className={`mt-1 font-medium text-muted-foreground uppercase ${labelSize}`}>
+        <span className={`mt-1 font-medium text-content-muted uppercase ${labelSize}`}>
           {t('seconds')}
         </span>
       </div>

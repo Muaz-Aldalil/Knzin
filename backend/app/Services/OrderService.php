@@ -127,15 +127,43 @@ class OrderService
                 'promotional_tickets_granted' => $promotionalTickets,
             ]);
 
-            // 5. Record Referral Attribution if referral code provided
-            if (!empty($data['referral_code'])) {
-                app(AffiliateAttributionService::class)->recordAttribution(
+            // 5. 3-Layer Delayed-Purchase Referral Attribution Chain:
+            // Layer 1: Explicit $data['referral_code'] payload
+            // Layer 2: First-party 'knzin_ref' browser cookie or 'X-Referral-Code' header
+            // Layer 3: Permanent account-level $user->referred_by_user_id (when buyer registered earlier via referral link and buys days/weeks later)
+            $effectiveReferralCode = !empty($data['referral_code']) && is_string($data['referral_code'])
+                ? trim($data['referral_code'])
+                : null;
+
+            if (($effectiveReferralCode === null || $effectiveReferralCode === '') && function_exists('request') && request()) {
+                $cookieOrHeaderRef = request()->cookie('knzin_ref') ?? request()->header('X-Referral-Code');
+                if (is_string($cookieOrHeaderRef) && trim($cookieOrHeaderRef) !== '') {
+                    $effectiveReferralCode = trim($cookieOrHeaderRef);
+                }
+            }
+
+            if (($effectiveReferralCode === null || $effectiveReferralCode === '') && !empty($user->referred_by_user_id)) {
+                $savedReferrer = User::where('id', $user->referred_by_user_id)
+                    ->where('status', 'active')
+                    ->first();
+                if ($savedReferrer && !empty($savedReferrer->learner_code)) {
+                    $effectiveReferralCode = $savedReferrer->learner_code;
+                }
+            }
+
+            if (!empty($effectiveReferralCode)) {
+                $attribution = app(AffiliateAttributionService::class)->recordAttribution(
                     $order,
-                    $data['referral_code'],
+                    $effectiveReferralCode,
                     $data['campaign_tag'] ?? null,
                     $clientIp,
                     $userAgent
                 );
+
+                // Permanently bind referred_by_user_id on buyer account if not yet set so all future purchases also credit the promoter
+                if ($attribution && empty($user->referred_by_user_id) && !empty($attribution->referrer_user_id) && $attribution->referrer_user_id !== $user->id) {
+                    $user->update(['referred_by_user_id' => $attribution->referrer_user_id]);
+                }
             }
 
             return [

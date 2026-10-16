@@ -11,6 +11,14 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+} from '@/components/ui/drawer';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import {
   Ticket,
   Clock,
   CheckCircle2,
@@ -34,6 +42,7 @@ interface TicketLedgerDrawerProps {
 export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: TicketLedgerDrawerProps) {
   const locale = useLocale();
   const isRtl = locale === 'ar';
+  const isDesktop = useMediaQuery('(min-width: 768px)');
 
   const [internalIsOpen, setInternalIsOpen] = useState(false);
   const [copiedSerial, setCopiedSerial] = useState<string | null>(null);
@@ -102,36 +111,36 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
     return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  return (
-    <Sheet open={isOpen} onOpenChange={(open) => (!open ? handleClose() : null)}>
-      <SheetContent
-        side={isRtl ? 'right' : 'left'}
-        className="w-full sm:max-w-md p-0 flex flex-col justify-between bg-surface border-border-subtle"
-      >
-        {/* Drawer Header */}
-        <div className="p-6 border-b border-border-subtle">
-          <SheetHeader>
-            <div className="flex items-center gap-3">
-              <Ticket className="w-6 h-6 text-accent shrink-0" />
-              <div className="text-start">
-                <SheetTitle className="text-lg font-bold text-content-primary">
-                  {isRtl ? 'دفتر التذاكر الترويجية' : 'Promotional Ticket Ledger'}
-                </SheetTitle>
-                <SheetDescription className="text-xs text-content-muted">
-                  {isRtl
-                    ? 'تذاكر سحب مجانية تمنح مع كل مادة تعليمية يتم شراؤها'
-                    : 'Free promotional tickets granted with each purchased course'}
-                </SheetDescription>
-              </div>
-            </div>
-          </SheetHeader>
+  const HeaderTitleComp = isDesktop ? SheetTitle : DrawerTitle;
+  const HeaderDescComp = isDesktop ? SheetDescription : DrawerDescription;
+  const HeaderWrapComp = isDesktop ? SheetHeader : DrawerHeader;
 
-          {/* Total Badge Strip */}
+  const innerContent = (
+    <>
+      {/* Drawer Header */}
+      <div className="p-6 border-b border-border-subtle">
+        <HeaderWrapComp className="p-0">
+          <div className="flex items-center gap-3">
+            <Ticket className="w-6 h-6 text-accent shrink-0" />
+            <div className="text-start">
+              <HeaderTitleComp className="text-lg font-bold text-content-primary">
+                {isRtl ? 'دفتر التذاكر الترويجية' : 'Promotional Ticket Ledger'}
+              </HeaderTitleComp>
+              <HeaderDescComp className="text-xs text-content-muted">
+                {isRtl
+                  ? 'تذاكر سحب مرفقة تُمنح مع كل مادة تعليمية أو مكافأة دعوة'
+                  : 'Included draw tickets granted with each course or invite bonus'}
+              </HeaderDescComp>
+            </div>
+          </div>
+        </HeaderWrapComp>
+
+          {/* Total Strip */}
           <div className="mt-4 p-3 rounded-xl bg-surface-secondary flex items-center justify-between">
             <span className="text-xs font-semibold text-content-secondary">
               {isRtl ? 'إجمالي التذاكر المصدرة' : 'Total Issued Tickets'}
             </span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-600 dark:text-amber-400">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-500">
               <Ticket className="w-3.5 h-3.5" />
               <span>{totalTickets} {isRtl ? 'تذكرة' : 'Tickets'}</span>
             </span>
@@ -140,14 +149,27 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
           {/* Active Draws Countdown Bar */}
           {activeDraws && Object.keys(activeDraws).length > 0 && (
             <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
-              {/* Hourly */}
-              {activeDraws.hourly && (
+              {/* Monthly */}
+              {activeDraws.monthly && (
                 <div className="p-2 rounded-lg bg-surface-primary border border-border-subtle">
                   <span className="text-content-muted block font-medium">
-                    {isRtl ? 'الساعي' : 'Hourly'}
+                    {isRtl ? 'الشهري' : 'Monthly'}
                   </span>
                   <span className="font-mono font-bold text-content-primary block mt-0.5">
-                    {formatCountdown(getTimeRemainingMs(activeDraws.hourly.ends_at))}
+                    {formatCountdown(getTimeRemainingMs(activeDraws.monthly.ends_at))}
+                  </span>
+                </div>
+              )}
+              {/* Weekly */}
+              {(activeDraws.weekly || activeDraws.hourly) && (
+                <div className="p-2 rounded-lg bg-surface-primary border border-border-subtle">
+                  <span className="text-content-muted block font-medium">
+                    {isRtl ? 'الأسبوعي' : 'Weekly'}
+                  </span>
+                  <span className="font-mono font-bold text-content-primary block mt-0.5">
+                    {formatCountdown(
+                      getTimeRemainingMs((activeDraws.weekly || activeDraws.hourly)!.ends_at)
+                    )}
                   </span>
                 </div>
               )}
@@ -159,17 +181,6 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
                   </span>
                   <span className="font-mono font-bold text-content-primary block mt-0.5">
                     {formatCountdown(getTimeRemainingMs(activeDraws.daily.ends_at))}
-                  </span>
-                </div>
-              )}
-              {/* Monthly */}
-              {activeDraws.monthly && (
-                <div className="p-2 rounded-lg bg-surface-primary border border-border-subtle">
-                  <span className="text-content-muted block font-medium">
-                    {isRtl ? 'الشهري' : 'Monthly'}
-                  </span>
-                  <span className="font-mono font-bold text-content-primary block mt-0.5">
-                    {formatCountdown(getTimeRemainingMs(activeDraws.monthly.ends_at))}
                   </span>
                 </div>
               )}
@@ -187,12 +198,12 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
               </div>
               <div className="space-y-1.5">
                 <h4 className="text-base font-extrabold text-content-primary">
-                  {isRtl ? 'سجّل دخولك للاطلاع على تذاكر السحب' : 'Sign In to View Your Raffle Tickets'}
+                  {isRtl ? 'سجّل دخولك للاطلاع على تذاكر السحب' : 'Sign In to View Your Draw Tickets'}
                 </h4>
                 <p className="text-xs text-content-muted leading-relaxed max-w-xs mx-auto">
                   {isRtl
-                    ? 'احصل على تذاكر سحب مجانية عند شراء أي جزء تدريبي مهني ($2) أو 15 تذكرة كاملة عند شراء الحقيبة الشاملة ($10). سجّل دخولك لعرض تذاكرك ومتابعة السحوبات.'
-                    : 'Earn complimentary promotional raffle tickets with every vocational course part ($2) or bundle ($10). Sign in to see your tickets and live draws.'}
+                    ? 'احصل على تذكرة سحب مرفقة عند شراء أي جزء تدريبي ($2) أو 6 تذاكر سحب مرفقة عند شراء الباقة الكاملة ($10). سجّل دخولك لعرض تذاكرك ومتابعة السحوبات.'
+                    : 'Get 1 included draw ticket with every course part ($2) or 6 included draw tickets with the full bundle ($10). Sign in to see your tickets and live draws.'}
                 </p>
               </div>
               <div className="flex flex-col gap-2 pt-2">
@@ -220,9 +231,9 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
               <span className="text-xs">{isRtl ? 'جاري جلب التذاكر...' : 'Loading tickets...'}</span>
             </div>
           ) : isError ? (
-            <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-500/20 text-center">
-              <AlertCircle className="w-6 h-6 text-red-600 mx-auto mb-2" />
-              <p className="text-xs text-red-700 dark:text-red-300">
+            <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle text-center">
+              <AlertCircle className="w-6 h-6 text-red-500 mx-auto mb-2" />
+              <p className="text-xs text-content-secondary">
                 {isRtl ? 'تعذر جلب التذاكر. يرجى المحاولة لاحقاً.' : 'Failed to load tickets. Please try again.'}
               </p>
               <button
@@ -240,12 +251,12 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
                 <Ticket className="w-10 h-10" />
               </div>
               <h4 className="text-sm font-bold text-content-primary">
-                {isRtl ? 'لا توجد لديك تذاكر سحب بعد' : 'No Raffle Tickets Yet'}
+                {isRtl ? 'لا توجد لديك تذاكر سحب بعد' : 'No Draw Tickets Yet'}
               </h4>
               <p className="text-xs text-content-muted leading-relaxed">
                 {isRtl
-                  ? 'احصل على تذكرة سحب مجانية عند شراء أي جزء تدريبي بـ 2$، أو 15 تذكرة كاملة عند شراء الحقيبة الشاملة بـ 10$.'
-                  : 'Get 1 free raffle ticket with each $2 course part, or 15 tickets with a $10 complete bundle.'}
+                  ? 'احصل على تذكرة سحب مرفقة عند شراء أي جزء تدريبي بـ $2، أو 6 تذاكر سحب مرفقة عند شراء الباقة الكاملة بـ $10.'
+                  : 'Get 1 included draw ticket with each $2 course part, or 6 tickets with a $10 complete bundle.'}
               </p>
               <Link
                 href="/"
@@ -258,129 +269,154 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
             </div>
           ) : (
             /* Ticket Cards */
-            tickets.map((t) => (
-              <div
-                key={t.id}
-                className="p-4 rounded-xl bg-surface border border-border-subtle shadow-2xs space-y-3 transition-colors hover:border-border"
-              >
-                {/* Serial Header */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-black text-sm text-content-primary tracking-wider">
-                      {t.serial_number}
+            tickets.map((t) => {
+              const weeklyElig = t.eligibility.weekly ?? t.eligibility.hourly;
+              return (
+                <div
+                  key={t.id}
+                  className="p-4 rounded-xl bg-surface border border-border-subtle shadow-2xs space-y-3 transition-colors hover:border-border"
+                >
+                  {/* Serial Header */}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-black text-sm text-content-primary tracking-wider">
+                        {t.serial_number}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopySerial(t.serial_number)}
+                        className="p-1 rounded hover:bg-surface-secondary text-content-muted hover:text-content-primary transition-colors"
+                        title={isRtl ? 'نسخ الرقم التسلسلي' : 'Copy Serial Number'}
+                        aria-label={isRtl ? 'نسخ الرقم التسلسلي' : 'Copy Serial Number'}
+                      >
+                        {copiedSerial === t.serial_number ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+
+                    <span className="text-[10px] text-content-muted">
+                      {new Date(t.issued_at).toLocaleDateString(locale, {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopySerial(t.serial_number)}
-                      className="p-1 rounded hover:bg-surface-secondary text-content-muted hover:text-content-primary transition-colors"
-                      title={isRtl ? 'نسخ الرقم التسلسلي' : 'Copy Serial Number'}
-                      aria-label={isRtl ? 'نسخ الرقم التسلسلي' : 'Copy Serial Number'}
+                  </div>
+
+                  {/* Originating Order */}
+                  {t.originating_order_number && (
+                    <div className="text-[11px] text-content-muted">
+                      <span>{isRtl ? 'طلب الشراء: ' : 'Order: '}</span>
+                      <span className="font-mono text-content-secondary">{t.originating_order_number}</span>
+                    </div>
+                  )}
+
+                  {/* Eligibility Inline Statuses (Law 1: No Text Badges) */}
+                  <div className="pt-2 border-t border-border-subtle flex flex-wrap gap-3">
+                    {/* Monthly */}
+                    <span
+                      className={`inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[10px] font-semibold ${
+                        t.eligibility.monthly.is_eligible
+                          ? 'text-primary'
+                          : t.eligibility.monthly.status === 'locked'
+                          ? 'text-amber-500'
+                          : 'text-content-muted'
+                      }`}
                     >
-                      {copiedSerial === t.serial_number ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      {t.eligibility.monthly.is_eligible ? (
+                        <CheckCircle2 className="w-3 h-3" />
+                      ) : t.eligibility.monthly.status === 'locked' ? (
+                        <Lock className="w-3 h-3" />
                       ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                        <XCircle className="w-3 h-3" />
                       )}
-                    </button>
+                      <span>{isRtl ? 'الشهري الكبير' : 'Monthly Grand'}</span>
+                    </span>
+
+                    {/* Weekly */}
+                    {weeklyElig && (
+                      <span
+                        className={`inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[10px] font-semibold ${
+                          weeklyElig.is_eligible
+                            ? 'text-emerald-500'
+                            : weeklyElig.status === 'locked'
+                            ? 'text-amber-500'
+                            : 'text-content-muted'
+                        }`}
+                      >
+                        {weeklyElig.is_eligible ? (
+                          <CheckCircle2 className="w-3 h-3" />
+                        ) : weeklyElig.status === 'locked' ? (
+                          <Lock className="w-3 h-3" />
+                        ) : (
+                          <XCircle className="w-3 h-3" />
+                        )}
+                        <span>{isRtl ? 'الأسبوعي' : 'Weekly'}</span>
+                      </span>
+                    )}
+
+                    {/* Daily */}
+                    <span
+                      className={`inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[10px] font-semibold ${
+                        t.eligibility.daily.is_eligible
+                          ? 'text-emerald-500'
+                          : t.eligibility.daily.status === 'locked'
+                          ? 'text-amber-500'
+                          : 'text-content-muted'
+                      }`}
+                    >
+                      {t.eligibility.daily.is_eligible ? (
+                        <CheckCircle2 className="w-3 h-3" />
+                      ) : t.eligibility.daily.status === 'locked' ? (
+                        <Lock className="w-3 h-3" />
+                      ) : (
+                        <XCircle className="w-3 h-3" />
+                      )}
+                      <span>{isRtl ? 'اليومي' : 'Daily'}</span>
+                    </span>
                   </div>
-
-                  <span className="text-[10px] text-content-muted">
-                    {new Date(t.issued_at).toLocaleDateString(locale, {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </span>
                 </div>
-
-                {/* Originating Order */}
-                {t.originating_order_number && (
-                  <div className="text-[11px] text-content-muted">
-                    <span>{isRtl ? 'طلب الشراء: ' : 'Order: '}</span>
-                    <span className="font-mono text-content-secondary">{t.originating_order_number}</span>
-                  </div>
-                )}
-
-                {/* Eligibility Badges */}
-                <div className="pt-2 border-t border-border-subtle flex flex-wrap gap-1.5">
-                  {/* Hourly */}
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
-                      t.eligibility.hourly.is_eligible
-                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                        : t.eligibility.hourly.status === 'locked'
-                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                        : 'bg-surface-secondary text-content-muted'
-                    }`}
-                  >
-                    {t.eligibility.hourly.is_eligible ? (
-                      <CheckCircle2 className="w-3 h-3" />
-                    ) : t.eligibility.hourly.status === 'locked' ? (
-                      <Lock className="w-3 h-3" />
-                    ) : (
-                      <XCircle className="w-3 h-3" />
-                    )}
-                    <span>{isRtl ? 'الساعي' : 'Hourly'}</span>
-                  </span>
-
-                  {/* Daily */}
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
-                      t.eligibility.daily.is_eligible
-                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                        : t.eligibility.daily.status === 'locked'
-                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                        : 'bg-surface-secondary text-content-muted'
-                    }`}
-                  >
-                    {t.eligibility.daily.is_eligible ? (
-                      <CheckCircle2 className="w-3 h-3" />
-                    ) : t.eligibility.daily.status === 'locked' ? (
-                      <Lock className="w-3 h-3" />
-                    ) : (
-                      <XCircle className="w-3 h-3" />
-                    )}
-                    <span>{isRtl ? 'اليومي' : 'Daily'}</span>
-                  </span>
-
-                  {/* Monthly */}
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
-                      t.eligibility.monthly.is_eligible
-                        ? 'bg-primary/10 text-primary'
-                        : t.eligibility.monthly.status === 'locked'
-                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                        : 'bg-surface-secondary text-content-muted'
-                    }`}
-                  >
-                    {t.eligibility.monthly.is_eligible ? (
-                      <CheckCircle2 className="w-3 h-3" />
-                    ) : t.eligibility.monthly.status === 'locked' ? (
-                      <Lock className="w-3 h-3" />
-                    ) : (
-                      <XCircle className="w-3 h-3" />
-                    )}
-                    <span>{isRtl ? 'الشهري الكبير' : 'Monthly Grand'}</span>
-                  </span>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
-        {/* Drawer Footer */}
-        <div className="p-4 border-t border-border-subtle bg-surface-secondary/40 text-center">
-          <Link
-            href="/raffle"
-            onClick={handleClose}
-            className="text-xs text-primary hover:underline font-semibold inline-flex items-center gap-1"
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>{isRtl ? 'تعرف على نظام الشفافية القانوني للسحوبات' : 'Learn About Legal Raffle Transparency'}</span>
-          </Link>
-        </div>
-      </SheetContent>
-    </Sheet>
+      {/* Drawer Footer */}
+      <div className="p-4 border-t border-border-subtle bg-surface-secondary/40 text-center">
+        <Link
+          href="/raffle"
+          onClick={handleClose}
+          className="text-xs text-primary hover:underline font-semibold inline-flex items-center gap-1"
+        >
+          <HelpCircle className="w-3.5 h-3.5" />
+          <span>{isRtl ? 'تعرف على نظام الشفافية القانوني للسحوبات' : 'Learn About Legal Raffle Transparency'}</span>
+        </Link>
+      </div>
+    </>
+  );
+
+  if (isDesktop) {
+    return (
+      <Sheet open={isOpen} onOpenChange={(open) => (!open ? handleClose() : null)}>
+        <SheetContent
+          side={isRtl ? 'right' : 'left'}
+          className="w-full sm:max-w-md p-0 flex flex-col justify-between bg-surface border-border-subtle"
+        >
+          {innerContent}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Drawer open={isOpen} onOpenChange={(open) => (!open ? handleClose() : null)}>
+      <DrawerContent className="p-0 flex flex-col justify-between bg-surface border-border-subtle">
+        {innerContent}
+      </DrawerContent>
+    </Drawer>
   );
 }

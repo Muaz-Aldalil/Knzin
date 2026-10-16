@@ -3,7 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 
-export type PayoutMethod = 'zain_cash' | 'asia_hawala' | 'western_union';
+export type PayoutMethod =
+  | 'western_union'
+  | 'manual_contact'
+  | 'mastercard'
+  | 'usdt'
+  | 'zain_cash'
+  | 'asia_hawala';
 
 export interface PayoutRequestPayload {
   amount_cents: number;
@@ -11,7 +17,7 @@ export interface PayoutRequestPayload {
   recipient_details: {
     phone_number?: string;
     account_name: string;
-    governorate?: string;
+    account_identifier?: string;
     [key: string]: any;
   };
 }

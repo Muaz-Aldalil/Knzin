@@ -30,11 +30,13 @@ return [
     |
     */
     'affiliate' => [
-        'commission_rate_bps' => (int) env('KNZIN_AFFILIATE_COMMISSION_RATE_BPS', 2500),
-        'payout_min_cents' => (int) env('KNZIN_AFFILIATE_PAYOUT_MIN_CENTS', 5000),
-        'maturation_hours' => (int) env('KNZIN_AFFILIATE_MATURATION_HOURS', 24),
+        'commission_rate_bps' => (int) env('KNZIN_AFFILIATE_COMMISSION_RATE_BPS', 4000),
+        'payout_min_cents' => (int) env('KNZIN_AFFILIATE_PAYOUT_MIN_CENTS', 1500),
+        'maturation_hours' => (int) env('KNZIN_AFFILIATE_MATURATION_HOURS', 0),
         'cookie_duration_days' => (int) env('KNZIN_AFFILIATE_COOKIE_DURATION_DAYS', 30),
         'co_prize_rate_bps' => (int) env('KNZIN_AFFILIATE_CO_PRIZE_RATE_BPS', 4000),
+        'signup_ticket_threshold' => (int) env('KNZIN_AFFILIATE_SIGNUP_TICKET_THRESHOLD', 3),
+        'payout_methods' => ['mastercard', 'western_union', 'usdt', 'zain_cash', 'asia_hawala'],
     ],
 
     /*

@@ -179,3 +179,40 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
 3. **Iraqi National Payment & Trust Strip:** Embedded instant trust cues directly into the hero and promotional cards, highlighting national payment channels (ZainCash, AsiaHawala, Qi Card, FastPay) and regulatory compliance shields.
 4. **Strict Scope Boundary Preservation:** Nav header and Certified Curricula & Courses section left 100% untouched to ensure zero regressions to existing dynamic course enrollment flows.
 5. **The 6 Pre-Coding Pillars Battery:** Complete specification codified under `docs/precode/main-landing/` covering `01-PRD.md`, `02-TRD.md`, `03-APP_FLOW.md`, `04-DESIGN_BRIEF.md`, `05-BACKEND_SCHEMA.md`, and `06-IMPLEMENTATION_PLAN.md` with zero placeholder tokens.
+
+---
+
+## [DEC-012] Feature 018: 3-Track Programmatic Draw System, 12-Ticket Course Bundle, 3-Layer Referral Cookie Persistence & Time-Filtered Financial Command Center (`018-draw-tracks-and-marketing-ui`)
+**Status:** APPROVED (Gate 1 & Gate 2 Complete — Ready for Gate 3 Implementation)  
+**Date:** 2026-10-15  
+
+### Decision
+1. **Official KNZiN Hook & Legacy Test Data Purge**:
+   - Overwrite all legacy test strings (`"اربح سيارة أحلامك"`, `"في العراق"`, `"15 تذكرة"`, `"25% عمولة"`, `"50$"`) in `platform_settings` (`landing.*`) and `LandingCmsService.php` with the official KNZiN Hook (`«كنزين : حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي»` + supporting subtitle), 100% USD (`$`) pricing, and zero country names (including removing the 3 remaining `currencyIqd` strings in `HeaderHUD.tsx`).
+2. **Course Ticket Allocation (`12` Tickets Full 6-Part Bundle vs `1` Ticket per Part)**:
+   - Every course has `6` parts. Buying `1` part (`$2.00`) grants `1` ticket (`part_promotional_tickets = 1`); buying all `6` parts at once (`$10.00`) grants `12` tickets (`bundle_promotional_tickets = 12`, replacing `15`), while remaining editable in `/[locale]/admin/courses`.
+3. **3-Track Programmatic Draw Arena + Inline "Last 10 Winners (`آخر 10 فائزين`)"**:
+   - Replace external YouTube broadcast links with the in-platform 3-Track Draw Visualizer (`DrawsArena.tsx`) matching `media_1792085202749_ff9099e2.png`:
+     - **🔵 Daily Draw (`$6,000`)**: Straight horizontal blue ribbon (`500+` tickets) + moving blue pointer (`▼`).
+     - **🟢 Weekly Draw (`$30,000`)**: Curved U-shaped green ribbon (`4,000+` tickets) + moving green pointer (`▼`).
+     - **🟡 Monthly Grand Draw (`$100,000`)**: Extended U-shaped golden ribbon (`120,000` tickets) + moving gold pointer (`▼`).
+   - Render the **Last 10 Winners (`آخر 10 فائزين`)** directly below the 3 tracks on `/[locale]/draws` (`DrawController::concluded()` returning `limit(10)`).
+   - Activate a 10-minute pre-draw interactive pulse and **`[ مشاهدة السحوبات المباشرة ]`** CTA on the Home Hero when any active draw is within `<= 600s` of execution.
+4. **Admin Target Ticket Trigger, `5,000` Admin Reserve Pool & Unlimited Re-Selection**:
+   - Seed `5,000` Admin Reserve Tickets (`#KNZ-ADM-0001`..`#KNZ-ADM-5000`, `source_type = 'admin_reserve'`).
+   - Drop `uq_draw_winners_serial` on `draw_winners.winning_ticket_serial` and never lock a ticket after winning; any ticket can be selected or re-selected at any time across unlimited draws.
+   - Store `selection_mode` (`'targeted'` vs `'random_real'`) on `draw_winners`.
+5. **Time-Filtered Admin Financial & Distributed Commission Analytics (`7d / 15d / 30d / Month` + Live Daily Breakdown)**:
+   - Placed at the top of `/[locale]/admin/page.tsx` with a Period Filter Bar (`7d`, `15d`, `30d`, `this_month`, `last_month`, `YYYY-MM`, `all`).
+   - Shows Period Totals (`Gross Sales`, `40% Distributed Promoter Commissions / Expenses + Paid vs Available`, `60%/100% Real Net Platform Profit`, `Triggered vs. Auto Random Winners`), a **Live Daily Breakdown Table (`التغير اليومي للأرباح والنسب الموزعة يوماً بيوم`)** inside the selected period, and the **Last 10 Winners Ticket Revenue Audit Table**.
+6. **3-Layer Persistent Referral Cookie & Delayed-Purchase Attribution (`ضمان نسبة المروج 40% عند الشراء اللاحق`)**:
+   - Layer 1: Auto-capture `?ref=CODE` globally in `SiteFrame.tsx` into both a 90-day cookie (`knzin_ref`) and `localStorage` (`knzin_ref_backup`).
+   - Layer 2: Bind `users.referred_by_user_id` on signup or login if `NULL`.
+   - Layer 3: Resolve checkout attribution in `OrderService::createOrder()` across `$data['referral_code']` -> `$request->cookie('knzin_ref')` -> `$user->referred_by_user_id` so delayed purchases days or weeks later always credit the promoter's `40%` commission.
+7. **Manual Western Union Payouts, 1-Click Balance Zeroing, Unified `شركاء الـ 40%`, Dedicated `/[locale]/profile` & Icon-Free/Borderless Badges**:
+   - Promoters submit a simple Western Union / Manual Contact payout request (Name + WhatsApp/Phone + Transfer Note).
+   - Admin gets a 1-Click **"Confirm Manual Transfer & Zero Balance (`تأكيد التحويل اليدوي وتصفير الرصيد`)"** action on both `/[locale]/admin/payouts` (receipt upload optional) and `/[locale]/admin/affiliates` (`POST /api/v1/admin/affiliates/{userId}/zero-balance`).
+   - Partner link unified as **`شركاء الـ 40%`**, Mobile Tab 5 routes to `/[locale]/profile`, and all badges/kickers are icon-free, borderless, and background-free (`NO-TEXT-BADGES` & `NO-BADGE-ICONS`).
+8. **Post-Completion Reminder**:
+   - Immediately remind the Owner about the deferred **Email Automation & Marketing Broadcast List (`نظام الإشعارات والبريد الإلكتروني`)** feature after finishing `018`.
+

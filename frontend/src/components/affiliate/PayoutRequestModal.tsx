@@ -2,9 +2,16 @@
 
 import React, { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { X, Wallet, ShieldAlert, CheckCircle2, Loader2, ArrowRight } from 'lucide-react';
+import { Wallet, ShieldAlert, CheckCircle2, Loader2, ArrowRight } from 'lucide-react';
 import { useAffiliatePayouts, PayoutMethod } from '@/hooks/useAffiliatePayouts';
 import { ApiError } from '@/lib/api-client';
+import {
+  ResponsiveModal,
+  ResponsiveModalContent,
+  ResponsiveModalHeader,
+  ResponsiveModalTitle,
+  ResponsiveModalBody,
+} from '@/components/ui/responsive-modal';
 
 interface PayoutRequestModalProps {
   isOpen: boolean;
@@ -31,14 +38,11 @@ export function PayoutRequestModal({
   const maxAvailableDollars = (unpaidAvailableCents / 100).toFixed(2);
 
   const [amountDollars, setAmountDollars] = useState(maxAvailableDollars);
-  const [payoutMethod, setPayoutMethod] = useState<PayoutMethod>('zain_cash');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [payoutMethod, setPayoutMethod] = useState<PayoutMethod>('western_union');
+  const [accountIdentifier, setAccountIdentifier] = useState('');
   const [fullName, setFullName] = useState('');
-  const [governorate, setGovernorate] = useState('بغداد');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successPayoutNumber, setSuccessPayoutNumber] = useState<string | null>(null);
-
-  if (!isOpen) return null;
 
   const handleClose = () => {
     setErrorMessage(null);
@@ -72,12 +76,16 @@ export function PayoutRequestModal({
     }
 
     if (!fullName.trim()) {
-      setErrorMessage(isRtl ? 'يرجى إدخال الاسم الثلاثي كما هو في البطاقة الوطنية.' : 'Please enter full legal name as on ID.');
+      setErrorMessage(isRtl ? 'يرجى إدخال الاسم الكامل للمستلم.' : 'Please enter full legal recipient name.');
       return;
     }
 
-    if ((payoutMethod === 'zain_cash' || payoutMethod === 'asia_hawala') && !phoneNumber.trim()) {
-      setErrorMessage(isRtl ? 'يرجى إدخال رقم محفظة الهاتف المسجلة.' : 'Please enter registered wallet phone number.');
+    if (!accountIdentifier.trim()) {
+      setErrorMessage(
+        isRtl
+          ? 'يرجى إدخال رقم الهاتف / واتساب أو رقم البطاقة / المحفظة.'
+          : 'Please enter phone / WhatsApp, card, or wallet identifier.'
+      );
       return;
     }
 
@@ -86,9 +94,9 @@ export function PayoutRequestModal({
         amount_cents: amountCents,
         payout_method: payoutMethod,
         recipient_details: {
-          phone_number: phoneNumber.trim(),
+          phone_number: accountIdentifier.trim(),
+          account_identifier: accountIdentifier.trim(),
           account_name: fullName.trim(),
-          governorate: governorate.trim(),
         },
       });
 
@@ -102,37 +110,23 @@ export function PayoutRequestModal({
     }
   };
 
-  const amountCentsPreview = Math.round((parseFloat(amountDollars) || 0) * 100);
-  const iqdEstimate = intdivMath(amountCentsPreview * 1310, 100);
-
-  function intdivMath(a: number, b: number): number {
-    return Math.floor(a / b);
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-surface border border-border-subtle rounded-3xl w-full max-w-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <ResponsiveModal open={isOpen} onOpenChange={(open) => (!open ? handleClose() : null)}>
+      <ResponsiveModalContent className="sm:max-w-lg bg-surface border border-border-subtle p-0 sm:p-6 sm:rounded-3xl shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border-subtle">
+        <ResponsiveModalHeader className="border-b border-border-subtle pb-4 sm:pb-4">
           <div className="flex items-center gap-3">
-            <div className="text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="text-emerald-500 flex items-center justify-center">
               <Wallet className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-content-primary">
+            <ResponsiveModalTitle className="text-lg font-bold text-content-primary">
               {t('payoutModalTitle')}
-            </h3>
+            </ResponsiveModalTitle>
           </div>
-          <button
-            onClick={handleClose}
-            className="p-2 rounded-xl text-content-secondary hover:text-content-primary hover:bg-surface-secondary transition-colors"
-            type="button"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        </ResponsiveModalHeader>
 
         {/* Content */}
-        <div className="p-6">
+        <ResponsiveModalBody className="pt-4 sm:pt-4">
           {successPayoutNumber ? (
             <div className="text-center py-6 space-y-4">
               <div className="text-emerald-500 flex items-center justify-center mx-auto">
@@ -149,7 +143,7 @@ export function PayoutRequestModal({
               </div>
               <button
                 onClick={handleClose}
-                className="mt-4 px-6 py-2.5 bg-primary text-white rounded-xl text-xs font-bold hover:bg-primary-hover transition-colors"
+                className="mt-4 px-6 py-2.5 bg-primary text-white rounded-xl text-xs font-bold hover:bg-primary-hover transition-colors active:scale-[0.98]"
                 type="button"
               >
                 {isRtl ? 'إغلاق' : 'Close'}
@@ -158,7 +152,7 @@ export function PayoutRequestModal({
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Dynamic Threshold Policy Notice */}
-              <div className="p-3.5 rounded-2xl bg-surface-secondary border border-border-subtle text-xs text-content-secondary">
+              <div className="p-3.5 rounded-2xl bg-surface-secondary/70 text-xs text-content-secondary">
                 <div className="font-semibold text-content-primary mb-0.5">
                   {isRtl ? 'الحد الأدنى المعتمد للسحب' : 'Active Minimum Threshold'}
                 </div>
@@ -167,14 +161,14 @@ export function PayoutRequestModal({
 
               {/* Ineligibility Warning */}
               {!isEligible && (
-                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-300">
-                  <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
+                <div className="p-4 rounded-2xl bg-surface-secondary flex items-start gap-3 text-xs text-content-secondary">
+                  <ShieldAlert className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold block mb-1">
+                    <span className="font-bold text-content-primary block mb-1">
                       {isRtl ? 'الرصيد غير مؤهل للسحب حالياً' : 'Balance Ineligible for Withdrawal'}
                     </span>
                     {t('insufficientBalance')}
-                    <div className="mt-1 font-semibold">
+                    <div className="mt-1 font-semibold text-content-primary tabular-nums">
                       {isRtl ? 'رصيدك المتاح:' : 'Your available:'} ${(unpaidAvailableCents / 100).toFixed(2)}
                     </div>
                   </div>
@@ -183,7 +177,7 @@ export function PayoutRequestModal({
 
               {/* Error Alert */}
               {errorMessage && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-600 dark:text-rose-400">
+                <div className="p-3 rounded-xl bg-surface-secondary text-xs text-rose-500 font-medium">
                   {errorMessage}
                 </div>
               )}
@@ -197,14 +191,14 @@ export function PayoutRequestModal({
                   <button
                     type="button"
                     onClick={handleSetMax}
-                    className="text-xs text-primary font-bold hover:underline"
+                    className="text-xs text-primary font-bold hover:underline tabular-nums"
                     disabled={!isEligible}
                   >
                     {isRtl ? `الكل ($${maxAvailableDollars})` : `Max ($${maxAvailableDollars})`}
                   </button>
                 </div>
                 <div className="relative">
-                  <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-content-muted font-bold">
+                  <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-content-muted font-bold pointer-events-none">
                     $
                   </span>
                   <input
@@ -215,15 +209,10 @@ export function PayoutRequestModal({
                     disabled={!isEligible}
                     value={amountDollars}
                     onChange={(e) => setAmountDollars(e.target.value)}
-                    className="w-full ps-9 pe-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm font-semibold focus:outline-hidden focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full ps-9 pe-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm font-semibold tabular-nums focus:outline-hidden focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
                     required
                   />
                 </div>
-                {amountCentsPreview > 0 && (
-                  <div className="mt-1 text-[11px] text-content-secondary">
-                    ≈ {iqdEstimate.toLocaleString()} IQD
-                  </div>
-                )}
               </div>
 
               {/* Payout Method */}
@@ -231,20 +220,26 @@ export function PayoutRequestModal({
                 <label className="block text-xs font-semibold text-content-secondary mb-1.5">
                   {t('payoutMethod')}
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {[
+                    { id: 'western_union', label: t('payoutMethodWesternUnion') },
+                    {
+                      id: 'manual_contact',
+                      label: isRtl ? 'تواصل مباشر (واتساب / هاتف)' : 'Direct Contact (WhatsApp / Phone)',
+                    },
+                    { id: 'mastercard', label: isRtl ? 'ماستركارد / فيزا' : 'MasterCard / Visa' },
+                    { id: 'usdt', label: 'USDT (TRC20)' },
                     { id: 'zain_cash', label: t('payoutMethodZainCash') },
                     { id: 'asia_hawala', label: t('payoutMethodAsiaHawala') },
-                    { id: 'western_union', label: t('payoutMethodWesternUnion') },
                   ].map((m) => (
                     <button
                       key={m.id}
                       type="button"
                       disabled={!isEligible}
                       onClick={() => setPayoutMethod(m.id as PayoutMethod)}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all ${
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer active:scale-[0.98] ${
                         payoutMethod === m.id
-                          ? 'border-primary bg-primary/10 text-primary'
+                          ? 'border-primary bg-surface text-content-primary shadow-2xs'
                           : 'border-border-subtle bg-surface-secondary text-content-secondary hover:text-content-primary'
                       } disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
@@ -264,47 +259,40 @@ export function PayoutRequestModal({
                   disabled={!isEligible}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder={isRtl ? 'مثال: علي فرج حسين' : 'e.g. Ali Faraj Hussein'}
+                  placeholder={isRtl ? 'الاسم الثلاثي للمستلم كما في الهوية' : 'Full legal recipient name'}
                   className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm focus:outline-hidden focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
                   required
                 />
               </div>
 
-              {/* Phone / Wallet Number (for ZainCash or AsiaHawala) */}
-              {(payoutMethod === 'zain_cash' || payoutMethod === 'asia_hawala') && (
-                <div>
-                  <label className="block text-xs font-semibold text-content-secondary mb-1.5">
-                    {t('recipientNumber')}
-                  </label>
-                  <input
-                    type="tel"
-                    disabled={!isEligible}
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="07801234567"
-                    className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm font-mono focus:outline-hidden focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                    required
-                  />
-                </div>
-              )}
-
-              {/* Governorate Selection */}
+              {/* Universal Account / Card / Wallet / Phone Identifier */}
               <div>
                 <label className="block text-xs font-semibold text-content-secondary mb-1.5">
-                  {isRtl ? 'المحافظة' : 'Governorate'}
+                  {payoutMethod === 'western_union' || payoutMethod === 'manual_contact'
+                    ? isRtl
+                      ? 'رقم الهاتف / واتساب للتواصل وإرسال الحوالة'
+                      : 'Phone / WhatsApp Number for Transfer Contact'
+                    : t('recipientNumber')}
                 </label>
-                <select
+                <input
+                  type="text"
                   disabled={!isEligible}
-                  value={governorate}
-                  onChange={(e) => setGovernorate(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm focus:outline-hidden focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {['بغداد', 'البصرة', 'أربيل', 'النجف', 'كربلاء', 'السليمانية', 'نينوى', 'بابل', 'ذي قار', 'كركوك', 'الأنبار', 'ديالى', 'ميسان', 'واسط', 'المثنى', 'القادسية', 'صلاح الدين', 'دهوك'].map((gov) => (
-                    <option key={gov} value={gov}>
-                      {gov}
-                    </option>
-                  ))}
-                </select>
+                  value={accountIdentifier}
+                  onChange={(e) => setAccountIdentifier(e.target.value)}
+                  placeholder={
+                    payoutMethod === 'usdt'
+                      ? 'TRC20 Wallet Address'
+                      : payoutMethod === 'western_union' || payoutMethod === 'manual_contact'
+                      ? isRtl
+                        ? '+964... / رقم الواتساب أو الهاتف'
+                        : '+1... / WhatsApp or Phone Number'
+                      : isRtl
+                      ? 'رقم البطاقة / المحفظة / الهاتف'
+                      : 'Card / Wallet / Phone Number'
+                  }
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm font-mono focus:outline-hidden focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                  required
+                />
               </div>
 
               {/* Action Buttons */}
@@ -312,14 +300,14 @@ export function PayoutRequestModal({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="px-4 py-2.5 rounded-xl border border-border-subtle text-xs font-semibold text-content-secondary hover:bg-surface-secondary transition-colors"
+                  className="px-4 py-2.5 rounded-xl border border-border-subtle text-xs font-semibold text-content-secondary hover:bg-surface-secondary transition-colors active:scale-[0.98]"
                 >
                   {isRtl ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={!isEligible || isSubmitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (
                     <>
@@ -336,8 +324,8 @@ export function PayoutRequestModal({
               </div>
             </form>
           )}
-        </div>
-      </div>
-    </div>
+        </ResponsiveModalBody>
+      </ResponsiveModalContent>
+    </ResponsiveModal>
   );
 }

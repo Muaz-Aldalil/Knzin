@@ -20,5 +20,5 @@ export const USER_MENU_ITEMS: UserMenuItem[] = [
   { id: 'learning-hub', href: '/dashboard', labelAr: 'لوحة تدريبي ودوراتي', labelEn: 'My Learning Hub' },
   { id: 'referral', href: '/affiliate#referral', labelAr: 'رابط الإحالة', labelEn: 'Referral' },
   { id: 'transparency', href: '/raffle', labelAr: 'الشفافية', labelEn: 'Transparency' },
-  { id: 'affiliate', href: '/affiliate', labelAr: 'بوابة الشركاء والمسوّقين', labelEn: 'Affiliate Portal' },
+  { id: 'affiliate', href: '/affiliate', labelAr: 'شركاء الـ 40% (بوابة المسوّقين)', labelEn: 'Affiliate Portal' },
 ];

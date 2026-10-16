@@ -3,7 +3,7 @@
  * Complies with Feature 003 spec, plan, and JSON contracts.
  */
 
-export type DrawTier = 'hourly' | 'daily' | 'monthly';
+export type DrawTier = 'hourly' | 'daily' | 'weekly' | 'monthly';
 
 export type DrawExecutionType = 'automated_electronic' | 'live_broadcast';
 
@@ -16,8 +16,15 @@ export interface PrizeItem {
   description?: string | null;
   category: PrizeCategory;
   valuation_usd: number;
-  display_iqd_label: string;
+  display_iqd_label?: string | null;
   image_url: string;
+}
+
+export interface DrawTrackConfig {
+  ribbon_shape: 'straight' | 'u_shaped';
+  theme_color: 'blue' | 'green' | 'gold';
+  display_pool_size: number;
+  pointer_target_serial?: string | null;
 }
 
 export interface DrawItem {
@@ -31,6 +38,7 @@ export interface DrawItem {
   badge_label: string;
   broadcast_url?: string | null;
   total_eligible_tickets?: number;
+  track_config?: DrawTrackConfig;
   server_seed_hash?: string | null;
   seed_committed_at?: string | null;
   server_seed_revealed?: string | null;
@@ -58,8 +66,10 @@ export interface ActiveDrawsResponse {
 export interface ConcludedDrawWinner {
   winning_ticket_serial: string;
   masked_name: string;
-  governorate: string;
+  country_code?: string | null;
+  governorate?: string | null;
   prize_delivered: boolean;
+  selection_mode?: 'targeted' | 'random_real';
 }
 
 export interface ConcludedDrawItem {
@@ -83,7 +93,7 @@ export interface ConcludedDrawItem {
   prize?: {
     title: string;
     valuation_usd: number;
-    display_iqd_label: string;
+    display_iqd_label?: string | null;
     image_url: string;
   } | null;
   winner?: ConcludedDrawWinner | null;

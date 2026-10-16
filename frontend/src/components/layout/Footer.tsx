@@ -137,9 +137,6 @@ export default function Footer() {
                 <span className="font-extrabold text-xl tracking-tight text-white group-hover:text-primary transition-colors">
                   {isAr ? 'كَنزين' : 'KNZIN'}
                 </span>
-                <span className="text-xs font-semibold text-accent tracking-wider uppercase">
-                  {isAr ? 'KNZIN' : 'كَنزين'}
-                </span>
               </div>
             </Link>
 
@@ -420,7 +417,7 @@ export default function Footer() {
           {activeLegalModal === 'privacy' && (
             <>
               <DialogHeader>
-                <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center mb-1">
+                <div className="w-10 h-10 rounded-xl bg-surface-secondary text-blue-500 flex items-center justify-center mb-1">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <DialogTitle className="text-base font-bold">{t('privacyPolicy')}</DialogTitle>
@@ -434,7 +431,7 @@ export default function Footer() {
                     ? 'تلتزم منصة كَنزين بأعلى معايير حماية الخصوصية الرقمية وسلامة البيانات وفق القوانين العراقية المنظمة للتجارة الرقمية وحماية المستهلك.'
                     : 'KNZiN is strictly committed to data privacy and digital safety in compliance with Iraqi consumer protection laws.'}
                 </p>
-                <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5 border border-border-subtle">
+                <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5">
                   <h4 className="font-bold text-content-primary">
                     {isAr ? '1. التحقق وحفظ الهوية' : '1. Identity & Verification'}
                   </h4>
@@ -444,7 +441,7 @@ export default function Footer() {
                       : 'Accounts are verified via mobile OTP or Google Identity. Phone numbers are strictly encrypted and never shared.'}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5 border border-border-subtle">
+                <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5">
                   <h4 className="font-bold text-content-primary">
                     {isAr ? '2. إعلانات الفائزين والبث المباشر' : '2. Live Stream & Public Draws'}
                   </h4>
@@ -461,7 +458,7 @@ export default function Footer() {
           {activeLegalModal === 'terms' && (
             <>
               <DialogHeader>
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-1">
+                <div className="w-10 h-10 rounded-xl bg-surface-secondary text-amber-500 flex items-center justify-center mb-1">
                   <Scale className="w-5 h-5" />
                 </div>
                 <DialogTitle className="text-base font-bold">{t('termsOfService')}</DialogTitle>
@@ -470,7 +467,7 @@ export default function Footer() {
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3 text-xs text-content-secondary max-h-[60vh] overflow-y-auto pe-1 leading-relaxed">
-                <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5 border border-border-subtle">
+                <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5">
                   <h4 className="font-bold text-content-primary">
                     {isAr ? 'طبيعة الخدمة والمنتج' : 'Nature of Service'}
                   </h4>
@@ -480,7 +477,7 @@ export default function Footer() {
                       : 'KNZiN sells licensed vocational training content. Draw tickets included with course purchases are 100% complimentary promotional gifts.'}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5 border border-border-subtle">
+                <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5">
                   <h4 className="font-bold text-content-primary">
                     {isAr ? 'الأسعار والمدفوعات' : 'Pricing & Payments'}
                   </h4>
@@ -497,7 +494,7 @@ export default function Footer() {
           {activeLegalModal === 'legalShield' && (
             <>
               <DialogHeader>
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-1">
+                <div className="w-10 h-10 rounded-xl bg-surface-secondary text-emerald-500 flex items-center justify-center mb-1">
                   <Scale className="w-5 h-5" />
                 </div>
                 <DialogTitle className="text-base font-bold">{t('linkLegalShield')}</DialogTitle>
@@ -506,7 +503,7 @@ export default function Footer() {
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3 text-xs text-content-secondary leading-relaxed">
-                <p className="bg-surface-secondary p-3.5 rounded-xl border border-border-subtle">
+                <p className="bg-surface-secondary p-3.5 rounded-xl">
                   {isAr
                     ? '« منصة كَنزين مرخصة وفق القوانين العراقية. جميع تذاكر السحب هي هدايا ترويجية مجانية مرافقة لشراء الدورات والبرامج التعليمية ولا تباع بشكل منفصل بأي حال من الأحوال. »'
                     : '« KNZiN is fully licensed under Iraqi regulations. All draw tickets are complimentary promotional gifts awarded with educational course purchases and are never sold separately. »'}
@@ -518,7 +515,7 @@ export default function Footer() {
           {activeLegalModal === 'sitemap' && (
             <>
               <DialogHeader>
-                <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center mb-1">
+                <div className="w-10 h-10 rounded-xl bg-surface-secondary text-primary flex items-center justify-center mb-1">
                   <MapPin className="w-5 h-5" />
                 </div>
                 <DialogTitle className="text-base font-bold">{t('siteMap')}</DialogTitle>

@@ -64,7 +64,7 @@ export default function AdminUsersPage() {
         return (
           <div className="flex items-center gap-1.5 whitespace-nowrap group">
             <span
-              className="font-mono text-xs font-bold text-content-primary bg-surface-elevated px-2 py-0.5 rounded-md border border-border-subtle inline-block select-all"
+              className="font-mono text-xs font-bold text-content-primary bg-surface-elevated px-2 py-0.5 rounded-md inline-block select-all"
               title={idStr}
             >
               <bdi dir="ltr">#{idStr.slice(0, 8)}</bdi>
@@ -120,7 +120,7 @@ export default function AdminUsersPage() {
         // If user has all 6 capabilities -> display Super Admin badge
         if (caps.length >= 6) {
           return (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs font-bold whitespace-nowrap shadow-2xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
               <span>{isAr ? 'مشرف عام (كامل الصلاحيات)' : 'Super Admin (All 6)'}</span>
             </span>
@@ -135,7 +135,7 @@ export default function AdminUsersPage() {
                 <span
                   key={c}
                   title={c}
-                  className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[11px] font-medium whitespace-nowrap"
+                  className="px-2 py-0.5 rounded-md bg-surface-elevated text-content-secondary text-[11px] font-medium whitespace-nowrap"
                 >
                   {label}
                 </span>
@@ -143,7 +143,7 @@ export default function AdminUsersPage() {
             })}
             {caps.length > 3 && (
               <span
-                className="px-1.5 py-0.5 rounded-md bg-surface-elevated text-content-muted border border-border-subtle text-[11px] font-medium whitespace-nowrap"
+                className="px-1.5 py-0.5 rounded-md bg-surface-elevated text-content-muted text-[11px] font-medium whitespace-nowrap"
                 title={caps.slice(3).map(c => CAPABILITY_LABELS[c] ? (isAr ? CAPABILITY_LABELS[c].ar : CAPABILITY_LABELS[c].en) : c).join(', ')}
               >
                 +{caps.length - 3} {isAr ? 'أخرى' : 'more'}
@@ -194,7 +194,7 @@ export default function AdminUsersPage() {
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center gap-2">
               <span
-                className="font-mono text-[11px] font-bold text-content-primary bg-surface-elevated px-2 py-0.5 rounded border border-border-subtle inline-block select-all shrink-0"
+                className="font-mono text-[11px] font-bold text-content-primary bg-surface-elevated px-2 py-0.5 rounded inline-block select-all shrink-0"
                 title={idStr}
               >
                 <bdi dir="ltr">#{idStr.slice(0, 8)}</bdi>
@@ -220,7 +220,7 @@ export default function AdminUsersPage() {
           </div>
         </div>
 
-        <div className="p-3 rounded-xl bg-surface-elevated/60 border border-border-subtle text-xs space-y-2">
+        <div className="p-3 rounded-xl bg-surface-elevated/60 text-xs space-y-2">
           <div className="flex items-center justify-between text-[11px] text-content-muted">
             <span>{isAr ? 'الصلاحيات الإدارية:' : 'Capabilities:'}</span>
             <span>{caps.length} {isAr ? 'صلاحيات' : 'caps'}</span>
@@ -229,7 +229,7 @@ export default function AdminUsersPage() {
           {caps.length === 0 ? (
             <span className="text-xs text-content-muted block">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>
           ) : isSuperAdmin ? (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs font-bold whitespace-nowrap">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
               <span>{isAr ? 'مشرف عام (كامل الصلاحيات)' : 'Super Admin (All 6)'}</span>
             </div>
@@ -240,7 +240,7 @@ export default function AdminUsersPage() {
                 return (
                   <span
                     key={c}
-                    className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[10px] font-medium whitespace-nowrap"
+                    className="px-2 py-0.5 rounded-md bg-surface-card text-content-secondary text-[10px] font-medium whitespace-nowrap"
                   >
                     {label}
                   </span>

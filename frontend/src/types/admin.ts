@@ -130,6 +130,7 @@ export interface DrawWinnerRecord {
   draw_id: number | string;
   ticket_id: number;
   winning_ticket_serial: string;
+  selection_mode?: 'targeted' | 'random_real' | string | null;
   winner_masked_name?: string | null;
   winner_governorate?: string | null;
   prize_delivered?: boolean;

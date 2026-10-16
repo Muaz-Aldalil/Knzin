@@ -25,6 +25,8 @@ class MediaProtectionService
         $isFree = (bool) ($part->is_free ?? ($partNumber === 1));
 
         $hasVideo = in_array('video', $part->resource_types ?? ['video', 'pdf'], true);
+        $hasAudio = in_array('audio', $part->resource_types ?? [], true) || !empty($part->audio_url);
+        $hasPdf = in_array('pdf', $part->resource_types ?? ['video', 'pdf'], true) && !empty($part->pdf_url);
 
         // Free preview part (part 1 by default, or any part configured as free by admin)
         if ($isFree) {
@@ -40,8 +42,18 @@ class MediaProtectionService
                 'part_number' => $partNumber,
                 'part_title_ar' => $part->title_ar,
                 'part_title_en' => $part->title_en,
+                'preview_summary_ar' => $part->preview_summary_ar ?? $part->syllabus_ar,
+                'preview_summary_en' => $part->preview_summary_en ?? $part->syllabus_en,
                 'duration_seconds' => (int) ($part->duration_minutes ? $part->duration_minutes * 60 : 2700),
                 'has_video' => $hasVideo,
+                'has_audio' => $hasAudio,
+                'has_pdf' => $hasPdf,
+                'audio_url' => $part->audio_url,
+                'audio_title_ar' => $part->audio_title_ar ?? $part->title_ar,
+                'audio_title_en' => $part->audio_title_en ?? $part->title_en,
+                'pdf_url' => $part->pdf_url,
+                'pdf_title_ar' => $part->pdf_title_ar,
+                'pdf_title_en' => $part->pdf_title_en,
                 'stream' => [
                     'stream_url' => $streamUrl,
                     'format' => $hasVideo ? 'hls' : 'none',
@@ -96,8 +108,18 @@ class MediaProtectionService
             'part_number' => $partNumber,
             'part_title_ar' => $part->title_ar,
             'part_title_en' => $part->title_en,
+            'preview_summary_ar' => $part->preview_summary_ar ?? $part->syllabus_ar,
+            'preview_summary_en' => $part->preview_summary_en ?? $part->syllabus_en,
             'duration_seconds' => (int) ($part->duration_minutes ? $part->duration_minutes * 60 : 2700),
             'has_video' => $hasVideo,
+            'has_audio' => $hasAudio,
+            'has_pdf' => $hasPdf,
+            'audio_url' => $part->audio_url,
+            'audio_title_ar' => $part->audio_title_ar ?? $part->title_ar,
+            'audio_title_en' => $part->audio_title_en ?? $part->title_en,
+            'pdf_url' => $part->pdf_url,
+            'pdf_title_ar' => $part->pdf_title_ar,
+            'pdf_title_en' => $part->pdf_title_en,
             'stream' => [
                 'stream_url' => $signedStreamUrl,
                 'format' => $hasVideo ? 'hls' : 'none',

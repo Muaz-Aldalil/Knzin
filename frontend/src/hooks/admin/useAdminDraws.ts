@@ -34,6 +34,10 @@ export interface CreatePrizePayload {
 }
 
 export interface SetWinnerPayload {
+  selection_mode?: 'targeted' | 'random_real';
+  target_ticket_serial?: string;
+  winning_ticket_serial?: string;
+  pick_from_admin_reserve?: boolean;
   winner_masked_name?: string;
   winner_governorate?: string;
   prize_delivered?: boolean;

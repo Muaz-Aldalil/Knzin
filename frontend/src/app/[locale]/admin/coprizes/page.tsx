@@ -146,7 +146,7 @@ export default function AdminCoPrizesPage() {
           return (
             <button
               onClick={() => setRevokingItem(item)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition-colors"
               data-testid={`revoke-coprize-${item.ticket_serial}`}
             >
               <XCircle className="w-3.5 h-3.5" />
@@ -187,7 +187,7 @@ export default function AdminCoPrizesPage() {
 
         {/* Dual Approval Provenance */}
         {prov && (
-          <div className="p-2.5 rounded-xl bg-surface-elevated/60 border border-border-subtle text-xs space-y-1">
+          <div className="p-2.5 rounded-xl bg-surface-elevated/60 text-xs space-y-1">
             <span className="text-[11px] text-content-muted block">{isAr ? 'شروط الصرف (الموافقة المزدوجة):' : 'Dual Approval Provenance:'}</span>
             <div className="flex items-center justify-between">
               <span className="text-content-secondary">{isAr ? 'هوية الفائز (KYC):' : 'Winner KYC:'}</span>
@@ -225,7 +225,7 @@ export default function AdminCoPrizesPage() {
           {canRevoke && (
             <button
               onClick={() => setRevokingItem(item)}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-bold transition-colors"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition-colors"
               data-testid={`revoke-coprize-${item.ticket_serial}`}
             >
               <XCircle className="w-3.5 h-3.5" />

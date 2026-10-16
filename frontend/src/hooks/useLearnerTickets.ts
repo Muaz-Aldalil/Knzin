@@ -12,11 +12,13 @@ export interface TicketEligibilityTier {
 export interface TicketItem {
   id: string;
   serial_number: string;
+  source_type?: 'purchase_included' | 'referral_signup_bonus';
   issued_at: string;
-  originating_order_number: string;
+  originating_order_number: string | null;
   eligibility: {
-    hourly: TicketEligibilityTier;
+    hourly?: TicketEligibilityTier;
     daily: TicketEligibilityTier;
+    weekly?: TicketEligibilityTier;
     monthly: TicketEligibilityTier;
   };
 }
@@ -35,6 +37,7 @@ export interface LearnerTicketsData {
   active_draws: {
     hourly?: ActiveDrawMeta;
     daily?: ActiveDrawMeta;
+    weekly?: ActiveDrawMeta;
     monthly?: ActiveDrawMeta;
   };
   tickets: TicketItem[];

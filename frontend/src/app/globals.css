@@ -156,6 +156,7 @@
 html {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   scroll-padding-top: 5rem; /* 80px: 64px sticky HeaderHUD + 16px breathing room */
   scroll-behavior: smooth;
 }
@@ -171,7 +172,32 @@ body {
   color: var(--text-primary);
   font-family: var(--font-tajawal), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
+  overscroll-behavior-y: contain;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Native Mobile-App Touch Physics & Anti-Web-Leakage Rules */
+button,
+[role="button"],
+a,
+nav,
+header,
+summary,
+[data-slot="drawer-content"] [data-vaul-handle] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* InputOTP Caret Blink Animation */
+@keyframes caret-blink {
+  0%, 70%, 100% { opacity: 1; }
+  20%, 50% { opacity: 0; }
+}
+
+.animate-caret-blink {
+  animation: caret-blink 1.25s ease-out infinite;
 }
 
 /* Custom theme-aware scrollbar */

@@ -14,7 +14,7 @@ class AffiliateCommissionService
      */
     public function calculateCommission(int $totalAmountCents, ?int $rateBps = null): int
     {
-        $rate = $rateBps ?? (int) config('knzin.affiliate.commission_rate_bps', 2500);
+        $rate = $rateBps ?? (int) config('knzin.affiliate.commission_rate_bps', 4000);
         return intdiv($totalAmountCents * $rate, 10000);
     }
 
@@ -49,7 +49,8 @@ class AffiliateCommissionService
                 return null;
             }
 
-            $maturationHours = (int) config('knzin.affiliate.maturation_hours', 24);
+            $maturationHours = (int) config('knzin.affiliate.maturation_hours', 0);
+            $isInstant = $maturationHours <= 0;
 
             return AffiliateLedgerEntry::create([
                 'user_id' => $attribution->referrer_user_id,
@@ -58,8 +59,8 @@ class AffiliateCommissionService
                 'entry_type' => 'sales_commission',
                 'amount_cents' => $commissionCents,
                 'currency' => 'USD',
-                'status' => 'pending',
-                'matures_at' => now()->addHours($maturationHours),
+                'status' => $isInstant ? 'available' : 'pending',
+                'matures_at' => $isInstant ? now() : now()->addHours($maturationHours),
                 'idempotency_key' => "order_commission_{$order->id}",
             ]);
         });

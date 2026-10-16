@@ -51,16 +51,16 @@ export function ContextualTip({
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className={`p-3.5 rounded-xl border border-brand-gold/30 bg-brand-gold/10 text-content-primary flex items-start gap-3 relative transition-all ${className}`}
+      className={`p-3.5 rounded-xl border border-border-subtle bg-surface-secondary/80 text-content-primary flex items-start gap-3 relative transition-all ${className}`}
       role="note"
       aria-label={isAr ? titleAr : titleEn}
     >
-      <div className="p-1 rounded-lg bg-brand-gold/20 text-brand-gold shrink-0 mt-0.5">
+      <div className="p-1.5 rounded-lg bg-surface text-brand-gold shrink-0 mt-0.5">
         <Icon className="w-4 h-4" />
       </div>
 
       <div className="flex-1 min-w-0 pe-6 space-y-0.5">
-        <h4 className="text-xs font-bold text-brand-gold tracking-tight">
+        <h4 className="text-xs font-bold text-content-primary tracking-tight">
           {isAr ? titleAr : titleEn}
         </h4>
         <p className="text-xs text-content-secondary leading-relaxed">

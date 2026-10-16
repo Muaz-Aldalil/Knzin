@@ -57,7 +57,7 @@ export function LessonSidebar({
       <div>
         <Link
           href={`/courses/${courseSlug}`}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-primary transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-content-secondary hover:text-primary transition-colors"
         >
           <ArrowRight className="w-3.5 h-3.5 rtl:rotate-0 ltr:rotate-180" />
           <span>{locale === 'ar' ? 'العودة لصفحة الدورة' : 'Back to course page'}</span>
@@ -65,23 +65,23 @@ export function LessonSidebar({
       </div>
 
       {/* Course Overview Card & Progress Track */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-surface border border-slate-200/90 dark:border-border-subtle shadow-sm space-y-3">
+      <div className="p-4 rounded-2xl bg-surface border border-border-subtle shadow-2xs space-y-3">
         <div className="flex items-center gap-2">
           <div className="text-primary flex items-center justify-center shrink-0">
             <Layers className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-xs font-black text-secondary dark:text-content-primary truncate">
+            <h3 className="text-xs font-black text-content-primary truncate">
               {courseTitle}
             </h3>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-content-muted">
               6 {locale === 'ar' ? 'أجزاء مهنية' : 'Parts'}
             </span>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+          <div className="flex items-center justify-between text-[11px] text-content-secondary font-semibold tabular-nums">
             <span>{locale === 'ar' ? 'التقدم الإجمالي' : 'Overall Progress'}</span>
             <span>{percentComplete}%</span>
           </div>
@@ -90,12 +90,12 @@ export function LessonSidebar({
       </div>
 
       {/* Curriculum Parts Tree */}
-      <div className="rounded-2xl bg-white dark:bg-surface border border-slate-200/90 dark:border-border-subtle overflow-hidden shadow-sm divide-y divide-slate-100 dark:divide-divider">
-        <div className="p-3.5 bg-slate-50/70 dark:bg-surface-secondary/40 flex items-center justify-between">
-          <span className="text-xs font-extrabold text-secondary dark:text-content-primary">
+      <div className="rounded-2xl bg-surface border border-border-subtle overflow-hidden shadow-2xs divide-y divide-border-subtle">
+        <div className="p-3.5 bg-surface-secondary/50 flex items-center justify-between">
+          <span className="text-xs font-extrabold text-content-primary">
             {locale === 'ar' ? 'فهرس الأجزاء' : 'Curriculum Parts'}
           </span>
-          <span className="text-[11px] font-bold text-slate-400">
+          <span className="text-[11px] font-bold text-content-muted tabular-nums">
             {parts.length} {locale === 'ar' ? 'أجزاء' : 'parts'}
           </span>
         </div>
@@ -119,8 +119,8 @@ export function LessonSidebar({
                 href={`/lessons/${courseSlug}?part=${part.part_number}`}
                 className={`flex items-center justify-between p-3 rounded-xl transition-all text-start group ${
                   isActive
-                    ? 'bg-primary-light/80 dark:bg-primary/10 border border-primary/30'
-                    : 'hover:bg-slate-50 dark:hover:bg-surface-secondary/60 border border-transparent'
+                    ? 'bg-surface-secondary'
+                    : 'hover:bg-surface-secondary/60'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -129,8 +129,8 @@ export function LessonSidebar({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`text-[11px] font-black ${
-                          isActive ? 'text-primary' : 'text-slate-400'
+                        className={`text-[11px] font-black tabular-nums ${
+                          isActive ? 'text-primary' : 'text-content-muted'
                         }`}
                       >
                         {part.part_number}.0
@@ -138,15 +138,15 @@ export function LessonSidebar({
                       <h4
                         className={`text-xs font-bold truncate ${
                           isActive
-                            ? 'text-primary dark:text-primary-light'
-                            : 'text-slate-800 dark:text-content-primary'
+                            ? 'text-primary'
+                            : 'text-content-primary'
                         }`}
                       >
                         {part.title}
                       </h4>
                     </div>
 
-                    <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-400 font-medium">
+                    <div className="flex items-center gap-2 mt-0.5 text-[10px] text-content-muted font-medium tabular-nums">
                       <span>{part.duration_minutes} {locale === 'ar' ? 'د' : 'm'}</span>
                       {isActive && (
                         <span className="text-primary font-bold">
@@ -158,7 +158,7 @@ export function LessonSidebar({
                 </div>
 
                 {!part.isUnlocked && !isActive && (
-                  <span className="text-slate-400 shrink-0">
+                  <span className="text-content-muted shrink-0">
                     <Lock className="w-3.5 h-3.5" />
                   </span>
                 )}
@@ -169,19 +169,19 @@ export function LessonSidebar({
       </div>
 
       {/* Bundle Upsell Card in Sidebar */}
-      <div className="p-4 rounded-2xl bg-gradient-to-br from-secondary to-secondary-surface text-white shadow-md border border-secondary-surface space-y-3">
+      <div className="p-4 rounded-2xl bg-gradient-to-br from-secondary to-secondary-surface text-white shadow-sm border border-secondary-surface space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-black text-primary-light uppercase tracking-wide">
             {locale === 'ar' ? 'باقة الدورة كاملة' : 'Full Course Bundle'}
           </span>
-          <span className="text-accent text-[10px] font-black flex items-center gap-1">
+          <span className="text-accent text-[10px] font-black flex items-center gap-1 tabular-nums">
             <Ticket className="w-3 h-3" />
             <span>{bundlePromotionalTickets} {locale === 'ar' ? 'تذاكر' : 'tickets'}</span>
           </span>
         </div>
 
         <div>
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex items-baseline gap-1.5 tabular-nums">
             <span className="text-xl font-black text-white">
               ${(bundlePriceCents / 100).toFixed(2)}
             </span>
@@ -191,15 +191,15 @@ export function LessonSidebar({
           </div>
           <p className="text-[11px] text-slate-300 mt-1 leading-snug">
             {locale === 'ar'
-              ? 'افتح جميع أجزاء الدورة واحصل على 15 تذكرة سحب مجانية'
-              : 'Unlock all course parts and receive 15 free promotional raffle tickets'}
+              ? 'افتح جميع أجزاء الدورة واحصل على 12 تذكرة سحب مرفقة'
+              : 'Unlock all course parts and receive 12 included promotional raffle tickets'}
           </p>
         </div>
 
         <button
           type="button"
           onClick={onBuyBundle}
-          className="w-full py-2.5 px-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-md shadow-primary/30 transition-all flex items-center justify-center gap-1.5 active:scale-95"
+          className="w-full py-2.5 px-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-2xs transition-all flex items-center justify-center gap-1.5 active:scale-95"
         >
           <Sparkles className="w-3.5 h-3.5 text-accent" />
           <span>{locale === 'ar' ? 'شراء الباقة بـ 10$' : 'Get Bundle for $10'}</span>
