@@ -28,8 +28,10 @@ import {
   Moon,
   Globe,
   Sparkles,
+  Smartphone,
 } from 'lucide-react';
 import { useTour } from '@/components/tour/TourProvider';
+import { usePwa } from '@/components/pwa/PwaProvider';
 import { USER_MENU_ITEMS, UserMenuItemId } from '@/lib/user-menu';
 import { AdminCapability } from '@/types/admin';
 
@@ -80,6 +82,7 @@ export default function MobileNavSheet({
   const t = useTranslations('nav');
   const tCommon = useTranslations('common');
   const tHowItWorks = useTranslations('howItWorks');
+  const tPwa = useTranslations('pwa');
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -88,6 +91,7 @@ export default function MobileNavSheet({
   const { resolvedTheme, toggleTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const { startTour } = useTour();
+  const { isStandalone, triggerInstall } = usePwa();
 
   const toggleLanguage = () => {
     const nextLocale = locale === 'ar' ? 'en' : 'ar';
@@ -227,6 +231,30 @@ export default function MobileNavSheet({
                 </span>
               </div>
             </button>
+
+            {!isStandalone && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  void triggerInstall();
+                }}
+                data-testid="mobile-sheet-install-pwa"
+                className="w-full min-h-11 flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary transition-colors text-start cursor-pointer mt-2"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Smartphone className="w-4 h-4 text-primary shrink-0" />
+                  <div className="truncate">
+                    <span className="font-bold block text-xs text-content-primary truncate">
+                      {tPwa('installCta')}
+                    </span>
+                    <span className="text-[11px] text-content-muted block truncate">
+                      {tPwa('installActionDesc')}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            )}
           </nav>
 
           {/* Learner Account & Balances Section */}

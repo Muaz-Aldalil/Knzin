@@ -8,10 +8,16 @@ import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/Che
 import { LearningOutcomes } from '@/components/course/LearningOutcomes';
 import { CourseProgressBar } from '@/components/course/CourseProgressBar';
 import { fetchCourseProgress } from '@/lib/progress';
-import { Loader2, AlertCircle, Ticket, ArrowRight, Check, ShieldCheck, PlayCircle } from 'lucide-react';
+import { Loader2, AlertCircle, Ticket, ArrowRight, Check, ShieldCheck, PlayCircle, Share2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Link } from '@/i18n/routing';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
+import { useAuth } from '@/hooks/useAuth';
+import {
+  buildReferralShareMessage,
+  shareOrCopyReferralMessage,
+} from '@/lib/referral-share';
 
 interface CourseDetailClientViewProps {
   slug: string;
@@ -25,10 +31,18 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const tCommon = useTranslations('common');
   const { data: cmsData } = useSiteWideCms();
   const courseDetail = cmsData?.sections?.course_detail;
+  const affiliatePortalCms = cmsData?.sections?.affiliate_portal;
+  const { user } = useAuth();
 
   const [checkoutItem, setCheckoutItem] = useState<CheckoutItemData | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [studentProgress, setStudentProgress] = useState<number>(0);
+  const [isShared, setIsShared] = useState(false);
+
+  const learnerCode =
+    (user as unknown as { learner_code?: string; learnerCode?: string } | null)?.learner_code ??
+    (user as unknown as { learner_code?: string; learnerCode?: string } | null)?.learnerCode ??
+    null;
 
   const {
     data: course,
@@ -131,6 +145,26 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
     setIsCheckoutOpen(true);
   };
 
+  const handleShareCourse = async () => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://knzin.com';
+    const refQuery = learnerCode ? `?ref=${encodeURIComponent(learnerCode)}` : '';
+    const courseUrl = `${origin}/${locale}/courses/${course.slug}${refQuery}`;
+    const customTemplate = isAr
+      ? affiliatePortalCms?.share_message_template_ar
+      : affiliatePortalCms?.share_message_template_en;
+
+    const message = buildReferralShareMessage(courseUrl, locale, customTemplate);
+    await shareOrCopyReferralMessage(message, true);
+    setIsShared(true);
+    setTimeout(() => setIsShared(false), 2200);
+    toast.success(
+      isAr
+        ? 'تم نسخ رسالة المشاركة الجاهزة مع رابط الإحالة (40%)!'
+        : 'Ready referral message copied with your 40% partner link!'
+    );
+  };
+
   return (
     <div className="space-y-8 pb-12">
       {/* Back Link */}
@@ -150,13 +184,11 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
         <div className="lg:col-span-2 space-y-3">
           {/* Borderless inline social proof counter (Law 1: NO-TEXT-BADGES) */}
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
-              <span aria-hidden="true">🔥</span>
-              <span>{t('purchasedCount', { count: purchaseCount.toLocaleString() })}</span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
+              {t('purchasedCount', { count: purchaseCount.toLocaleString() })}
             </span>
-            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
-              <Ticket className="w-3.5 h-3.5 shrink-0" />
-              <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+              {course.bundle_promotional_tickets} {tCommon('ticket')}
             </span>
           </div>
 
@@ -180,7 +212,9 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
             <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
               <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span>
-                {locale === 'ar' ? 'ملفات عمل ومخططات قابلة للتحميل الفوري' : 'Downloadable schematics & workbooks'}
+                {locale === 'ar'
+                  ? 'حقائب عمل ومخططات تفاعلية مدمجة داخل المنصة'
+                  : 'Interactive workbooks & schematics embedded in-platform'}
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
@@ -197,7 +231,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
               <ShieldCheck className="w-5 h-5 text-brand-gold shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-bold text-brand-gold">
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-brand-gold">
                     {isAr ? courseDetail.guarantee_badge_ar : courseDetail.guarantee_badge_en}
                   </span>
                   <span className="text-content-muted">·</span>
@@ -217,13 +251,11 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
         {isBundleEnrolled ? (
           <div className="p-5 rounded-2xl bg-surface border border-border-subtle text-content-primary space-y-4">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-emerald-400">
-                <Check className="w-4 h-4 text-emerald-400" />
-                <span>{isAr ? 'أنت مشترك في الحقيبة الكاملة' : 'Full Bundle Enrolled'}</span>
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-emerald-400">
+                {isAr ? 'أنت مشترك في الحقيبة الكاملة' : 'Full Bundle Enrolled'}
               </span>
-              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold text-xs font-semibold tabular-nums">
-                <Ticket className="w-3.5 h-3.5" />
-                <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold text-xs font-semibold tabular-nums">
+                {course.bundle_promotional_tickets} {tCommon('ticket')}
               </span>
             </div>
 
@@ -239,22 +271,39 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
             </div>
 
             <Link
-              href={`/lessons/${course.slug}?part=1`}
-              className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+              href={`/courses/${course.slug}/learn?part=1`}
+              className="w-full min-h-11 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
             >
               <PlayCircle className="w-4 h-4" />
               <span>{isAr ? 'بدء الدراسة والاستماع الآن' : 'Start Reading & Listening Now'}</span>
             </Link>
+
+            <button
+              type="button"
+              onClick={() => void handleShareCourse()}
+              data-testid="course-detail-share-referral-btn"
+              className="w-full min-h-11 py-2.5 px-4 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Share2 className="w-4 h-4 text-brand-gold" />
+              <span>
+                {isShared
+                  ? isAr
+                    ? 'تم نسخ رسالة المشاركة!'
+                    : 'Referral Message Copied!'
+                  : isAr
+                    ? 'شارك الكورس واكسب 40%'
+                    : 'Share Course & Earn 40%'}
+              </span>
+            </button>
           </div>
         ) : (
           <div className="p-5 rounded-xl bg-surface border border-border-subtle text-content-primary space-y-4">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-bold text-primary">
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
                 {(isAr ? courseDetail?.bundle_promo_badge_ar : courseDetail?.bundle_promo_badge_en) || t('bundleOffer')}
               </span>
-              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold text-xs font-bold tabular-nums">
-                <Ticket className="w-3.5 h-3.5" />
-                <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold text-xs font-bold tabular-nums">
+                {course.bundle_promotional_tickets} {tCommon('ticket')}
               </span>
             </div>
 
@@ -276,9 +325,27 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
 
             <button
               onClick={handleBundleCheckout}
-              className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold flex items-center justify-center transition-colors cursor-pointer"
+              className="w-full min-h-11 py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold flex items-center justify-center transition-colors cursor-pointer"
             >
               <span>{t('buyBundle')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleShareCourse()}
+              data-testid="course-detail-share-referral-btn"
+              className="w-full min-h-11 py-2.5 px-4 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Share2 className="w-4 h-4 text-brand-gold" />
+              <span>
+                {isShared
+                  ? isAr
+                    ? 'تم نسخ رسالة المشاركة!'
+                    : 'Referral Message Copied!'
+                  : isAr
+                    ? 'شارك الكورس واكسب 40%'
+                    : 'Share Course & Earn 40%'}
+              </span>
             </button>
 
             <p className="text-[11px] text-content-muted text-center leading-relaxed">

@@ -4,15 +4,12 @@ import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import {
   FileText,
-  Download,
-  ExternalLink,
   Lock,
-  Sparkles,
   Ticket,
-  DollarSign,
   ShieldCheck,
   AlertCircle,
   Eye,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PaywallPricing } from '@/hooks/useLessonPlayback';
@@ -45,6 +42,7 @@ export function LessonPdfStage({
   const locale = useLocale();
   const isAr = locale === 'ar';
   const [loadError, setLoadError] = useState(false);
+  const [viewerKey, setViewerKey] = useState(0);
 
   // Normalize relative /storage URLs to full origin URL if running in browser
   const resolvedPdfUrl = React.useMemo(() => {
@@ -60,7 +58,10 @@ export function LessonPdfStage({
   }, [pdfUrl]);
 
   return (
-    <div className="relative w-full rounded-2xl overflow-hidden border border-border-subtle bg-surface-card shadow-xl transition-all">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="relative w-full rounded-2xl overflow-hidden border border-border-subtle bg-surface-card shadow-xl transition-all select-none"
+    >
       {/* Top Action Bar */}
       <div className="p-4 bg-surface-secondary/60 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -82,35 +83,26 @@ export function LessonPdfStage({
           </div>
         </div>
 
-        {/* Actions (Only when unlocked) */}
+        {/* In-App Refresh Action Only (Zero Download/External Links per Law 6) */}
         {isUnlocked && resolvedPdfUrl && (
           <div className="flex items-center gap-2">
-            <a
-              href={resolvedPdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-secondary hover:text-content-primary transition-colors shadow-xs"
+            <button
+              type="button"
+              onClick={() => {
+                setLoadError(false);
+                setViewerKey((prev) => prev + 1);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-secondary hover:text-content-primary transition-colors shadow-xs cursor-pointer"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>{isAr ? 'معاينة بملء الشاشة' : 'Full Screen Preview'}</span>
-            </a>
-
-            <a
-              href={resolvedPdfUrl}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-white hover:bg-primary-hover text-xs font-bold transition-colors shadow-xs"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isAr ? 'تحميل المستند' : 'Download Guide'}</span>
-            </a>
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{isAr ? 'تحديث العارض المدمج' : 'Refresh Inline Viewer'}</span>
+            </button>
           </div>
         )}
       </div>
 
       {/* Main Viewport */}
-      <div className="relative w-full h-[650px] min-h-[500px] bg-slate-950 flex flex-col items-center justify-center">
+      <div className="relative w-full min-h-[65dvh] sm:min-h-[680px] bg-slate-950 flex flex-col items-center justify-center">
         {/* State 1: Locked Paywall Overlay */}
         {!isUnlocked && (
           <div className="absolute inset-0 z-20 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-6 text-center">
@@ -139,12 +131,12 @@ export function LessonPdfStage({
                       <span className="text-[10px] font-bold text-content-muted block uppercase tracking-wider">
                         {isAr ? 'شراء هذا الجزء' : 'Single Part'}
                       </span>
-                      <div className="flex items-baseline gap-1 mt-1 tabular-nums">
+                      <div className="flex items-baseline gap-1 mt-1 font-mono tabular-nums">
                         <span className="text-lg font-black text-content-primary">
                           ${((pricing.part_price_cents || 200) / 100).toFixed(2)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[11px] font-bold text-accent mt-0.5 tabular-nums">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-accent mt-0.5 font-mono tabular-nums">
                         <Ticket className="w-3 h-3" />
                         <span>+{pricing.part_promotional_tickets || 1} {isAr ? 'تذكرة سحب' : 'Ticket'}</span>
                       </div>
@@ -166,18 +158,18 @@ export function LessonPdfStage({
                         <span className="text-[10px] font-bold text-primary block uppercase tracking-wider">
                           {isAr ? 'الدورة الكاملة' : 'Full Course'}
                         </span>
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-surface text-content-primary">
                           {isAr ? 'أفضل قيمة' : 'Best Value'}
                         </span>
                       </div>
-                      <div className="flex items-baseline gap-1 mt-1 tabular-nums">
+                      <div className="flex items-baseline gap-1 mt-1 font-mono tabular-nums">
                         <span className="text-lg font-black text-content-primary">
                           ${((pricing.bundle_price_cents || 1000) / 100).toFixed(2)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[11px] font-bold text-accent mt-0.5 tabular-nums">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-accent mt-0.5 font-mono tabular-nums">
                         <Ticket className="w-3 h-3" />
-                        <span>+{pricing.bundle_promotional_tickets || 15} {isAr ? 'تذكرة سحب' : 'Tickets'}</span>
+                        <span>+{pricing.bundle_promotional_tickets || 12} {isAr ? 'تذكرة سحب' : 'Tickets'}</span>
                       </div>
                     </div>
                     <Button
@@ -195,46 +187,39 @@ export function LessonPdfStage({
 
         {/* State 2: Unlocked Active PDF Viewport */}
         {isUnlocked && resolvedPdfUrl ? (
-          <div className="w-full h-full relative">
+          <div className="w-full min-h-[65dvh] sm:min-h-[680px] relative">
             {!loadError ? (
               <iframe
-                src={`${resolvedPdfUrl}#toolbar=1&navpanes=0`}
-                className="w-full h-full border-0 bg-slate-900"
+                key={viewerKey}
+                src={`${resolvedPdfUrl}#toolbar=0&navpanes=0&scrollbar=1`}
+                className="w-full h-[65dvh] sm:h-[680px] border-0 bg-slate-900"
                 title={pdfTitle}
                 onError={() => setLoadError(true)}
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center space-y-4">
+              <div className="w-full min-h-[65dvh] sm:min-h-[680px] flex flex-col items-center justify-center p-8 text-center space-y-4">
                 <AlertCircle className="w-10 h-10 text-amber-400" />
                 <div className="space-y-1">
                   <h4 className="text-sm font-bold text-slate-200">
-                    {isAr ? 'تعذر تحميل المعاينة المباشرة للـ PDF في المتصفح' : 'Could not embed inline PDF preview'}
+                    {isAr ? 'عارض المستندات المدمج داخل المنصة' : 'In-App Embedded Document Reader'}
                   </h4>
                   <p className="text-xs text-slate-400 max-w-sm">
                     {isAr
-                      ? 'يمكنك فتح المستند مباشرة في نافذة جديدة أو تحميله لقراءته دون اتصال.'
-                      : 'You can open the document directly in a new tab or download it for offline reading.'}
+                      ? 'المستند متاح للقراءة المباشرة داخل تطبيق كَنزين فقط دون تحميل خارجي.'
+                      : 'This document is protected for inline reading inside KNZiN only.'}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <a
-                    href={resolvedPdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                    <span>{isAr ? 'فتح في نافذة جديدة' : 'Open in New Tab'}</span>
-                  </a>
-                  <a
-                    href={resolvedPdfUrl}
-                    download
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold hover:bg-slate-700 transition-colors"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>{isAr ? 'تحميل الملف' : 'Download File'}</span>
-                  </a>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoadError(false);
+                    setViewerKey((prev) => prev + 1);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>{isAr ? 'إعادة تحميل العارض المدمج' : 'Reload Inline Reader'}</span>
+                </button>
               </div>
             )}
           </div>

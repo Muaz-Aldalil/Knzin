@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
@@ -11,6 +11,8 @@ import NavigationProgressBar from '@/components/layout/NavigationProgressBar';
 import { TourProvider } from '@/components/tour/TourProvider';
 import { SiteFrame } from '@/components/layout/SiteFrame';
 import { Toaster } from '@/components/ui/sonner';
+import { PwaProvider } from '@/components/pwa/PwaProvider';
+import { InstallPwaModal } from '@/components/pwa/InstallPwaModal';
 
 const tajawal = Tajawal({
   subsets: ['arabic', 'latin'],
@@ -19,9 +21,29 @@ const tajawal = Tajawal({
   display: 'swap',
 });
 
+export const viewport: Viewport = {
+  themeColor: '#1877f2',
+  viewportFit: 'cover',
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: 'كَنزين | منصة الدورات المهنية والجوائز الترويجية',
-  description: 'تعلم مهناً عملية واكتسب مهارات حقيقية في السوق العراقي واحصل على تذاكر سحب ترويجية مجانية مع كل دورة.',
+  description: 'منصة كَنزين للتدريب المهني التطبيقي واكتساب المهارات العملية مع تذاكر سحب ترويجية مجانية مرفقة.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'كَنزين',
+  },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export function generateStaticParams() {
@@ -76,13 +98,16 @@ export default async function LocaleLayout({
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ThemeProvider>
             <QueryProvider>
-              <TourProvider>
-                <NavigationProgressBar />
-                <Toaster dir={isRtl ? 'rtl' : 'ltr'} />
-                <SiteFrame>
-                  {children}
-                </SiteFrame>
-              </TourProvider>
+              <PwaProvider>
+                <TourProvider>
+                  <NavigationProgressBar />
+                  <Toaster dir={isRtl ? 'rtl' : 'ltr'} position="top-center" />
+                  <InstallPwaModal />
+                  <SiteFrame>
+                    {children}
+                  </SiteFrame>
+                </TourProvider>
+              </PwaProvider>
             </QueryProvider>
           </ThemeProvider>
         </NextIntlClientProvider>

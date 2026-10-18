@@ -1,7 +1,7 @@
 # Phase 0 Research & Architectural Decisions: `020-installable-pwa`
 
 **Feature**: [spec.md](file:///d:/Work%20Projects/Knzin%20Project/specs/020-installable-pwa/spec.md) | **Plan**: [plan.md](file:///d:/Work%20Projects/Knzin%20Project/specs/020-installable-pwa/plan.md)  
-**Date**: 2026-10-16
+**Date**: 2026-10-17
 
 ---
 
@@ -10,46 +10,40 @@
 - **Decision**: Use Next.js 16 native `src/app/manifest.ts` (`MetadataRoute.Manifest`) paired with a zero-dependency vanilla W3C Service Worker (`public/sw.js`) registered via `PwaProvider.tsx`.
 - **Rationale**:
   - Next.js 16 App Router natively compiles `src/app/manifest.ts` at `/manifest.webmanifest` with full TypeScript type safety.
-  - A concise, auditable `public/sw.js` (`< 120` lines) gives KNZiN deterministic control over our two `CacheStorage` namespaces (`knzin-shell-v1` and `knzin-course-media-v1`) and guarantees our constitutional `NetworkOnly` bypass on `/api/*`, `/sanctum/*`, `/auth/*`, `/admin/*`, and `/checkout/*`.
+  - A concise, auditable `public/sw.js` (`< 90` lines) gives KNZiN deterministic control over our static shell cache (`knzin-shell-v1`) and guarantees our constitutional `NetworkOnly` bypass on `/api/*`, `/sanctum/*`, `/auth/*`, `/admin/*`, `/checkout/*`, `/storage/*`, and `/media/*`.
 - **Alternatives Considered**:
-  - *`next-pwa` / `@ducanh2912/next-pwa`*: Rejected because third-party Webpack Workbox wrappers conflict with Next.js 16 / Turbopack builds, add ~45kB of opaque Workbox runtime scripts, and risk aggressive default route caching that could poison authenticated or financial responses.
-  - *Separate Native Android `.apk` (Capacitor / React Native)*: Rejected for this milestone because it introduces Play Store/App Store review friction and an 80MB binary download barrier for Iraqi/Arab social-media learners, whereas a Standalone PWA (`display: "standalone"`) installs in 1 tap from the existing web URL.
+  - *`next-pwa` / `@ducanh2912/next-pwa`*: Rejected because third-party Webpack Workbox wrappers conflict with Next.js 16 / Turbopack builds, add ~45kB of opaque Workbox runtime scripts, and risk aggressive default route caching.
+  - *Separate Native Android `.apk` (Capacitor / React Native)*: Rejected for this milestone because a Standalone PWA (`display: "standalone"`) installs in 1 tap from the existing web URL with zero store friction.
 
 ---
 
-## 2. Offline Course Audio (MP3) & PDF Caching vs. HTTP `206 Partial Content`
-
-- **Decision**: Implement explicit, user-triggered `200 OK` blob caching into `caches.open('knzin-course-media-v1')` inside `LessonAudioPdfStage.tsx` (accompanied by offline byte-range slicing in `public/sw.js` and an offline saved-part fallback in `LessonPlayerClientView.tsx`).
-- **Rationale**:
-  - Browser `<audio>` elements send `Range: bytes=0-...` headers and receive `206 Partial Content` responses. The W3C `Cache.put()` API throws a `TypeError` on `206` status responses if intercepted passively during streaming.
-  - Furthermore, passive background caching of every lesson's audio/PDF would waste mobile data for learners on metered Iraqi 3G/4G connections (`/save-data` rule).
-  - By providing an explicit **"حفظ للوصول بدون إنترنت" (`Save for Offline Access`)** button on unlocked lessons (`isUnlocked === true`), the learner chooses which lessons to download, the client fetches the complete `200 OK` MP3 and PDF files once into `knzin-course-media-v1`, and `public/sw.js` slices byte ranges from the cached `200 OK` response when `<audio>` plays offline.
-  - In `LessonPlayerClientView.tsx`, when `navigator.onLine === false`, `useLessonPlayback` (`POST /api/v1/lessons/.../playback-auth`) cannot reach the server; checking `knzin_offline_saved_parts_v1` allows previously unlocked and saved parts to render and play offline while keeping all unsaved/locked parts gated.
-- **Alternatives Considered**:
-  - *Passive Service Worker `CacheFirst` on all `.mp3`/`.pdf` URLs*: Rejected because it fails on `206 Partial Content` range requests and consumes mobile bandwidth without user consent.
-  - *IndexedDB raw `ArrayBuffer` storage*: Rejected because `CacheStorage` works natively with `<audio src="...">` and `<a href="...">` URLs via the Service Worker `fetch` handler without requiring custom `Blob` object URL revocations.
-
----
-
-## 3. Cross-Platform Installation UX (`shadcn/ui` + `vaul` `ResponsiveModal`)
-
-- **Decision**: Build `InstallPwaModal.tsx` on top of KNZiN's `ResponsiveModal` (`frontend/src/components/ui/responsive-modal.tsx`), which renders a physics-driven swipeable Vaul `Drawer` (`frontend/src/components/ui/drawer.tsx`) on mobile (`< 768px`) and a Radix `Dialog` (`frontend/src/components/ui/dialog.tsx`) on desktop (`>= 768px`), paired with `Sonner` (`frontend/src/components/ui/sonner.tsx`) for top-drop network and installation toasts.
-- **Rationale**:
-  - Chromium browsers (Android Chrome, Samsung Internet, Edge) fire `beforeinstallprompt`, enabling a 1-tap native install dialog.
-  - iOS Safari (`iPhone`, `iPad`) never fires `beforeinstallprompt`; users must tap the Safari **Share (`مشاركة`)** icon and select **"Add to Home Screen" (`إضافة إلى الشاشة الرئيسية`)**. Presenting those 2 steps inside a swipeable bottom sheet matches native iOS system sheets and adheres to our locked `shadcn/ui` toolkit (`https://ui.shadcn.com/`, `https://shadcnspace.com/components`, `https://github.com/shadcn-ui/ui.git`, `https://github.com/shadcnstudio`, `https://www.shadcn.io/awesome/components`).
-- **Alternatives Considered**:
-  - *Fixed non-dismissible top banner*: Rejected because it causes Cumulative Layout Shift (`CLS`) and annoys returning users.
-  - *Browser `window.alert()` instructions*: Prohibited by `AGENTS.md` and global UI rules.
-
----
-
-## 4. Standalone Authentication & Shared-Device Logout Hygiene
+## 2. In-Platform Embedded Audio (MP3) & PDF Viewer Only (Zero Download Policy)
 
 - **Decision**:
-  1. Keep authentication inside `display: "standalone"` using KNZiN's in-window **6-slot `InputOTP`** (`frontend/src/components/ui/input-otp.tsx`) and **Google Identity Services (`GoogleIdentityButton.tsx`)**.
-  2. Purge `knzin-course-media-v1` and `knzin_offline_saved_parts_v1` whenever `logout()` executes or the authenticated user session clears.
+  1. Remove all `<a download>` and external file download controls from `LessonAudioPdfStage.tsx` and `LessonPdfStage.tsx`, and update `CourseDetailClientView.tsx` copy (`line 183`) to reflect embedded in-platform viewing.
+  2. Render PDF workbooks inline inside an embedded `#toolbar=0&navpanes=0&scrollbar=1` iframe (`Content-Disposition: inline` on `/api/v1/media/download/...` in `backend/routes/api.php`) and enforce `<audio controlsList="nodownload noplaybackrate" onContextMenu={(e) => e.preventDefault()}>`.
+  3. Extend `useLessonPlayback.ts` (`PlaybackAuthResponse`) and `LessonPlayerClientView.tsx` to read `audio_url`, `pdf_url`, `has_audio`, and `has_pdf` from `POST /api/v1/lessons/{courseSlug}/parts/{partNumber}/playback-auth` so paid parts (`part_number >= 2`) render their audio/PDF in-app.
 - **Rationale**:
-  - Full-page OAuth redirects on iOS/Android standalone PWAs frequently break out into the system browser tab and lose standalone window context. XHR-based `InputOTP` and GIS credential exchange keep the learner 100% inside the standalone app window.
-  - Clearing `knzin-course-media-v1` on logout prevents a second user on a shared phone/tablet from accessing paid course PDFs or MP3s downloaded by the previous user.
+  - Per explicit client mandate, disallowing direct file downloads prevents course leaks into Telegram/WhatsApp groups, forces daily return visits into the KNZiN app/website where learners see new `$6,000` / `$30,000` / `$100,000` draw announcements and cross-sell offers, and keeps learners right next to the `40%` referral share button inside `كورساتي` and the Lesson Player.
+  - `CoursePartResource.php` intentionally masks `audio_url` and `pdf_url` as `null` in the public catalog response for non-free parts (`part >= 2`), whereas `MediaProtectionService::generatePlaybackToken()` returns them after verifying `CourseEntitlement`. Wiring `authData.audio_url` and `authData.pdf_url` fixes paid-part playback without exposing locked URLs in public catalog JSON.
 - **Alternatives Considered**:
-  - *Retaining offline course files after logout*: Rejected as an entitlement leakage risk on shared family devices.
+  - *Offline Course Download Vault (`knzin-course-media-v1`)*: Superseded per client requirement to prohibit downloading files onto the user's device and keep consumption strictly inside the live platform.
+
+---
+
+## 3. Admin-Adjustable Pre-Written `40%` Referral Share Template
+
+- **Decision**:
+  1. Add `share_message_template_ar` and `share_message_template_en` to `LandingCmsService::getDefaults('affiliate_portal')` (`backend/app/Services/LandingCmsService.php`), `AffiliatePortalSectionContent` (`frontend/src/types/cms.ts`), and the Admin CMS editor (`frontend/src/app/[locale]/admin/landing/affiliate-portal/page.tsx`).
+  2. Centralize template substitution in `frontend/src/lib/referral-share.ts` (`buildReferralShareMessage(url, locale, customTemplate?)`), replacing `[رابط_الإحالة_هنا]` (or `{url}`) with the user's live referral link (and automatically appending `\n${url}` if an Admin edits the template without the placeholder).
+  3. Wire `buildReferralShareMessage` across `ReferralLinkCard.tsx` (`/affiliate`), `EnrolledCourseCard.tsx` (`كورساتي`), `CourseDetailClientView.tsx`, and `LessonAudioPdfStage.tsx`.
+- **Rationale**:
+  - Gives regular customers and promoters a ready-made, persuasive pitch (`"صديقي، لا تفوت هذه الفرصة!... [رابط_الإحالة_هنا]"`) while allowing the Platform Admin to tweak the marketing copy anytime from the Admin Dashboard with zero code changes or new API endpoints.
+
+---
+
+## 4. Cross-Platform Installation UX (`shadcn/ui` + `vaul` `ResponsiveModal`)
+
+- **Decision**: Build `InstallPwaModal.tsx` on top of KNZiN's `ResponsiveModal` (`frontend/src/components/ui/responsive-modal.tsx`), rendering a swipeable Vaul `Drawer` on mobile (`< 768px`) and a Radix `Dialog` on desktop (`>= 768px`), paired with `Sonner` for top-drop network and installation toasts.
+- **Rationale**:
+  - Chromium browsers fire `beforeinstallprompt` for 1-tap install; iOS Safari requires the 2-step **Share (`مشاركة`) $\rightarrow$ Add to Home Screen (`إضافة إلى الشاشة الرئيسية`)** flow.

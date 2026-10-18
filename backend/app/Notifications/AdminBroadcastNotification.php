@@ -76,7 +76,11 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
             ->line($this->broadcast->body_en)
             ->line("---")
             ->line("لإلغاء الاشتراك من إشعارات الإعلانات الترويجية:")
-            ->action('إلغاء الاشتراك / Unsubscribe', $unsubscribeUrl);
+            ->action('إلغاء الاشتراك / Unsubscribe', $unsubscribeUrl)
+            ->view('emails.layout', [
+                'badgeLabel' => 'PLATFORM UPDATE',
+                'unsubscribeUrl' => $unsubscribeUrl,
+            ]);
     }
 
     /**
@@ -98,6 +102,7 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
             'entity_id' => (string) $this->broadcast->id,
             'metadata' => [
                 'broadcast_id' => $this->broadcast->id,
+                'target_segment' => $this->broadcast->target_segment ?? 'all_learners',
             ],
         ];
     }

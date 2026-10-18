@@ -22,6 +22,7 @@ class AdminBroadcast extends Model
         'title_en',
         'body_ar',
         'body_en',
+        'target_segment',
         'channels',
         'sent_count',
     ];

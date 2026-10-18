@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1877f2" />
+    <title>كَنزين | أنت في وضع عدم الاتصال — KNZiN Offline</title>
+    <style>
+      :root {
+        --bg-app: #000000;
+        --surface-primary: #0a0d14;
+        --surface-secondary: #121622;
+        --border-subtle: #18202d;
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --brand-primary: #1877f2;
+        --brand-primary-hover: #166fe5;
+        --brand-gold: #f5b301;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100dvh;
+        background-color: var(--bg-app);
+        color: var(--text-primary);
+        font-family: 'Tajawal', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-block: calc(1.5rem + env(safe-area-inset-top, 0px)) calc(1.5rem + env(safe-area-inset-bottom, 0px));
+        padding-inline: 1.25rem;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 28rem;
+        background-color: var(--surface-primary);
+        border: 1px solid var(--border-subtle);
+        border-radius: 1.25rem;
+        padding-block: 2rem;
+        padding-inline: 1.5rem;
+        text-align: start;
+      }
+
+      .brand-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-block-end: 1.5rem;
+        padding-block-end: 1rem;
+        border-block-end: 1px solid var(--border-subtle);
+      }
+
+      .brand-Identity {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.625rem;
+      }
+
+      .brand-mark {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.75rem;
+        background-color: var(--brand-primary);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 1.125rem;
+      }
+
+      .brand-title {
+        font-size: 1.125rem;
+        font-weight: 800;
+        color: var(--text-primary);
+      }
+
+      .kicker {
+        display: inline-flex;
+        align-items: center;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--brand-gold);
+        margin-block-end: 0.5rem;
+      }
+
+      h1 {
+        font-size: 1.375rem;
+        font-weight: 800;
+        line-height: 1.35;
+        color: var(--text-primary);
+        margin-block-end: 0.625rem;
+      }
+
+      .subtitle-en {
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+        margin-block-end: 1rem;
+      }
+
+      p {
+        font-size: 0.875rem;
+        line-height: 1.65;
+        color: var(--text-secondary);
+        margin-block-end: 0.75rem;
+      }
+
+      .notice-box {
+        background-color: var(--surface-secondary);
+        border: 1px solid var(--border-subtle);
+        border-radius: 0.875rem;
+        padding-block: 0.875rem;
+        padding-inline: 1rem;
+        margin-block: 1.25rem;
+        font-size: 0.75rem;
+        line-height: 1.6;
+        color: var(--text-secondary);
+      }
+
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-block-start: 1.5rem;
+      }
+
+      .btn-primary {
+        width: 100%;
+        min-height: 2.75rem;
+        background-color: var(--brand-primary);
+        color: #ffffff;
+        border: 0;
+        border-radius: 0.75rem;
+        padding-block: 0.75rem;
+        padding-inline: 1.25rem;
+        font-family: inherit;
+        font-size: 0.875rem;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        transition: background-color 0.15s ease;
+      }
+
+      .btn-primary:hover {
+        background-color: var(--brand-primary-hover);
+      }
+
+      .btn-secondary {
+        width: 100%;
+        min-height: 2.75rem;
+        background-color: var(--surface-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-subtle);
+        border-radius: 0.75rem;
+        padding-block: 0.75rem;
+        padding-inline: 1.25rem;
+        font-family: inherit;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" role="main">
+      <div class="brand-row">
+        <div class="brand-Identity">
+          <div class="brand-mark" aria-hidden="true">ك</div>
+          <span class="brand-title">كَنزين | KNZiN</span>
+        </div>
+        <span class="kicker">وضع عدم الاتصال • Offline</span>
+      </div>
+
+      <h1>أنت الآن في وضع عدم الاتصال بالإنترنت</h1>
+      <div class="subtitle-en" dir="ltr">You are currently offline</div>
+
+      <p>
+        تعذّر الوصول إلى هذه الصفحة بسبب انقطاع اتصال الإنترنت المؤقت على جهازك. يرجى التحقق من اتصال الشبكة ثم الضغط على زر إعادة المحاولة.
+      </p>
+      <p dir="ltr">
+        We could not load this live page while your device is disconnected. Please check your connection and tap Try Again.
+      </p>
+
+      <div class="notice-box">
+        لحماية أمان حسابك، تذاكر السحب المباشرة، ومحفظة شركاء الـ <bdi dir="ltr">40%</bdi>، يتم تحديث جميع العمليات المالية والدروس مباشرة فور استعادة الاتصال بالإنترنت.
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-primary" onclick="window.location.reload()">
+          <span>إعادة المحاولة الآن • Try Again</span>
+        </button>
+        <a href="/ar" class="btn-secondary">
+          <span>العودة إلى الرئيسية • Back to Home</span>
+        </a>
+      </div>
+    </main>
+  </body>
+</html>

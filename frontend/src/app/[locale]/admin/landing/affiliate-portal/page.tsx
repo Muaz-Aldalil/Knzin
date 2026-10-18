@@ -2,11 +2,17 @@
 
 import React, { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
+import { toast } from 'sonner';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { useAdminCmsSection } from '@/hooks/admin/useAdminCms';
 import { AffiliatePortalSectionContent } from '@/types/cms';
 import { CmsFormLayout } from '@/components/admin/cms/CmsFormLayout';
-import { Users, Loader2 } from 'lucide-react';
+import {
+  DEFAULT_REFERRAL_SHARE_TEMPLATE_AR,
+  DEFAULT_REFERRAL_SHARE_TEMPLATE_EN,
+  REFERRAL_PLACEHOLDER_TOKEN,
+} from '@/lib/referral-share';
+import { Users, Loader2, RotateCcw, MessageSquareShare } from 'lucide-react';
 
 export default function AdminAffiliatePortalCmsPage() {
   const locale = useLocale();
@@ -19,7 +25,13 @@ export default function AdminAffiliatePortalCmsPage() {
 
   useEffect(() => {
     if (content) {
-      setFormData(content);
+      setFormData({
+        ...content,
+        share_message_template_ar:
+          content.share_message_template_ar || DEFAULT_REFERRAL_SHARE_TEMPLATE_AR,
+        share_message_template_en:
+          content.share_message_template_en || DEFAULT_REFERRAL_SHARE_TEMPLATE_EN,
+      });
     }
   }, [content]);
 
@@ -28,6 +40,23 @@ export default function AdminAffiliatePortalCmsPage() {
     value: AffiliatePortalSectionContent[K]
   ) => {
     setFormData((prev) => (prev ? { ...prev, [field]: value } : prev));
+  };
+
+  const handleResetShareTemplates = () => {
+    setFormData((prev) =>
+      prev
+        ? {
+            ...prev,
+            share_message_template_ar: DEFAULT_REFERRAL_SHARE_TEMPLATE_AR,
+            share_message_template_en: DEFAULT_REFERRAL_SHARE_TEMPLATE_EN,
+          }
+        : prev
+    );
+    toast.success(
+      isAr
+        ? 'تمت استعادة قالب رسالة المشاركة الافتراضي. اضغط حفظ لتطبيق التغييرات.'
+        : 'Default referral share templates restored. Click Save to apply changes.'
+    );
   };
 
   const handleSave = async () => {
@@ -54,8 +83,8 @@ export default function AdminAffiliatePortalCmsPage() {
         title={isAr ? 'بوابة الشركاء والمسوقين (Affiliate Portal Presentation)' : 'Affiliate Portal Presentation'}
         description={
           isAr
-            ? 'تعديل نصوص واجهة تسجيل الدخول للشركاء، رسائل سياسة السحب والحد الأدنى، ونصوص مشاركة الجائزة الكبرى (40%).'
-            : 'Configure onboarding hero, withdrawal policy notifications, and 40% co-prize explanation.'
+            ? 'تعديل نصوص واجهة تسجيل الدخول للشركاء، رسائل سياسة السحب والحد الأدنى، وقالب رسالة المشاركة الجاهزة للعملاء (40%).'
+            : 'Configure onboarding hero, withdrawal policy notifications, and the pre-written 40% referral share template.'
         }
         icon={Users}
         targetRoute="/affiliate"
@@ -231,6 +260,93 @@ export default function AdminAffiliatePortalCmsPage() {
                 value={formData.coprize_rules_desc_en}
                 onChange={(e) => handleChange('coprize_rules_desc_en', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Pre-Written 40% Referral Share Message Template (AR / EN) */}
+        <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-subtle pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-surface-secondary border border-border-subtle flex items-center justify-center text-brand-gold shrink-0">
+                <MessageSquareShare className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-content-primary">
+                  {isAr
+                    ? 'قالب رسالة المشاركة الجاهزة للعملاء (Pre-Written Referral Share Template — AR / EN)'
+                    : 'Pre-Written Referral Share Template (AR / EN)'}
+                </h2>
+                <p className="text-xs text-content-secondary mt-0.5">
+                  {isAr
+                    ? 'النص الترويجي الجاهز الذي يتم نسخه أو مشاركته تلقائياً عند ضغط العميل أو المسوق على زر المشاركة.'
+                    : 'Ready-made promotional copy shared or copied whenever a learner or partner clicks Share.'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleResetShareTemplates}
+              data-testid="reset-referral-template-btn"
+              className="min-h-11 px-3.5 py-2 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-xs font-bold text-content-primary inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-brand-gold" />
+              <span>
+                {isAr
+                  ? 'إعادة ضبط القالب الافتراضي'
+                  : 'Reset to Default Template'}
+              </span>
+            </button>
+          </div>
+
+          {/* Placeholder Token Helper Notice */}
+          <div className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle text-xs text-content-secondary leading-relaxed">
+            {isAr ? (
+              <>
+                استخدم الرمز{' '}
+                <code className="font-mono font-bold text-brand-gold px-1.5 py-0.5 rounded bg-surface border border-border-subtle">
+                  {REFERRAL_PLACEHOLDER_TOKEN}
+                </code>{' '}
+                في المكان الذي تريد أن يظهر فيه رابط الإحالة الخاص بالعميل. في حال عدم كتابة الرمز، سيقوم النظام بإضافة رابط الإحالة تلقائياً في نهاية الرسالة.
+              </>
+            ) : (
+              <>
+                Include the placeholder{' '}
+                <code className="font-mono font-bold text-brand-gold px-1.5 py-0.5 rounded bg-surface border border-border-subtle">
+                  {REFERRAL_PLACEHOLDER_TOKEN}
+                </code>{' '}
+                where the learner&apos;s live referral URL should be inserted. If omitted, the referral URL is automatically appended at the end.
+              </>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1.5">
+                {isAr ? 'قالب رسالة المشاركة (عربي)' : 'Share Message Template (AR)'}
+              </label>
+              <textarea
+                rows={5}
+                dir="rtl"
+                data-testid="share-template-ar-input"
+                value={formData.share_message_template_ar ?? ''}
+                onChange={(e) => handleChange('share_message_template_ar', e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-xs text-content-primary leading-relaxed focus:outline-none focus:border-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1.5">
+                {isAr ? 'قالب رسالة المشاركة (إنجليزي)' : 'Share Message Template (EN)'}
+              </label>
+              <textarea
+                rows={5}
+                dir="ltr"
+                data-testid="share-template-en-input"
+                value={formData.share_message_template_en ?? ''}
+                onChange={(e) => handleChange('share_message_template_en', e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-xs text-content-primary leading-relaxed focus:outline-none focus:border-primary"
               />
             </div>
           </div>

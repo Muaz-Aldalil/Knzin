@@ -1,8 +1,8 @@
-# Phase 1 Data Model: Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)
+# Phase 1 Data Model: Installable PWA, Embedded Anti-Piracy Player & Pre-Written Referral Share (`020-installable-pwa`)
 
-**Feature Branch**: `020-installable-pwa`
-**Date**: 2026-10-16
-**Database Impact**: Zero new SQL tables or migrations (`0` schema changes). All entities below represent client-side state models, Web App Manifest contracts, Service Worker Cache Storage buckets, and `localStorage` persistence schemas.
+**Feature**: [spec.md](file:///d:/Work%20Projects/Knzin%20Project/specs/020-installable-pwa/spec.md) | **Plan**: [plan.md](file:///d:/Work%20Projects/Knzin%20Project/specs/020-installable-pwa/plan.md)  
+**Date**: 2026-10-17  
+**Database Impact**: Zero new SQL migrations (`0` schema changes). Server-authoritative MySQL tables (`courses`, `course_parts`, `course_entitlements`, `platform_settings`, `orders`, `tickets`) remain unchanged and are queried exclusively via `NetworkOnly` `/api/v1/*` endpoints.
 
 ---
 
@@ -10,74 +10,84 @@
 
 Served at `/manifest.webmanifest` via `frontend/src/app/manifest.ts`.
 
-| Field | Type | Value / Rule | Validation / Invariant |
+| Field | Type | Value | Invariant / Validation Rule |
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | `"/ar"` | Stable canonical application identity across updates |
-| `name` | `string` | `"كنزين — KNZiN"` | Bilingual brand identity |
-| `short_name` | `string` | `"كنزين"` | Fits below home-screen icon without truncation |
-| `description` | `string` | `"منصة كنزين التعليمية والجوائز التفاعلية"` | Arabic primary description |
-| `start_url` | `string` | `"/ar"` | Launches directly into Arabic storefront |
-| `scope` | `string` | `"/"` | Covers both `/ar/*` and `/en/*` locales |
-| `display` | `'standalone'` | `"standalone"` | Hides browser address bar and navigation chrome |
-| `orientation` | `'portrait'` | `"portrait"` | Locks primary mobile orientation |
-| `background_color` | `string` | `"#17093E"` | Royal Purple splash background |
-| `theme_color` | `string` | `"#17093E"` | Matches OS status bar to KNZiN header |
-| `dir` | `'rtl'` | `"rtl"` | Default Arabic reading direction |
-| `lang` | `string` | `"ar"` | Default Arabic language tag |
-| `icons` | `ManifestIcon[]` | `192x192` (`any`), `512x512` (`any`), `512x512` (`maskable`) | All PNG files must exist in `frontend/public/icons/` with exact pixel dimensions |
+| `name` | `string` | `"كَنزين \| KNZiN"` | Official bilingual brand title |
+| `short_name` | `string` | `"كَنزين"` | Fits below Android/iOS Home Screen icons without truncation |
+| `description` | `string` | `"منصة كَنزين للتدريب المهني التطبيقي والجوائز الموثقة"` | Arabic primary platform summary |
+| `start_url` | `string` | `"/ar?source=pwa"` | Launches into Arabic storefront while preserving `knzin_ref` cookies |
+| `scope` | `string` | `"/"` | Covers both `/ar/*` and `/en/*` localized routes |
+| `display` | `'standalone'` | `"standalone"` | Full-screen OS window without browser URL bar or bottom toolbar |
+| `dir` | `'rtl'` | `"rtl"` | Arabic-first right-to-left reading direction |
+| `lang` | `string` | `"ar"` | Arabic primary language tag |
+| `orientation` | `'portrait'` | `"portrait"` | Locks primary mobile portrait orientation |
+| `background_color` | `string` | `"#000000"` | AMOLED Obsidian Dark splash canvas (`MASTER.md`) |
+| `theme_color` | `string` | `"#1877f2"` | KNZiN Primary Blue status bar color (`MASTER.md`) |
+| `icons` | `ManifestIcon[]` | `192x192` (`any`), `512x512` (`any`), `512x512` (`maskable`) | All PNG assets reside in `frontend/public/icons/` with exact pixel dimensions |
 
 ---
 
-## 2. Entity: `ServiceWorkerCachePolicy`
+## 2. Entity: `ServiceWorkerCachePolicy` (`frontend/public/sw.js`)
 
-Managed by `frontend/public/sw.js` across three versioned Cache Storage buckets (`CACHE_VERSION = 'v1'`).
-
-| Bucket Name | Route Matcher | Strategy | Security & Quota Invariant |
+| Cache Bucket / Policy | Route Matcher | Strategy | Security & Eviction Invariant |
 | :--- | :--- | :--- | :--- |
-| `knzin-static-shell-v1` | `/_next/static/*`, `/icons/*`, `/images/knzin-logo.png`, `/manifest.webmanifest`, `/ar/~offline`, `/en/~offline` | `StaleWhileRevalidate` (Precached on `install` for offline routes & icons) | Automatically deletes old versioned caches on `activate` |
-| `knzin-pages-v1` | Public GET HTML navigations (`request.mode === 'navigate'`) excluding `/admin`, `/login`, `/register`, `/verify-email`, `/reset-password`, `/checkout`, `/orders`, `/profile` | `NetworkFirst` (3000ms timeout $\rightarrow$ cached page $\rightarrow$ locale `/~offline` fallback) | Never caches authenticated or sensitive HTML documents |
-| `knzin-course-media-v1` | Opt-in course audio (`.mp3`, `.m4a`, `.wav`) and study documents (`.pdf`) explicitly added via user action | Explicit `cache.put()` on user download; `CacheFirst` on playback/read; `cache.delete()` on user removal or logout | Never caches `/api/*` JSON responses; completely purged on user logout |
-| **Bypassed (`NetworkOnly`)** | `/api/*`, `/sanctum/*`, `/storage/payment-proofs/*`, `/ar/admin/*`, `/en/admin/*`, `/ar/checkout/*`, `/en/checkout/*`, `/ar/orders/*`, `/en/orders/*`, `/ar/profile/*`, `/en/profile/*`, non-GET requests | `NetworkOnly` (Direct browser fetch; zero Service Worker interception or caching) | Prevents stale draw counts, spoofed balances, or cross-user PII leakage |
+| `knzin-shell-v1` | `/offline.html`, `/manifest.webmanifest`, `/icons/*`, `/_next/static/*` | Pre-cache core shell on `install`; `StaleWhileRevalidate` for `/_next/static/*`; `NetworkFirst` with `/offline.html` fallback for HTML navigation (`request.mode === 'navigate'`) | Old shell caches are evicted automatically on `activate` when version increments |
+| **`NetworkOnly` (Bypassed)** | Non-`GET` requests and any URL matching `/api/`, `/sanctum/`, `/auth/`, `/admin/`, `/checkout/`, `/storage/`, or `/media/` | Direct browser network pass-through (zero Service Worker caching) | Guarantees 100% server-authoritative financial, entitlement, draw, auth, and anti-piracy media streaming |
 
 ---
 
-## 3. Entity: `OfflineSavedLessonPart`
+## 3. Entity: `AffiliatePortalSectionContent` (`platform_settings` JSON `landing.affiliate_portal`)
 
-Persisted as a JSON map in `localStorage` under key `knzin_offline_saved_parts_v1` and paired with binary responses in Cache Storage bucket `knzin-course-media-v1`.
-
-### Schema (`Record<string, OfflineSavedLessonPart>`)
-Key format: `"${courseSlug}:part:${partNumber}"` (e.g., `"ecommerce-mastery:part:1"`).
+Managed in `backend/app/Services/LandingCmsService.php` (`getDefaults('affiliate_portal')`) and typed in `frontend/src/types/cms.ts`:
 
 | Field | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `string` | Yes | Composite key `"${courseSlug}:part:${partNumber}"` |
-| `courseSlug` | `string` | Yes | Course slug matching `/[locale]/courses/[slug]/learn` |
-| `partNumber` | `number` | Yes | Lesson part index (`1` to `6`) |
-| `title` | `string` | Yes | Localized lesson part title cached at save time for offline display |
-| `audioUrl` | `string \| null` | Yes | Resolved audio URL stored in `knzin-course-media-v1` (or `null` if no audio) |
-| `pdfUrl` | `string \| null` | Yes | Resolved PDF URL stored in `knzin-course-media-v1` (or `null` if no PDF) |
-| `savedAt` | `string` | Yes | ISO-8601 timestamp when offline download completed |
-| `sizeBytes` | `number` | Yes | Approximate combined byte size of cached audio + PDF blobs |
-
-### State Transitions
-1. **`unsaved` $\rightarrow$ `saving`**: User taps **"حفظ للاستماع بدون إنترنت / Save for Offline"** on an unlocked lesson part. Pre-flight check verifies `navigator.storage.estimate()` has $\ge 25\text{ MB}$ headroom.
-2. **`saving` $\rightarrow$ `saved`**: Both `audioUrl` and `pdfUrl` (when present) are fetched and written to `knzin-course-media-v1`, and the metadata entry is written to `knzin_offline_saved_parts_v1`.
-3. **`saving` $\rightarrow$ `error`**: Network drop or `QuotaExceededError` rolls back partial cache entries and displays a localized toast.
-4. **`saved` $\rightarrow$ `unsaved`**: User taps **"إزالة من التنزيلات / Remove Offline Copy"** (or logs out), deleting the URLs from `knzin-course-media-v1` and removing the key from `knzin_offline_saved_parts_v1`.
+| `onboarding_title_ar` / `_en` | `string` | Yes | Unauthenticated affiliate portal heading |
+| `onboarding_desc_ar` / `_en` | `string` | Yes | Unauthenticated affiliate portal description |
+| `onboarding_points_ar` / `_en` | `string[]` | Yes | Key value-proposition bullet points |
+| `banner_title_ar` / `_en` | `string` | Yes | Authenticated affiliate dashboard banner title |
+| `banner_subtitle_ar` / `_en` | `string` | Yes | Authenticated affiliate dashboard banner subtitle |
+| `policy_notice_title_ar` / `_en` | `string` | Yes | Manual payout policy title |
+| `policy_notice_text_ar` / `_en` | `string` | Yes | Manual payout policy text (`$15.00` minimum) |
+| `coprize_rules_title_ar` / `_en` | `string` | Yes | 90-day smart cookie / 40% rules heading |
+| `coprize_rules_desc_ar` / `_en` | `string` | Yes | 90-day smart cookie / 40% rules explanation |
+| `share_message_template_ar` | `string` | Yes | Admin-adjustable Arabic pre-written referral share message containing `[رابط_الإحالة_هنا]` |
+| `share_message_template_en` | `string` | Yes | Admin-adjustable English pre-written referral share message containing `[رابط_الإحالة_هنا]` |
+| `is_visible` | `boolean` | Yes | Section visibility toggle |
 
 ---
 
-## 4. Entity: `PwaInstallState`
+## 4. Entity: `PlaybackAuthResponse` (`frontend/src/hooks/useLessonPlayback.ts`)
 
-Managed by `PwaProvider.tsx` in React context and synchronized with `localStorage` key `knzin_pwa_install_dismissed_until`.
+Returned by `POST /api/v1/lessons/{courseSlug}/parts/{partNumber}/playback-auth` (`MediaProtectionService::generatePlaybackToken`):
 
 | Field | Type | Description |
 | :--- | :--- | :--- |
-| `isStandalone` | `boolean` | `true` when `window.matchMedia('(display-mode: standalone)').matches` or `navigator.standalone === true` |
-| `isOnline` | `boolean` | Reactive mirror of `navigator.onLine` + `online`/`offline` window events |
-| `canInstallNative` | `boolean` | `true` when a deferred `BeforeInstallPromptEvent` is captured on Chromium/Android |
-| `isIosSafari` | `boolean` | `true` on iOS/iPadOS WebKit when `isStandalone === false` |
-| `isDismissed` | `boolean` | `true` when `Date.now() < Number(localStorage.getItem('knzin_pwa_install_dismissed_until'))` (14-day cooldown: `1209600000` ms) |
-| `promptInstall()` | `() => Promise<'accepted' \| 'dismissed' \| 'ios-guide' \| 'unavailable'>` | Triggers native `BeforeInstallPromptEvent.prompt()` on Chromium or opens the iOS Sheet guide on Safari |
-| `dismissInstallPrompt()` | `() => void` | Writes `String(Date.now() + 14 * 24 * 60 * 60 * 1000)` to `knzin_pwa_install_dismissed_until` |
-| `clearUserOfflineData()` | `() => Promise<void>` | Purges `knzin-course-media-v1` and `knzin_offline_saved_parts_v1` on user logout |
+| `course_slug` | `string` | Course slug |
+| `part_number` | `number` | Authorized part number (`1..6`) |
+| `part_title_ar` / `part_title_en` | `string` | Localized part title |
+| `duration_seconds` | `number` | Lesson duration in seconds |
+| `has_video` / `has_audio` / `has_pdf` | `boolean` | Flags indicating which embedded media modalities exist for this part |
+| `audio_url` | `string \| null` | Server-authorized MP3 URL for embedded `<audio controlsList="nodownload">` playback |
+| `audio_title_ar` / `audio_title_en` | `string \| null` | Localized audio summary title |
+| `pdf_url` | `string \| null` | Server-authorized PDF URL for embedded `#toolbar=0&navpanes=0` viewer |
+| `pdf_title_ar` / `pdf_title_en` | `string \| null` | Localized PDF workbook title |
+| `stream` | `PlaybackStreamData` | Video stream descriptor (`stream_url`, `format`, `expires_at`, `validity_seconds`) |
+| `watermark` | `WatermarkData \| null` | Learner watermark metadata for paid parts |
+
+---
+
+## 5. Entity: `PwaContextState` (`frontend/src/components/pwa/PwaProvider.tsx`)
+
+| Field / Method | Type | Description |
+| :--- | :--- | :--- |
+| `isStandalone` | `boolean` | `true` when `window.matchMedia('(display-mode: standalone)').matches` or `(window.navigator as any).standalone === true` |
+| `canInstall` | `boolean` | `true` when `!isStandalone` and either a deferred `BeforeInstallPromptEvent` is captured or `isIosSafari === true` |
+| `hasNativePrompt` | `boolean` | `true` when Chromium `BeforeInstallPromptEvent` is available for 1-tap OS installation |
+| `isIosSafari` | `boolean` | `true` on iPhone/iPad/iPod WebKit when `!isStandalone` |
+| `isOnline` | `boolean` | Reactive mirror of `navigator.onLine` + `window` `online` / `offline` events |
+| `isBannerDismissed` | `boolean` | `true` within the 7-day cooldown window (`knzin_pwa_prompt_dismissed_v1` in `localStorage`, `604800000` ms) |
+| `isInstallModalOpen` | `boolean` | Controls visibility of `InstallPwaModal` (`ResponsiveModal`) |
+| `triggerInstall()` | `() => Promise<'accepted' \| 'dismissed' \| 'ios-guide'>` | Invokes native `deferredPrompt.prompt()` on Android/Chromium or opens `InstallPwaModal` on iOS Safari |
+| `dismissBanner()` | `() => void` | Records current epoch timestamp + 7 days in `knzin_pwa_prompt_dismissed_v1` |

@@ -39,6 +39,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
 
   // Authoritative Playback & Entitlement Hook (eliminating DEF-05B)
   const {
+    authData,
     streamUrl,
     watermark,
     isLocked,
@@ -117,14 +118,30 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
 
   const isAr = locale === 'ar';
   const rawResourceTypes = currentPartData?.resource_types ?? ['pdf', 'audio'];
-  const hasAudio = currentPartData?.has_audio ?? (rawResourceTypes.includes('audio') || !!currentPartData?.audio_url);
-  const hasVideo = currentPartData?.has_video ?? (rawResourceTypes.includes('video') && !!currentPartData?.video_url);
-  const hasPdf = currentPartData?.has_pdf ?? (rawResourceTypes.includes('pdf') || !!currentPartData?.pdf_url);
-  const pdfUrl = currentPartData?.pdf_url || '';
-  const pdfTitle = (locale === 'ar' ? currentPartData?.pdf_title_ar : currentPartData?.pdf_title_en)
-    || currentPartData?.pdf_title_ar
-    || currentPartData?.pdf_title_en
-    || (isAr ? 'الحقيبة التطبيقية ودليل الدرس (PDF)' : 'Lesson Practical Study Guide (PDF)');
+  const resolvedAudioUrl = authData?.audio_url ?? currentPartData?.audio_url ?? null;
+  const resolvedPdfUrl = authData?.pdf_url ?? currentPartData?.pdf_url ?? '';
+  const hasAudio =
+    authData?.has_audio ??
+    currentPartData?.has_audio ??
+    (rawResourceTypes.includes('audio') || !!resolvedAudioUrl);
+  const hasVideo =
+    authData?.has_video ??
+    currentPartData?.has_video ??
+    (rawResourceTypes.includes('video') && !!currentPartData?.video_url);
+  const hasPdf =
+    authData?.has_pdf ??
+    currentPartData?.has_pdf ??
+    (rawResourceTypes.includes('pdf') || !!resolvedPdfUrl);
+  const pdfUrl = resolvedPdfUrl;
+  const pdfTitle =
+    (locale === 'ar'
+      ? authData?.pdf_title_ar || currentPartData?.pdf_title_ar
+      : authData?.pdf_title_en || currentPartData?.pdf_title_en) ||
+    authData?.pdf_title_ar ||
+    currentPartData?.pdf_title_ar ||
+    authData?.pdf_title_en ||
+    currentPartData?.pdf_title_en ||
+    (isAr ? 'الحقيبة التطبيقية ودليل الدرس (PDF)' : 'Lesson Practical Study Guide (PDF)');
 
   const summary = extendedContent
     ? locale === 'ar'
@@ -158,7 +175,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
   const isUnlocked =
     partNumber === 1 ||
     currentEnrolled?.entitlement_type === 'bundle' ||
-    (!isLocked && !isPlaybackLoading && !!streamUrl);
+    (!isLocked && !isPlaybackLoading && (!!authData || !!streamUrl));
 
   // Checkout Handlers
   const handleBuyPart = () => {
@@ -258,7 +275,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
         <div className="flex-1 w-full space-y-6">
           {hasAudio || hasPdf ? (
             <LessonAudioPdfStage
-              audioUrl={currentPartData?.audio_url}
+              audioUrl={resolvedAudioUrl}
               audioDurationSeconds={currentPartData?.audio_duration_seconds}
               pdfUrl={pdfUrl}
               pdfPageCount={currentPartData?.pdf_page_count}
@@ -266,6 +283,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
               partNumber={partNumber}
               partTitle={partTitle}
               courseTitle={courseTitle}
+              courseSlug={slug}
               isUnlocked={isUnlocked}
               onBuyPart={handleBuyPart}
               onBuyBundle={handleBuyBundle}

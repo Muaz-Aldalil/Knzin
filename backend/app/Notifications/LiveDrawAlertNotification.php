@@ -14,8 +14,15 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public Draw $draw, public ?User $user = null)
-    {
+    /**
+     * @param array<int, string> $sampleSerials
+     */
+    public function __construct(
+        public Draw $draw,
+        public ?User $user = null,
+        public readonly int $activeTicketCount = 1,
+        public readonly array $sampleSerials = []
+    ) {
         if ($user) {
             $this->id = Uuid::uuid5(
                 Uuid::NAMESPACE_OID,
@@ -46,15 +53,31 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $drawTitle = $this->draw->title_ar ?: $this->draw->title_en;
-        $streamUrl = $this->draw->broadcast_url ?: (config('app.frontend_url', config('app.url')) . "/draws/{$this->draw->id}/live");
+        $drawsArenaUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/') . '/draws';
+        $serialsPreview = !empty($this->sampleSerials)
+            ? implode(', ', array_slice($this->sampleSerials, 0, 5))
+            : '';
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject("تنبيه: السحب المباشر سيبدأ خلال 15 دقيقة! | Live Draw Alert")
             ->greeting("مرحباً {$notifiable->display_name}")
             ->line("نود تذكيرك بأن السحب على {$drawTitle} سيبدأ مباشرة خلال 15 دقيقة!")
-            ->line("تذاكرك الترويجية مسجلة ومؤهلة للدخول في السحب.")
-            ->action('مشاهدة البث المباشر / Watch Live Stream', $streamUrl)
-            ->line("نتمنى لك حظاً موفقاً في السحب القادم.");
+            ->line("لديك {$this->activeTicketCount} تذكرة سحب نشطة ومؤهلة في هذا المسار.");
+
+        if ($serialsPreview !== '') {
+            $mail->line("أرقام تذاكرك النشطة: {$serialsPreview}");
+        }
+
+        return $mail
+            ->action('مشاهدة السحوبات المباشرة / Watch Live Draws', $drawsArenaUrl)
+            ->line("نتمنى لك حظاً موفقاً في السحب القادم.")
+            ->view('emails.layout', [
+                'badgeLabel' => 'LIVE DRAW ALERT',
+                'calloutLabel' => 'عدد تذاكرك النشطة المؤهلة للسحب',
+                'calloutValue' => "{$this->activeTicketCount} ACTIVE TICKET(S)",
+                'calloutMeta' => "السحب: {$drawTitle}",
+                'serialBadges' => array_slice($this->sampleSerials, 0, 5),
+            ]);
     }
 
     /**
@@ -64,16 +87,14 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
-        $streamUrl = $this->draw->broadcast_url ?: "/draws/{$this->draw->id}/live";
-
         return [
             'category' => 'transactional',
             'title_ar' => "السحب المباشر سيبدأ خلال 15 دقيقة!",
             'title_en' => "Live Draw starts in 15 minutes!",
-            'body_ar' => "السحب على جائزة {$this->draw->title_ar} سيبدأ قريباً. انضم إلى البث المباشر الآن!",
-            'body_en' => "The live draw for {$this->draw->title_en} is starting soon. Join the live stream now!",
+            'body_ar' => "السحب على جائزة {$this->draw->title_ar} سيبدأ قريباً. لديك {$this->activeTicketCount} تذكرة نشطة مؤهلة!",
+            'body_en' => "The live draw for {$this->draw->title_en} is starting soon. You have {$this->activeTicketCount} active eligible tickets!",
             'action_type' => 'navigate',
-            'action_url' => $streamUrl,
+            'action_url' => '/draws',
             'entity_type' => 'draw',
             'entity_id' => (string) $this->draw->id,
             'metadata' => [
@@ -82,6 +103,8 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
                 'title_en' => $this->draw->title_en,
                 'broadcast_url' => $this->draw->broadcast_url,
                 'ends_at' => $this->draw->ends_at?->toIso8601String(),
+                'active_ticket_count' => $this->activeTicketCount,
+                'sample_serials' => array_values(array_slice($this->sampleSerials, 0, 5)),
             ],
         ];
     }

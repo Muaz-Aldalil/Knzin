@@ -618,6 +618,8 @@ class LandingCmsService
                 'coprize_rules_title_en' => '90-Day Smart Cookie Guarantee',
                 'coprize_rules_desc_ar' => 'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يحفظ النظام كودك في متصفحه لمدة 90 يوماً ويربطه بحسابه عند التسجيل لضمان حصولك على نسبة الـ 40% حتى لو اشترى بعد أسابيع!',
                 'coprize_rules_desc_en' => 'When a visitor lands via your referral link, your code is stored for 90 days and bound to their account on signup/login so you always earn your 40% commission even if they buy weeks later!',
+                'share_message_template_ar' => "صديقي، لا تفوت هذه الفرصة! منصة \"كَنزَين\" فتحت أبوابها لتقدم لك كنزين حقيقيين: \"كنز المعرفة\" لتأسيس مشروعك من الصفر، و\"كنز الجائزة\" لتربح تمويلاً لمشروعك بقيمة 100,000 دولار!\nاحصل على الكورس وتذكرة السحب المجانية الآن عبر هذا الرابط:\n[رابط_الإحالة_هنا]",
+                'share_message_template_en' => "My friend, don't miss this opportunity! The \"KNZiN\" platform has opened its doors to offer you two real treasures: the \"Treasure of Knowledge\" to build your business from scratch, and the \"Treasure of the Prize\" to win $100,000 in funding for your project!\nGet the course and your free draw ticket now via this link:\n[رابط_الإحالة_هنا]",
                 'is_visible' => true,
             ],
 

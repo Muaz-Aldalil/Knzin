@@ -45,12 +45,30 @@ class EvaluateDrawAlertsCommand extends Command
         $dispatchedCount = 0;
 
         foreach ($draws as $draw) {
-            // Stream ticket holders in flat chunks using indexed EXISTS check instead of full-table pluck
+            // Stream active users holding eligible non-expired, non-reserve tickets for this draw
             User::query()
                 ->where('status', 'active')
-                ->whereHas('tickets')
+                ->whereHas('tickets', function ($q) use ($draw) {
+                    $q->where('status', 'active')
+                        ->where(function ($sub) {
+                            $sub->whereNull('source_type')
+                                ->orWhere('source_type', '!=', 'admin_reserve');
+                        });
+                    if ($draw->starts_at) {
+                        $q->where('issued_at', '>=', $draw->starts_at);
+                    }
+                    if ($draw->ends_at) {
+                        $q->where('issued_at', '<=', $draw->ends_at);
+                    }
+                })
+                ->with('notificationPreferences')
                 ->chunkById(250, function ($users) use ($draw, &$dispatchedCount) {
                     foreach ($users as $user) {
+                        $prefs = $user->notificationPreferences;
+                        if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
+                            continue;
+                        }
+
                         $notificationId = Uuid::uuid5(
                             Uuid::NAMESPACE_OID,
                             "draw_15m:{$draw->id}:{$user->id}"
@@ -61,7 +79,28 @@ class EvaluateDrawAlertsCommand extends Command
                             continue;
                         }
 
-                        $user->notify(new LiveDrawAlertNotification($draw, $user));
+                        $activeTicketsQuery = Ticket::where('user_id', $user->id)
+                            ->where('status', 'active')
+                            ->where(function ($sub) {
+                                $sub->whereNull('source_type')
+                                    ->orWhere('source_type', '!=', 'admin_reserve');
+                            });
+
+                        if ($draw->starts_at) {
+                            $activeTicketsQuery->where('issued_at', '>=', $draw->starts_at);
+                        }
+                        if ($draw->ends_at) {
+                            $activeTicketsQuery->where('issued_at', '<=', $draw->ends_at);
+                        }
+
+                        $activeCount = (clone $activeTicketsQuery)->count();
+                        $sampleSerials = (clone $activeTicketsQuery)
+                            ->orderBy('issued_at', 'desc')
+                            ->limit(5)
+                            ->pluck('serial_number')
+                            ->all();
+
+                        $user->notify(new LiveDrawAlertNotification($draw, $user, $activeCount, $sampleSerials));
                         $dispatchedCount++;
                     }
                 });

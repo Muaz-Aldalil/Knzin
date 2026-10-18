@@ -1,16 +1,25 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useLocale } from 'next-intl';
 import {
   Headphones,
   FileText,
-  Download,
   Lock,
-  Sparkles,
   Ticket,
-  ExternalLink,
+  Share2,
+  Copy,
+  Check,
+  RefreshCw,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '@/hooks/useAuth';
+import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
+import {
+  buildReferralShareMessage,
+  copyTextToClipboard,
+  shareOrCopyReferralMessage,
+} from '@/lib/referral-share';
 
 interface LessonAudioPdfStageProps {
   audioUrl?: string | null;
@@ -21,6 +30,7 @@ interface LessonAudioPdfStageProps {
   partNumber: number;
   partTitle: string;
   courseTitle: string;
+  courseSlug?: string;
   isUnlocked: boolean;
   onBuyPart: () => void;
   onBuyBundle: () => void;
@@ -37,14 +47,28 @@ export function LessonAudioPdfStage({
   partNumber,
   partTitle,
   courseTitle,
+  courseSlug,
   isUnlocked,
   onBuyPart,
   onBuyBundle,
 }: LessonAudioPdfStageProps) {
-  const locale = useLocale();
+  const locale = useLocale() as 'ar' | 'en';
   const isAr = locale === 'ar';
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [isShareCopied, setIsShareCopied] = useState(false);
+  const [showSharePreview, setShowSharePreview] = useState(false);
+  const [pdfViewerKey, setPdfViewerKey] = useState<number>(0);
+  const [pdfLoadError, setPdfLoadError] = useState<boolean>(false);
+
+  const { user } = useAuth();
+  const { data: cmsData } = useSiteWideCms();
+  const affiliatePortalCms = cmsData?.sections?.affiliate_portal;
+
+  const learnerCode =
+    (user as unknown as { learner_code?: string; learnerCode?: string } | null)?.learner_code ??
+    (user as unknown as { learner_code?: string; learnerCode?: string } | null)?.learnerCode ??
+    null;
 
   const handleRateChange = (rate: number) => {
     setPlaybackRate(rate);
@@ -57,25 +81,97 @@ export function LessonAudioPdfStage({
     ? `${Math.floor(audioDurationSeconds / 60)}:${(audioDurationSeconds % 60).toString().padStart(2, '0')}`
     : '15:00';
 
+  const resolvedAudioUrl = useMemo(() => {
+    const raw = audioUrl || '/storage/courses/audio/sample-part-1.mp3';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return raw;
+    }
+    if (typeof window !== 'undefined') {
+      const apiHost = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || window.location.origin;
+      return raw.startsWith('/') ? `${apiHost}${raw}` : `${apiHost}/${raw}`;
+    }
+    return raw;
+  }, [audioUrl]);
+
+  const resolvedPdfUrl = useMemo(() => {
+    const raw = pdfUrl || '/storage/courses/pdfs/sample-guide.pdf';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return raw;
+    }
+    if (typeof window !== 'undefined') {
+      const apiHost = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || window.location.origin;
+      return raw.startsWith('/') ? `${apiHost}${raw}` : `${apiHost}/${raw}`;
+    }
+    return raw;
+  }, [pdfUrl]);
+
+  const referralShareUrl = useMemo(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://knzin.com';
+    const basePath = courseSlug ? `/${locale}/courses/${courseSlug}` : `/${locale}`;
+    const refParam = learnerCode
+      ? `?ref=${encodeURIComponent(learnerCode)}`
+      : '';
+    return `${origin}${basePath}${refParam}`;
+  }, [learnerCode, courseSlug, locale]);
+
+  const shareTemplate = isAr
+    ? affiliatePortalCms?.share_message_template_ar
+    : affiliatePortalCms?.share_message_template_en;
+
+  const preparedShareMessage = useMemo(
+    () => buildReferralShareMessage(referralShareUrl, locale, shareTemplate),
+    [shareTemplate, referralShareUrl, locale]
+  );
+
+  const handleCopyShareMessage = async () => {
+    const ok = await copyTextToClipboard(preparedShareMessage);
+    if (ok) {
+      setIsShareCopied(true);
+      toast.success(
+        isAr
+          ? 'تم نسخ رسالة المشاركة مع رابط إحالتك!'
+          : 'Referral message and link copied!'
+      );
+      setTimeout(() => setIsShareCopied(false), 2500);
+    }
+  };
+
+  const handleNativeShare = async () => {
+    const result = await shareOrCopyReferralMessage(preparedShareMessage, true);
+    if (result === 'copied') {
+      setIsShareCopied(true);
+      toast.success(
+        isAr
+          ? 'تم نسخ رسالة المشاركة مع رابط إحالتك!'
+          : 'Referral message and link copied!'
+      );
+      setTimeout(() => setIsShareCopied(false), 2500);
+    }
+  };
+
   if (!isUnlocked) {
     return (
-      <div className="rounded-2xl bg-surface border border-border-subtle p-6 sm:p-8 text-center space-y-5">
+      <div
+        onContextMenu={(e) => e.preventDefault()}
+        className="rounded-2xl bg-surface border border-border-subtle p-6 sm:p-8 text-center space-y-5"
+      >
         <div className="w-14 h-14 rounded-2xl bg-surface-secondary text-brand-gold flex items-center justify-center mx-auto">
           <Lock className="w-7 h-7" />
         </div>
 
         <div className="space-y-2 max-w-lg mx-auto">
-          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-primary">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{isAr ? `الجزء ${partNumber} — محتوى تطبيقي وصوتي مقفل` : `Part ${partNumber} — Locked Audio & PDF Module`}</span>
+          <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
+            {isAr
+              ? `الجزء ${partNumber} : محتوى تطبيقي وصوتي مقفل`
+              : `Part ${partNumber} : Locked Audio & PDF Module`}
           </span>
           <h3 className="text-lg sm:text-xl font-black text-content-primary">
             {partTitle}
           </h3>
           <p className="text-xs sm:text-sm text-content-secondary leading-relaxed">
             {isAr
-              ? 'افتح هذا الجزء بـ $2.00 فقط (مع تذكرة سحب مرفقة)، أو اشترك في الباقة الكاملة ($10.00 بدلاً من $12.00) للحصول على الأجزاء الـ 6 كاملة و6 تذاكر سحب مرفقة.'
-              : 'Unlock this part for $2.00 (includes 1 draw ticket), or get the full 6-part bundle ($10.00 instead of $12.00) with 6 included draw tickets.'}
+              ? 'افتح هذا الجزء بـ $2.00 فقط (مع تذكرة سحب مرفقة)، أو اشترك في الباقة الكاملة ($10.00 بدلاً من $12.00) للحصول على الأجزاء الـ 6 كاملة و12 تذكرة سحب مرفقة.'
+              : 'Get access to this part for $2.00 (includes 1 draw ticket), or get the full 6-part bundle ($10.00 instead of $12.00) with 12 included draw tickets.'}
           </p>
         </div>
 
@@ -83,9 +179,9 @@ export function LessonAudioPdfStage({
           <button
             type="button"
             onClick={onBuyPart}
-            className="w-full sm:w-auto px-5 py-3 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs sm:text-sm font-bold transition-colors cursor-pointer font-mono tabular-nums"
+            className="w-full sm:w-auto px-5 py-3 rounded-xl bg-surface-secondary hover:border-border border border-border-subtle text-content-primary text-xs sm:text-sm font-bold transition-colors cursor-pointer font-mono tabular-nums"
           >
-            {isAr ? 'فتح هذا الجزء ($2.00 + تذكرة)' : 'Unlock Part ($2.00 + 1 Ticket)'}
+            {isAr ? 'فتح هذا الجزء ($2.00 + تذكرة)' : 'Buy Part ($2.00 + 1 Ticket)'}
           </button>
 
           <button
@@ -94,7 +190,7 @@ export function LessonAudioPdfStage({
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-extrabold transition-colors cursor-pointer font-mono tabular-nums"
           >
             <Ticket className="w-4 h-4" />
-            <span>{isAr ? 'شراء الباقة الكاملة ($10.00 + 6 تذاكر)' : 'Buy Full Bundle ($10.00 + 6 Tickets)'}</span>
+            <span>{isAr ? 'شراء الباقة الكاملة ($10.00 + 12 تذكرة)' : 'Buy Full Bundle ($10.00 + 12 Tickets)'}</span>
           </button>
         </div>
       </div>
@@ -102,26 +198,29 @@ export function LessonAudioPdfStage({
   }
 
   return (
-    <div className="space-y-5">
-      {/* 1. Audio Summary Player Card */}
-      <div className="rounded-2xl bg-surface border border-border-subtle p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-surface-secondary text-primary flex items-center justify-center shrink-0">
-              <Headphones className="w-5 h-5" />
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="space-y-4 select-none"
+    >
+      {/* 1. Compact Sticky Audio Bar (Q3 Locked Layout) */}
+      <div className="sticky top-16 z-20 rounded-2xl bg-surface border border-border-subtle p-3.5 sm:p-4 shadow-lg space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-surface-secondary text-primary flex items-center justify-center shrink-0">
+              <Headphones className="w-4 h-4" />
             </div>
-            <div className="text-start">
-              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-primary">
-                {isAr ? 'مشغل الملخص الصوتي المركّز (MP3)' : 'Focused Audio Summary Player (MP3)'}
+            <div className="text-start min-w-0">
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-primary">
+                {isAr ? 'الشرح الصوتي المركّز (استماع داخل المنصة)' : 'In-App Audio Summary Stream'}
               </span>
-              <h3 className="text-sm sm:text-base font-extrabold text-content-primary">
+              <h3 className="text-xs sm:text-sm font-extrabold text-content-primary truncate">
                 {partTitle}
               </h3>
             </div>
           </div>
 
-          {/* Playback Speed Controls (Borderless/Neutral Surface per Law 1 & Law 2) */}
-          <div className="flex items-center gap-1.5">
+          {/* Playback Speed Controls (Neutral Surface per MASTER.md Law 1 & Law 2) */}
+          <div className="flex items-center gap-1">
             <span className="text-[11px] text-content-muted font-medium me-1">
               {isAr ? 'السرعة:' : 'Speed:'}
             </span>
@@ -142,35 +241,104 @@ export function LessonAudioPdfStage({
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-surface-secondary space-y-2">
+        <div className="p-2.5 rounded-xl bg-surface-secondary space-y-1.5">
           <audio
             ref={audioRef}
             controls
+            controlsList="nodownload noplaybackrate"
+            onContextMenu={(e) => e.preventDefault()}
             preload="metadata"
-            src={audioUrl || '/storage/courses/audio/sample-part-1.mp3'}
-            className="w-full h-10"
+            src={resolvedAudioUrl}
+            className="w-full h-9"
           >
             {isAr ? 'متصفحك لا يدعم تشغيل الملفات الصوتية.' : 'Your browser does not support the audio element.'}
           </audio>
-          <div className="flex items-center justify-between text-[11px] text-content-muted font-mono tabular-nums">
-            <span>{courseTitle}</span>
-            <span>{isAr ? `المدة التقريبية: ${formattedDuration}` : `Duration: ${formattedDuration}`}</span>
+          <div className="flex items-center justify-between text-[11px] text-content-muted font-mono tabular-nums px-1">
+            <span className="truncate max-w-[65%]">{courseTitle}</span>
+            <span>{isAr ? `المدة: ${formattedDuration}` : `Duration: ${formattedDuration}`}</span>
           </div>
         </div>
       </div>
 
-      {/* 2. Practical PDF Guide & Workbook Stage */}
-      <div className="rounded-2xl bg-surface border border-border-subtle p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-surface-secondary text-brand-gold flex items-center justify-center shrink-0">
+      {/* 2. Inline 1-Row "شارك الكورس واكسب 40%" Strip (Q3 + T015) */}
+      <div className="rounded-2xl border border-border-subtle bg-surface-secondary px-4 py-3 space-y-2.5">
+        <div className="min-h-11 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-start">
+            <div className="w-8 h-8 rounded-lg bg-surface text-brand-gold flex items-center justify-center shrink-0">
+              <Share2 className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-extrabold text-content-primary">
+                {isAr ? (
+                  <>
+                    شارك الكورس واكسب <span className="font-mono tabular-nums text-brand-gold">40%</span> عمولة مباشرة
+                  </>
+                ) : (
+                  <>
+                    Share this course &amp; earn <span className="font-mono tabular-nums text-brand-gold">40%</span> direct commission
+                  </>
+                )}
+              </p>
+              <p className="text-[11px] text-content-secondary">
+                {isAr
+                  ? 'رسالة تسويقية جاهزة مع رابط إحالتك بضغطة واحدة'
+                  : 'Pre-written promotional message with your referral link in one tap'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 ms-auto">
+            <button
+              type="button"
+              onClick={() => setShowSharePreview((prev) => !prev)}
+              className="px-2.5 py-1.5 rounded-lg bg-surface hover:border-border border border-transparent text-content-secondary hover:text-content-primary text-[11px] font-bold transition-colors cursor-pointer"
+            >
+              {isAr ? 'معاينة الرسالة' : 'Preview Message'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyShareMessage}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:border-border border border-border-subtle text-content-primary text-xs font-bold transition-colors cursor-pointer"
+            >
+              {isShareCopied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              <span>{isAr ? 'نسخ الرسالة' : 'Copy Message'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleNativeShare}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-extrabold transition-colors cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>{isAr ? 'مشاركة فورية' : 'Share Now'}</span>
+            </button>
+          </div>
+        </div>
+
+        {showSharePreview && (
+          <div className="p-3 rounded-xl bg-surface border border-border-subtle text-start">
+            <p className="text-xs text-content-secondary whitespace-pre-line leading-relaxed select-text">
+              {preparedShareMessage}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* 3. Full-Viewport Embedded In-App PDF Stage (Zero Download Buttons per Law 6) */}
+      <div className="rounded-2xl bg-surface border border-border-subtle overflow-hidden">
+        <div className="p-4 bg-surface-secondary border-b border-border-subtle flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-surface text-brand-gold flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
-            <div className="text-start">
-              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
-                {isAr ? 'الحقيبة التطبيقية ودليل العمل (PDF)' : 'Practical Study Guide & Workbook (PDF)'}
+            <div className="text-start min-w-0">
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
+                {isAr ? 'الحقيبة التطبيقية ودليل العمل (قراءة داخل المنصة)' : 'In-App Practical Study Guide (PDF)'}
               </span>
-              <h3 className="text-sm sm:text-base font-extrabold text-content-primary">
+              <h3 className="text-sm sm:text-base font-extrabold text-content-primary truncate">
                 {pdfTitle || partTitle}
               </h3>
             </div>
@@ -178,30 +346,64 @@ export function LessonAudioPdfStage({
 
           <div className="flex items-center gap-2">
             {pdfPageCount && (
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs text-content-muted font-mono tabular-nums me-2">
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs text-content-muted font-mono tabular-nums me-1">
                 {pdfPageCount} {isAr ? 'صفحة' : 'pages'}
               </span>
             )}
-            <a
-              href={pdfUrl || '/storage/courses/pdfs/sample-guide.pdf'}
-              target="_blank"
-              rel="noopener noreferrer"
-              download
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors"
+            <button
+              type="button"
+              onClick={() => {
+                setPdfLoadError(false);
+                setPdfViewerKey((prev) => prev + 1);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:border-border border border-border-subtle text-content-secondary hover:text-content-primary text-xs font-semibold transition-colors cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isAr ? 'تحميل ملف PDF' : 'Download PDF'}</span>
-            </a>
-            <a
-              href={pdfUrl || '/storage/courses/pdfs/sample-guide.pdf'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs font-semibold transition-colors"
-            >
-              <span>{isAr ? 'فتح في نافذة' : 'Open'}</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{isAr ? 'تحديث العارض' : 'Refresh Viewer'}</span>
+            </button>
           </div>
+        </div>
+
+        <div
+          onContextMenu={(e) => e.preventDefault()}
+          className="relative w-full min-h-[65dvh] sm:min-h-[680px] bg-surface-secondary flex flex-col"
+        >
+          {!pdfLoadError ? (
+            <iframe
+              key={pdfViewerKey}
+              src={`${resolvedPdfUrl}#toolbar=0&navpanes=0&scrollbar=1`}
+              title={pdfTitle || partTitle}
+              className="w-full h-[65dvh] sm:h-[680px] border-0 bg-surface"
+              onError={() => setPdfLoadError(true)}
+            />
+          ) : (
+            <div className="flex-1 min-h-[65dvh] sm:min-h-[680px] flex flex-col items-center justify-center p-6 text-center space-y-4">
+              <FileText className="w-10 h-10 text-brand-gold" />
+              <div className="space-y-1 max-w-md">
+                <h4 className="text-sm font-bold text-content-primary">
+                  {isAr
+                    ? 'عارض المستندات المدمج داخل المنصة'
+                    : 'In-App Embedded Document Reader'}
+                </h4>
+                <p className="text-xs text-content-secondary leading-relaxed">
+                  {isAr
+                    ? 'المحتوى محمي للعرض المباشر داخل تطبيق كَنزين فقط دون تحميل خارجي. اضغط لإعادة تنشيط العارض المدمج.'
+                    : 'This document is protected for in-app viewing inside KNZiN only. Tap below to reload the inline reader.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPdfLoadError(false);
+                  setPdfViewerKey((prev) => prev + 1);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>{isAr ? 'إعادة تحميل العارض المدمج' : 'Reload Inline Reader'}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

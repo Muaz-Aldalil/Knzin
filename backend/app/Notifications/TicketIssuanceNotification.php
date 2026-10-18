@@ -50,7 +50,14 @@ class TicketIssuanceNotification extends Notification implements ShouldQueue
             ->line("أرقام التذاكر الترويجية الخاصة بك:")
             ->line(implode(', ', array_slice($this->serials, 0, 5)) . ($ticketCount > 5 ? " (والمزيد...)" : ""))
             ->action('عرض محفظة التذاكر / View Tickets', $ticketsUrl)
-            ->line("نتمنى لك حظاً موفقاً في السحب القادم!");
+            ->line("نتمنى لك حظاً موفقاً في السحب القادم!")
+            ->view('emails.layout', [
+                'badgeLabel' => 'TICKETS ISSUED',
+                'calloutLabel' => 'عدد تذاكر السحب المرفقة مع طلبك',
+                'calloutValue' => "{$ticketCount} TICKET(S)",
+                'calloutMeta' => "رقم الطلب: {$orderNumber}",
+                'serialBadges' => array_slice($this->serials, 0, 5),
+            ]);
 
         return $mail;
     }

@@ -142,10 +142,70 @@ class DrawNotificationTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(10),
         ]);
 
-        $notification = new LiveDrawAlertNotification($draw, $this->ticketHolder);
+        $notification = new LiveDrawAlertNotification($draw, $this->ticketHolder, 2, ['#KNZ-1001', '#KNZ-1002']);
         $payload = $notification->toArray($this->ticketHolder);
 
-        $this->assertEquals("/draws/{$draw->id}/live", $payload['action_url']);
+        $this->assertEquals('/draws', $payload['action_url']);
+        $this->assertEquals(2, $payload['metadata']['active_ticket_count']);
+        $this->assertEquals(['#KNZ-1001', '#KNZ-1002'], $payload['metadata']['sample_serials']);
+    }
+
+    public function test_evaluate_draw_alerts_excludes_expired_and_admin_reserve_tickets(): void
+    {
+        Notification::fake();
+
+        $expiredHolder = User::factory()->create([
+            'email' => 'expiredholder@example.com',
+            'display_name' => 'Expired Holder',
+            'status' => 'active',
+        ]);
+        Ticket::create([
+            'id' => (string) Str::uuid(),
+            'order_id' => $this->order->id,
+            'user_id' => $expiredHolder->id,
+            'serial_number' => '#KNZ-EXP-1001',
+            'source_type' => 'learner_purchase',
+            'status' => 'expired',
+            'order_ticket_index' => 2,
+            'issued_at' => now(),
+        ]);
+
+        $reserveHolder = User::factory()->create([
+            'email' => 'reserveholder@example.com',
+            'display_name' => 'Reserve Holder',
+            'status' => 'active',
+        ]);
+        Ticket::create([
+            'id' => (string) Str::uuid(),
+            'order_id' => null,
+            'user_id' => $reserveHolder->id,
+            'serial_number' => '#KNZ-ADM-0001',
+            'source_type' => 'admin_reserve',
+            'status' => 'active',
+            'order_ticket_index' => 1,
+            'issued_at' => now(),
+        ]);
+
+        $draw = $this->createDraw([
+            'ends_at' => Carbon::now()->addMinutes(10),
+        ]);
+
+        Artisan::call('notifications:evaluate-draw-alerts');
+
+        Notification::assertSentTo(
+            $this->ticketHolder,
+            LiveDrawAlertNotification::class,
+            function (LiveDrawAlertNotification $notification) use ($draw) {
+                $payload = $notification->toArray($this->ticketHolder);
+                return $notification->draw->id === $draw->id
+                    && $payload['action_url'] === '/draws'
+                    && $payload['metadata']['active_ticket_count'] === 1
+                    && in_array('TCK-WIN-1001', $payload['metadata']['sample_serials'], true);
+            }
+        );
+
+        Notification::assertNotSentTo($expiredHolder, LiveDrawAlertNotification::class);
+        Notification::assertNotSentTo($reserveHolder, LiveDrawAlertNotification::class);
     }
 
     public function test_evaluate_draw_alerts_prevents_duplicate_dispatches(): void
@@ -204,7 +264,7 @@ class DrawNotificationTest extends TestCase
             'prize_id' => $prize->id,
             'winning_ticket_serial' => 'TCK-WIN-1001',
             'winner_masked_name' => 'T*** H***',
-            'winner_governorate' => 'Baghdad',
+            'winner_governorate' => '',
             'prize_delivered' => false,
             'drawn_at' => now(),
         ]);

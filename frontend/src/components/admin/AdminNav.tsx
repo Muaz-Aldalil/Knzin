@@ -23,6 +23,7 @@ import {
   ScrollText,
   BookOpen,
   Globe,
+  Megaphone,
   ChevronDown,
 } from 'lucide-react';
 
@@ -39,6 +40,8 @@ export const ADMIN_NAV_ICONS: Record<string, React.ElementType> = {
   ScrollText,
   BookOpen,
   Globe,
+  Megaphone,
+  megaphone: Megaphone,
 };
 
 interface AdminNavProps {

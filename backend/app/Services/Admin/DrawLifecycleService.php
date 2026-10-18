@@ -14,6 +14,7 @@ use App\Notifications\WinnerKycNotification;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 
 class DrawLifecycleService
 {
@@ -262,10 +263,13 @@ class DrawLifecycleService
             $winner = DrawWinner::where('draw_id', $lockedDraw->id)->first();
             if ($winner) {
                 $ticket = Ticket::where('serial_number', $winner->winning_ticket_serial)->first();
-                if ($ticket && $ticket->user) {
+                if ($ticket && $ticket->user && $ticket->source_type !== 'admin_reserve') {
                     $winnerUser = $ticket->user;
-                    DB::afterCommit(function () use ($winnerUser, $winner, $lockedDraw) {
-                        $winnerUser->notify(new WinnerKycNotification($winner, $lockedDraw));
+                    $notifId = Uuid::uuid5(Uuid::NAMESPACE_OID, "winner_kyc:{$winner->id}")->toString();
+                    DB::afterCommit(function () use ($winnerUser, $winner, $lockedDraw, $notifId) {
+                        if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                            $winnerUser->notify(new WinnerKycNotification($winner, $lockedDraw));
+                        }
                     });
                 }
             }
@@ -302,13 +306,6 @@ class DrawLifecycleService
                     })
                     ->inRandomOrder()
                     ->first();
-
-                if (!$matchedTicket) {
-                    $matchedTicket = Ticket::with('user')
-                        ->where('status', 'active')
-                        ->inRandomOrder()
-                        ->first();
-                }
 
                 $resolvedSerial = $matchedTicket
                     ? $matchedTicket->serial_number
@@ -392,6 +389,17 @@ class DrawLifecycleService
                     );
                 }
 
+                $winningTicket = $matchedTicket ?: Ticket::with('user')->where('serial_number', $winner->winning_ticket_serial)->first();
+                if ($winningTicket && $winningTicket->user && $winningTicket->source_type !== 'admin_reserve') {
+                    $winnerUser = $winningTicket->user;
+                    $notifId = Uuid::uuid5(Uuid::NAMESPACE_OID, "winner_kyc:{$winner->id}")->toString();
+                    DB::afterCommit(function () use ($winnerUser, $winner, $draw, $notifId) {
+                        if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                            $winnerUser->notify(new WinnerKycNotification($winner, $draw));
+                        }
+                    });
+                }
+
                 return $winner;
             }
 
@@ -437,6 +445,23 @@ class DrawLifecycleService
                     beforeState: $before,
                     afterState: $winner->only(array_keys($before))
                 );
+            }
+
+            $serialChanged = $before['winning_ticket_serial'] !== $winner->winning_ticket_serial;
+            $notifId = Uuid::uuid5(Uuid::NAMESPACE_OID, "winner_kyc:{$winner->id}")->toString();
+
+            if ($serialChanged) {
+                DB::table('notifications')->where('id', $notifId)->delete();
+            }
+
+            $winningTicket = $matchedTicket ?: Ticket::with('user')->where('serial_number', $winner->winning_ticket_serial)->first();
+            if ($winningTicket && $winningTicket->user && $winningTicket->source_type !== 'admin_reserve') {
+                $winnerUser = $winningTicket->user;
+                DB::afterCommit(function () use ($winnerUser, $winner, $draw, $notifId) {
+                    if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                        $winnerUser->notify(new WinnerKycNotification($winner, $draw));
+                    }
+                });
             }
 
             return $winner;

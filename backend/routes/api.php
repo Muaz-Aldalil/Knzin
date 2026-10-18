@@ -176,7 +176,12 @@ Route::prefix('v1')->group(function () {
         $filePath = "downloads/{$courseSlug}/part_{$partNumber}/{$resourceId}.pdf";
 
         if ($disk->exists($filePath)) {
-            return $disk->download($filePath);
+            return $disk->response($filePath, 'lesson.pdf', [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="lesson.pdf"',
+                'Cache-Control' => 'private, no-store, max-age=0',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
         }
 
         if (!app()->environment('local', 'testing')) {
@@ -185,7 +190,9 @@ Route::prefix('v1')->group(function () {
 
         return response('SIMULATED_PDF_DOWNLOAD_PAYLOAD_FOR_' . strtoupper($resourceId), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="' . $resourceId . '.pdf"',
+            'Content-Disposition' => 'inline; filename="lesson.pdf"',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     })->name('api.media.download');
 
@@ -211,8 +218,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/cms/landing/{section}', [\App\Http\Controllers\Admin\AdminLandingCmsController::class, 'show']);
             Route::put('/cms/landing/{section}', [\App\Http\Controllers\Admin\AdminLandingCmsController::class, 'update']);
 
-            // Administrative Broadcast Dispatch (US6)
+            // Administrative Broadcast Dispatch, History & Subscriber Directory (US6 / 019)
+            Route::get('/notifications/broadcasts', [AdminBroadcastController::class, 'index']);
             Route::post('/notifications/broadcast', [AdminBroadcastController::class, 'store']);
+            Route::get('/notifications/subscribers', [AdminBroadcastController::class, 'subscribers']);
+            Route::get('/notifications/subscribers/export', [AdminBroadcastController::class, 'exportSubscribersCsv']);
         });
 
         // Affiliate oversight (manage_platform_settings OR settle_affiliate_payout)

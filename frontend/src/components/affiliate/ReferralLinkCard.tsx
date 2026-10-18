@@ -2,8 +2,24 @@
 
 import React, { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Copy, Check, Link as LinkIcon, Sparkles, Tag, Users, Ticket } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  Copy,
+  Check,
+  Link as LinkIcon,
+  Sparkles,
+  Tag,
+  Users,
+  Ticket,
+  Share2,
+  MessageSquareShare,
+} from 'lucide-react';
 import { ReferralInfo, AffiliateKpis } from '@/hooks/useAffiliateDashboard';
+import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
+import {
+  buildReferralShareMessage,
+  shareOrCopyReferralMessage,
+} from '@/lib/referral-share';
 
 interface ReferralLinkCardProps {
   referralInfo: ReferralInfo;
@@ -17,6 +33,18 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [campaignTag, setCampaignTag] = useState('');
 
+  const { data: cmsData } = useSiteWideCms();
+  const affiliatePortalCms = cmsData?.sections?.affiliate_portal;
+  const customTemplate = isRtl
+    ? affiliatePortalCms?.share_message_template_ar
+    : affiliatePortalCms?.share_message_template_en;
+
+  const readyShareMessage = buildReferralShareMessage(
+    referralInfo.canonical_url,
+    locale,
+    customTemplate
+  );
+
   const signupCurrent = kpis?.signup_progress_current ?? 0;
   const signupTarget = kpis?.signup_progress_target ?? 5;
   const verifiedSignupsTotal = kpis?.verified_signups_count ?? 0;
@@ -29,7 +57,6 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
       setCopiedType(type);
       setTimeout(() => setCopiedType(null), 2000);
     } catch {
-      // Fallback for non-secure contexts
       const textArea = document.createElement('textarea');
       textArea.value = text;
       document.body.appendChild(textArea);
@@ -38,6 +65,19 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
       document.body.removeChild(textArea);
       setCopiedType(type);
       setTimeout(() => setCopiedType(null), 2000);
+    }
+  };
+
+  const handleShareReadyMessage = async (preferNativeShare: boolean) => {
+    const result = await shareOrCopyReferralMessage(readyShareMessage, preferNativeShare);
+    setCopiedType('ready_message');
+    setTimeout(() => setCopiedType(null), 2200);
+    if (result === 'copied') {
+      toast.success(
+        isRtl
+          ? 'تم نسخ رسالة المشاركة الجاهزة مع رابط الإحالة الخاص بك!'
+          : 'Ready referral message copied with your tracking link!'
+      );
     }
   };
 
@@ -67,21 +107,15 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
       {/* Invite Bonus Progress Tracker (X/5 Verified Signups -> 1 Draw Ticket) */}
       <div className="mb-6 p-4 rounded-2xl bg-surface-secondary border border-border-subtle space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-content-primary">
-            <Users className="w-4 h-4 text-primary shrink-0" />
-            <span>
-              {isRtl
-                ? `تقدم مكافأة التسجيل: ${signupCurrent} / ${signupTarget} مسجلين موثقين`
-                : `Signup Bonus Progress: ${signupCurrent} / ${signupTarget} verified signups`}
-            </span>
+          <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-content-primary">
+            {isRtl
+              ? `تقدم مكافأة التسجيل: ${signupCurrent} / ${signupTarget} مسجلين موثقين`
+              : `Signup Bonus Progress: ${signupCurrent} / ${signupTarget} verified signups`}
           </span>
-          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-semibold text-brand-gold tabular-nums">
-            <Ticket className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              {isRtl
-                ? `تذاكر مكافأة الدعوة المكتسبة: ${bonusTicketsEarned}`
-                : `Invite Bonus Tickets Earned: ${bonusTicketsEarned}`}
-            </span>
+          <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-brand-gold tabular-nums">
+            {isRtl
+              ? `تذاكر مكافأة الدعوة المكتسبة: ${bonusTicketsEarned}`
+              : `Invite Bonus Tickets Earned: ${bonusTicketsEarned}`}
           </span>
         </div>
         <div className="h-2 w-full rounded-full bg-surface overflow-hidden border border-border-subtle/60">
@@ -110,11 +144,11 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
           </label>
           <div className="flex items-center gap-2">
             <div className="flex-1 bg-surface-secondary/70 rounded-xl px-4 py-3 text-sm text-content-primary font-mono select-all truncate">
-              {referralInfo.canonical_url}
+              <bdi dir="ltr">{referralInfo.canonical_url}</bdi>
             </div>
             <button
               onClick={() => copyToClipboard(referralInfo.canonical_url, 'canonical')}
-              className="inline-flex items-center gap-1.5 px-4 py-3 bg-primary hover:bg-primary-hover text-white text-sm font-semibold rounded-xl transition-all shadow-xs"
+              className="min-h-11 inline-flex items-center gap-1.5 px-4 py-3 bg-primary hover:bg-primary-hover text-white text-sm font-semibold rounded-xl transition-all shadow-xs cursor-pointer"
               type="button"
             >
               {copiedType === 'canonical' ? (
@@ -132,6 +166,55 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
           </div>
         </div>
 
+        {/* Pre-Written 40% Persuasive Referral Share Message */}
+        <div className="p-4 rounded-2xl bg-surface-secondary border border-border-subtle space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <MessageSquareShare className="w-4 h-4 text-brand-gold shrink-0" />
+              <span className="text-xs font-bold text-content-primary">
+                {isRtl
+                  ? 'رسالة المشاركة الترويجية الجاهزة (مع رابط إحالتك)'
+                  : 'Ready-to-Share Promotional Pitch (with your referral link)'}
+              </span>
+            </div>
+          </div>
+
+          <pre className="whitespace-pre-wrap font-sans text-xs text-content-secondary leading-relaxed bg-surface p-3.5 rounded-xl border border-border-subtle select-all text-start">
+            {readyShareMessage}
+          </pre>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void handleShareReadyMessage(false)}
+              data-testid="copy-ready-referral-message-btn"
+              className="min-h-11 flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition-colors cursor-pointer"
+            >
+              {copiedType === 'ready_message' ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>{isRtl ? 'تم نسخ الرسالة الجاهزة!' : 'Ready Message Copied!'}</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  <span>{isRtl ? 'نسخ الرسالة الجاهزة مع الرابط' : 'Copy Ready Message & Link'}</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleShareReadyMessage(true)}
+              data-testid="share-ready-referral-message-btn"
+              className="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-bold transition-colors cursor-pointer"
+            >
+              <Share2 className="w-4 h-4 text-primary" />
+              <span>{isRtl ? 'مشاركة مباشرة' : 'Share Directly'}</span>
+            </button>
+          </div>
+        </div>
+
         {/* Vanity URL (if available) */}
         {referralInfo.vanity_url && (
           <div>
@@ -141,11 +224,11 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
             </label>
             <div className="flex items-center gap-2">
               <div className="flex-1 bg-surface-secondary/70 rounded-xl px-4 py-3 text-sm text-content-primary font-mono select-all truncate">
-                {referralInfo.vanity_url}
+                <bdi dir="ltr">{referralInfo.vanity_url}</bdi>
               </div>
               <button
                 onClick={() => copyToClipboard(referralInfo.vanity_url!, 'vanity')}
-                className="inline-flex items-center gap-1.5 px-4 py-3 bg-surface-secondary hover:bg-surface-elevated text-content-primary text-sm font-semibold rounded-xl transition-all"
+                className="min-h-11 inline-flex items-center gap-1.5 px-4 py-3 bg-surface-secondary hover:bg-surface-elevated text-content-primary text-sm font-semibold rounded-xl transition-all cursor-pointer"
                 type="button"
               >
                 {copiedType === 'vanity' ? (
@@ -181,7 +264,7 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
             {campaignTag.trim() && (
               <button
                 onClick={() => copyToClipboard(getCampaignUrl(), 'campaign')}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-surface-secondary hover:bg-surface-elevated text-content-primary text-sm font-semibold rounded-xl transition-all"
+                className="min-h-11 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-surface-secondary hover:bg-surface-elevated text-content-primary text-sm font-semibold rounded-xl transition-all cursor-pointer"
                 type="button"
               >
                 {copiedType === 'campaign' ? (
@@ -200,7 +283,7 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
           </div>
           {campaignTag.trim() && (
             <div className="mt-2 text-xs font-mono text-content-muted truncate bg-surface-secondary/70 p-2 rounded-lg">
-              {getCampaignUrl()}
+              <bdi dir="ltr">{getCampaignUrl()}</bdi>
             </div>
           )}
         </div>

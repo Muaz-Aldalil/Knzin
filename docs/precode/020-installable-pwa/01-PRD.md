@@ -1,17 +1,22 @@
-# 01 — Product Requirements Document (PRD): Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)
+# 01 — Product Requirements Document (PRD): Installable PWA, Embedded Anti-Piracy Player & Pre-Written Referral Share (`020-installable-pwa`)
 
 ## 1. Executive Summary & Value Proposition
-KNZiN (`كَنزين`) serves a predominantly mobile learner and affiliate audience in Iraq and across the Arab world who discover vocational micro-courses (`$2.00` per modular part, `$10.00` per full 6-part bundle) through TikTok, Instagram, Facebook, and WhatsApp links. Opening KNZiN inside social in-app browsers or cluttered mobile browser tabs introduces three major product bottlenecks:
-1. **Browser Chrome Clutter & Lost Tabs**: Browser address bars and bottom navigation toolbars compete with KNZiN's sticky `HeaderHUD` and bottom navigation bar, and learners frequently lose track of the browser tab after purchasing a course.
-2. **Store Friction vs. Instant Installation**: Forcing Iraqi and Arab learners to download an 80MB+ native `.apk` or navigate App Store restrictions causes steep drop-offs on metered mobile data.
-3. **Intermittent 3G/4G Connectivity During Study**: As established in `PROJECT_CONTEXT.md` (Section 18, Phase 4: *"Launch PWA manifest for offline access to purchased audio/PDF courses"*), learners studying unlocked PDF workbooks and MP3 audio summaries need reliable access even when cellular coverage fluctuates, while financial transactions and live draw countdowns must remain strictly real-time and server-authoritative.
+KNZiN (`كَنزين`) serves a predominantly mobile learner and affiliate audience in Iraq and across the Arab world who discover vocational micro-courses (`$2.00` per modular part, `$10.00` per full 6-part bundle) through TikTok, Instagram, Facebook, and WhatsApp links. To maximize learner retention, protect intellectual property, and drive daily `40%` affiliate viral loops, KNZiN requires three tightly coupled capabilities in `020-installable-pwa`:
 
-The **Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)** upgrades KNZiN into a standards-compliant **Progressive Web Application (PWA)** running in **`display: "standalone"`** mode:
-- **What "Standalone Mobile App" Means in KNZiN**:
-  1. **Not a Separate Java/Kotlin `.apk` or Swift App Store Binary**: It is the existing Next.js application installed directly to the user's Android or iOS Home Screen with a dedicated `كَنزين` icon, native splash screen, and a **full-screen standalone OS window (`display: "standalone"`)** with zero browser URL bar or browser navigation buttons.
-  2. **Hybrid Offline Architecture (Offline Shell + Unlocked Course PDF/Audio Vault vs. Live-Only Financial APIs)**:
-     - **Offline-Capable (`CacheStorage`)**: The static application shell (`knzin-shell-v1`), bilingual offline recovery screen (`/offline.html`), and **unlocked course PDF workbooks & MP3 audio summaries (`knzin-course-media-v1`)** explicitly saved by the learner for offline study.
-     - **Strictly Online-Only (`NetworkOnly`)**: Checkout orders (`/api/v1/checkout/*`), payment webhooks, wallet/affiliate payouts (`/api/v1/affiliate/*`), live draw countdowns & SHA-256 seeds (`/api/v1/draws/*`), authentication (`/api/v1/auth/*`), and admin routes (`/admin/*`) are **never** cached or simulated offline.
+1. **Installable Standalone Mobile App (`display: "standalone"`)**:
+   - Eliminates browser address bars and bottom navigation toolbars that compete with KNZiN's sticky `HeaderHUD` and bottom navigation bar.
+   - Installs directly to the user's Android or iOS Home Screen in one tap without forcing an 80MB+ store binary download.
+2. **In-Platform Embedded Audio & PDF Viewer Only (Zero Download — Anti-Piracy & Daily Cross-Selling)**:
+   - Per explicit client mandate, all purchased course PDFs and MP3 audio summaries must be **viewable and playable strictly inside the KNZiN platform (`كورساتي` / Lesson Player)** with **zero Download (`تحميل`) buttons** on the user's device.
+   - **Business Objectives**:
+     1. **Content Protection (Anti-Piracy)**: Prevent course PDFs and audio files from being downloaded and leaked into Telegram channels or WhatsApp groups.
+     2. **Daily Return Visits & Cross-Selling**: Requiring learners to enter the KNZiN app/website daily to listen to audio lessons and read PDF guides exposes them continuously to new `$6,000` / `$30,000` / `$100,000` draw announcements and other vocational courses.
+     3. **Continuous `40%` Referral Activation**: Keeping the learner inside the lesson player keeps them right next to the **"شارك واكسب 40%" (`Share & Earn 40%`)** action instead of downloading files and forgetting the platform.
+3. **Admin-Adjustable Pre-Written Referral Share Message (`قالب رسالة المشاركة الجاهزة`)**:
+   - When any regular customer or promoter clicks **Share / Copy Referral** across `/affiliate`, `كورساتي` (`EnrolledCourseCard.tsx`), Course Detail (`CourseDetailClientView.tsx`), or the Lesson Player (`LessonAudioPdfStage.tsx`), the platform provides a ready-made, high-converting persuasive message with their referral link automatically embedded, fully editable by the Admin from the CMS Dashboard (`/admin/landing/affiliate-portal`):
+     > `صديقي، لا تفوت هذه الفرصة! منصة "كَنزَين" فتحت أبوابها لتقدم لك كنزين حقيقيين: "كنز المعرفة" لتأسيس مشروعك من الصفر، و"كنز الجائزة" لتربح تمويلاً لمشروعك بقيمة 100,000 دولار!`
+     > `احصل على الكورس وتذكرة السحب المجانية الآن عبر هذا الرابط:`
+     > `[رابط_الإحالة_هنا]`
 
 ---
 
@@ -19,11 +24,10 @@ The **Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)** upg
 
 ### 2.1 Primary Personas
 1. **Iraqi & Arab Mobile Learner (`المتدرب عبر الهاتف`)**:
-   - **Goals**: Install KNZiN in one tap to the phone Home Screen, launch it full-screen like a native app, and save unlocked course PDF guides and MP3 audio summaries (`LessonAudioPdfStage.tsx`) for offline study during commutes or weak 3G/4G coverage.
-   - **Journey**: Visits KNZiN on Android Chrome or iOS Safari $\rightarrow$ Taps **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** $\rightarrow$ Launches KNZiN from Home Screen in `display: "standalone"` mode $\rightarrow$ Opens an unlocked lesson part $\rightarrow$ Taps **"حفظ للوصول بدون إنترنت" (`Save for Offline Access`)** to cache the part's MP3 audio and PDF workbook.
-2. **Affiliate Partner (`شريك الـ 40%`)**:
-   - **Goals**: Pin KNZiN to the phone Home Screen for instant 1-tap access to live referral clicks, commission balances, and payout requests without re-typing the URL.
-   - **Journey**: Launches installed KNZiN icon from Home Screen $\rightarrow$ Boots cached app shell in $< 1\text{s}$ $\rightarrow$ Fetches live server-authoritative affiliate metrics over `/api/v1/affiliate/*`.
+   - **Goals**: Install KNZiN in one tap to the phone Home Screen, launch it full-screen like a native app, study unlocked course PDF guides and MP3 audio summaries inside the embedded in-app viewer (`LessonAudioPdfStage.tsx` & `LessonPdfStage.tsx`), and share a ready-made persuasive referral message from `كورساتي` to earn `40%` USD commissions (`$0.80` per part / `$4.00` per bundle).
+   - **Journey**: Visits KNZiN on Android Chrome or iOS Safari $\rightarrow$ Taps **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** $\rightarrow$ Launches KNZiN from Home Screen in `display: "standalone"` mode $\rightarrow$ Opens an unlocked lesson part (`part=1..6`) to listen to the embedded audio and read the embedded PDF (with zero download buttons) $\rightarrow$ Taps **"شارك الكورس واكسب 40%"** to share the pre-written message with friends on WhatsApp/Telegram.
+2. **Affiliate Partner (`شريك الـ 40%`) & Platform Admin (`مدير المنصة`)**:
+   - **Goals**: Promoters copy or share the pre-written promotional message with their unique `?ref=` link in 1 tap; Platform Admins customize the Arabic and English referral share template anytime from `/admin/landing/affiliate-portal` using the `[رابط_الإحالة_هنا]` placeholder.
 
 ---
 
@@ -36,23 +40,25 @@ The **Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)** upg
   - Export `Viewport` (`themeColor`, `viewportFit: "cover"`) and `Metadata` (`manifest: "/manifest.webmanifest"`, `appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "كَنزين" }`, and Apple Touch Icon `/icons/apple-touch-icon.png`) in `src/app/[locale]/layout.tsx`.
 - **FR-003 (Platform-Aware Install Prompt & iOS Guided Drawer — `PwaProvider.tsx` & `InstallPwaModal.tsx`)**:
   - **Android / Chromium (`beforeinstallprompt`)**: Intercept and store the deferred `BeforeInstallPromptEvent`, exposing a 1-tap native install trigger (`تثبيت تطبيق كَنزين` / `Install KNZiN App`).
-  - **iOS Safari (`iPhone|iPad|iPod` when `!navigator.standalone`)**: Since Apple WebKit does not support `beforeinstallprompt`, open a swipeable Vaul bottom-sheet drawer (`ResponsiveModal`) presenting the 2-step visual guide: **1. Tap Share (`مشاركة`) $\rightarrow$ 2. Tap "Add to Home Screen" (`إضافة إلى الشاشة الرئيسية`)**.
+  - **iOS Safari (`iPhone|iPad|iPod` when `!navigator.standalone`)**: Open a swipeable Vaul bottom-sheet drawer (`ResponsiveModal`) presenting the 2-step visual guide: **1. Tap Share (`مشاركة`) $\rightarrow$ 2. Tap "Add to Home Screen" (`إضافة إلى الشاشة الرئيسية`)**.
   - **Standalone Suppression**: Automatically hide all install banners, menu items, and profile install cards when `window.matchMedia('(display-mode: standalone)').matches` or `(window.navigator as any).standalone === true`.
-- **FR-004 (Service Worker & Strict `NetworkOnly` API Guard — `public/sw.js`)**:
-  - Pre-cache the offline shell (`/offline.html`, `/manifest.webmanifest`, `/icons/*`) in `knzin-shell-v1`.
-  - Enforce **`NetworkOnly`** for all non-`GET` requests and all URLs matching `/api/`, `/sanctum/`, `/auth/`, `/admin/`, or `/checkout/` so financial balances, orders, entitlements, and draw seeds are never served from stale cache.
+- **FR-004 (Service Worker & Strict `NetworkOnly` API/Media Guard — `public/sw.js`)**:
+  - Pre-cache only the static application shell (`/offline.html`, `/manifest.webmanifest`, `/icons/*`) in `knzin-shell-v1`.
+  - Enforce **`NetworkOnly`** for all non-`GET` requests and all URLs matching `/api/`, `/sanctum/`, `/auth/`, `/admin/`, `/checkout/`, `/storage/`, or `/media/` so financial balances, orders, entitlements, draw seeds, and protected course media are never cached or downloadable offline.
   - Serve `/offline.html` when a document navigation request (`request.mode === 'navigate'`) fails due to network disconnection.
-- **FR-005 (On-Demand Offline Caching for Unlocked Course PDF & MP3 Audio — `LessonAudioPdfStage.tsx`)**:
-  - Inside unlocked course parts (`isUnlocked === true`), provide a **"حفظ للوصول بدون إنترنت" (`Save for Offline Access`)** toggle button that explicitly downloads and caches the full `200 OK` PDF workbook (`pdfUrl`) and MP3 audio summary (`audioUrl`) into `caches.open('knzin-course-media-v1')`, allowing learners to listen to audio summaries and open PDF workbooks offline.
+- **FR-005 (In-Platform Embedded Audio & PDF Viewer Only — Zero Download)**:
+  - Remove all `<a download>` and external file download buttons from `LessonAudioPdfStage.tsx` and `LessonPdfStage.tsx`, and update `CourseDetailClientView.tsx` copy to reflect embedded in-platform viewing.
+  - Render PDFs inline inside an embedded `#toolbar=0&navpanes=0&scrollbar=1` viewer frame (`Content-Disposition: inline` on `/api/v1/media/download/...`) and enforce `controlsList="nodownload noplaybackrate"` + `onContextMenu={(e) => e.preventDefault()}` on `<audio>`.
+  - Fix paid-part (`part_number >= 2`) media resolution in `useLessonPlayback.ts` and `LessonPlayerClientView.tsx` so `authData.audio_url` and `authData.pdf_url` returned by `POST /api/v1/lessons/{courseSlug}/parts/{partNumber}/playback-auth` are passed into `LessonAudioPdfStage` and `LessonPdfStage`.
+- **FR-006 (Admin-Adjustable Pre-Written `40%` Referral Share Template)**:
+  - Add `share_message_template_ar` and `share_message_template_en` to `affiliate_portal` in `backend/app/Services/LandingCmsService.php`, `frontend/src/types/cms.ts`, and `frontend/src/app/[locale]/admin/landing/affiliate-portal/page.tsx`.
+  - Provide `buildReferralShareMessage()` (`frontend/src/lib/referral-share.ts`) that injects the user's live referral link into `[رابط_الإحالة_هنا]` (or `{url}`, with automatic append fallback if the placeholder is omitted) across `ReferralLinkCard.tsx`, `EnrolledCourseCard.tsx` (`كورساتي`), `CourseDetailClientView.tsx`, and `LessonAudioPdfStage.tsx`.
 
 ### P1 (Should Have)
-- **FR-006 (Persistent Install Entry Points in `/profile` & `MobileNavSheet`)**:
-  - Render an install action card inside `/[locale]/profile` and `MobileNavSheet.tsx` whenever `!isStandalone`, allowing users who dismissed an earlier prompt to install KNZiN at any time.
-- **FR-007 (Real-Time Offline / Online Status Toast)**:
+- **FR-007 (Persistent Install Entry Points in `/profile` & `MobileNavSheet`)**:
+  - Render an install action card inside `/[locale]/profile` and `MobileNavSheet.tsx` whenever `!isStandalone`.
+- **FR-008 (Real-Time Offline / Online Status Toast)**:
   - Listen to `window` `offline` and `online` events in `PwaProvider.tsx` and surface a non-blocking top-drop `Sonner` alert (`أنت الآن في وضع عدم الاتصال` / `تم استعادة الاتصال بالإنترنت`).
-
-### P2 (Post-v1 / Explicitly Deferred)
-- **FR-008 (Web Push VAPID Notifications)**: Background push notifications for draw results and reminders (tracked separately alongside the **Email Automation & Marketing Broadcast List** milestone).
 
 ---
 
@@ -66,21 +72,21 @@ The **Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)** upg
 ### User Story 2 — iOS Safari Add-to-Home-Screen Guided Drawer (Priority: P0)
 - **Given** a learner visiting KNZiN on iPhone Safari where `navigator.standalone` is `false`,
 - **When** the learner taps **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** from the mobile banner, navigation sheet, or `/profile`,
-- **Then** a swipeable bottom-sheet drawer (`ResponsiveModal`) opens with clear bilingual instructions (`1. اضغط على زر المشاركة -> 2. اختر إضافة إلى الشاشة الرئيسية`), and once added and launched from the iOS Home Screen, KNZiN runs full-screen with all install prompts hidden.
+- **Then** a swipeable bottom-sheet drawer (`ResponsiveModal`) opens with clear bilingual instructions (`1. اضغط على زر المشاركة -> 2. اضغط على إضافة إلى الشاشة الرئيسية`), and once added and launched from the iOS Home Screen, KNZiN runs full-screen with all install prompts hidden.
 
-### User Story 3 — On-Demand Offline Access to Unlocked Course Audio & PDF (Priority: P0)
-- **Given** an authenticated learner viewing an unlocked course part (`isUnlocked === true`) inside `LessonAudioPdfStage.tsx`,
-- **When** the learner taps **"حفظ للوصول بدون إنترنت" (`Save for Offline Access`)**,
-- **Then** the part's MP3 audio summary (`audioUrl`) and PDF workbook (`pdfUrl`) are stored in `CacheStorage` (`knzin-course-media-v1`), the button updates to **"محفوظ بدون إنترنت" (`Saved Offline`)**, and both files remain playable/accessible when the device goes offline.
+### User Story 3 — In-Platform Embedded Audio/PDF Player (Zero Download) & Admin-Editable `40%` Referral Share Template (Priority: P0)
+- **Given** an authenticated learner viewing any unlocked course part (`part=1..6`, including paid parts `part >= 2` authorized via `playback-auth`) in `LessonPlayerClientView.tsx` or browsing `كورساتي` (`EnrolledCourseCard.tsx`) and `/affiliate` (`ReferralLinkCard.tsx`),
+- **When** the learner studies the lesson audio/PDF or taps **"شارك واكسب 40%" (`Share & Earn 40%`)**,
+- **Then** the MP3 audio plays in-page with `controlsList="nodownload"` and right-click disabled, the PDF renders inside an embedded `#toolbar=0&navpanes=0` viewer with **zero Download (`تحميل`) buttons**, and tapping Share/Copy populates the Admin-configurable pre-written referral message (`share_message_template_ar` / `_en`) with `[رابط_الإحالة_هنا]` replaced by their live referral URL.
 
-### User Story 4 — Offline Recovery Shell & Strict Financial/Draw API Isolation (Priority: P0)
+### User Story 4 — Offline Recovery Shell & Strict Financial/Draw/Media API Isolation (Priority: P0)
 - **Given** a learner whose mobile internet connection drops completely,
 - **When** the learner attempts an uncached page navigation or triggers an API request to `/api/v1/*`,
-- **Then** uncached navigation renders the bilingual `/offline.html` recovery screen with a retry button, while `/api/v1/*` requests bypass Service Worker caching (`NetworkOnly`) so KNZiN never displays fabricated order completions, stale wallet balances, or fake draw results.
+- **Then** uncached navigation renders the bilingual `/offline.html` recovery screen with a retry button, while `/api/v1/*` and `/storage/*` requests bypass Service Worker caching (`NetworkOnly`) so KNZiN never displays fabricated order completions, stale wallet balances, or downloadable offline course files.
 
 ---
 
 ## 5. Explicitly Out of Scope
-- Compiling or publishing a native Android `.apk`/`.aab` (Google Play) or iOS `.ipa` (Apple App Store) wrapper via Capacitor/React Native.
-- Offline caching of YouTube Unlisted video streams (YouTube embeds require an active internet connection per YouTube ToS; offline course access applies specifically to unlocked KNZiN MP3 audio summaries and PDF workbooks).
-- Offline mutation queuing (`BackgroundSync`) for financial checkouts or payout requests (all financial mutations require live server validation).
+- Compiling or publishing a native Android `.apk`/`.aab` (Google Play) or iOS `.ipa` (Apple App Store) binary wrapper.
+- Direct file downloading (`<a download>`) or offline file saving of course PDFs and audio lessons onto the user's device (strictly prohibited by client anti-piracy and cross-selling policy).
+- Offline mutation queuing (`BackgroundSync`) for financial checkouts or payout requests.

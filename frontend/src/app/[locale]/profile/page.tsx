@@ -7,6 +7,7 @@ import { useTheme } from '@/components/providers/ThemeProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { useLearnerTickets } from '@/hooks/useLearnerTickets';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
+import { usePwa } from '@/components/pwa/PwaProvider';
 import {
   User as UserIcon,
   Ticket,
@@ -24,6 +25,7 @@ import {
   Check,
   ChevronRight,
   ChevronLeft,
+  Smartphone,
 } from 'lucide-react';
 
 export default function ProfilePage() {
@@ -33,9 +35,11 @@ export default function ProfilePage() {
   const router = useRouter();
   const tNav = useTranslations('nav');
   const tCommon = useTranslations('common');
+  const tPwa = useTranslations('pwa');
 
   const { resolvedTheme, toggleTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+  const { isStandalone, triggerInstall } = usePwa();
 
   const { user, token, logout, isLoading } = useAuth();
   const { totalTickets } = useLearnerTickets();
@@ -321,6 +325,34 @@ export default function ProfilePage() {
             )}
           </div>
         </section>
+
+        {/* Standalone PWA Install Card (Visible when not in standalone mode) */}
+        {!isStandalone && (
+          <section className="rounded-2xl bg-surface border border-border-subtle p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border-subtle flex items-center justify-center shrink-0 text-primary">
+                <Smartphone className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-content-primary">
+                  {tPwa('installTitle')}
+                </h2>
+                <p className="text-xs text-content-secondary leading-relaxed">
+                  {tPwa('installSubtitle')}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void triggerInstall()}
+              data-testid="profile-install-pwa-btn"
+              className="min-h-11 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-extrabold transition-colors shrink-0 cursor-pointer inline-flex items-center justify-center gap-2"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>{tPwa('installCta')}</span>
+            </button>
+          </section>
+        )}
 
         {/* Preferences (Theme & Language) + Logout */}
         <section className="rounded-2xl bg-surface border border-border-subtle space-y-1 p-1.5 overflow-hidden">

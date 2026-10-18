@@ -274,6 +274,8 @@ export interface AffiliatePortalSectionContent {
   coprize_rules_title_en: string;
   coprize_rules_desc_ar: string;
   coprize_rules_desc_en: string;
+  share_message_template_ar?: string;
+  share_message_template_en?: string;
   is_visible: boolean;
 }
 

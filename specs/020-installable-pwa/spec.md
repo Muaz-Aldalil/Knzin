@@ -1,12 +1,12 @@
-# Feature Specification: Installable PWA & Standalone Mobile App Mode
+# Feature Specification: Installable PWA, Embedded Anti-Piracy Player & Pre-Written Referral Share
 
 **Feature Branch**: `020-installable-pwa`
 
-**Created**: 2026-10-16
+**Created**: 2026-10-16 | **Updated**: 2026-10-17
 
 **Status**: Approved for Review (Pre-Implementation Gate — Do Not Build Until Approved)
 
-**Input**: User description: "Installable PWA and standalone mobile app mode for KNZiN with native mobile Shadcn UX, impeccable craft, offline access to purchased audio/PDF courses, and strict server authority for live financial/draw operations."
+**Input**: User description: "Installable PWA and standalone mobile app mode for KNZiN with native mobile Shadcn UX, impeccable craft, in-platform embedded-only audio/PDF viewer (zero download buttons to prevent piracy and boost daily cross-selling & referral activation), and an Admin-adjustable pre-written 40% referral share message template."
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -41,46 +41,45 @@ An iPhone or iPad learner visiting KNZiN in Safari can tap **"تثبيت تطب�
 
 ---
 
-### User Story 3 - On-Demand Offline Vault for Unlocked Course Audio & PDF Workbooks (Priority: P3)
+### User Story 3 - In-Platform Embedded Audio/PDF Player (Zero Download) & Admin-Adjustable `40%` Referral Share Template (Priority: P3)
 
-An authenticated learner studying an unlocked course part (`$2.00` part or `$10.00` full 6-part bundle) can tap **"حفظ للوصول بدون إنترنت" (`Save for Offline Access`)** to save that part's MP3 audio summary and PDF practical workbook to their device so they can listen to the audio and read the workbook even when cellular internet drops.
+An authenticated learner studying an unlocked course part (`part=1..6`, including paid parts `part >= 2`) views the PDF workbook inside an embedded in-page reader (`#toolbar=0&navpanes=0`) and listens to the MP3 audio summary inside an embedded player (`controlsList="nodownload"`) with **zero Download (`تحميل`) buttons**, while any learner or promoter tapping **Share / Copy Referral** across `/affiliate`, `كورساتي`, Course Detail, or the Lesson Player gets a ready-made, Admin-adjustable persuasive referral message with their live referral link automatically inserted.
 
-**Why this priority**: Fulfills the core KNZiN roadmap commitment (`PROJECT_CONTEXT.md` Phase 4) to provide offline access to purchased audio/PDF courses for learners experiencing unstable 3G/4G connections, while keeping locked courses protected.
+**Why this priority**: Directly enforces the client's three strategic objectives: (1) prevent course piracy via Telegram/WhatsApp file sharing, (2) bring learners back into the platform daily to see new draws and cross-sell other courses, and (3) keep learners right next to the `40%` referral share button with a high-converting pre-written pitch that the Admin can edit anytime from the CMS Dashboard.
 
-**Independent Test**: Can be tested independently by opening an unlocked course part on `/[locale]/courses/[slug]/learn?part=1`, tapping **"حفظ للوصول بدون إنترنت"**, switching the browser to offline mode, and verifying that the saved MP3 audio plays and the saved PDF opens offline, and that logging out clears the saved offline vault.
+**Independent Test**: Can be tested independently by opening an unlocked course part (`part=1` and a purchased `part=2`), verifying both the MP3 player and embedded PDF viewer render inline with zero `<a download>` buttons, editing `share_message_template_ar` in `/admin/landing/affiliate-portal`, and clicking **"شارك واكسب 40%"** in `/affiliate`, `كورساتي`, Course Detail, or the Lesson Player to verify `[رابط_الإحالة_هنا]` is replaced by the user's live referral link.
 
 **Acceptance Scenarios**:
 
-1. **Given** a learner viewing an unlocked course part (`isUnlocked === true`), **When** they tap **"حفظ للوصول بدون إنترنت" (`Save for Offline Access`)**, **Then** the part's MP3 audio summary and PDF workbook are stored in the device's offline course vault, a confirmation notification appears, and the button updates to **"محفوظ بدون إنترنت ✓" (`Saved Offline ✓`)**.
-2. **Given** a learner who has saved an unlocked course part for offline access, **When** their device loses internet connectivity and they open or play that lesson part, **Then** the lesson player remains unlocked for that saved part and serves the MP3 audio and PDF workbook from offline storage.
-3. **Given** a visitor viewing a locked course part (`isUnlocked === false`), **When** the locked paywall stage renders, **Then** no offline save button or downloadable media URL is exposed.
-4. **Given** a learner who has saved course files on a shared device, **When** the learner signs out of their account, **Then** all saved course media files and offline vault records are purged from device storage.
+1. **Given** an authenticated learner viewing an unlocked course part (`part=1..6`, including paid parts `part >= 2` authorized via `playback-auth`), **When** the lesson stage renders, **Then** the MP3 audio summary plays in-page with `controlsList="nodownload"` and right-click disabled, the PDF workbook renders inside an in-page `#toolbar=0&navpanes=0` embedded viewer, and **zero** Download (`تحميل`) buttons appear anywhere on the page.
+2. **Given** a visitor viewing a locked course part (`isUnlocked === false`), **When** the locked paywall stage renders, **Then** neither `audio_url` nor `pdf_url` is exposed.
+3. **Given** any customer or promoter clicking **Share / Copy Ready Message** in `/affiliate` (`ReferralLinkCard.tsx`), `كورساتي` (`EnrolledCourseCard.tsx`), Course Detail (`CourseDetailClientView.tsx`), or the Lesson Player (`LessonAudioPdfStage.tsx`), **When** the share or copy action executes, **Then** the system populates the pre-written persuasive referral template (`صديقي، لا تفوت هذه الفرصة!...`) and replaces `[رابط_الإحالة_هنا]` (or `{url}`) with the user's live referral link.
+4. **Given** a Platform Admin on `/admin/landing/affiliate-portal`, **When** the Admin updates `share_message_template_ar` or `share_message_template_en` and saves, **Then** all customer share buttons across the platform immediately use the updated template (and automatically append the referral link at the end if the Admin omitted `[رابط_الإحالة_هنا]`).
 
 ---
 
-### User Story 4 - Offline Recovery Shell, Network Status Alerts & Live Financial Isolation (Priority: P4)
+### User Story 4 - Offline Recovery Shell, Network Status Alerts & Live Financial/Media Isolation (Priority: P4)
 
-When a user's mobile connection drops, KNZiN immediately notifies them via a non-blocking top status alert, serves a branded bilingual offline recovery screen for uncached page navigations, and strictly blocks any offline caching of financial checkouts, wallet balances, draw countdowns, authentication, or admin endpoints.
+When a user's mobile connection drops, KNZiN immediately notifies them via a non-blocking top status alert, serves a branded bilingual offline recovery screen for uncached page navigations, and strictly blocks any offline caching of financial checkouts, wallet balances, draw countdowns, authentication, admin endpoints, or protected course media.
 
-**Why this priority**: Prevents blank browser error pages during brief signal drops while guaranteeing that financial balances, orders, promotional tickets, and live draw seeds are never served from stale cache.
+**Why this priority**: Prevents blank browser error pages during brief signal drops while guaranteeing that financial balances, orders, promotional tickets, live draw seeds, and protected course files are never cached or downloadable offline.
 
-**Independent Test**: Can be tested independently by disconnecting network access, verifying the top-drop offline notification appears, navigating to an uncached route to verify the bilingual offline recovery page with its **"إعادة المحاولة" (`Try Again`)** button, and verifying that all API requests bypass offline storage.
+**Independent Test**: Can be tested independently by disconnecting network access, verifying the top-drop offline notification appears, navigating to an uncached route to verify the bilingual offline recovery page with its **"إعادة المحاولة" (`Try Again`)** button, and verifying that all API and media requests bypass offline storage.
 
 **Acceptance Scenarios**:
 
 1. **Given** an active user session, **When** the device loses internet connectivity and later reconnects, **Then** the application displays a bilingual top notification on disconnect (**"أنت الآن في وضع عدم الاتصال"**) and a confirmation notification on reconnect (**"تم استعادة الاتصال بالإنترنت"**).
 2. **Given** a user whose device is offline, **When** they navigate to an uncached page route, **Then** a branded bilingual offline recovery page is displayed with a working **"إعادة المحاولة" (`Try Again`)** button.
-3. **Given** any checkout, payment, wallet, affiliate payout, draw seed/countdown, authentication, or admin request, **When** the request is issued online or offline, **Then** the offline worker never caches or fabricates a response for that request.
+3. **Given** any checkout, payment, wallet, affiliate payout, draw seed/countdown, authentication, admin, or course media (`/storage/`, `/media/`) request, **When** the request is issued online or offline, **Then** the offline worker never caches or fabricates a response for that request.
 
 ---
 
 ### Edge Cases
 
-- **HTTP `206 Partial Content` Audio Range Requests**: HTML5 `<audio>` players request byte ranges (`Range: bytes=0-...`), which cannot be stored directly via passive cache interception. Offline course saving must explicitly fetch full `200 OK` media files into storage and synthesize byte ranges when played offline.
-- **Device Storage Quota Exhaustion (`QuotaExceededError`)**: If a learner's phone runs out of disk space while saving an MP3 or PDF file, the system must catch the quota error gracefully, roll back the partial save state, and display a clear bilingual notification without crashing the lesson player.
+- **Paid Course Parts (`part_number >= 2`) Audio/PDF Resolution**: Because public catalog endpoints mask `audio_url` and `pdf_url` as `null` for paid parts (`part >= 2`), the lesson player must merge `authData.audio_url` and `authData.pdf_url` returned by `POST /api/v1/lessons/{courseSlug}/parts/{partNumber}/playback-auth` so entitled learners can view and listen to all 6 parts in-app.
+- **Admin Omission of `[رابط_الإحالة_هنا]` Placeholder**: If an Admin edits `share_message_template_ar` or `share_message_template_en` in the CMS dashboard and accidentally deletes the `[رابط_الإحالة_هنا]` token, the referral builder must automatically append `\n${referralUrl}` at the end of the message so the user's tracking link is never lost.
 - **Referral Attribution Preservation (`knzin_ref`)**: Launching the installed app from the Home Screen (`start_url: "/ar?source=pwa"`) must never overwrite or clear an existing 90-day `knzin_ref` promoter referral attribution cookie or `localStorage` backup.
 - **Standalone Authentication Continuity**: Signing in via 6-slot Email OTP or Google Identity Services inside standalone mode must complete within the standalone window without ejecting the user into an external browser tab.
-- **Shared-Device Privacy on Logout**: Logging out must purge the offline course media vault so a subsequent user on the same device cannot access previously downloaded paid PDF/MP3 files.
 
 ## Requirements *(mandatory)*
 
@@ -90,17 +89,17 @@ When a user's mobile connection drops, KNZiN immediately notifies them via a non
 - **FR-002**: System MUST configure Apple iOS standalone web-app capability (`black-translucent` status bar, `viewport-fit=cover` safe-area framing) so iPhones and iPads launch KNZiN full-screen from the Home Screen.
 - **FR-003**: System MUST detect installation capability across platforms—triggering native 1-tap OS installation on Chromium/Android (`beforeinstallprompt`) and opening a swipeable 2-step guided bottom-sheet drawer on iOS Safari—while hiding all install prompts whenever running inside standalone mode.
 - **FR-004**: System MUST persist a 7-day cooldown when a user dismisses the mobile install banner while keeping manual installation accessible inside the Profile page and Mobile Navigation Sheet whenever not in standalone mode.
-- **FR-005**: System MUST allow learners viewing an unlocked course part (`isUnlocked === true`) to save and remove that part's MP3 audio summary and PDF workbook for offline access, and keep those saved lessons playable/viewable when offline.
-- **FR-006**: System MUST purge all offline-saved course media and vault metadata when a user logs out.
+- **FR-005**: System MUST render unlocked course audio summaries and PDF workbooks (`part=1..6`, including paid parts authorized via `playback-auth`) strictly inside an in-platform embedded player (`<audio controlsList="nodownload">` and `<iframe src="...#toolbar=0&navpanes=0" />` with `Content-Disposition: inline`) with **zero Download (`تحميل`) buttons**.
+- **FR-006**: System MUST provide a pre-written persuasive `40%` referral share message template (`share_message_template_ar` & `share_message_template_en`) adjustable by the Admin in `/admin/landing/affiliate-portal` and wired across `/affiliate`, `كورساتي` (`EnrolledCourseCard`), Course Detail, and the Lesson Player with automatic `[رابط_الإحالة_هنا]` link substitution.
 - **FR-007**: System MUST pre-cache the core application shell and display a self-contained bilingual (AR/EN) offline recovery page with a retry action when uncached page navigation fails offline, accompanied by real-time top notifications on network disconnect and reconnect.
-- **FR-008**: System MUST strictly exclude all API, authentication, checkout, wallet, affiliate, draw, and administrative requests from offline caching (`NetworkOnly`) so financial and entitlement state remains 100% server-authoritative.
+- **FR-008**: System MUST strictly exclude all API, authentication, checkout, wallet, affiliate, draw, administrative, and course media (`/storage/`, `/media/`) requests from offline caching (`NetworkOnly`).
 
 ### Key Entities
 
 - **Web App Manifest Descriptor**: Defines application identity (`كَنزين | KNZiN`), display mode (`standalone`), start URL (`/ar?source=pwa`), navigation scope (`/`), theme/background colors, and icon matrix.
 - **PWA Installation State**: Tracks whether the session is running in standalone mode (`isStandalone`), whether native 1-tap install is ready (`canInstall`), whether the device is iOS Safari (`isIosSafari`), online status (`isOnline`), and the 7-day banner dismissal timestamp.
-- **Offline Course Vault Entry**: Represents an unlocked course part (`courseSlug`, `partNumber`, `partTitle`, `courseTitle`, `audioUrl`, `pdfUrl`, `savedAt`) whose MP3 and PDF blobs have been explicitly saved to device storage by an entitled learner.
-- **Course Entitlement (Server-Authoritative)**: Authoritative backend record governing whether a learner has unlocked a specific course part or full 6-part bundle prior to permitting offline media saving.
+- **Embedded Lesson Playback Payload**: Server-authorized lesson media descriptor (`audio_url`, `pdf_url`, `has_audio`, `has_pdf`, `stream_url`, `watermark`) returned by `POST /api/v1/lessons/{courseSlug}/parts/{partNumber}/playback-auth` for in-platform embedded viewing only.
+- **Admin Referral Share Template (`affiliate_portal` CMS)**: Bilingual persuasive share template (`share_message_template_ar`, `share_message_template_en`) stored in `platform_settings` (`key = 'landing.affiliate_portal'`) containing the `[رابط_الإحالة_هنا]` placeholder token.
 
 ## Success Criteria *(mandatory)*
 
@@ -108,13 +107,13 @@ When a user's mobile connection drops, KNZiN immediately notifies them via a non
 
 - **SC-001**: 100% of supported Android/Chromium and iOS Safari devices can install KNZiN to the Home Screen and launch it in a full-screen standalone window with zero browser address bar or navigation chrome.
 - **SC-002**: Repeat standalone launches render the cached application shell in under 1.0 second on 4G mobile connections, with zero layout shift (`CLS <= 0.05`) from installation prompts.
-- **SC-003**: 100% of unlocked course parts saved via **"حفظ للوصول بدون إنترنت"** play their MP3 audio summary and open their PDF workbook when the device is completely offline, while 0% of locked course parts expose offline saving.
-- **SC-004**: 0% of financial, checkout, wallet, draw, authentication, or admin API requests are served from offline cache (`100%` server-authoritative `NetworkOnly` isolation).
-- **SC-005**: 100% of PWA UI views (Install Banner, iOS Guided Bottom Sheet, Offline Recovery Screen, Profile Install Card, and Lesson Offline Vault Button) render with zero English leakage on `/ar`, zero Arabic leakage on `/en`, zero physical directional layout defects, and touch targets of at least `44x44px`.
-- **SC-006**: 100% of saved offline course media files are purged upon user logout to prevent cross-account access on shared devices.
+- **SC-003**: 100% of unlocked course parts (`part=1..6`) play their MP3 audio and display their PDF workbook inside the in-platform embedded viewer with **0 Download (`تحميل`) buttons** exposed on the page.
+- **SC-004**: 100% of referral share actions across `/affiliate`, `كورساتي`, Course Detail, and the Lesson Player populate the Admin-editable pre-written referral message with the user's live referral URL substituted for `[رابط_الإحالة_هنا]`.
+- **SC-005**: 0% of financial, checkout, wallet, draw, authentication, admin, or protected course media requests are served from offline cache (`100%` server-authoritative `NetworkOnly` isolation).
+- **SC-006**: 100% of touched UI views render with zero English leakage on `/ar`, zero Arabic leakage on `/en`, zero physical directional layout defects, and touch targets of at least `44x44px`.
 
 ## Assumptions
 
 - Users installing KNZiN access the platform over HTTPS (or `localhost` during development), as required by W3C Service Worker and Web App Manifest specifications.
-- Offline course access applies specifically to KNZiN's native MP3 audio summaries and PDF practical workbooks (`LessonAudioPdfStage`); optional YouTube Unlisted video embeds remain online-only per YouTube platform terms.
+- Course audio and PDF files are streamed online inside the KNZiN embedded player to protect intellectual property and encourage daily platform visits.
 - Existing in-window authentication flows (6-slot Email OTP and Google Identity Services) remain the canonical authentication mechanisms inside standalone mode.

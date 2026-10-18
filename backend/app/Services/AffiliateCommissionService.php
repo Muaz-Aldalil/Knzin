@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Models\AffiliateLedgerEntry;
 use App\Models\Order;
 use App\Models\ReferralAttribution;
+use App\Models\User;
+use App\Notifications\AffiliateCommissionEarnedNotification;
 use Illuminate\Support\Facades\DB;
+use Ramsey\Uuid\Uuid;
 
 class AffiliateCommissionService
 {
@@ -52,7 +55,7 @@ class AffiliateCommissionService
             $maturationHours = (int) config('knzin.affiliate.maturation_hours', 0);
             $isInstant = $maturationHours <= 0;
 
-            return AffiliateLedgerEntry::create([
+            $entry = AffiliateLedgerEntry::create([
                 'user_id' => $attribution->referrer_user_id,
                 'order_id' => $order->id,
                 'payout_id' => null,
@@ -63,6 +66,32 @@ class AffiliateCommissionService
                 'matures_at' => $isInstant ? now() : now()->addHours($maturationHours),
                 'idempotency_key' => "order_commission_{$order->id}",
             ]);
+
+            DB::afterCommit(function () use ($entry, $order) {
+                $referrer = User::find($entry->user_id);
+                if (!$referrer) {
+                    return;
+                }
+
+                $notifId = Uuid::uuid5(
+                    Uuid::NAMESPACE_OID,
+                    "affiliate_commission_earned:{$entry->id}"
+                )->toString();
+
+                if (DB::table('notifications')->where('id', $notifId)->exists()) {
+                    return;
+                }
+
+                $availableCents = (int) AffiliateLedgerEntry::where('user_id', $entry->user_id)
+                    ->matureAvailable()
+                    ->sum('amount_cents');
+
+                $referrer->notify(
+                    new AffiliateCommissionEarnedNotification($entry, $order, max(0, $availableCents))
+                );
+            });
+
+            return $entry;
         });
     }
 

@@ -1,103 +1,141 @@
-# Implementation Plan: Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)
+# Implementation Plan: Installable PWA, Embedded Anti-Piracy Player & Pre-Written Referral Share
 
-**Branch**: `020-installable-pwa` | **Date**: 2026-10-16 | **Spec**: [spec.md](file:///d:/Work%20Projects/Knzin%20Project/specs/020-installable-pwa/spec.md)  
-**Authoritative Design Locks**: [MASTER.md](file:///d:/Work%20Projects/Knzin%20Project/MASTER.md) | [design-system/knzin/MASTER.md](file:///d:/Work%20Projects/Knzin%20Project/design-system/knzin/MASTER.md) | [DESIGN.md](file:///d:/Work%20Projects/Knzin%20Project/DESIGN.md) | [04-DESIGN_BRIEF.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/020-installable-pwa/04-DESIGN_BRIEF.md)  
-**Pre-Code Blueprint**: [docs/precode/020-installable-pwa/](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/020-installable-pwa/)  
-**Master Orchestration Prompt**: [SPECKIT_MASTER_PROMPT.md](file:///d:/Work%20Projects/Knzin%20Project/specs/020-installable-pwa/SPECKIT_MASTER_PROMPT.md)
+**Branch**: `020-installable-pwa` | **Date**: 2026-10-17 | **Spec**: [spec.md](file:///d:/Work%20Projects/Knzin%20Project/specs/020-installable-pwa/spec.md)
+**Input**: Feature specification from `/specs/020-installable-pwa/spec.md` and 6 Pre-Coding Pillar documents in `/docs/precode/020-installable-pwa/`
 
----
+## Summary
 
-## 1. Executive Technical & Design Summary
+Deliver an installable Progressive Web Application (PWA) and Standalone Mobile App mode (`display: "standalone"`) for KNZiN (`كَنزين`) on Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + `shadcn/ui` (`new-york`, `rtl: true`, `vaul` `Drawer` / `ResponsiveModal`, `Sonner`), combined with:
+1. **In-Platform Embedded Audio & PDF Viewer Only (Zero Download)**: Removes all `<a download>` buttons from `LessonAudioPdfStage.tsx` and `LessonPdfStage.tsx`, renders PDFs inline inside an embedded `#toolbar=0&navpanes=0` iframe (`Content-Disposition: inline`), enforces `<audio controlsList="nodownload noplaybackrate" onContextMenu={preventDefault}>`, and fixes paid-part (`part_number >= 2`) `audio_url` / `pdf_url` resolution via `useLessonPlayback.ts` and `LessonPlayerClientView.tsx`.
+2. **Admin-Adjustable Pre-Written `40%` Referral Share Template**: Adds `share_message_template_ar` and `share_message_template_en` to `LandingCmsService.php`, `types/cms.ts`, and `/admin/landing/affiliate-portal/page.tsx`, and wires `buildReferralShareMessage()` (`frontend/src/lib/referral-share.ts`) across `ReferralLinkCard.tsx`, `EnrolledCourseCard.tsx` (`كورساتي`), `CourseDetailClientView.tsx`, and `LessonAudioPdfStage.tsx` so learners and promoters always share a ready-made persuasive pitch with `[رابط_الإحالة_هنا]` replaced by their live referral link.
 
-This plan engineers **Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)** across KNZiN's Next.js 16 App Router frontend while preserving 100% server authority on the Laravel 11 + MySQL 8 backend:
+## Technical Context
 
-1. **PWA Manifest, Branded Icons & iOS WebKit Standalone Layer (`[PWA-Core]`)**:
-   - Generates branded KNZiN (`كَنزين`) icons in `frontend/public/icons/` (`icon-192x192.png`, `icon-512x512.png`, `icon-maskable-512x512.png`, `apple-touch-icon.png`).
-   - Implements `frontend/src/app/manifest.ts` serving `/manifest.webmanifest` (`display: "standalone"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `dir: "rtl"`, `lang: "ar"`, `background_color: "#000000"`, `theme_color: "#1877f2"`).
-   - Configures `Viewport` (`viewportFit: "cover"`, dual theme colors) and `appleWebApp` (`capable: true`, `statusBarStyle: "black-translucent"`, `title: "كَنزين"`) in [`frontend/src/app/[locale]/layout.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/app/%5Blocale%5D/layout.tsx).
-2. **Service Worker, `NetworkOnly` Financial/Auth Guard & Offline Recovery Layer (`[SW-Security]`)**:
-   - Creates `frontend/public/offline.html` (bilingual AR/EN, RTL-first, AMOLED `#000000` / `#0a0d14` / `#1877f2` recovery screen with 1-tap retry).
-   - Creates `frontend/public/sw.js` managing two isolated `CacheStorage` namespaces:
-     - `knzin-shell-v1`: Pre-caches `/offline.html`, `/manifest.webmanifest`, and `/icons/*`; caches `/_next/static/*` via `StaleWhileRevalidate`.
-     - `knzin-course-media-v1`: Serves offline-saved unlocked course MP3 audio summaries and PDF workbooks (including synthesizing HTTP `206 Partial Content` byte ranges when an offline `<audio>` tag seeks).
-   - **Hard Security Boundary (`NetworkOnly`)**: `public/sw.js` immediately bypasses any non-`GET` request and any URL path matching `/api/`, `/sanctum/`, `/auth/`, `/admin/`, or `/checkout/`.
-3. **Shadcn Mobile UX, `PwaProvider` & On-Demand Offline Course Vault Layer (`[Frontend-UI]`)**:
-   - Creates `frontend/src/components/pwa/PwaProvider.tsx` and `frontend/src/components/pwa/InstallPwaModal.tsx` built on our `shadcn/ui` + `vaul` [`ResponsiveModal`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/responsive-modal.tsx) (swipeable bottom-sheet [`Drawer`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/drawer.tsx) on mobile `< 768px`, Radix [`Dialog`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/dialog.tsx) on desktop `>= 768px`) and top-drop [`Toaster`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/sonner.tsx) (`sonner`).
-   - Upgrades [`frontend/src/components/lesson/LessonAudioPdfStage.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/lesson/LessonAudioPdfStage.tsx) so unlocked course parts (`isUnlocked === true`) provide a **"حفظ للوصول بدون إنترنت" (`Save for Offline Access`) / "محفوظ بدون إنترنت ✓" (`Saved Offline ✓`)** toggle button that caches/removes the full `200 OK` MP3 (`audioUrl`) and PDF (`pdfUrl`) files in `caches.open('knzin-course-media-v1')`.
-   - Integrates persistent install entry points into [`frontend/src/app/[locale]/profile/page.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/app/%5Blocale%5D/profile/page.tsx) and [`frontend/src/components/layout/MobileNavSheet.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/layout/MobileNavSheet.tsx) whenever `!isStandalone`.
+**Language/Version**: TypeScript 5.x, Node.js >= 20.9.0, React 19.2.8, Next.js 16.3.6 (App Router), PHP 8.3 / Laravel 11
+**Primary Dependencies**: `shadcn/ui` (`new-york`, `rtl: true`), `vaul` (`^1.1.2` via `ResponsiveModal`), `@radix-ui/react-dialog`, `sonner` (`^2.0.8`), `input-otp` (`^1.5.0`), `lucide-react` (`^1.48.0`), `next-intl` (`^4.14.7`), `tailwindcss` (`^4`)
+**Storage**: Browser `CacheStorage` (`knzin-shell-v1` for static shell only) + `localStorage` (`knzin_pwa_prompt_dismissed_v1`, `knzin_pwa_installed_v1`). Server-authoritative MySQL 8 tables (`courses`, `course_parts`, `course_entitlements`, `platform_settings`, `orders`, `tickets`) require zero SQL migrations.
+**Testing**: Node native TypeScript test runner (`node --import tsx --test src/tests/*.test.ts`) governed by `/test-guard` (`frontend/src/tests/InstallablePwaInvariants.test.ts`)
+**Target Platform**: Android Chrome/Edge (`beforeinstallprompt`), iOS/iPadOS 16.4+ Safari (`Add to Home Screen` standalone web app), and Desktop Chromium
+**Project Type**: Full-stack web application (`frontend/` Next.js 16 App Router + `backend/` Laravel 11 API)
+**Performance Goals**: Repeat standalone shell boot `< 0.8s`; `INP <= 150ms`; `CLS <= 0.05` (`0.00` layout shift from install prompts); client bundle overhead `< 4.5 kB` gzipped
+**Constraints**: Zero caching of `/api/*`, `/sanctum/*`, `/auth/*`, `/admin/*`, `/checkout/*`, `/storage/*`, or `/media/*`; zero `<a download>` buttons on course PDFs or audio; strict `MASTER.md` Visual Laws (`NO-TEXT-BADGES`, `NO-BADGE-ICONS`, `NO-MONOCHROME-TINT-SOUP`); 60-30-10 AMOLED (`#000000`) & Facebook-Blue (`#1877f2`) / Gold (`#f5b301`) token hierarchy; 100% CSS Logical Properties (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`)
+**Scale/Scope**: `12 CREATE + 17 MODIFY + 0 DELETE = 29 TOTAL` files (`27` in `frontend/`, `2` in `backend/`)
 
----
+## Constitution Check
 
-## 2. Constitution Check (`.specify/memory/constitution.md` & `AGENTS.md`)
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-| Principle | Status | Verification Evidence |
-| :--- | :---: | :--- |
-| **I. Brownfield Reality & Reuse (`AGENTS.md` §3)** | **PASS** | Reuses existing `ResponsiveModal`, `Drawer`, `Dialog`, `Sonner`, `LessonAudioPdfStage.tsx`, `profile/page.tsx`, and `MobileNavSheet.tsx` without introducing external Service Worker build plugins. |
-| **II. Source-of-Truth & Financial Integrity (`AGENTS.md` §11–12)** | **PASS** | `public/sw.js` enforces `NetworkOnly` for all `/api/*`, `/sanctum/*`, `/auth/*`, `/admin/*`, and `/checkout/*` routes. Orders, wallets, tickets, and entitlements (`CourseEntitlement`) are never cached or faked offline. |
-| **III. Security & Entitlement Gate (`AGENTS.md` §13)** | **PASS** | Offline media caching in `LessonAudioPdfStage.tsx` is strictly gated behind `isUnlocked === true`. In-window `InputOTP` + `GoogleIdentityButton` prevent standalone OAuth redirect breakout. |
-| **IV. Visual & RTL Discipline (`MASTER.md` & `DESIGN.md`)** | **PASS** | Enforces Law 1 (`NO-TEXT-BADGES` & `NO-BADGE-ICONS`), Law 2 (`NO-MONOCHROME-TINT-SOUP`), 60-30-10 color balance, and 100% CSS Logical Properties (`ps-*`, `pe-*`, `ms-*`, `me-*`, `start-*`, `end-*`). |
+| Constitutional Rule (`AGENTS.md`, `GEMINI.md`, `MASTER.md`) | Status | Evidence / Enforcement |
+| :--- | :--- | :--- |
+| **Rule 3: Repository Reality Comes First** | PASS | Verified `frontend/package.json`, `frontend/src/components/ui/responsive-modal.tsx`, `useLessonPlayback.ts`, `LessonPlayerClientView.tsx`, `LessonAudioPdfStage.tsx`, `LessonPdfStage.tsx`, `LandingCmsService.php`, and `/admin/landing/affiliate-portal/page.tsx`. |
+| **Rule 11 & 12: Source-of-Truth & Financial Integrity** | PASS | Laravel 11 + MySQL 8 remains 100% authoritative for orders, entitlements (`CourseEntitlement::scopeEffective`), affiliate balances, CMS settings (`platform_settings`), and live draws. `public/sw.js` enforces `NetworkOnly` on `/api/`, `/sanctum/`, `/auth/`, `/admin/`, `/checkout/`, `/storage/`, and `/media/`. |
+| **Rule 13: Content Protection (Zero Download) & Anti-Piracy** | PASS | Removes all `<a download>` buttons from `LessonAudioPdfStage.tsx` and `LessonPdfStage.tsx`, enforces `#toolbar=0&navpanes=0` + `Content-Disposition: inline` on PDFs and `controlsList="nodownload"` on `<audio>`, and gates paid parts (`part >= 2`) via `playback-auth`. |
+| **Constitutional Visual Laws (`MASTER.md` §2.5)** | PASS | Enforces `NO-TEXT-BADGES` (borderless inline status labels), `NO-BADGE-ICONS`, and `NO-MONOCHROME-TINT-SOUP` across all PWA, Lesson Player, Referral Share, and Admin CMS surfaces. |
+| **Bilingual AR/EN & RTL Logical Isolation (`GEMINI.md` Rule 4)** | PASS | Zero English leakage on `/ar`, zero Arabic leakage on `/en`, and zero physical directional classes (`ml-*`, `mr-*`, `pl-*`, `pr-*`, `left-*`, `right-*`, `text-left`, `text-right`). |
 
----
+## Master Skills, Shadcn Ecosystem & Guard Orchestration Matrix
 
-## 3. Master Skills, Shadcn Toolkit/MCP, Impeccable & Test-Guard Orchestration Matrix (`WHEN & HOW` per Layer)
-
-Every task in [tasks.md](file:///d:/Work%20Projects/Knzin%20Project/specs/020-installable-pwa/tasks.md) is governed by the skills, references, and verification tools below:
-
-### 3.1 Priority Trio: `/impeccable`, `/shadcn-ui` (with GitHub & MCP Links) & `/test-guard`
-
-| Skill / Toolkit / MCP | Path / Reference / Command | **WHEN to Use** | **HOW to Use on `020-installable-pwa`** |
+| Skill / Guard Category | Bound Skills | Authoritative Paths & References | Role in `020-installable-pwa` |
 | :--- | :--- | :--- | :--- |
-| **`/impeccable`** *(Primary UI Craft Director)* | [`.agents/skills/impeccable/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/impeccable/SKILL.md)<br>CLI: `.\.agents\skills\impeccable\scripts\impeccable.cmd context --target <file>`<br>Refs: `reference/craft-floor.md`, `reference/adapt.native.md`, `reference/audit.native.md` | **Before and during every UI edit (`T004`, `T006`–`T009`).** | Enforce `MASTER.md` Law 1 (`NO-TEXT-BADGES` & `NO-BADGE-ICONS`), Law 2 (`NO-MONOCHROME-TINT-SOUP`), `tabular-nums` on step numbers/playback speeds, `>= 44x44px` (`min-h-11`) touch targets, `active:scale-[0.98]` press physics, and safe-area insets (`env(safe-area-inset-top/bottom)`). |
-| **`/shadcn-ui` + Official GitHub & MCP Toolkit** *(Primary Component Architecture)* | [`C:\Users\HP\.gemini\config\skills\shadcn-ui\SKILL.md`](file:///C:/Users/HP/.gemini/config/skills/shadcn-ui/SKILL.md)<br>• Docs: `https://ui.shadcn.com/`<br>• Blocks: `https://shadcnspace.com/components`<br>• Core Repo: `https://github.com/shadcn-ui/ui.git`<br>• Studio: `https://github.com/shadcnstudio`<br>• Awesome: `https://www.shadcn.io/awesome/components`<br>• MCP: [`frontend/.agy/mcp.json`](file:///d:/Work%20Projects/Knzin%20Project/frontend/.agy/mcp.json) (`pnpm dlx shadcn@latest mcp init --client agy`)<br>• Config: [`frontend/components.json`](file:///d:/Work%20Projects/Knzin%20Project/frontend/components.json) (`@acme` registry) | **During `T006`–`T009` when building `PwaProvider.tsx`, `InstallPwaModal.tsx`, and integrating `/profile` & `MobileNavSheet.tsx`.** | Compose `InstallPwaModal.tsx` using [`ResponsiveModal`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/responsive-modal.tsx) (swipeable `vaul` [`Drawer`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/drawer.tsx) on mobile `< 768px`, [`Dialog`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/dialog.tsx) on desktop `>= 768px`); surface offline/online and media-vault feedback via top-drop [`Sonner`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/sonner.tsx) toasts. |
-| **`/test-guard` + `/testing-qa`** *(Primary Test Quality Gate)* | [`D:\Skills\.agents\skills\test-guard\SKILL.md`](file:///D:/Skills/.agents/skills/test-guard/SKILL.md)<br>[`.agents/skills/testing-qa/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/testing-qa/SKILL.md)<br>Runner: `node --import tsx --test src/tests/*.test.ts` | **During `T010`–`T011` when authoring and reviewing `InstallablePwaInvariants.test.ts`.** | Enforce Test Guard Rules 1–9: test real behavioral contracts (`manifest.ts` output, `sw.js` `NetworkOnly` API guard, `LessonAudioPdfStage.tsx` `knzin-course-media-v1` vault, RTL logical properties, and badge laws) with zero fragile implementation-detail mocks. |
+| **Core Priority #1: UI Craft, Responsiveness & Anti-Slop** | `/impeccable` (UI), `/muaz-skill` (Responsiveness), `/taste-design`, `/feature-febe` | [`.agents/skills/impeccable/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/impeccable/SKILL.md)<br>[`.agents/skills/muaz-skill/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/muaz-skill/SKILL.md)<br>[`C:\Users\HP\.gemini\config\skills\taste-design\SKILL.md`](file:///C:/Users/HP/.gemini/config/skills/taste-design/SKILL.md)<br>[`C:\Users\HP\.gemini\config\skills\feature-febe\SKILL.md`](file:///C:/Users/HP/.gemini/config/skills/feature-febe/SKILL.md) | Enforces 60-30-10 tokens (`#000000`, `#0a0d14`, `#1877f2`, `#f5b301`), `MASTER.md` Laws 1, 2 & 6, `viewport-fit=cover` safe-area insets, `min-h-11` (`>= 44px`) touch targets, the **Compact Sticky Audio Bar (`sticky top-16 z-20`) + Full-Viewport Embedded PDF Stage (`min-h-[65dvh] sm:min-h-[680px]`) + Inline 1-Row `"شارك الكورس واكسب 40%"` Strip** on `/[locale]/courses/[slug]/learn`, and the `/feature-febe` Admin CMS form in `/[locale]/admin/landing/affiliate-portal`. |
+| **Core Priority #2: `/shadcn-ui` & MCP Registry Toolkit** | `/shadcn-ui`, `/nextjs-fullstack` | [`C:\Users\HP\.gemini\config\skills\shadcn-ui\SKILL.md`](file:///C:/Users/HP/.gemini/config/skills/shadcn-ui/SKILL.md) | Configures `frontend/.agy/mcp.json` and `@acme` registry in `frontend/components.json`. Reuses `ResponsiveModal` (`vaul` `Drawer` on mobile `< 768px`, `Dialog` on desktop `>= 768px`), `Sonner`, and `InputOTP`. |
+| **Core Priority #3: `/test-guard` & `/testing-qa`** | `/test-guard`, `/testing-qa` | [`.agents/skills/test-guard/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/test-guard/SKILL.md)<br>[`.agents/skills/testing-qa/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/testing-qa/SKILL.md) | Authors `frontend/src/tests/InstallablePwaInvariants.test.ts` verifying manifest contract, `sw.js` `NetworkOnly` API/media guard, zero `<a download>` buttons in lesson stages, paid-part `playback-auth` media propagation, and `[رابط_الإحالة_هنا]` referral template substitution. |
+| **Backend, CMS & Media Protection** | `/backend-api`, `/backend-http`, `/backend-identity`, `/laravel-mastery` | [`.agents/skills/backend-api/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/backend-api/SKILL.md)<br>[`.agents/skills/laravel-mastery/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/laravel-mastery/SKILL.md) | Adds `share_message_template_ar` / `share_message_template_en` to `LandingCmsService.php`, switches `/api/v1/media/download/...` to `Content-Disposition: inline`, and preserves `MediaProtectionService::generatePlaybackToken()` authority. |
+| **Security & Review Guards** | `/next-server-action-guard`, `/pest-security-guard`, `/rtl-logical-guard`, `/clean-code-guard`, `/ponytail-review` | [`.agents/skills/rtl-logical-guard/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/rtl-logical-guard/SKILL.md)<br>[`.agents/skills/ponytail-review/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/ponytail-review/SKILL.md) | Enforces `NetworkOnly` API/media isolation, `isUnlocked === true` media gating, 100% CSS Logical Properties, and zero Workbox bloat. |
 
-### 3.2 Full-Stack Supporting Skills (Frontend, Backend, Database, Security & Review)
+## Project Structure
 
-| Domain | Skills Bound | Path | Enforcement Scope in `020-installable-pwa` |
-| :--- | :--- | :--- | :--- |
-| **Frontend & Anti-Slop** | `/design-taste-frontend`, `/nextjs-fullstack`, `/muaz-skill` | [`.agents/skills/design-taste-frontend/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/design-taste-frontend/SKILL.md)<br>[`.agents/skills/nextjs-fullstack/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/nextjs-fullstack/SKILL.md) | Next.js 16 `MetadataRoute.Manifest`, `Viewport` exports, Server vs. Client Component boundaries, and `node .agents/skills/taste-skill/scripts/lint.mjs`. |
-| **Backend & Identity** | `/backend-api`, `/backend-http`, `/backend-identity`, `/backend-ops`, `/laravel-mastery` | [`.agents/skills/backend-api/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/backend-api/SKILL.md)<br>[`.agents/skills/backend-identity/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/backend-identity/SKILL.md)<br>[`.agents/skills/laravel-mastery/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/laravel-mastery/SKILL.md) | Preserves Sanctum bearer token auth, GIS + 6-slot OTP standalone auth continuity, and `CourseEntitlement::scopeEffective` server authority. |
-| **Database & Storage** | `/database`, `/backend-data` | [`.agents/skills/database/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/database/SKILL.md)<br>[`.agents/skills/backend-data/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/backend-data/SKILL.md) | Zero destructive MySQL migrations; aligns `course_parts` (`pdf_url`, `audio_url`) with `CacheStorage` (`knzin-shell-v1`, `knzin-course-media-v1`) and `localStorage` keys (`knzin_pwa_prompt_dismissed_v1`, `knzin_offline_saved_parts_v1`). |
-| **Security Guards** | `/next-server-action-guard`, `/pest-security-guard` | [`.agents/skills/next-server-action-guard/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/next-server-action-guard/SKILL.md)<br>[`.agents/skills/pest-security-guard/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/pest-security-guard/SKILL.md) | Guarantees zero caching of `/api/*`, `/sanctum/*`, `/auth/*`, `/admin/*`, and `/checkout/*` in `public/sw.js` and blocks offline media caching on locked parts (`!isUnlocked`). |
-| **Review & Quality Gates** | `/rtl-logical-guard`, `/clean-code-guard`, `/ponytail-review`, `/debate-review`, `/ui-review-loop` | [`.agents/skills/rtl-logical-guard/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/rtl-logical-guard/SKILL.md)<br>[`D:\Skills\.agents\skills\clean-code-guard\SKILL.md`](file:///D:/Skills/.agents/skills/clean-code-guard/SKILL.md)<br>[`.agents/skills/ponytail-review/SKILL.md`](file:///d:/Work%20Projects/Knzin%20Project/.agents/skills/ponytail-review/SKILL.md) | Eliminates physical CSS directional classes (`ml-*`, `mr-*`, `pl-*`, `pr-*`, `left-*`, `right-*`), enforces `<bdi dir="ltr">` on technical identifiers, and prevents over-engineered dependencies. |
+### Documentation (this feature)
 
----
+```text
+docs/precode/020-installable-pwa/
+├── 01-PRD.md
+├── 02-TRD.md
+├── 03-APP_FLOW.md
+├── 04-DESIGN_BRIEF.md
+├── 05-BACKEND_SCHEMA.md
+└── 06-IMPLEMENTATION_PLAN.md
 
-## 4. Requirement-to-Implementation Mapping (`FR-001` – `FR-008`)
+specs/020-installable-pwa/
+├── SPECKIT_MASTER_PROMPT.md
+├── spec.md
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── checklist.md
+├── tasks.md
+├── analysis.md
+├── checklists/
+│   └── requirements.md
+└── contracts/
+    └── pwa-contracts.md
+```
 
-| Requirement ID | Technical Implementation Target |
-| :--- | :--- |
-| **FR-001** (Branded PWA Icon Suite) | `frontend/public/icons/icon-192x192.png`, `frontend/public/icons/icon-512x512.png`, `frontend/public/icons/icon-maskable-512x512.png`, `frontend/public/icons/apple-touch-icon.png` |
-| **FR-002** (W3C Web App Manifest Route) | `frontend/src/app/manifest.ts` (`display: "standalone"`, `start_url: "/ar?source=pwa"`, `scope: "/"`) |
-| **FR-003** (iOS WebKit Standalone & Safe-Area Viewport) | [`frontend/src/app/[locale]/layout.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/app/%5Blocale%5D/layout.tsx) (`viewport: Viewport`, `metadata.manifest`, `metadata.appleWebApp`) |
-| **FR-004** (Bilingual Offline Recovery Page) | `frontend/public/offline.html` |
-| **FR-005** (Service Worker & `NetworkOnly` API Guard) | `frontend/public/sw.js` (`knzin-shell-v1`, `knzin-course-media-v1`, `NetworkOnly` for `/api/*`, `/auth/*`, `/admin/*`, `/checkout/*`) |
-| **FR-006** (`PwaProvider` & `InstallPwaModal` Drawer/Dialog) | `frontend/src/components/pwa/PwaProvider.tsx`, `frontend/src/components/pwa/InstallPwaModal.tsx` (using [`ResponsiveModal`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/responsive-modal.tsx) + [`Sonner`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/ui/sonner.tsx)) |
-| **FR-007** (On-Demand Offline Course Audio & PDF Vault) | [`frontend/src/components/lesson/LessonAudioPdfStage.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/lesson/LessonAudioPdfStage.tsx) (`knzin-course-media-v1` `200 OK` blob caching & `knzin_offline_saved_parts_v1` tracking) |
-| **FR-008** (Profile & Mobile Navigation Install Shortcuts + i18n) | [`frontend/src/app/[locale]/profile/page.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/app/%5Blocale%5D/profile/page.tsx), [`frontend/src/components/layout/MobileNavSheet.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/layout/MobileNavSheet.tsx), [`frontend/src/messages/ar.json`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/messages/ar.json), [`frontend/src/messages/en.json`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/messages/en.json) |
+### Source Code (`12 CREATE + 17 MODIFY + 0 DELETE = 29 TOTAL`)
 
----
+```text
+backend/
+├── app/
+│   └── Services/
+│       └── LandingCmsService.php                                  [MODIFY]
+└── routes/
+    └── api.php                                                    [MODIFY]
 
-## 5. Exact File Manifest (`CREATE` & `MODIFY`)
+frontend/
+├── .agy/
+│   └── mcp.json                                                   [CREATE]
+├── components.json                                                [MODIFY]
+├── public/
+│   ├── offline.html                                               [CREATE]
+│   ├── sw.js                                                      [CREATE]
+│   └── icons/
+│       ├── icon-192x192.png                                       [CREATE]
+│       ├── icon-512x512.png                                       [CREATE]
+│       ├── icon-maskable-512x512.png                              [CREATE]
+│       └── apple-touch-icon.png                                   [CREATE]
+└── src/
+    ├── app/
+    │   ├── manifest.ts                                            [CREATE]
+    │   └── [locale]/
+    │       ├── layout.tsx                                         [MODIFY]
+    │       ├── profile/
+    │       │   └── page.tsx                                       [MODIFY]
+    │       └── admin/
+    │           └── landing/
+    │               └── affiliate-portal/
+    │                   └── page.tsx                               [MODIFY]
+    ├── components/
+    │   ├── affiliate/
+    │   │   └── ReferralLinkCard.tsx                               [MODIFY]
+    │   ├── course/
+    │   │   └── CourseDetailClientView.tsx                         [MODIFY]
+    │   ├── dashboard/
+    │   │   └── EnrolledCourseCard.tsx                             [MODIFY]
+    │   ├── layout/
+    │   │   └── MobileNavSheet.tsx                                 [MODIFY]
+    │   ├── lesson/
+    │   │   ├── LessonPlayerClientView.tsx                         [MODIFY]
+    │   │   ├── LessonAudioPdfStage.tsx                            [MODIFY]
+    │   │   └── LessonPdfStage.tsx                                 [MODIFY]
+    │   └── pwa/
+    │       ├── PwaProvider.tsx                                    [CREATE]
+    │       └── InstallPwaModal.tsx                                [CREATE]
+    ├── hooks/
+    │   └── useLessonPlayback.ts                                   [MODIFY]
+    ├── lib/
+    │   └── referral-share.ts                                      [CREATE]
+    ├── messages/
+    │   ├── ar.json                                                [MODIFY]
+    │   └── en.json                                                [MODIFY]
+    ├── types/
+    │   └── cms.ts                                                 [MODIFY]
+    └── tests/
+        └── InstallablePwaInvariants.test.ts                       [CREATE]
+```
 
-### 5.1 Files to `CREATE` (`10` Files)
-1. `frontend/public/icons/icon-192x192.png` **[CREATE]** — Branded `192x192` KNZiN home screen icon.
-2. `frontend/public/icons/icon-512x512.png` **[CREATE]** — Branded `512x512` KNZiN splash & high-DPI icon.
-3. `frontend/public/icons/icon-maskable-512x512.png` **[CREATE]** — Adaptive Android maskable `512x512` icon (`purpose: "maskable"`).
-4. `frontend/public/icons/apple-touch-icon.png` **[CREATE]** — iOS Safari `180x180` Add-to-Home-Screen touch icon.
-5. `frontend/src/app/manifest.ts` **[CREATE]** — Next.js W3C Web App Manifest route (`/manifest.webmanifest`).
-6. `frontend/public/offline.html` **[CREATE]** — Self-contained bilingual (AR/EN) offline recovery screen.
-7. `frontend/public/sw.js` **[CREATE]** — Zero-dependency Service Worker (`knzin-shell-v1`, `knzin-course-media-v1`, `NetworkOnly` API guard).
-8. `frontend/src/components/pwa/PwaProvider.tsx` **[CREATE]** — Client context managing SW registration, `isStandalone`, `beforeinstallprompt`, iOS detection, 7-day dismissal cooldown, and `Sonner` network status toasts.
-9. `frontend/src/components/pwa/InstallPwaModal.tsx` **[CREATE]** — Mobile Vaul bottom-sheet / desktop Dialog (`ResponsiveModal`) for 2-step iOS Safari guided install and 1-tap Android install.
-10. `frontend/src/tests/InstallablePwaInvariants.test.ts` **[CREATE]** — Automated behavioral & architectural invariant test suite governed by `/test-guard`.
+**Structure Decision**: `27` files reside in the existing `frontend/` Next.js 16 workspace and `2` files in `backend/` (`LandingCmsService.php` for the Admin-adjustable `affiliate_portal` referral share template defaults and `routes/api.php` for `Content-Disposition: inline` PDF streaming).
 
-### 5.2 Files to `MODIFY` (`6` Files)
-1. [`frontend/src/app/[locale]/layout.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/app/%5Blocale%5D/layout.tsx) **[MODIFY]** — Add `viewport: Viewport` export (`themeColor`, `viewportFit: "cover"`), `appleWebApp` metadata, and mount `<PwaProvider>`.
-2. [`frontend/src/components/lesson/LessonAudioPdfStage.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/lesson/LessonAudioPdfStage.tsx) **[MODIFY]** — Add **"حفظ للوصول بدون إنترنت" (`Save for Offline Access`)** toggle button for unlocked course MP3 audio and PDF workbooks (`knzin-course-media-v1`).
-3. [`frontend/src/app/[locale]/profile/page.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/app/%5Blocale%5D/profile/page.tsx) **[MODIFY]** — Add persistent **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** card when `!isStandalone`.
-4. [`frontend/src/components/layout/MobileNavSheet.tsx`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/layout/MobileNavSheet.tsx) **[MODIFY]** — Add **"تثبيت تطبيق كَنزين"** quick action row when `!isStandalone`.
-5. [`frontend/src/messages/ar.json`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/messages/ar.json) **[MODIFY]** — Add Arabic `Pwa` translation namespace.
-6. [`frontend/src/messages/en.json`](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/messages/en.json) **[MODIFY]** — Add English `Pwa` translation namespace.
+## Complexity Tracking
 
-**Total Planned Implementation Footprint**: `10 CREATE + 6 MODIFY + 0 DELETE = 16 TOTAL`.
+No constitutional violations exist. Zero extra repositories, third-party Service Worker compilers, or database schema migrations are introduced.

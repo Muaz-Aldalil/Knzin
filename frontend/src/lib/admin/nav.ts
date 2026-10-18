@@ -73,6 +73,13 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     requiredCapabilities: ['manage_platform_settings'],
   },
   {
+    id: 'broadcasts',
+    path: '/admin/broadcasts',
+    labelKey: 'admin.nav.broadcasts',
+    icon: 'Megaphone',
+    requiredCapabilities: ['manage_platform_settings'],
+  },
+  {
     id: 'users',
     path: '/admin/users',
     labelKey: 'admin.nav.users',
@@ -98,6 +105,7 @@ export const ADMIN_NAV_LABELS: Record<string, { ar: string; en: string }> = {
   draws: { ar: 'السحوبات والجوائز', en: 'Draws & Prizes' },
   courses: { ar: 'إدارة الدورات التدريبية', en: 'Course Management' },
   awards: { ar: 'تذاكر ترويجية إدارية', en: 'Promotional Awards' },
+  broadcasts: { ar: 'الإشعارات والقائمة البريدية', en: 'Broadcasts & Email Subscribers' },
   users: { ar: 'المستخدمون والصلاحيات', en: 'Users & Capabilities' },
   audit: { ar: 'سجل العمليات والرقابة', en: 'Audit Logs' },
 };
@@ -317,6 +325,14 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
     labelEn: 'Promotional Awards',
     icon: 'Gift',
     path: '/admin/awards',
+    requiredCapabilities: ['manage_platform_settings'],
+  },
+  {
+    id: 'broadcasts',
+    labelAr: 'الإشعارات والقائمة البريدية',
+    labelEn: 'Broadcasts & Email Subscribers',
+    icon: 'Megaphone',
+    path: '/admin/broadcasts',
     requiredCapabilities: ['manage_platform_settings'],
   },
   {

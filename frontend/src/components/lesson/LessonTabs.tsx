@@ -205,7 +205,10 @@ export function LessonTabs({
     ];
   };
 
-  const handleDownloadResource = async (resourceId: string) => {
+  const [embeddedResourceUrl, setEmbeddedResourceUrl] = useState<string | null>(null);
+  const [embeddedResourceTitle, setEmbeddedResourceTitle] = useState<string>('');
+
+  const handleOpenResourceInline = async (resourceId: string, resourceTitle: string) => {
     setDownloadingId(resourceId);
     setDownloadError(null);
 
@@ -219,10 +222,11 @@ export function LessonTabs({
       });
 
       if (data?.download_url) {
-        window.open(data.download_url, '_blank');
+        setEmbeddedResourceUrl(data.download_url);
+        setEmbeddedResourceTitle(resourceTitle);
       }
     } catch (err: any) {
-      setDownloadError(err?.message || (isRtl ? 'فشل تحميل الملف، يرجى المحاولة لاحقاً.' : 'Failed to download resource.'));
+      setDownloadError(err?.message || (isRtl ? 'تعذر فتح الملف داخل المنصة، يرجى المحاولة لاحقاً.' : 'Failed to load resource in-platform.'));
     } finally {
       setDownloadingId(null);
     }
@@ -457,7 +461,7 @@ export function LessonTabs({
         {/* Tab 3: Resources */}
         <TabsContent value="resources" className="space-y-4 mt-4">
           <h3 className="text-sm sm:text-base font-bold text-content-primary">
-            {isRtl ? 'الملفات والمخططات الملحقة' : 'Downloadable Schematics & Resources'}
+            {isRtl ? 'الملفات والمخططات الملحقة (قراءة داخل المنصة)' : 'In-App Schematics & Study Resources'}
           </h3>
 
           {downloadError && (
@@ -474,46 +478,78 @@ export function LessonTabs({
               </h4>
               <p className="text-xs text-content-secondary max-w-sm mx-auto leading-relaxed">
                 {isRtl
-                  ? 'الملفات الهندسية والمخططات ونماذج العمل قابلة للتحميل بعد شراء هذا الجزء أو الباقة الكاملة.'
-                  : 'Downloadable PDFs, schematics, and trade templates become available after unlocking this training part.'}
+                  ? 'الملفات الهندسية والمخططات ونماذج العمل تصبح متاحة للعرض داخل المنصة بعد شراء هذا الجزء أو الباقة الكاملة.'
+                  : 'Study PDFs, schematics, and trade templates become available for in-app viewing after unlocking this training part.'}
               </p>
             </div>
           ) : resources && resources.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {resources.map((res, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleDownloadResource(res.id)}
-                  disabled={downloadingId === res.id}
-                  className="p-3 rounded-lg border border-border-subtle bg-surface hover:border-border transition-colors flex items-center justify-between gap-3 group text-start w-full cursor-pointer disabled:opacity-70"
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {resources.map((res, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() =>
+                      handleOpenResourceInline(
+                        res.id,
+                        isRtl ? res.title_ar : res.title_en
+                      )
+                    }
+                    disabled={downloadingId === res.id}
+                    className="p-3 rounded-lg border border-border-subtle bg-surface hover:border-border transition-colors flex items-center justify-between gap-3 group text-start w-full cursor-pointer disabled:opacity-70"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-md bg-surface-secondary text-primary">
+                        {downloadingId === res.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <FolderArchive className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div>
+                        <h5 className="text-xs font-semibold text-content-primary group-hover:text-primary transition-colors">
+                          {isRtl ? res.title_ar : res.title_en}
+                        </h5>
+                        <span className="text-[10px] font-mono text-content-muted">
+                          {res.type.toUpperCase()} • {res.size}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                      {isRtl ? 'عرض داخل المنصة' : 'View In-Platform'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {embeddedResourceUrl && (
+                <div
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="rounded-2xl border border-border-subtle bg-surface overflow-hidden"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-md bg-surface-secondary text-primary">
-                      {downloadingId === res.id ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <FolderArchive className="w-4 h-4" />
-                      )}
-                    </div>
-                    <div>
-                      <h5 className="text-xs font-semibold text-content-primary group-hover:text-primary transition-colors">
-                        {isRtl ? res.title_ar : res.title_en}
-                      </h5>
-                      <span className="text-[10px] font-mono text-content-muted">
-                        {res.type.toUpperCase()} • {res.size}
-                      </span>
-                    </div>
+                  <div className="p-3 bg-surface-secondary border-b border-border-subtle flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-content-primary truncate">
+                      {embeddedResourceTitle || (isRtl ? 'عارض المورد المدمج' : 'Embedded Resource Viewer')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEmbeddedResourceUrl(null)}
+                      className="px-2.5 py-1 rounded-md bg-surface hover:bg-surface-elevated text-content-secondary hover:text-content-primary text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      {isRtl ? 'إغلاق العارض' : 'Close Viewer'}
+                    </button>
                   </div>
-                  <span className="text-[11px] font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
-                    {isRtl ? 'تحميل' : 'Download'}
-                  </span>
-                </button>
-              ))}
+                  <iframe
+                    src={`${embeddedResourceUrl}#toolbar=0&navpanes=0&scrollbar=1`}
+                    title={embeddedResourceTitle || 'In-App Resource'}
+                    className="w-full h-[65dvh] sm:h-[680px] border-0 bg-surface"
+                  />
+                </div>
+              )}
             </div>
           ) : (
             <p className="text-xs text-content-muted py-6 text-center">
-              {isRtl ? 'لا توجد ملفات مرفقة لهذا الجزء.' : 'No downloadable resources attached to this part.'}
+              {isRtl ? 'لا توجد ملفات مرفقة لهذا الجزء.' : 'No resources attached to this part.'}
             </p>
           )}
         </TabsContent>

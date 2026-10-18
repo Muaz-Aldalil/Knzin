@@ -159,6 +159,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Users directly referred by this user via referred_by_user_id.
+     */
+    public function referredUsers(): HasMany
+    {
+        return $this->hasMany(User::class, 'referred_by_user_id');
+    }
+
+    /**
      * Referral attributions where this user is the credited referrer.
      */
     public function referralAttributions(): HasMany

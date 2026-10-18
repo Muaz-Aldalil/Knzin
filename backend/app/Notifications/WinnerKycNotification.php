@@ -46,7 +46,13 @@ class WinnerKycNotification extends Notification implements ShouldQueue
             ->line("للمطالبة بجائزتك وتأكيد أهليتك القانونية، يرجى تقديم وثائق التحقق من الهوية (KYC) عبر حسابك الشخصي.")
             ->line("المستندات المطلوبة: بطاقة الهوية الوطنية أو جواز السفر ساري المفعول وتأكيد بيانات الاتصال.")
             ->action('إكمال التحقق من الهوية / Complete KYC Verification', $kycUrl)
-            ->line("فريق كنزين يبارك لك هذا الفوز ويتمنى لك دوام النجاح.");
+            ->line("فريق كنزين يبارك لك هذا الفوز ويتمنى لك دوام النجاح.")
+            ->view('emails.layout', [
+                'badgeLabel' => 'OFFICIAL WINNER',
+                'calloutLabel' => 'رقم التذكرة الفائزة في السحب',
+                'calloutValue' => (string) $this->winner->winning_ticket_serial,
+                'serialBadges' => [(string) $this->winner->winning_ticket_serial],
+            ]);
     }
 
     /**

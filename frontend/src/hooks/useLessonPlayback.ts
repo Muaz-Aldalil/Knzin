@@ -29,6 +29,15 @@ export interface PlaybackAuthResponse {
   part_title_ar: string;
   part_title_en: string;
   duration_seconds: number;
+  has_video?: boolean;
+  has_audio?: boolean;
+  has_pdf?: boolean;
+  audio_url?: string | null;
+  audio_title_ar?: string | null;
+  audio_title_en?: string | null;
+  pdf_url?: string | null;
+  pdf_title_ar?: string | null;
+  pdf_title_en?: string | null;
   stream: PlaybackStreamData;
   watermark: WatermarkData | null;
 }
@@ -106,6 +115,11 @@ export function useLessonPlayback(courseSlug: string, partNumber: number) {
   return {
     authData,
     streamUrl: authData?.stream?.stream_url ?? null,
+    audioUrl: authData?.audio_url ?? null,
+    pdfUrl: authData?.pdf_url ?? null,
+    hasVideo: authData?.has_video,
+    hasAudio: authData?.has_audio,
+    hasPdf: authData?.has_pdf,
     watermark: authData?.watermark ?? null,
     durationSeconds: authData?.duration_seconds ?? 0,
     isLocked,

@@ -1,7 +1,11 @@
-# Design System & Style Guide: KNZiN 3-Track Draw Arena, Marketing Hero & Financial Command Center (`DESIGN.md`)
+# Design System & Style Guide: KNZiN Unified Visual, Responsive & CMS Architecture (`DESIGN.md`)
 
-> **Active Feature Lock**: `018-draw-tracks-and-marketing-ui`  
-> **Companion Lock**: [MASTER.md](file:///d:/Work%20Projects/Knzin%20Project/MASTER.md) | [04-DESIGN_BRIEF.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/018-draw-tracks-and-marketing-ui/04-DESIGN_BRIEF.md)
+> **Active Feature Lock**: `018-draw-tracks-and-marketing-ui` + `019-email-notifications` + `020-installable-pwa`  
+> **Companion Locks**: [MASTER.md](file:///d:/Work%20Projects/Knzin%20Project/MASTER.md) | [018/04-DESIGN_BRIEF.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/018-draw-tracks-and-marketing-ui/04-DESIGN_BRIEF.md) | [019/04-DESIGN_BRIEF.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/019-email-notifications/04-DESIGN_BRIEF.md) | [020/04-DESIGN_BRIEF.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/020-installable-pwa/04-DESIGN_BRIEF.md)
+> **Enforced Skill Governance Hierarchy**:
+> - **Primary UI Craft & Anti-Slop Direction**: `/impeccable` (paired with `/taste-design`; KNZiN's ratified `#000000` AMOLED Obsidian Canvas and `'Tajawal'` `--font-tajawal` override generic `/taste-design` defaults per `/impeccable` *"The brief wins"*)
+> - **Responsiveness, Mobile Ergonomics & Touch Physics**: `/muaz-skill` (mobile-first `< 768px` layout adaptation, `44x44px` `min-h-11` touch targets, `viewport-fit=cover` safe-area insets, responsive tables with 2–4 word cell truncation + tooltips)
+> - **Full-Stack CMS, Admin Workspace, Data Table & Form Armor**: `/feature-febe` + `/rtl-logical-guard` (Sticky Public Navbar `top-0`, Sticky Admin Sidebar `h-dvh`, 5-State UI Matrix `Idle / Loading / Success / Error / Empty`, single primary CTA per view, Toast/Modal confirmations with zero `window.alert()`, 100% CSS Logical Properties)
 
 ---
 
@@ -53,7 +57,7 @@
 
 ---
 
-## 4. Component Design Guide (`018-draw-tracks-and-marketing-ui`)
+## 4. Component Design Guide (`018` + `019` + `020`)
 
 ### 4.1 Marketing Hero & 10-Minute Pre-Draw Interactive Alert (`CatalogClientView.tsx`, `HeroGrandPrizeCountdown.tsx`)
 - **Hero Stage**: Displays the official KNZiN Hook (`«كنزين : حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي»` + supporting subtitle), `صالة الشرف` (`Hall of Fame`), and the 3 Cash Countdown Cards (`$100,000` Monthly, `$30,000` Weekly, `$6,000` Daily).
@@ -83,7 +87,7 @@
 - **Header & User Menu (`HeaderHUD.tsx`, `user-menu.ts`)**: Single unified partner link labeled **`شركاء الـ 40%`** (`40% Partners`) routing to `/[locale]/affiliate`.
 - **Dedicated Profile Page (`frontend/src/app/[locale]/profile/page.tsx`)**:
   - Linked directly from Mobile Bottom Bar Tab 5 (`حسابي` / `Profile`).
-  - Clean card stack (`max-w-2xl mx-auto space-y-4`): Identity Header (Avatar, Display Name, Email, `#KNZ` Learner Code), Active Tickets & Courses Summary, Quick Links (`دوراتي`, `تذاكري والسحوبات`, `شركاء الـ 40%`), Language (`العربية / English`) & Theme (`فاتح / داكن`) switches, and Sign Out button.
+  - Clean card stack (`max-w-2xl mx-auto space-y-4`): Identity Header (Avatar, Display Name, Email, `#KNZ` Learner Code), Active Tickets & Courses Summary, Quick Links (`دوراتي`, `تذاكري والسحوبات`, `شركاء الـ 40%`), Language (`العربية / English`) & Theme (`فاتح / داكن`) switches, Standalone PWA Install Card (`InstallPwaModal.tsx` trigger when not installed), and Sign Out button.
 
 ### 4.4 Admin Time-Filtered Financial Command Center & 1-Click Balance Zeroing (`admin/page.tsx`, `admin/payouts`, `admin/affiliates`)
 - **Period Filter Bar (`شريط الفلترة الزمنية`)**:
@@ -100,11 +104,37 @@
 - **1-Click Manual Balance Zeroing Button (`تأكيد التحويل اليدوي وتصفير الرصيد`)**:
   - Solid action button (`bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs`) on both `/[locale]/admin/payouts` and `/[locale]/admin/affiliates`.
 
+### 4.5 Admin Broadcasts, Subscriber CSV Directory & Hybrid Executive HTML Emails (`019-email-notifications`)
+- **Admin Broadcasts Workspace (`/[locale]/admin/broadcasts/page.tsx`)**:
+  - Governed by `/impeccable`, `/muaz-skill`, and `/feature-febe` using KNZiN's `#000000` / `#0a0d14` / `#121622` surfaces and `'Tajawal'` (`--font-tajawal`).
+  - **2-Tab Workspace (`@/components/ui/tabs`)**:
+    - `compose`: Campaign composer (`all_learners`, `course_buyers`, `ticket_holders`, `active_draw_ticket_holders`, `affiliates`), bilingual subject/body inputs, channel checkboxes (`in_app`, `email`), solid primary Send CTA (`bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold min-h-11`), and broadcast history log.
+    - `subscribers`: 5-Segment KPI selector row (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3`), logical search input (`start-3.5`, `ps-10 pe-4`), responsive Subscriber Data Table (`overflow-x-auto`, `max-w-[180px] truncate` + `title` tooltip, 6px semantic status dot for `active`/`suspended`, `tabular-nums` USD total spent), and 1-click UTF-8 BOM CSV export (`bg-emerald-600 hover:bg-emerald-700 text-white font-bold min-h-11`).
+- **Hybrid Executive HTML Email Templates (`019-email-notifications`)**:
+  - **Outer Frame**: `#F8FAFC` background with `#FFFFFF` content card (`border: 1px solid #E2E8F0; border-radius: 16px`).
+  - **Brand Header Banner**: Obsidian Dark `#0a0d14` header with `#f5b301` Gold KNZiN title.
+  - **Financial & Serial Callout Box**: `#FFFBEB` box (`border: 1px solid #F59E0B`) highlighting USD figures (`$0.80` / `$4.00` in **"إشعار الفرحة الفوري"** `AffiliateCommissionEarnedNotification`, `$2.00` / `$10.00` in `OrderConfirmationNotification`, `#KNZ-...` serials in `TicketIssuanceNotification`, `LiveDrawAlertNotification`, and `WinnerKycNotification`) and solid `#1877f2` Primary Blue CTAs.
+
+### 4.6 Standalone PWA Install Sheet & Mobile-Optimized Embedded Lesson Stage (`020-installable-pwa`)
+- **Standalone PWA Install Sheet (`PwaProvider.tsx` & `InstallPwaModal.tsx`)**:
+  - Native Web App Manifest (`manifest.ts`, `display: "standalone"`, `background_color: "#000000"`, `theme_color: "#1877f2"`), custom `public/sw.js` with `public/offline.html` fallback, and swipeable mobile bottom sheet (`ResponsiveModal` / `vaul` on `< 768px` with top grabber handle and `pb-[calc(1.5rem+env(safe-area-inset-bottom))]`).
+- **Mobile-Optimized Embedded Lesson Stage (`/[locale]/courses/[slug]/learn` — `LessonAudioPdfStage.tsx` & `LessonPdfStage.tsx`)**:
+  - Governed by `/impeccable` and `/muaz-skill` (Locked Decision Q3):
+    1. **Compact Sticky Audio Bar**: Docked at the top of the lesson stage (`sticky top-16 z-20 bg-surface/95 backdrop-blur-md border border-border-subtle rounded-2xl p-3`) with play/pause (`min-h-11 min-w-11`), timeline scrubber, speed pills (`1x`, `1.25x`, `1.5x`, `2x`), and `<audio controlsList="nodownload noplaybackrate">` (zero download button).
+    2. **Full-Viewport Embedded PDF Stage**: Directly below the sticky audio bar (`min-h-[65dvh] sm:min-h-[680px] rounded-2xl border border-border-subtle bg-surface overflow-hidden`), rendering `${resolvedPdfUrl}#toolbar=0&navpanes=0&scrollbar=1` (`/api/v1/media/download/{courseSlug}/{partNumber}/{resourceId}`, `Content-Disposition: inline`) with zero download buttons.
+    3. **Inline 1-Row `"شارك الكورس واكسب 40%"` Strip**: Compact action strip (`min-h-11 rounded-2xl border border-border-subtle bg-surface-secondary px-4 py-2.5 flex items-center justify-between gap-3`) anchored below the stage that shares/copies the pre-written promotional template on tap and expands the message preview on demand.
+
+### 4.7 Admin CMS Pre-Written `40%` Referral Share Template Editor (`020-installable-pwa`)
+- **Admin CMS Form Section (`/[locale]/admin/landing/affiliate-portal/page.tsx`)**:
+  - Governed by `/feature-febe` and `/rtl-logical-guard`: adds bilingual textareas (`share_message_template_ar` & `share_message_template_en`) with a live helper notice for the `[رابط_الإحالة_هنا]` placeholder token, a 1-click **"إعادة ضبط القالب الافتراضي / Reset to Default Template"** secondary button, and saves via the single primary Save CTA with Toast feedback (zero `window.alert()`).
+
 ---
 
 ## 5. Explicit Anti-Patterns ("NEVER DO")
 - **NEVER** place an icon before a badge or wrap badges/kickers in borders or backgrounds (`NO-TEXT-BADGES` & `NO-BADGE-ICONS`).
 - **NEVER** give an icon or text a background of the same color (`bg-primary/12 text-primary`, `bg-emerald-500/10 text-emerald-400`, `bg-amber-500/10 text-amber-400`).
-- **NEVER** display country names (`العراق`, `السعودية`, `مصر`, `Iraq`, etc.) or `IQD` / `د.ع` currency anywhere in the UI.
+- **NEVER** display country names (`العراق`, `السعودية`, `مصر`, `Iraq`, etc.) or `IQD` / `د.ع` currency anywhere in the UI or HTML emails.
 - **NEVER** lock a winning ticket in the backend; any ticket must remain re-selectable at any time across unlimited draws.
-- **NEVER** use physical directional classes (`ml-*`, `mr-*`, `pl-*`, `pr-*`, `left-*`, `right-*`, `text-left`, `text-right`).
+- **NEVER** render a `<a download>` button for course PDFs or MP3 audio inside `/[locale]/courses/[slug]/learn` (`LessonAudioPdfStage.tsx` / `LessonPdfStage.tsx`).
+- **NEVER** use `window.alert()`, `window.confirm()`, or physical directional classes (`ml-*`, `mr-*`, `pl-*`, `pr-*`, `left-*`, `right-*`, `text-left`, `text-right`).
+

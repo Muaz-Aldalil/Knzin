@@ -341,6 +341,7 @@
     "navLink": "40% Partners"
   },
   "admin": {
+    "navBroadcasts": "Broadcasts & Email Subscribers",
     "nav": {
       "dashboard": "Dashboard",
       "settings": "Platform Settings",
@@ -350,8 +351,25 @@
       "approvals": "Approvals & Audit",
       "draws": "Draws & Prizes",
       "awards": "Promotional Awards",
+      "broadcasts": "Broadcasts & Email Subscribers",
       "users": "Users & Capabilities",
       "audit": "Security Audit Trail"
+    },
+    "broadcasts": {
+      "title": "Broadcasts & Email Subscribers",
+      "subtitle": "Send targeted in-app and email announcements across 5 audience segments and export subscriber directories to CSV.",
+      "tabCompose": "Compose & History",
+      "tabSubscribers": "Email Subscribers & CSV Export",
+      "segmentAllLearners": "All Learners",
+      "segmentCourseBuyers": "Course Buyers",
+      "segmentTicketHolders": "All Ticket Holders",
+      "segmentActiveDrawHolders": "Active Draw Ticket Holders",
+      "segmentAffiliates": "Affiliates",
+      "channelInApp": "In-App Notification",
+      "channelEmail": "Email Broadcast",
+      "sendCampaign": "Send Campaign Now",
+      "exportCsv": "Export Segment CSV",
+      "searchPlaceholder": "Search by email, name, or learner code..."
     },
     "portal": {
       "title": "KNZiN Admin",
@@ -454,5 +472,27 @@
     "startTour": "Start Tour",
     "tourCompleted": "Tour completed successfully",
     "tourReplay": "Replay Interactive Tour"
+  },
+  "pwa": {
+    "installTitle": "Install KNZiN App on Your Device",
+    "installSubtitle": "Launch KNZiN in one tap from your Home Screen in full-screen standalone mode for lessons, draws, and 40% partner commissions",
+    "installCta": "Install KNZiN App",
+    "installActionDesc": "Instant full-screen launch without browser bars",
+    "dismiss": "Not Now",
+    "iosModalKicker": "Quick Install Guide for iPhone & iPad",
+    "iosModalTitle": "Add KNZiN to Your Home Screen",
+    "iosModalDesc": "Follow these 2 simple steps in Safari to install KNZiN as a full-screen standalone app:",
+    "iosStep1Title": "Tap the Share button in Safari",
+    "iosStep1Desc": "Locate the Share icon in the bottom or top toolbar of your Safari browser.",
+    "iosStep2Title": "Select 'Add to Home Screen'",
+    "iosStep2Desc": "Tap 'Add' in the top corner so the KNZiN icon appears right on your Home Screen.",
+    "androidReadyDesc": "Your browser supports 1-tap installation. Tap the button below to add KNZiN directly to your Home Screen.",
+    "offlineAlert": "You are currently offline",
+    "onlineAlert": "Internet connection restored",
+    "embeddedOnlyNotice": "Audio & PDF lessons are streamed exclusively inside the KNZiN platform",
+    "shareCourseStripTitle": "Share Course & Earn 40% Instant Commission",
+    "shareCourseStripCta": "Share Ready Message",
+    "copyReadyMessage": "Copy Ready Referral Message",
+    "previewMessage": "Preview Message"
   }
 }

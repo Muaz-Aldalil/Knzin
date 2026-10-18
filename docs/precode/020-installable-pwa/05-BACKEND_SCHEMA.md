@@ -1,25 +1,25 @@
-# 05 — Backend Schema & Data Model: Installable PWA & Standalone Mobile App Mode (`020-installable-pwa`)
+# 05 — Backend Schema & Data Model: Installable PWA, Embedded Anti-Piracy Player & Pre-Written Referral Share (`020-installable-pwa`)
 
 ## 1. Storage Engine & Persistence Strategy
-KNZiN's persistence architecture separates **Server-Authoritative Relational Truth** from **Client-Side Standalone PWA Storage**:
+KNZiN's persistence architecture separates **Server-Authoritative Relational Truth** from **Client-Side Standalone PWA Shell Storage**:
 1. **Server-Authoritative Database (MySQL 8+ / MariaDB, `InnoDB`, `utf8mb4_unicode_ci`)**:
-   - Managed via **Laravel 11 Eloquent Models** (`User`, `Course`, `CoursePart`, `CourseEntitlement`, `Order`, `Ticket`).
-   - All financial state, order fulfillment, promotional ticket minting, and course unlock entitlements (`course_entitlements`) remain **100% server-authoritative** and are queried exclusively over `NetworkOnly` `/api/v1/*` endpoints.
-   - **Zero Destructive Migrations Required**: `020-installable-pwa` reads existing `courses`, `course_parts` (`pdf_url`, `audio_url`, `is_free`), and `course_entitlements` (`status = 'active'`) without altering any MySQL table structure.
+   - Managed via **Laravel 11 Eloquent Models** (`User`, `Course`, `CoursePart`, `CourseEntitlement`, `Order`, `Ticket`, `PlatformSetting`).
+   - All financial state, order fulfillment, promotional ticket minting, course unlock entitlements (`course_entitlements`), and site-wide CMS settings (`platform_settings` where `key = 'landing.affiliate_portal'`) remain **100% server-authoritative** and are queried over `NetworkOnly` `/api/v1/*` endpoints.
+   - **Zero Destructive Migrations Required**: `020-installable-pwa` reads existing `courses`, `course_parts` (`pdf_url`, `audio_url`, `is_free`), `course_entitlements` (`status = 'active'`), and stores the Admin-editable referral share message templates (`share_message_template_ar`, `share_message_template_en`) inside the existing JSON `value` column of `platform_settings` (`key = 'landing.affiliate_portal'`).
 2. **Client-Side Browser Storage (`CacheStorage` & `localStorage`)**:
-   - **`CacheStorage` (`knzin-shell-v1`)**: Stores the PWA app shell (`/offline.html`, `/manifest.webmanifest`, `/icons/*`, and `/_next/static/*` bundles).
-   - **`CacheStorage` (`knzin-course-media-v1`)**: Stores full `200 OK` responses for unlocked course PDF workbooks (`pdf_url`) and MP3 audio summaries (`audio_url`) when explicitly saved by the learner in `LessonAudioPdfStage.tsx`.
-   - **`localStorage`**: Tracks install prompt dismissal cooldown (`knzin_pwa_prompt_dismissed_v1`), standalone installation flag (`knzin_pwa_installed_v1`), and the index of offline-saved course part URLs (`knzin_offline_saved_parts_v1`).
+   - **`CacheStorage` (`knzin-shell-v1`)**: Stores only the static PWA app shell (`/offline.html`, `/manifest.webmanifest`, `/icons/*`, and `/_next/static/*` bundles). Course PDFs and audio files are **never** downloaded or cached into offline device files.
+   - **`localStorage`**: Tracks install prompt dismissal cooldown (`knzin_pwa_prompt_dismissed_v1`) and standalone installation flag (`knzin_pwa_installed_v1`).
 
 ---
 
-## 2. Mermaid ERD (`erDiagram`) — Verified Laravel/MySQL Entities & Client PWA Vault
+## 2. Mermaid ERD (`erDiagram`) — Verified Laravel/MySQL Entities (`courses`, `course_parts`, `course_entitlements`, `platform_settings`)
 
 ```mermaid
 erDiagram
     USERS ||--o{ ORDERS : places
     USERS ||--o{ COURSE_ENTITLEMENTS : holds
     USERS ||--o{ TICKETS : owns
+    USERS ||--o{ PLATFORM_SETTINGS : updates
     COURSES ||--o{ COURSE_PARTS : contains
     COURSES ||--o{ COURSE_ENTITLEMENTS : covers
     COURSE_PARTS ||--o{ COURSE_ENTITLEMENTS : unlocks
@@ -73,6 +73,15 @@ erDiagram
         timestamp created_at
     }
 
+    PLATFORM_SETTINGS {
+        bigint id PK
+        varchar key UK
+        json value
+        varchar description
+        char36 updated_by_user_id FK
+        timestamp updated_at
+    }
+
     ORDERS {
         char36 id PK
         varchar order_number UK
@@ -98,11 +107,11 @@ erDiagram
 
 ## 3. DDL & Storage Contracts
 
-### 3.1 Existing MySQL Authoritative Tables (`course_parts` & `course_entitlements`)
-Verified directly against `backend/app/Models/CoursePart.php` and `backend/app/Models/CourseEntitlement.php`:
+### 3.1 Existing MySQL Authoritative Tables (`course_parts`, `course_entitlements`, `platform_settings`)
+Verified directly against `backend/app/Models/CoursePart.php`, `backend/app/Models/CourseEntitlement.php`, and `backend/app/Models/PlatformSetting.php`:
 
 ```sql
--- Authoritative Course Parts Table (Supplies pdf_url and audio_url for unlocked offline study)
+-- Authoritative Course Parts Table (Supplies pdf_url and audio_url for embedded in-platform playback via playback-auth)
 CREATE TABLE IF NOT EXISTS `course_parts` (
   `id` CHAR(36) NOT NULL PRIMARY KEY,
   `course_id` CHAR(36) NOT NULL,
@@ -143,6 +152,17 @@ CREATE TABLE IF NOT EXISTS `course_entitlements` (
   CONSTRAINT `fk_ce_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE RESTRICT,
   INDEX `idx_ce_effective_lookup` (`user_id`, `course_id`, `status`, `course_part_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Authoritative Platform Settings Table (Stores landing.affiliate_portal JSON including share_message_template_ar/en)
+CREATE TABLE IF NOT EXISTS `platform_settings` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `key` VARCHAR(128) NOT NULL UNIQUE,
+  `value` JSON NOT NULL,
+  `description` VARCHAR(255) NULL,
+  `updated_by_user_id` CHAR(36) NULL,
+  `created_at` TIMESTAMP NULL,
+  `updated_at` TIMESTAMP NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
 ### 3.2 Client-Side PWA Storage Keys (`CacheStorage` & `localStorage`)
@@ -150,20 +170,18 @@ CREATE TABLE IF NOT EXISTS `course_entitlements` (
 | Storage Engine | Key / Cache Name | Value Schema | Purpose & Eviction Lifecycle |
 |---|---|---|---|
 | `CacheStorage` | `knzin-shell-v1` | `Request -> Response` | Pre-caches `/offline.html`, `/manifest.webmanifest`, `/icons/*`, and static `/_next/static/*` chunks. Automatically evicted when SW version increments (`knzin-shell-v2`). |
-| `CacheStorage` | `knzin-course-media-v1` | `Request -> Response (200 OK)` | Stores unlocked course PDF (`pdfUrl`) and MP3 (`audioUrl`) files explicitly saved by the learner via `LessonAudioPdfStage.tsx`. Can be removed per-part by the learner at any time. |
 | `localStorage` | `knzin_pwa_prompt_dismissed_v1` | `string` (Epoch ms timestamp) | Suppresses automatic mobile install banner for 7 days (`604800000` ms) after user dismissal while keeping manual install active in `/profile` and `MobileNavSheet`. |
 | `localStorage` | `knzin_pwa_installed_v1` | `'true'` | Persists installation confirmation when `appinstalled` fires. |
-| `localStorage` | `knzin_offline_saved_parts_v1` | `string` (JSON `Record<string, { savedAt: string; urls: string[] }>`) | Tracks which course parts (`${courseTitle}-${partNumber}` or asset URLs) have been saved into `knzin-course-media-v1` for instant UI badge state. |
 
 ---
 
 ## 4. Indexing Strategy
-- **MySQL Entitlement Lookup (`idx_ce_effective_lookup`)**: The composite index on `course_entitlements (user_id, course_id, status, course_part_id)` backs `CourseEntitlement::scopeEffective()` so verifying whether a part is unlocked before rendering `audio_url` / `pdf_url` executes in $< 5\text{ms}$.
-- **Client Cache Lookup**: `caches.open('knzin-course-media-v1')` keys assets by their normalized URL path (`/storage/courses/audio/...`, `/storage/courses/pdfs/...`), providing $O(1)$ offline lookup in `public/sw.js`.
+- **MySQL Entitlement Lookup (`idx_ce_effective_lookup`)**: The composite index on `course_entitlements (user_id, course_id, status, course_part_id)` backs `CourseEntitlement::scopeEffective()` so verifying whether a paid part (`part >= 2`) is unlocked during `POST /api/v1/lessons/{courseSlug}/parts/{partNumber}/playback-auth` executes in $< 5\text{ms}$.
+- **MySQL CMS Key Lookup (`platform_settings.key` UNIQUE)**: Serves and updates `landing.affiliate_portal` in $O(1)$ with a 5-minute application cache invalidated immediately on `PUT /api/v1/admin/cms/landing/affiliate_portal`.
 
 ---
 
 ## 5. Data Integrity & Cascade Rules
 - **Database Referential Integrity**: `orders` use `ON DELETE RESTRICT` to protect financial audit history, while `course_entitlements` cascade on user/course deletion.
-- **Service Worker Version Eviction**: During the `activate` event in `public/sw.js`, any cache key not in the active allowlist (`['knzin-shell-v1', 'knzin-course-media-v1']`) is deleted via `caches.delete()`, preventing stale shell assets while preserving the learner's downloaded course PDFs and MP3s across minor shell updates.
-- **Strict API Non-Caching Invariant**: `/api/v1/*` responses are never written to `CacheStorage` or `localStorage`.
+- **Service Worker Version Eviction**: During the `activate` event in `public/sw.js`, any cache key not in the active allowlist (`['knzin-shell-v1']`) is deleted via `caches.delete()`.
+- **Strict API & Course Media Non-Caching Invariant**: `/api/v1/*`, `/storage/*`, and `/media/*` responses are never written to `CacheStorage` or `localStorage`.

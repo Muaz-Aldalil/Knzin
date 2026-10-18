@@ -8,9 +8,11 @@ use App\Exceptions\PayoutThresholdUnmetException;
 use App\Models\AffiliateLedgerEntry;
 use App\Models\AffiliatePayout;
 use App\Models\User;
+use App\Notifications\AffiliatePayoutStatusNotification;
 use App\Services\Admin\AdminAuditContext;
 use App\Services\Admin\AdminAuditWriter;
 use Illuminate\Support\Facades\DB;
+use Ramsey\Uuid\Uuid;
 
 class AffiliatePayoutService
 {
@@ -151,7 +153,8 @@ class AffiliatePayoutService
         ?string $adminNotes = null,
         ?string $receiptPath = null,
         ?string $receiptSha256 = null,
-        ?AdminAuditContext $auditContext = null
+        ?AdminAuditContext $auditContext = null,
+        bool $suppressNotification = false
     ): AffiliatePayout {
         return DB::transaction(function () use (
             $payout,
@@ -160,7 +163,8 @@ class AffiliatePayoutService
             $adminNotes,
             $receiptPath,
             $receiptSha256,
-            $auditContext
+            $auditContext,
+            $suppressNotification
         ) {
             $locked = AffiliatePayout::where('id', $payout->id)->lockForUpdate()->firstOrFail();
 
@@ -224,7 +228,26 @@ class AffiliatePayoutService
                 );
             }
 
-            return $locked->fresh();
+            $freshPayout = $locked->fresh();
+
+            if (!$suppressNotification) {
+                DB::afterCommit(function () use ($freshPayout) {
+                    $recipient = $freshPayout->user ?: User::find($freshPayout->user_id);
+                    if (!$recipient) {
+                        return;
+                    }
+                    $notifId = Uuid::uuid5(
+                        Uuid::NAMESPACE_OID,
+                        "affiliate_payout:{$freshPayout->id}:settled"
+                    )->toString();
+
+                    if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                        $recipient->notify(new AffiliatePayoutStatusNotification($freshPayout, 'settled'));
+                    }
+                });
+            }
+
+            return $freshPayout;
         });
     }
 
@@ -295,7 +318,24 @@ class AffiliatePayoutService
                 );
             }
 
-            return $locked->fresh();
+            $freshPayout = $locked->fresh();
+
+            DB::afterCommit(function () use ($freshPayout) {
+                $recipient = $freshPayout->user ?: User::find($freshPayout->user_id);
+                if (!$recipient) {
+                    return;
+                }
+                $notifId = Uuid::uuid5(
+                    Uuid::NAMESPACE_OID,
+                    "affiliate_payout:{$freshPayout->id}:rejected"
+                )->toString();
+
+                if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                    $recipient->notify(new AffiliatePayoutStatusNotification($freshPayout, 'rejected'));
+                }
+            });
+
+            return $freshPayout;
         });
     }
 
@@ -345,7 +385,8 @@ class AffiliatePayoutService
                     adminNotes: $resolvedNotes,
                     receiptPath: null,
                     receiptSha256: null,
-                    auditContext: $auditContext
+                    auditContext: $auditContext,
+                    suppressNotification: true
                 );
             }
 
@@ -411,6 +452,22 @@ class AffiliatePayoutService
                         ]
                     );
                 }
+            }
+
+            if ($totalZeroedCents > 0 && $lastPayout !== null) {
+                $finalPayout = $lastPayout->fresh();
+                DB::afterCommit(function () use ($lockedUser, $finalPayout, $totalZeroedCents) {
+                    $notifId = Uuid::uuid5(
+                        Uuid::NAMESPACE_OID,
+                        "affiliate_payout:{$finalPayout->id}:manual_zeroed"
+                    )->toString();
+
+                    if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                        $lockedUser->notify(
+                            new AffiliatePayoutStatusNotification($finalPayout, 'manual_zeroed', $totalZeroedCents)
+                        );
+                    }
+                });
             }
 
             $availableAfter = $this->calculateAvailableBalance($lockedUser->id);
