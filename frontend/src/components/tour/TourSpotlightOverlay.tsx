@@ -199,7 +199,7 @@ export function TourSpotlightOverlay({
       {/* Target Focus Ring / Glowing Hairline */}
       {targetRect && (
         <div
-          className="fixed pointer-events-none rounded-2xl border-2 border-brand-gold shadow-[0_0_25px_rgba(245,179,1,0.4)] transition-all duration-300"
+          className="fixed pointer-events-none rounded-2xl border-2 border-brand-gold shadow-[0_0_25px_rgba(245,179,1,0.4)]"
           style={{
             left: targetRect.left - spotlightPadding,
             top: targetRect.top - spotlightPadding,

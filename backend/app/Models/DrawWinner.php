@@ -25,6 +25,7 @@ class DrawWinner extends Model
         'winner_governorate',
         'prize_delivered',
         'stream_recording_url',
+        'belt_spin_seconds',
         'drawn_at',
     ];
 
@@ -37,6 +38,7 @@ class DrawWinner extends Model
     {
         return [
             'prize_delivered' => 'boolean',
+            'belt_spin_seconds' => 'integer',
             'drawn_at' => 'datetime',
         ];
     }

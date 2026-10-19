@@ -106,6 +106,12 @@
   --input: var(--border-subtle);
   --ring: #1877f2;
   --radius: 0.75rem;
+
+  /* KNZiN Treasure Chest SVG Icon Tokens (Light Mode) */
+  --knzin-chest-stroke: #1877f2;
+  --knzin-coin-rim: #fbbf24;
+  --knzin-coin-core: #d97706;
+  --knzin-keyhole-fill: #fbbf24;
 }
 
 .dark {
@@ -151,6 +157,12 @@
   --border: var(--border-subtle);
   --input: var(--border-subtle);
   --ring: #3b82f6;
+
+  /* KNZiN Treasure Chest SVG Icon Tokens (Dark Mode) */
+  --knzin-chest-stroke: #38bdf8;
+  --knzin-coin-rim: #fde68a;
+  --knzin-coin-core: #f59e0b;
+  --knzin-keyhole-fill: #fde047;
 }
 
 html {
@@ -174,6 +186,12 @@ body {
   min-height: 100vh;
   overscroll-behavior-y: contain;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Homepage Hero Dynamic Viewport Height (100dvh primary with 100vh fallback) */
+[data-testid="hero-section"] {
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* Native Mobile-App Touch Physics & Anti-Web-Leakage Rules */
@@ -293,5 +311,264 @@ summary,
 */
 html[lang="en"] main :where(p, h1, h2, h3, h4, h5, h6, input, textarea, select, .prose, label, li) {
   direction: ltr;
+}
+
+/* ============================================================================
+   Motion System & Overlay Entrance / Dismissal Engine (Tailwind CSS v4)
+   ============================================================================ */
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-quad: cubic-bezier(0.4, 0, 1, 1);
+  --logical-end-offset: 100%;
+  --logical-start-offset: -100%;
+}
+
+[dir="rtl"] {
+  --logical-end-offset: -100%;
+  --logical-start-offset: 100%;
+}
+
+@keyframes knzin-enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(
+        var(--tw-enter-translate-x, 0),
+        var(--tw-enter-translate-y, 0),
+        0
+      )
+      scale3d(
+        var(--tw-enter-scale, 1),
+        var(--tw-enter-scale, 1),
+        1
+      );
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes knzin-exit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  to {
+    opacity: var(--tw-exit-opacity, 1);
+    transform: translate3d(
+        var(--tw-exit-translate-x, 0),
+        var(--tw-exit-translate-y, 0),
+        0
+      )
+      scale3d(
+        var(--tw-exit-scale, 1),
+        var(--tw-exit-scale, 1),
+        1
+      );
+  }
+}
+
+@utility animate-in {
+  animation-name: knzin-enter;
+  animation-duration: var(--tw-duration, 200ms);
+  animation-timing-function: var(--ease-out-expo);
+  animation-fill-mode: both;
+}
+
+@utility animate-out {
+  animation-name: knzin-exit;
+  animation-duration: var(--tw-duration, 150ms);
+  animation-timing-function: var(--ease-in-quad);
+  animation-fill-mode: both;
+}
+
+@utility fade-in {
+  --tw-enter-opacity: 0;
+}
+
+@utility fade-in-0 {
+  --tw-enter-opacity: 0;
+}
+
+@utility fade-in-50 {
+  --tw-enter-opacity: 0.5;
+}
+
+@utility fade-out {
+  --tw-exit-opacity: 0;
+}
+
+@utility fade-out-0 {
+  --tw-exit-opacity: 0;
+}
+
+@utility zoom-in-50 {
+  --tw-enter-scale: 0.5;
+}
+
+@utility zoom-in-95 {
+  --tw-enter-scale: 0.96;
+}
+
+@utility zoom-out-95 {
+  --tw-exit-scale: 0.96;
+}
+
+@utility slide-in-from-top {
+  --tw-enter-translate-y: -100%;
+}
+
+@utility slide-in-from-top-2 {
+  --tw-enter-translate-y: -0.5rem;
+}
+
+@utility slide-in-from-top-4 {
+  --tw-enter-translate-y: -1rem;
+}
+
+@utility slide-in-from-bottom {
+  --tw-enter-translate-y: 100%;
+}
+
+@utility slide-in-from-bottom-2 {
+  --tw-enter-translate-y: 0.5rem;
+}
+
+@utility slide-in-from-left {
+  --tw-enter-translate-x: -100%;
+}
+
+@utility slide-in-from-left-2 {
+  --tw-enter-translate-x: -0.5rem;
+}
+
+@utility slide-in-from-right {
+  --tw-enter-translate-x: 100%;
+}
+
+@utility slide-in-from-right-2 {
+  --tw-enter-translate-x: 0.5rem;
+}
+
+@utility slide-in-from-end {
+  --tw-enter-translate-x: var(--logical-end-offset, 100%);
+}
+
+@utility slide-in-from-start {
+  --tw-enter-translate-x: var(--logical-start-offset, -100%);
+}
+
+@utility slide-out-to-top {
+  --tw-exit-translate-y: -100%;
+}
+
+@utility slide-out-to-top-2 {
+  --tw-exit-translate-y: -0.5rem;
+}
+
+@utility slide-out-to-bottom {
+  --tw-exit-translate-y: 100%;
+}
+
+@utility slide-out-to-bottom-2 {
+  --tw-exit-translate-y: 0.5rem;
+}
+
+@utility slide-out-to-left {
+  --tw-exit-translate-x: -100%;
+}
+
+@utility slide-out-to-right {
+  --tw-exit-translate-x: 100%;
+}
+
+@utility slide-out-to-end {
+  --tw-exit-translate-x: var(--logical-end-offset, 100%);
+}
+
+@utility slide-out-to-start {
+  --tw-exit-translate-x: var(--logical-start-offset, -100%);
+}
+
+/* Closing overlay/modal/dropdown content layers do not block underlying clicks during exit animations */
+[data-slot$="-overlay"][data-state="closed"],
+[data-slot$="-content"][data-state="closed"]:not([data-slot="accordion-content"]),
+[role="dialog"][data-state="closed"],
+[role="menu"][data-state="closed"],
+.fixed.inset-0[data-state="closed"] {
+  pointer-events: none;
+}
+
+/* Closed Radix triggers and accordion items MUST remain clickable at all times */
+button[data-state="closed"],
+[role="button"][data-state="closed"],
+a[data-state="closed"],
+summary[data-state="closed"],
+[data-slot$="-trigger"][data-state="closed"],
+[data-slot="accordion-item"][data-state="closed"],
+[data-slot="accordion-header"][data-state="closed"] {
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .animate-out,
+  [data-state="open"],
+  [data-state="closed"] {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Licensed Promotional Draw Card: Animated Moving Gradient Border & Subtle Edge Glow */
+@property --draw-border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes draw-border-spin {
+  to {
+    --draw-border-angle: 360deg;
+  }
+}
+
+.draw-card-animated-border {
+  border: 2.5px solid transparent;
+  background:
+    linear-gradient(var(--surface-primary), var(--surface-primary)) padding-box,
+    conic-gradient(
+      from var(--draw-border-angle),
+      var(--color-primary) 0%,
+      #38bdf8 18%,
+      var(--color-brand-gold) 36%,
+      #fef08a 50%,
+      var(--color-success) 68%,
+      var(--color-brand-gold) 84%,
+      var(--color-primary) 100%
+    ) border-box;
+  animation: draw-border-spin 3s linear infinite;
+  box-shadow:
+    0 0 14px -2px color-mix(in srgb, var(--color-primary) 28%, transparent),
+    0 0 10px -3px color-mix(in srgb, var(--color-brand-gold) 25%, transparent);
+}
+
+.draw-card-animated-border[data-imminent="true"] {
+  animation: draw-border-spin 1.8s linear infinite;
+  box-shadow:
+    0 0 18px -2px color-mix(in srgb, var(--color-brand-gold) 35%, transparent),
+    0 0 12px -2px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-card-animated-border {
+    animation: none;
+  }
 }
 

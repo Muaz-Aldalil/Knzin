@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\DrawResource;
 use App\Http\Resources\DrawWinnerResource;
 use App\Models\Draw;
+use App\Models\DrawWinner;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,10 +38,15 @@ class DrawController extends ApiController
      */
     public function concluded(Request $request): JsonResponse
     {
-        $draws = Draw::with(['prize', 'winner'])
+        $draws = Draw::with(['prize', 'winner.ticket.user'])
             ->published()
             ->concluded()
             ->whereHas('winner')
+            ->orderByDesc(
+                DrawWinner::select('drawn_at')
+                    ->whereColumn('draw_winners.draw_id', 'draws.id')
+                    ->limit(1)
+            )
             ->orderBy('ends_at', 'desc')
             ->limit(10)
             ->get();

@@ -7,7 +7,6 @@ import { useAdminSession } from '@/hooks/admin/useAdminSession';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AdminNav } from './AdminNav';
-import { HowItWorksModal } from '@/components/layout/HowItWorksModal';
 import { AdminSessionTimeoutModal } from './AdminSessionTimeoutModal';
 import { DraftRestoreBanner } from './DraftRestoreBanner';
 import { saveCurrentPageDraft } from '@/lib/admin/draft-preservation';
@@ -23,17 +22,17 @@ import {
   ExternalLink,
   Sun,
   Moon,
-  HelpCircle,
-  Sparkles,
+  User as UserIcon,
 } from 'lucide-react';
-import { useTour } from '@/components/tour/TourProvider';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { resolveAvatarUrl } from '@/lib/api/profile';
+import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 
 interface AdminShellProps {
   children: React.ReactNode;
 }
 
 export function AdminShell({ children }: AdminShellProps) {
-  const { startTour } = useTour();
   const {
     user,
     capabilities,
@@ -63,10 +62,10 @@ export function AdminShell({ children }: AdminShellProps) {
   }, [isExpired, locale, logout]);
 
   const tNav = useTranslations('nav');
-  const tHowItWorks = useTranslations('howItWorks');
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
+  const { shouldRender: shouldRenderMobileMenu, dataState: mobileMenuDataState } =
+    useAnimatedPresence(mobileMenuOpen, 200);
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -128,13 +127,16 @@ export function AdminShell({ children }: AdminShellProps) {
       {/* Desktop Sidebar */}
       <aside data-tour="admin-sidebar" className="hidden md:flex flex-col w-64 lg:w-72 bg-surface border-e border-border-subtle shrink-0 sticky top-0 h-screen z-20">
         <div className="p-6 border-b border-border-subtle flex items-center justify-between">
-          <Link href={`/${locale}/admin`} className="block">
-            <span className="font-bold text-lg text-content-primary block leading-tight">
-              {isAr ? 'كَنزين الإدارة' : 'KNZiN Admin'}
-            </span>
-            <span className="text-xs text-primary font-medium">
-              {isAr ? 'لوحة العمليات والرقابة' : 'Back-Office Portal'}
-            </span>
+          <Link href={`/${locale}/admin`} className="flex items-center gap-2.5">
+            <KnzinTreasureIcon className="w-8 h-8 shrink-0" />
+            <div>
+              <span className="font-bold text-lg text-content-primary block leading-tight">
+                {isAr ? 'كَنزين الإدارة' : 'KNZiN Admin'}
+              </span>
+              <span className="text-xs text-primary font-medium">
+                {isAr ? 'لوحة العمليات والرقابة' : 'Back-Office Portal'}
+              </span>
+            </div>
           </Link>
         </div>
 
@@ -157,8 +159,11 @@ export function AdminShell({ children }: AdminShellProps) {
           <AdminNav capabilities={capabilities} />
         </div>
 
-        {/* Desktop Sidebar Controls: Theme, Language, Admin Tour Guide */}
-        <div className="p-3 border-t border-border-subtle space-y-1.5">
+        {/* Desktop Sidebar Controls: Theme, Language, Profile / My Account */}
+        <div
+          data-tour="admin-sidebar-guide"
+          className="p-3 border-t border-border-subtle space-y-1.5"
+        >
           <button
             type="button"
             onClick={toggleTheme}
@@ -187,35 +192,45 @@ export function AdminShell({ children }: AdminShellProps) {
               {isAr ? 'English' : 'العربية'}
             </span>
           </button>
-          <button
-            type="button"
-            onClick={() => startTour('admin')}
-            data-tour="admin-sidebar-guide"
-            data-testid="admin-sidebar-how-it-works"
+          <Link
+            href={`/${locale}/profile`}
+            data-testid="admin-sidebar-profile-link"
             className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
           >
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-brand-gold" />
-              <span className="font-semibold text-content-primary">{isAr ? 'دليل المشرف التفاعلي' : 'Admin Interactive Tour'}</span>
+              <UserIcon className="w-4 h-4 text-primary" />
+              <span className="font-semibold text-content-primary">
+                {isAr ? 'حسابي والملف الشخصي' : 'My Profile & Account'}
+              </span>
             </div>
-            <span className="text-[10px] text-content-secondary font-semibold px-2 py-0.5 rounded-full bg-surface">
-              {isAr ? 'بدء الجولة' : 'Start'}
-            </span>
-          </button>
+          </Link>
         </div>
 
         {/* User Footer Profile */}
         <div className="p-4 border-t border-border-subtle bg-surface-secondary/40">
           <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-content-primary truncate">
-                {user?.display_name || user?.email}
-              </p>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span className="text-xs text-content-secondary truncate tabular-nums">
-                  {capabilities.length} {isAr ? 'صلاحيات مفعلة' : 'Capabilities'}
-                </span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              {resolveAvatarUrl(user?.avatarUrl ?? user?.avatar_url) ? (
+                <img
+                  src={resolveAvatarUrl(user?.avatarUrl ?? user?.avatar_url)!}
+                  alt=""
+                  className="w-8 h-8 rounded-full object-cover shrink-0 border border-border-subtle"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-surface border border-border-subtle flex items-center justify-center shrink-0">
+                  <UserIcon className="w-4 h-4 text-content-muted" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-content-primary truncate">
+                  {user?.displayName || user?.display_name || user?.email}
+                </p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span className="text-xs text-content-secondary truncate tabular-nums">
+                    {capabilities.length} {isAr ? 'صلاحيات مفعلة' : 'Capabilities'}
+                  </span>
+                </div>
               </div>
             </div>
             <button
@@ -233,13 +248,14 @@ export function AdminShell({ children }: AdminShellProps) {
 
       {/* Mobile Header */}
       <div
-        className={`md:hidden flex items-center justify-between p-4 sticky top-0 z-30 border-b motion-safe:transition-all motion-safe:duration-200 motion-reduce:transition-none ${
+        className={`md:hidden flex items-center justify-between p-4 sticky top-0 z-30 border-b motion-safe:transition-[background-color,border-color,box-shadow] motion-safe:duration-200 motion-reduce:transition-none ${
           isScrolled
             ? 'bg-surface/95 backdrop-blur-md border-border-subtle shadow-xs'
             : 'bg-surface border-border-subtle'
         }`}
       >
-        <Link href={`/${locale}/admin`} className="flex items-center">
+        <Link href={`/${locale}/admin`} className="flex items-center gap-2">
+          <KnzinTreasureIcon className="w-7 h-7 shrink-0" />
           <span className="font-bold text-content-primary">
             {isAr ? 'لوحة التحكم الإدارية' : 'Admin Panel'}
           </span>
@@ -264,16 +280,18 @@ export function AdminShell({ children }: AdminShellProps) {
       </div>
 
       {/* Mobile Drawer */}
-      {mobileMenuOpen && (
+      {shouldRenderMobileMenu && (
         <div
           role="dialog"
           aria-modal="true"
-          className="md:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex animate-in fade-in duration-200"
+          data-state={mobileMenuDataState}
+          className="md:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
+            data-state={mobileMenuDataState}
             onClick={(e) => e.stopPropagation()}
-            className="w-72 bg-surface text-content-primary h-full flex flex-col p-4 shadow-2xl border-e border-border-subtle relative z-10"
+            className="w-72 bg-surface text-content-primary h-full flex flex-col p-4 shadow-2xl border-e border-border-subtle relative z-10 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-start data-[state=closed]:slide-out-to-start data-[state=open]:duration-240 data-[state=closed]:duration-180"
           >
             <div className="flex items-center justify-between pb-4 border-b border-border-subtle">
               <span className="font-bold text-primary">
@@ -301,7 +319,7 @@ export function AdminShell({ children }: AdminShellProps) {
               </Link>
             </div>
 
-            {/* Mobile Drawer Controls: 1. Theme, 2. Language directly underneath, 3. How It Works */}
+            {/* Mobile Drawer Controls: 1. Theme, 2. Language directly underneath, 3. Profile / My Account */}
             <div className="py-3 border-b border-border-subtle space-y-2">
               <button
                 type="button"
@@ -331,24 +349,19 @@ export function AdminShell({ children }: AdminShellProps) {
                   {isAr ? 'English' : 'العربية'}
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  startTour('admin');
-                }}
-                data-tour="admin-drawer-guide"
-                data-testid="admin-drawer-how-it-works"
+              <Link
+                href={`/${locale}/profile`}
+                onClick={() => setMobileMenuOpen(false)}
+                data-testid="admin-drawer-profile-link"
                 className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors cursor-pointer text-start"
               >
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-brand-gold" />
-                  <span className="font-semibold text-content-primary">{isAr ? 'دليل المشرف التفاعلي' : 'Admin Interactive Tour'}</span>
+                  <UserIcon className="w-4 h-4 text-primary" />
+                  <span className="font-semibold text-content-primary">
+                    {isAr ? 'حسابي والملف الشخصي' : 'My Profile & Account'}
+                  </span>
                 </div>
-                <span className="text-[10px] text-content-secondary font-semibold px-2 py-0.5 rounded-full bg-surface">
-                  {isAr ? 'بدء الجولة' : 'Start'}
-                </span>
-              </button>
+              </Link>
             </div>
 
             <div className="flex-1 overflow-y-auto pt-2">
@@ -376,7 +389,7 @@ export function AdminShell({ children }: AdminShellProps) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Desktop Topbar / Navbar */}
         <header
-          className={`hidden md:flex items-center justify-between px-8 py-4 sticky top-0 z-30 border-b motion-safe:transition-all motion-safe:duration-200 motion-reduce:transition-none ${
+          className={`hidden md:flex items-center justify-between px-8 py-4 sticky top-0 z-30 border-b motion-safe:transition-[background-color,border-color,box-shadow] motion-safe:duration-200 motion-reduce:transition-none ${
             isScrolled
               ? 'bg-surface/95 backdrop-blur-md border-border-subtle shadow-xs'
               : 'bg-surface border-border-subtle'
@@ -391,6 +404,17 @@ export function AdminShell({ children }: AdminShellProps) {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Profile / My Account Shortcut */}
+            <Link
+              href={`/${locale}/profile`}
+              data-testid="admin-topbar-profile-link"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors"
+              title={isAr ? 'حسابي والملف الشخصي' : 'My Profile & Account'}
+            >
+              <UserIcon className="w-4 h-4 text-primary" />
+              <span>{isAr ? 'حسابي' : 'My Account'}</span>
+            </Link>
+
             {/* View Platform Shortcut */}
             <Link
               href={`/${locale}`}
@@ -422,12 +446,6 @@ export function AdminShell({ children }: AdminShellProps) {
           {children}
         </main>
       </div>
-
-      {/* How It Works Dialog Modal for Admin Shell */}
-      <HowItWorksModal
-        open={isHowItWorksOpen}
-        onOpenChange={setIsHowItWorksOpen}
-      />
 
       {/* 1-Minute Warning Countdown Modal for Admin Session */}
       <AdminSessionTimeoutModal

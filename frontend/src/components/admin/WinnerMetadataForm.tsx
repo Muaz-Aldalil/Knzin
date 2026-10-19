@@ -4,7 +4,9 @@ import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { DrawWinnerRecord } from '@/types/admin';
 import { SetWinnerPayload } from '@/hooks/admin/useAdminDraws';
-import { Trophy, Loader2, Edit3, Crosshair, Shuffle, Sparkles } from 'lucide-react';
+import { Trophy, Loader2, Edit3, Crosshair, Shuffle, Sparkles, Timer } from 'lucide-react';
+
+const TIMEOUT_PRESETS = [8, 12, 15, 20] as const;
 
 interface WinnerMetadataFormProps {
   winner: DrawWinnerRecord | null | undefined;
@@ -27,6 +29,9 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
   const [governorate, setGovernorate] = useState(winner?.winner_governorate || '');
   const [prizeDelivered, setPrizeDelivered] = useState<boolean>(winner?.prize_delivered || false);
   const [streamRecordingUrl, setStreamRecordingUrl] = useState(winner?.stream_recording_url || '');
+  const [beltSpinSeconds, setBeltSpinSeconds] = useState<number>(
+    winner?.belt_spin_seconds ?? 12
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -41,6 +46,7 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg(null);
+    const clampedSpinSec = Math.max(3, Math.min(120, Number(beltSpinSeconds) || 12));
     try {
       setIsLoading(true);
       await onSetWinner({
@@ -51,6 +57,7 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
         winner_governorate: governorate.trim() || undefined,
         prize_delivered: prizeDelivered,
         stream_recording_url: streamRecordingUrl.trim() || undefined,
+        belt_spin_seconds: clampedSpinSec,
       });
       setStatusMsg({
         type: 'success',
@@ -95,6 +102,7 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
               setGovernorate(winner.winner_governorate || '');
               setPrizeDelivered(winner.prize_delivered || false);
               setStreamRecordingUrl(winner.stream_recording_url || '');
+              setBeltSpinSeconds(winner.belt_spin_seconds ?? 12);
               setIsEditing(true);
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-semibold text-content-primary transition-colors self-start sm:self-auto"
@@ -116,7 +124,7 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
       )}
 
       {winner && (
-        <div className="p-4 rounded-xl bg-surface-elevated/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+        <div className="p-4 rounded-xl bg-surface-elevated/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 text-xs">
           <div>
             <span className="text-content-secondary block">{isAr ? 'رقم التذكرة الرابحة:' : 'Winning Ticket Serial:'}</span>
             <span className="font-mono font-bold text-primary text-sm">{winner.winning_ticket_serial}</span>
@@ -140,6 +148,12 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
           <div>
             <span className="text-content-secondary block">{isAr ? 'الرمز / الإقليم:' : 'Region Code:'}</span>
             <span className="font-semibold text-content-primary">{winner.winner_governorate || '—'}</span>
+          </div>
+          <div>
+            <span className="text-content-secondary block">{isAr ? 'مدة دوران الشريط:' : 'Belt Spin Timeout:'}</span>
+            <span className="font-mono font-bold text-amber-500 dark:text-amber-400">
+              <bdi dir="ltr">{winner.belt_spin_seconds ?? 12}s</bdi>
+            </span>
           </div>
           <div>
             <span className="text-content-secondary block">{isAr ? 'حالة استلام الجائزة:' : 'Prize Delivery:'}</span>
@@ -245,6 +259,50 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
               />
             </div>
           )}
+
+          {/* Belt Spin Timeout (sec) Control (Relocated from Public /draws to /admin/draws/[id]) */}
+          <div className="p-4 rounded-xl bg-surface-elevated/50 border border-border-subtle space-y-2.5">
+            <label className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+              <Timer className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
+              <span>{isAr ? 'مدة دوران الشريط (ثانية):' : 'Belt Spin Timeout (sec):'}</span>
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              {TIMEOUT_PRESETS.map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => setBeltSpinSeconds(sec)}
+                  data-testid={`belt-timeout-preset-${sec}`}
+                  className={`min-h-11 px-3.5 py-1.5 rounded-lg text-xs font-mono font-extrabold tabular-nums transition-colors cursor-pointer ${
+                    beltSpinSeconds === sec
+                      ? 'bg-primary text-white border border-primary'
+                      : 'bg-surface-card text-content-secondary border border-border-subtle hover:text-content-primary'
+                  }`}
+                >
+                  <bdi dir="ltr">{sec}s</bdi>
+                </button>
+              ))}
+
+              <div className="inline-flex items-center gap-1.5 bg-surface-card border border-border-subtle rounded-lg px-2.5 min-h-11">
+                <input
+                  type="number"
+                  min={3}
+                  max={120}
+                  value={beltSpinSeconds}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (!Number.isNaN(val)) {
+                      setBeltSpinSeconds(Math.max(3, Math.min(120, val)));
+                    }
+                  }}
+                  aria-label={isAr ? 'مدة الدوران المخصصة بالثواني' : 'Custom spin duration in seconds'}
+                  data-testid="belt-timeout-custom-input"
+                  className="w-16 bg-transparent text-content-primary font-mono font-bold text-xs tabular-nums focus:outline-hidden text-center"
+                />
+                <span className="text-[11px] font-mono text-content-secondary">sec</span>
+              </div>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

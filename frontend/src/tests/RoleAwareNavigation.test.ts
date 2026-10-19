@@ -53,7 +53,7 @@ describe('Admin menu', () => {
   it('uses the real Feature 008 admin routes', () => {
     assert.deepEqual(
       ADMIN_NAV_ITEMS.map((i) => i.id).sort(),
-      ['affiliates', 'approvals', 'audit', 'awards', 'coprizes', 'courses', 'dashboard', 'draws', 'payouts', 'settings', 'users']
+      ['affiliates', 'approvals', 'audit', 'awards', 'broadcasts', 'coprizes', 'courses', 'dashboard', 'draws', 'payouts', 'settings', 'users']
     );
     for (const item of ADMIN_NAV_ITEMS) {
       assert.ok(item.path === '/admin' || item.path.startsWith('/admin/'), `${item.id} outside /admin`);
@@ -138,5 +138,13 @@ describe('No client-side authorization authority', () => {
     const shell = read('components/admin/AdminShell.tsx');
     assert.ok(shell.includes('useAuth'));
     assert.ok(/await logout\(\)/.test(shell));
+  });
+
+  it('HeaderHUD renders direct sign-in CTA and compact preferences trigger for guests without Guest badge', () => {
+    const header = read('components/layout/HeaderHUD.tsx');
+    assert.ok(header.includes('data-testid="header-signin-cta"'), 'HeaderHUD must render header-signin-cta for guests');
+    assert.ok(header.includes('data-testid="preferences-menu-trigger"'), 'HeaderHUD must render preferences-menu-trigger for guests');
+    assert.ok(header.includes('data-testid="user-menu-trigger"'), 'HeaderHUD must retain user-menu-trigger for authenticated users');
+    assert.ok(!header.includes("'زائر'") && !header.includes("'Guest'"), 'HeaderHUD must not render Guest/زائر badge in top bar');
   });
 });

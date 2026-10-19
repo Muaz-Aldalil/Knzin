@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { PayoutRecord } from '@/types/admin';
 import { MoneyText } from './MoneyText';
 import { CheckCircle2, Upload, Loader2, AlertCircle } from 'lucide-react';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 interface PayoutSettleDialogProps {
   payout: PayoutRecord | null;
@@ -28,8 +29,25 @@ export function PayoutSettleDialog({
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const lastPayoutRef = useRef<PayoutRecord | null>(payout);
+  if (payout) {
+    lastPayoutRef.current = payout;
+  }
+  const activePayout = payout ?? lastPayoutRef.current;
+  const { shouldRender, dataState } = useAnimatedPresence(isOpen && Boolean(payout), 180);
 
-  if (!isOpen || !payout) return null;
+  useEffect(() => {
+    if (!isOpen || isLoading) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isLoading, onClose]);
+
+  if (!shouldRender || !activePayout) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -56,10 +74,20 @@ export function PayoutSettleDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      data-state={dataState}
+      onClick={() => {
+        if (!isLoading) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
+    >
       <form
+        data-state={dataState}
+        onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="bg-surface-card border border-border-subtle rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-5"
+        className="bg-surface-card border border-border-subtle rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-5 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:duration-200 data-[state=closed]:duration-150"
         data-testid="payout-settle-dialog"
       >
         <div className="flex items-start gap-4">
@@ -72,7 +100,7 @@ export function PayoutSettleDialog({
             </h3>
             <p className="text-xs text-content-secondary mt-0.5">
               {isAr ? 'رقم الطلب: ' : 'Payout: '}
-              <span className="font-mono font-bold text-primary">{payout.payout_number}</span>
+              <span className="font-mono font-bold text-primary">{activePayout.payout_number}</span>
             </p>
           </div>
         </div>
@@ -88,20 +116,20 @@ export function PayoutSettleDialog({
         <div className="p-4 rounded-xl bg-surface-elevated/60 space-y-2 text-xs">
           <div className="flex justify-between items-center">
             <span className="text-content-secondary">{isAr ? 'المبلغ المطلوب:' : 'Amount:'}</span>
-            <MoneyText cents={payout.amount_cents} className="text-sm font-bold text-emerald-400" />
+            <MoneyText cents={activePayout.amount_cents} className="text-sm font-bold text-emerald-400" />
           </div>
           <div className="flex justify-between items-center">
             <span className="text-content-secondary">{isAr ? 'طريقة الاستلام:' : 'Method:'}</span>
-            <span className="font-semibold text-content-primary capitalize">{payout.payout_method}</span>
+            <span className="font-semibold text-content-primary capitalize">{activePayout.payout_method}</span>
           </div>
-          {payout.recipient_details && (
+          {activePayout.recipient_details && (
             <div className="pt-2 border-t border-border-subtle space-y-1">
               <span className="font-semibold text-content-primary block">
                 {isAr ? 'بيانات المستلم للتواصل والتحويل:' : 'Recipient Contact & Transfer Details:'}
               </span>
               <p className="font-mono text-content-secondary truncate">
-                {payout.recipient_details.account_name || payout.recipient_details.recipient_name} •{' '}
-                {payout.recipient_details.account_number || payout.recipient_details.phone || payout.recipient_details.phone_number}
+                {activePayout.recipient_details.account_name || activePayout.recipient_details.recipient_name} •{' '}
+                {activePayout.recipient_details.account_number || activePayout.recipient_details.phone || activePayout.recipient_details.phone_number}
               </p>
             </div>
           )}

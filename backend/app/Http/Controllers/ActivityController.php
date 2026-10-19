@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\ActivityEventResource;
+use App\Models\Course;
 use App\Models\Draw;
+use App\Models\DrawWinner;
 use App\Models\Order;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +16,7 @@ class ActivityController extends ApiController
 {
     /**
      * Public unauthenticated endpoint providing sanitized, non-PII recent course enrollments,
-     * upcoming draw countdown urgency alarms, and platform educational bulletins.
+     * verified draw winners, upcoming draw countdown urgency alarms, and active courses.
      * Adheres to contracts/activity-recent.v1.json.
      */
     public function recent(Request $request): JsonResponse
@@ -24,27 +26,40 @@ class ActivityController extends ApiController
         $cachedPayload = Cache::remember('knzin_activity_feed', $cacheTtl, function () {
             $now = Carbon::now('UTC');
 
-            // Fetch recent completed orders (limit 10)
+            // 1. Fetch recent completed orders (limit 10, eager loading items.course to prevent N+1)
             $orders = Order::with(['items.course'])
                 ->where('status', 'completed')
                 ->orderBy('created_at', 'desc')
                 ->limit(10)
                 ->get();
 
-            // Fetch scheduled/active upcoming draws (limit 3)
+            // 2. Fetch scheduled/active/locked published draws (limit 4)
             $draws = Draw::published()
-                ->whereIn('status', ['upcoming', 'active'])
+                ->with('prize')
+                ->whereIn('status', ['upcoming', 'active', 'locked'])
                 ->where('ends_at', '>', $now)
                 ->orderBy('ends_at', 'asc')
-                ->limit(3)
+                ->limit(4)
+                ->get();
+
+            // 3. Fetch recent concluded winners from published draws (limit 5)
+            $winners = DrawWinner::with(['draw.prize', 'prize'])
+                ->whereHas('draw', fn ($q) => $q->where('is_published', true))
+                ->orderByDesc('drawn_at')
+                ->limit(5)
                 ->get();
 
             $hasLiveOrders = $orders->isNotEmpty();
             $events = collect();
 
-            // Include upcoming draw urgency alarms first
+            // Include upcoming/active draw urgency alarms first
             foreach ($draws as $draw) {
                 $events->push($draw);
+            }
+
+            // Include recent verified winners
+            foreach ($winners as $winner) {
+                $events->push($winner);
             }
 
             if ($hasLiveOrders) {
@@ -52,10 +67,20 @@ class ActivityController extends ApiController
                     $events->push($order);
                 }
             } else {
-                // Quiet-period fallback: inject curated educational bulletins
-                $bulletins = $this->getCuratedBulletins($now);
-                foreach ($bulletins as $bulletin) {
-                    $events->push($bulletin);
+                // Quiet-period fallback: pull real active courses from DB, or fall back to curated bulletins
+                $courses = Course::where('is_active', true)
+                    ->orderByDesc('created_at')
+                    ->limit(6)
+                    ->get();
+
+                if ($courses->isNotEmpty()) {
+                    foreach ($courses as $course) {
+                        $events->push($course);
+                    }
+                } else {
+                    foreach ($this->getCuratedBulletins($now) as $bulletin) {
+                        $events->push($bulletin);
+                    }
                 }
             }
 

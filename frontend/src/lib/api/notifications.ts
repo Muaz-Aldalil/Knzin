@@ -1,5 +1,5 @@
 import { apiClient } from '../api-client';
-import {
+import type {
   NotificationsResponse,
   UnreadCountResponse,
   NotificationActionResponse,
@@ -61,12 +61,51 @@ export async function markAllNotificationsAsRead(
 }
 
 /**
+ * Normalize notification preferences from either an unwrapped JSend payload
+ * or a raw { status, data } envelope while preserving explicit false booleans.
+ */
+export function normalizeNotificationPreferences(
+  payload: unknown
+): NotificationPreferences {
+  const raw = (payload && typeof payload === 'object' ? payload : {}) as Record<
+    string,
+    unknown
+  >;
+  const source = (
+    raw.data && typeof raw.data === 'object' ? raw.data : raw
+  ) as Record<string, unknown>;
+
+  return {
+    course_announcements:
+      typeof source.course_announcements === 'boolean'
+        ? source.course_announcements
+        : true,
+    prize_draw_promotions:
+      typeof source.prize_draw_promotions === 'boolean'
+        ? source.prize_draw_promotions
+        : true,
+    admin_broadcasts:
+      typeof source.admin_broadcasts === 'boolean'
+        ? source.admin_broadcasts
+        : true,
+    is_unsubscribed_from_all:
+      typeof source.is_unsubscribed_from_all === 'boolean'
+        ? source.is_unsubscribed_from_all
+        : false,
+  };
+}
+
+/**
  * Fetch user notification preferences for marketing categories.
  */
-export async function fetchNotificationPreferences(): Promise<NotificationPreferencesResponse> {
-  return apiClient<NotificationPreferencesResponse>('/notifications/preferences', {
-    method: 'GET',
-  });
+export async function fetchNotificationPreferences(): Promise<NotificationPreferences> {
+  const res = await apiClient<NotificationPreferencesResponse | NotificationPreferences>(
+    '/notifications/preferences',
+    {
+      method: 'GET',
+    }
+  );
+  return normalizeNotificationPreferences(res);
 }
 
 /**
@@ -74,9 +113,14 @@ export async function fetchNotificationPreferences(): Promise<NotificationPrefer
  */
 export async function updateNotificationPreferences(
   preferences: Partial<NotificationPreferences>
-): Promise<NotificationPreferencesResponse> {
-  return apiClient<NotificationPreferencesResponse>('/notifications/preferences', {
-    method: 'PUT',
-    body: JSON.stringify(preferences),
-  });
+): Promise<NotificationPreferences> {
+  const res = await apiClient<NotificationPreferencesResponse | NotificationPreferences>(
+    '/notifications/preferences',
+    {
+      method: 'PUT',
+      body: JSON.stringify(preferences),
+    }
+  );
+  return normalizeNotificationPreferences(res);
 }
+

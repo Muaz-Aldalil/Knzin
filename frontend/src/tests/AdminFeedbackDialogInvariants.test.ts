@@ -64,12 +64,11 @@ describe('Admin Feedback Dialog Invariants', () => {
       for (const entry of entries) {
         const fullPath = path.join(dir, entry.name);
         if (entry.isDirectory()) {
-          findAlertsInDir(fullPath, results);
+          if (entry.name !== 'tests') {
+            findAlertsInDir(fullPath, results);
+          }
         } else if (
-          (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx') || entry.name.endsWith('.js') || entry.name.endsWith('.jsx')) &&
-          !fullPath.includes(path.join('tests', 'AuthRedirect.test.ts')) && // XSS security test fixture
-          !fullPath.includes(path.join('tests', 'AdminMediaUrlSanitization.test.ts')) && // XSS security test fixture
-          !fullPath.includes('AdminFeedbackDialogInvariants.test.ts') // this test file itself
+          (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx') || entry.name.endsWith('.js') || entry.name.endsWith('.jsx'))
         ) {
           const fileContent = fs.readFileSync(fullPath, 'utf8');
           // Match alert(...) as a function call

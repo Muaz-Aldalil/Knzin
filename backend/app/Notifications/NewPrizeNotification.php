@@ -9,6 +9,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\URL;
 use Ramsey\Uuid\Uuid;
 
 class NewPrizeNotification extends Notification implements ShouldQueue
@@ -39,14 +40,30 @@ class NewPrizeNotification extends Notification implements ShouldQueue
         )->toString();
 
         // Check user marketing preferences for prize_draw_promotions
-        $prefs = $notifiable->notificationPreferences;
-        if ($prefs) {
-            if ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false) {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            if (!$notifiable->allowsNotificationCategory('prize_draw_promotions')) {
+                return [];
+            }
+        } else {
+            $prefs = $notifiable->notificationPreferences;
+            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
                 return [];
             }
         }
 
         return ['database', 'mail'];
+    }
+
+    /**
+     * Re-verify user marketing consent at worker delivery time.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            return $notifiable->allowsNotificationCategory('prize_draw_promotions', refresh: true);
+        }
+
+        return true;
     }
 
     /**
@@ -56,15 +73,24 @@ class NewPrizeNotification extends Notification implements ShouldQueue
     {
         $prizeTitle = $this->prize->title_ar ?: $this->prize->title_en;
         $drawUrl = config('app.frontend_url', config('app.url')) . "/draws";
+        $unsubscribeUrl = URL::signedRoute('api.v1.notifications.unsubscribe', [
+            'user' => $notifiable->id,
+            'category' => 'prize_draw_promotions',
+        ]);
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject("جائزة جديدة بانتظارك: {$prizeTitle} | New Prize Announced")
             ->greeting("مرحباً {$notifiable->display_name}")
             ->line("يسعدنا الإعلان عن إطلاق جائزة وسحب ترويجي جديد: {$prizeTitle}.")
             ->line("القيمة التقديرية: {$this->prize->display_iqd_label}")
             ->line("احصل على تذاكرك الترويجية مع كل باقة دورات تدريبية تشترك بها.")
             ->action('عرض تفاصيل الجائزة والسحب / View Prize Details', $drawUrl)
-            ->line("مع تحيات فريق منصة كنزين.");
+            ->line("مع تحيات فريق منصة كنزين.")
+            ->line("لإلغاء الاشتراك من عروض السحوبات والجوائز: {$unsubscribeUrl}");
+
+        $mail->viewData['unsubscribeUrl'] = $unsubscribeUrl;
+
+        return $mail;
     }
 
     /**

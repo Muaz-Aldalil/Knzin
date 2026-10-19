@@ -19,14 +19,11 @@ import {
   Bell,
   Sun,
   Moon,
-  HelpCircle,
   Users,
   Gift,
   Shield,
   Globe,
-  Sparkles,
 } from 'lucide-react';
-import { useTour } from '@/components/tour/TourProvider';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -36,8 +33,8 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { SearchCommandDialog } from '@/components/search/SearchCommandDialog';
+import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import MobileNavSheet from './MobileNavSheet';
-import { HowItWorksModal } from './HowItWorksModal';
 import { TicketLedgerDrawer } from './TicketLedgerDrawer';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { NotificationDrawer } from '@/components/notifications/NotificationDrawer';
@@ -48,6 +45,7 @@ import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { USER_MENU_ITEMS, UserMenuItemId } from '@/lib/user-menu';
 import { getApiBaseUrl } from '@/lib/api-client';
+import { resolveAvatarUrl } from '@/lib/api/profile';
 
 const USER_MENU_ICONS: Record<UserMenuItemId, { icon: React.ElementType; className: string }> = {
   'learning-hub': { icon: UserIcon, className: 'text-primary' },
@@ -79,7 +77,6 @@ function getFirstName(nameOrEmail?: string | null): string {
 export default function HeaderHUD() {
   const t = useTranslations('nav');
   const tCommon = useTranslations('common');
-  const tHowItWorks = useTranslations('howItWorks');
   const locale = useLocale();
   const pathname = usePathname();
   const isRtl = locale === 'ar';
@@ -92,7 +89,6 @@ export default function HeaderHUD() {
   const router = useRouter();
   const { user: authUser, token, logout } = useAuth();
   const { isAdmin, capabilities } = useAdminAccess(token);
-  const { startTour } = useTour();
 
   const user = React.useMemo<AuthUser | null>(
     () =>
@@ -102,13 +98,18 @@ export default function HeaderHUD() {
             email: authUser.email,
             displayName: authUser.displayName ?? authUser.display_name ?? null,
             authProvider: authUser.authProvider ?? authUser.auth_provider ?? '',
+            avatarUrl: authUser.avatarUrl ?? authUser.avatar_url ?? null,
           }
         : null,
     [authUser]
   );
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.avatarUrl]);
+  const resolvedAvatarUrl = !avatarError ? resolveAvatarUrl(user?.avatarUrl) : null;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
   const [isTicketsDrawerOpen, setIsTicketsDrawerOpen] = useState(false);
   const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
   const { unreadCount } = useNotifications();
@@ -127,6 +128,16 @@ export default function HeaderHUD() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen((prev) => !prev);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
+      if (e.key === '/' && !isEditable && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setIsSearchOpen(true);
       }
     };
 
@@ -146,7 +157,8 @@ export default function HeaderHUD() {
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 15);
+      const scrolled = window.scrollY > 15;
+      setIsScrolled((prev) => (prev !== scrolled ? scrolled : prev));
     };
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -249,24 +261,22 @@ export default function HeaderHUD() {
     <>
       <header
         dir={isRtl ? 'rtl' : 'ltr'}
-        className={`sticky top-0 z-40 w-full text-content-primary transition-all duration-200 border-b ${
+        data-testid="top-glassy-navbar"
+        data-hero-integrated="true"
+        className={`sticky top-0 z-40 w-full text-content-primary transition-[background-color,border-color,box-shadow] duration-200 border-b ${
           isScrolled
-            ? 'bg-surface/95 backdrop-blur-md border-border-subtle shadow-xs'
+            ? 'bg-surface border-border-subtle shadow-xs'
             : 'bg-surface border-border-subtle'
         }`}
       >
       {/* Main Navigation Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2.5 sm:gap-4">
         {/* Logical Start: Logo & Main Navigation */}
-        <div className="flex items-center gap-4 lg:gap-6 min-w-0">
-          <Link href="/" className="flex items-center gap-2.5 group focus:outline-none shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center transition-colors">
-              <span className="text-white font-bold text-sm tracking-wider">
-                {isRtl ? 'ك' : 'K'}
-              </span>
-            </div>
+        <div className="flex items-center gap-3 lg:gap-6 min-w-0 shrink-0">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group focus:outline-none shrink-0">
+            <KnzinTreasureIcon className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
             <div className="flex items-baseline gap-1.5">
-              <span className="font-bold text-lg tracking-tight text-content-primary group-hover:text-primary transition-colors">
+              <span className="font-bold text-base sm:text-lg tracking-tight text-content-primary group-hover:text-primary transition-colors">
                 {isRtl ? 'كَنزين' : 'KNZIN'}
               </span>
             </div>
@@ -311,59 +321,34 @@ export default function HeaderHUD() {
               {t('referral')}
             </Link>
 
-            {/* 5. Global Search Trigger */}
-            {/* Compact button on lg (1024px - 1279px) */}
-            <button
-              type="button"
-              onClick={() => setIsSearchOpen(true)}
-              className="ms-1 hidden lg:flex xl:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-secondary/70 hover:bg-surface-elevated border border-border-subtle hover:border-border text-content-muted hover:text-content-primary transition-all duration-150 text-xs font-normal group cursor-pointer shadow-2xs shrink-0"
-              title={isRtl ? 'البحث الذكي في كَنزين (Ctrl + K)' : 'Smart Search in KNZiN (Ctrl + K)'}
-              aria-label={t('searchPlaceholder')}
-            >
-              <Search className="w-3.5 h-3.5 text-content-muted group-hover:text-primary shrink-0 transition-colors" />
-              <kbd className="inline-flex items-center px-1 py-0.5 text-[9px] font-mono text-content-muted bg-surface-primary border border-border-subtle rounded select-none shrink-0">
-                {isMac ? '⌘' : 'Ctrl'} K
-              </kbd>
-            </button>
-
-            {/* Full search input on xl+ (>= 1280px) */}
-            <button
-              type="button"
-              onClick={() => setIsSearchOpen(true)}
-              className="ms-1.5 hidden xl:flex items-center justify-between gap-2.5 w-40 xl:w-48 2xl:w-56 px-3 py-1.5 rounded-xl bg-surface-secondary/70 hover:bg-surface-elevated border border-border-subtle hover:border-border text-content-muted hover:text-content-primary transition-all duration-150 text-xs font-normal group cursor-pointer shadow-2xs text-start shrink-0"
-              title={isRtl ? 'البحث الذكي في كَنزين (Ctrl + K)' : 'Smart Search in KNZiN (Ctrl + K)'}
-              aria-label={t('searchPlaceholder')}
-            >
-              <div className="flex items-center gap-2 truncate">
-                <Search className="w-3.5 h-3.5 text-content-muted group-hover:text-primary shrink-0 transition-colors" />
-                <span className="truncate text-[11px] sm:text-xs">
-                  {t('searchPlaceholder')}
-                </span>
-              </div>
-              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-content-muted bg-surface-primary border border-border-subtle rounded select-none shrink-0">
-                {isMac ? '⌘' : 'Ctrl'} K
-              </kbd>
-            </button>
+            {/* 5. Global Inline Search & Anchored Dropdown (Desktop >= 1024px) */}
+            <SearchCommandDialog
+              open={isSearchOpen}
+              onOpenChange={setIsSearchOpen}
+              variant="desktop"
+            />
           </nav>
+        </div>
+
+        {/* Mobile & Tablet Inline Search Input inside Sticky Top Bar (< 1024px) */}
+        <div
+          data-testid="mobile-top-search-container"
+          className="lg:hidden flex-1 min-w-0 max-w-xs sm:max-w-md mx-1 sm:mx-2"
+        >
+          <SearchCommandDialog
+            open={isSearchOpen}
+            onOpenChange={setIsSearchOpen}
+            variant="mobile"
+          />
         </div>
 
         {/* Logical End: Tools & Dropdown Menu */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Mobile / Tablet search trigger (< 1024px) */}
-          <button
-            type="button"
-            onClick={() => setIsSearchOpen(true)}
-            className="lg:hidden p-2 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary text-content-secondary hover:text-content-primary transition-colors cursor-pointer"
-            aria-label={isRtl ? 'البحث الذكي' : 'Search'}
-            title={isRtl ? 'البحث الذكي' : 'Search'}
-          >
-            <Search className="w-4 h-4" />
-          </button>
-
           {/* Mobile / Tablet persistent Wallet balance chip (< 1024px) */}
           <Link
             href="/affiliate"
-            className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary text-content-primary text-xs font-medium transition-colors shrink-0"
+            data-testid="mobile-top-wallet-chip"
+            className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle hover:bg-surface-elevated text-content-primary text-xs font-medium transition-colors shrink-0"
             title={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
             aria-label={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
           >
@@ -410,6 +395,7 @@ export default function HeaderHUD() {
           {!user && (
             <Link
               href="/auth/login"
+              data-testid="header-signin-cta"
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-2xs cursor-pointer shrink-0"
             >
               <LogIn className="w-3.5 h-3.5" />
@@ -430,19 +416,43 @@ export default function HeaderHUD() {
             </Link>
           )}
 
-          {/* Primary Dropdown Menu (Theme, Language, How It Works, Account/Actions) */}
+          {/* Primary Dropdown Menu: Compact Preferences Trigger for Visitors vs Account Menu for Authenticated Users */}
           <div className="hidden lg:flex items-center shrink-0">
             <DropdownMenu modal={false}>
-              <DropdownMenuTrigger
-                data-tour="header-menu"
-                className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:bg-surface-elevated transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
-              >
-                <UserIcon className="w-3.5 h-3.5 text-content-muted" />
-                <span className="max-w-[100px] truncate">
-                  {user ? firstName : t('guestBadge')}
-                </span>
-                <ChevronDown className="w-3 h-3 text-content-muted" />
-              </DropdownMenuTrigger>
+              {user ? (
+                <DropdownMenuTrigger
+                  id="user-menu-trigger"
+                  data-testid="user-menu-trigger"
+                  data-tour="header-menu"
+                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:bg-surface-elevated transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+                >
+                  {resolvedAvatarUrl ? (
+                    <img
+                      src={resolvedAvatarUrl}
+                      alt=""
+                      onError={() => setAvatarError(true)}
+                      data-testid="user-menu-avatar-img"
+                      className="w-5 h-5 rounded-full object-cover shrink-0 border border-border-subtle"
+                    />
+                  ) : (
+                    <UserIcon className="w-3.5 h-3.5 text-content-muted" />
+                  )}
+                  <span className="max-w-[100px] truncate">{firstName}</span>
+                  <ChevronDown className="w-3 h-3 text-content-muted" />
+                </DropdownMenuTrigger>
+              ) : (
+                <DropdownMenuTrigger
+                  id="preferences-menu-trigger"
+                  data-testid="preferences-menu-trigger"
+                  data-tour="header-menu"
+                  aria-label={isRtl ? 'التفضيلات والمساعدة' : 'Preferences & Help'}
+                  title={isRtl ? 'التفضيلات والمساعدة' : 'Preferences & Help'}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:bg-surface-elevated transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+                >
+                  <Globe className="w-3.5 h-3.5 text-primary" />
+                  <ChevronDown className="w-3 h-3 text-content-muted" />
+                </DropdownMenuTrigger>
+              )}
 
               <DropdownMenuContent align={isRtl ? 'start' : 'end'} className="w-56">
                 {/* 1. Theme Toggle */}
@@ -477,42 +487,37 @@ export default function HeaderHUD() {
                   </span>
                 </DropdownMenuItem>
 
-                {/* 3. How It Works directly underneath Language */}
-                <DropdownMenuItem
-                  onClick={() => setIsHowItWorksOpen(true)}
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <HelpCircle className="w-4 h-4 text-primary" />
-                  <span>{tHowItWorks('trigger')}</span>
-                </DropdownMenuItem>
-
-                {/* 4. Interactive Tour Replay Trigger */}
-                <DropdownMenuItem
-                  onClick={() => startTour('public')}
-                  data-testid="header-start-tour"
-                  className="flex items-center gap-2 cursor-pointer font-semibold text-content-primary hover:bg-surface-secondary"
-                >
-                  <Sparkles className="w-4 h-4 text-brand-gold" />
-                  <span>{isRtl ? 'الجولة الإرشادية التفاعلية' : 'Interactive Tour'}</span>
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
-
-                {/* 4. Other Existing Menu Actions */}
-                {user ? (
+                {/* 3. Authenticated Account & Role-Aware Actions Only */}
+                {user && (
                   <>
+                    <DropdownMenuSeparator />
+
                     <DropdownMenuLabel>
                       {isAdmin
                         ? (isRtl ? 'حساب المشرف' : 'Administrator Account')
                         : (isRtl ? 'حساب المتدرب' : 'Learner Account')}
                     </DropdownMenuLabel>
-                    <div className="px-2.5 pb-2 text-[11px] text-content-muted truncate">
-                      {user.displayName && (
-                        <span className="font-semibold block text-content-primary truncate">
-                          {user.displayName}
-                        </span>
+                    <div className="px-2.5 pb-2 flex items-center gap-2.5 text-[11px] text-content-muted">
+                      {resolvedAvatarUrl ? (
+                        <img
+                          src={resolvedAvatarUrl}
+                          alt=""
+                          onError={() => setAvatarError(true)}
+                          className="w-7 h-7 rounded-full object-cover shrink-0 border border-border-subtle"
+                        />
+                      ) : (
+                        <div className="w-7 h-7 rounded-full bg-surface-secondary border border-border-subtle flex items-center justify-center shrink-0">
+                          <UserIcon className="w-3.5 h-3.5 text-content-muted" />
+                        </div>
                       )}
-                      <span className="truncate block">{user.email}</span>
+                      <div className="min-w-0 flex-1">
+                        {user.displayName && (
+                          <span className="font-semibold block text-content-primary truncate">
+                            {user.displayName}
+                          </span>
+                        )}
+                        <span className="truncate block">{user.email}</span>
+                      </div>
                     </div>
 
                     {/* Quick Wallet Balance item inside dropdown */}
@@ -524,6 +529,18 @@ export default function HeaderHUD() {
                       <bdi dir="ltr" className="font-semibold text-content-primary tabular-nums">$0.00</bdi>
                     </div>
                     <DropdownMenuSeparator />
+
+                    {/* Profile / My Account link for authenticated users and admins */}
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href="/profile"
+                        data-testid="header-profile-link"
+                        className="flex items-center gap-2 w-full font-semibold text-content-primary hover:bg-surface-secondary py-2 rounded-lg cursor-pointer transition-colors"
+                      >
+                        <UserIcon className="w-4 h-4 text-primary" />
+                        <span>{isRtl ? 'حسابي والملف الشخصي' : 'My Profile & Account'}</span>
+                      </Link>
+                    </DropdownMenuItem>
 
                     {/* For Admins visiting the public platform, provide explicit return link */}
                     {isAdmin && (
@@ -578,34 +595,12 @@ export default function HeaderHUD() {
                       <span>{isLoggingOut ? t('loggingOut') : t('logout')}</span>
                     </DropdownMenuItem>
                   </>
-                ) : (
-                  <>
-                    <DropdownMenuLabel>
-                      {t('guestBadge')}
-                    </DropdownMenuLabel>
-                    <DropdownMenuItem asChild>
-                      <Link href="/auth/login" className="flex items-center gap-2 text-primary font-semibold w-full cursor-pointer">
-                        <LogIn className="w-4 h-4" />
-                        <span>{isRtl ? 'تسجيل الدخول / حساب جديد' : 'Sign In / Register'}</span>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={handleGoogleLogin}
-                      className="flex items-center gap-2 text-content-secondary hover:text-content-primary cursor-pointer text-xs"
-                    >
-                      <UserIcon className="w-4 h-4" />
-                      <span>{t('loginWithGoogle')}</span>
-                    </DropdownMenuItem>
-                  </>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
       </div>
-
-      {/* Global In-Place Search Command Palette (Ctrl + K) */}
-      <SearchCommandDialog open={isSearchOpen} onOpenChange={setIsSearchOpen} />
 
       {/* Mobile & Tablet Navigation Sheet Drawer */}
       <MobileNavSheet
@@ -618,15 +613,8 @@ export default function HeaderHUD() {
         isLoggingOut={isLoggingOut}
         onGoogleLogin={handleGoogleLogin}
         onOpenSearch={() => setIsSearchOpen(true)}
-        onOpenHowItWorks={() => setIsHowItWorksOpen(true)}
         totalTickets={totalTickets}
         onOpenTickets={() => setIsTicketsDrawerOpen(true)}
-      />
-
-      {/* How It Works Onboarding Modal Dialog */}
-      <HowItWorksModal
-        open={isHowItWorksOpen}
-        onOpenChange={setIsHowItWorksOpen}
       />
 
       {/* Ticket Ledger Sliding Drawer */}
@@ -643,14 +631,15 @@ export default function HeaderHUD() {
       />
     </header>
 
-    {/* Feature 016: 5-Tab Fixed Mobile Bottom Navigation Bar (< 1024px) */}
+    {/* 5-Tab Sticky Mobile & Tablet Capsule Bottom Navigation (< 1024px) */}
     <nav
       dir={isRtl ? 'rtl' : 'ltr'}
+      data-testid="mobile-bottom-capsule-nav"
       aria-label={isRtl ? 'شريط التنقل السفلي للهاتف' : 'Mobile bottom navigation'}
-      className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-surface/95 backdrop-blur-md border-t border-border-subtle pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-[calc(0.65rem+env(safe-area-inset-bottom))] inset-x-3 sm:inset-x-6 z-[45] lg:hidden max-w-md sm:max-w-lg mx-auto rounded-full bg-surface border border-border-subtle shadow-[0_8px_32px_rgba(0,0,0,0.45)] transition-[transform,opacity,background-color,border-color,box-shadow] duration-300"
     >
-      <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
-        {/* Tab 1: Home / Courses */}
+      <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-2 items-center">
+        {/* Tab 1: Courses / Home */}
         <Link
           href="/"
           onClick={() => handleRouteTabClick('/')}
@@ -661,12 +650,9 @@ export default function HeaderHUD() {
               : 'text-content-muted hover:text-content-primary font-medium'
           }`}
         >
-          {isHomeTabActive && (
-            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
-          )}
           <Home className="w-5 h-5 shrink-0" />
           <span className="text-[10px] leading-tight truncate max-w-full px-1">
-            {isRtl ? 'الرئيسية' : 'Home'}
+            {t('courses')}
           </span>
         </Link>
 
@@ -682,9 +668,6 @@ export default function HeaderHUD() {
               : 'text-content-muted hover:text-content-primary font-medium'
           }`}
         >
-          {isDrawsTabActive && (
-            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
-          )}
           <Trophy className="w-5 h-5 shrink-0" />
           <span className="text-[10px] leading-tight truncate max-w-full px-1">
             {t('raffle')}
@@ -703,9 +686,6 @@ export default function HeaderHUD() {
               : 'text-content-muted hover:text-content-primary font-medium'
           }`}
         >
-          {isLearningTabActive && (
-            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
-          )}
           <div className="relative flex items-center justify-center">
             <BookOpen className="w-5 h-5 shrink-0" />
             {Boolean(user && totalTickets > 0) && (
@@ -722,27 +702,25 @@ export default function HeaderHUD() {
         {/* Tab 4: Notifications Drawer Toggle */}
         <button
           type="button"
+          data-testid="mobile-bottom-nav-notifications"
           onClick={handleToggleMobileNotifications}
           aria-expanded={isNotificationsTabActive}
           aria-label={isRtl ? 'الإشعارات' : 'Notifications'}
-          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none touch-manipulation ${
             isNotificationsTabActive
               ? 'text-primary font-semibold'
               : 'text-content-muted hover:text-content-primary font-medium'
           }`}
         >
-          {isNotificationsTabActive && (
-            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
-          )}
-          <div className="relative flex items-center justify-center">
-            <Bell className="w-5 h-5 shrink-0" />
+          <div className="relative flex items-center justify-center pointer-events-none">
+            <Bell className="w-5 h-5 shrink-0 pointer-events-none" />
             {Boolean(user && unreadCount > 0) && (
-              <span className="absolute -top-1.5 -end-2 min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-surface">
+              <span className="absolute -top-1.5 -end-2 min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-surface pointer-events-none">
                 <bdi dir="ltr">{unreadCount > 99 ? '99+' : unreadCount}</bdi>
               </span>
             )}
           </div>
-          <span className="text-[10px] leading-tight truncate max-w-full px-1">
+          <span className="text-[10px] leading-tight truncate max-w-full px-1 pointer-events-none">
             {isRtl ? 'الإشعارات' : 'Alerts'}
           </span>
         </button>
@@ -760,9 +738,6 @@ export default function HeaderHUD() {
               : 'text-content-muted hover:text-content-primary font-medium'
           }`}
         >
-          {isProfileTabActive && (
-            <span className="absolute top-0 inset-x-0 mx-auto h-0.5 w-6 rounded-full bg-primary" />
-          )}
           {user ? (
             <div
               className={`relative w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
@@ -771,7 +746,16 @@ export default function HeaderHUD() {
                   : 'bg-surface-secondary text-content-primary'
               }`}
             >
-              <span>{(firstName || user.email).charAt(0).toUpperCase()}</span>
+              {resolvedAvatarUrl ? (
+                <img
+                  src={resolvedAvatarUrl}
+                  alt=""
+                  onError={() => setAvatarError(true)}
+                  className="w-full h-full rounded-full object-cover"
+                />
+              ) : (
+                <span>{(firstName || user.email).charAt(0).toUpperCase()}</span>
+              )}
               {isAdmin && (
                 <span className="absolute -bottom-0.5 -end-0.5 w-2 h-2 rounded-full bg-brand-gold ring-1 ring-surface" />
               )}

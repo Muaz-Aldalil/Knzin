@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { AlertTriangle, Loader2 } from 'lucide-react';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -34,14 +35,38 @@ export function ConfirmDialog({
   const locale = useLocale();
   const isAr = locale === 'ar';
   const [typedInput, setTypedInput] = useState('');
+  const { shouldRender, dataState } = useAnimatedPresence(isOpen, 180);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen || isLoading) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isLoading, onClose]);
+
+  if (!shouldRender) return null;
 
   const isConfirmed = confirmWord ? typedInput.trim() === confirmWord : true;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-card border border-border-subtle rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      data-state={dataState}
+      onClick={() => {
+        if (!isLoading) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
+    >
+      <div
+        data-state={dataState}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface-card border border-border-subtle rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:duration-200 data-[state=closed]:duration-150"
+      >
         <div className="flex items-start gap-4">
           <div
             className={`w-12 h-12 rounded-xl bg-surface-secondary flex items-center justify-center shrink-0 ${

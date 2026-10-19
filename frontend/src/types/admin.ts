@@ -11,9 +11,12 @@ export type AdminCapability =
   | 'settle_affiliate_payout';
 
 export interface AdminUser {
-  id: number;
+  id: number | string;
   email: string;
   display_name: string;
+  displayName?: string | null;
+  avatar_url?: string | null;
+  avatarUrl?: string | null;
   status: 'active' | 'suspended';
 }
 
@@ -135,16 +138,17 @@ export interface DrawWinnerRecord {
   winner_governorate?: string | null;
   prize_delivered?: boolean;
   stream_recording_url?: string | null;
+  belt_spin_seconds?: number;
   drawn_at: string;
 }
 
 export interface DrawRecord {
   id: string | number;
-  tier: 'hourly' | 'daily' | 'monthly';
+  tier: 'hourly' | 'daily' | 'weekly' | 'monthly';
   execution_type: 'automated_electronic' | 'live_broadcast';
   title_ar: string;
   title_en: string;
-  status: 'upcoming' | 'locked' | 'completed' | 'cancelled';
+  status: 'upcoming' | 'active' | 'locked' | 'completed' | 'cancelled';
   effective_status?: string;
   stage?: string;
   is_published: boolean;

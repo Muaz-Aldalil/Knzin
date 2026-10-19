@@ -91,19 +91,19 @@ class DrawNotificationTest extends TestCase
         ], $attributes));
     }
 
-    public function test_evaluate_draw_alerts_notifies_ticket_holders_within_15_minutes(): void
+    public function test_evaluate_draw_alerts_notifies_ticket_holders_within_3_hours(): void
     {
         Notification::fake();
 
-        // 1. Draw ending in 10 minutes (within 15m window) -> SHOULD notify
+        // 1. Draw ending in 2 hours (within 3h window) -> SHOULD notify
         $eligibleDraw = $this->createDraw([
-            'ends_at' => Carbon::now()->addMinutes(10),
+            'ends_at' => Carbon::now()->addHours(2),
         ]);
 
-        // 2. Draw ending in 45 minutes (> 15m window) -> SHOULD NOT notify
+        // 2. Draw ending in 4 hours (> 3h window) -> SHOULD NOT notify
         $farDraw = $this->createDraw([
             'title_en' => 'Future Draw',
-            'ends_at' => Carbon::now()->addMinutes(45),
+            'ends_at' => Carbon::now()->addHours(4),
         ]);
 
         // 3. Unpublished draw ending in 5 minutes -> SHOULD NOT notify

@@ -269,6 +269,25 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
         isUnlocked={isUnlocked}
       />
 
+      {!isUnlocked && (
+        <div className="rounded-xl bg-surface border border-border-subtle p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <p className="text-xs text-content-secondary font-medium">
+            {isAr
+              ? `الجزء ${partNumber} مقفل حالياً — يمكنك شراء هذا الجزء منفرداً أو فتح الباقة الكاملة.`
+              : `Part ${partNumber} is currently locked — you can buy this part individually or unlock the full bundle.`}
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href={`/courses/${course.slug}?buyPart=${partNumber}`}
+              data-testid="locked-lesson-buy-part-cta"
+              className="px-3.5 py-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-bold transition-colors font-mono tabular-nums"
+            >
+              {isAr ? 'شراء هذا الجزء فقط ($2)' : 'Buy This Part Only ($2)'}
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Main Two-Column Layout */}
       <div className="flex flex-col lg:flex-row items-start gap-8">
         {/* Left Column (Main Stage: Audio + PDF or Video + Tabs) */}

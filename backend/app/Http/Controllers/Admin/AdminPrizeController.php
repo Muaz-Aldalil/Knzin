@@ -24,7 +24,7 @@ class AdminPrizeController extends ApiController
      */
     public function store(StorePrizeRequest $request, string $drawId): JsonResponse
     {
-        $draw = Draw::findOrFail($drawId);
+        $draw = Draw::findOrFailByIdOrAlias($drawId);
         $auditContext = $request->auditContext(AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
 
         $prize = $this->prizeService->createPrize(

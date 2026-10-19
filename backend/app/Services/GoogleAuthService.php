@@ -113,15 +113,21 @@ class GoogleAuthService
                 'email_verified_at' => now(),
             ]);
         } else {
-            // Ensure verified timestamp, active status, and synced display name
+            // Preserve user-customized display_name and custom uploaded avatar_url across re-logins
+            $hasCustomAvatar = !empty($googleUser->avatar_url)
+                && !str_contains((string) $googleUser->avatar_url, 'ui-avatars.com');
+
             $updateData = [
                 'status' => 'active',
                 'email_verified_at' => $googleUser->email_verified_at ?? now(),
                 'provider_id' => $providerId,
-                'avatar_url' => $avatarUrl ?? $googleUser->avatar_url,
+                'avatar_url' => $hasCustomAvatar ? $googleUser->avatar_url : ($avatarUrl ?? $googleUser->avatar_url),
             ];
 
-            if (!empty($name) && ($googleUser->display_name === 'مشرف المنصة' || empty($googleUser->display_name) || $name !== 'طالب كَنزين')) {
+            $isPlaceholderName = empty($googleUser->display_name)
+                || in_array($googleUser->display_name, ['ضيف', 'طالب كَنزين', 'مشرف المنصة'], true);
+
+            if (!empty($name) && $isPlaceholderName) {
                 $updateData['display_name'] = $name;
             }
 
@@ -231,18 +237,24 @@ class GoogleAuthService
                 'email_verified_at' => now(),
             ]);
         } else {
+            $hasCustomAvatar = !empty($user->avatar_url)
+                && !str_contains((string) $user->avatar_url, 'ui-avatars.com');
+
             $updateData = [
                 'status' => 'active',
                 'email_verified_at' => $user->email_verified_at ?? now(),
                 'provider_id' => $providerId,
-                'avatar_url' => $avatarUrl ?? $user->avatar_url,
+                'avatar_url' => $hasCustomAvatar ? $user->avatar_url : ($avatarUrl ?? $user->avatar_url),
             ];
 
             if ($user->auth_provider === 'guest') {
                 $updateData['auth_provider'] = 'google';
             }
 
-            if (!empty($name) && (empty($user->display_name) || $user->display_name === 'ضيف' || $user->display_name === 'طالب كَنزين')) {
+            $isPlaceholderName = empty($user->display_name)
+                || in_array($user->display_name, ['ضيف', 'طالب كَنزين', 'مشرف المنصة'], true);
+
+            if (!empty($name) && $isPlaceholderName) {
                 $updateData['display_name'] = $name;
             }
 

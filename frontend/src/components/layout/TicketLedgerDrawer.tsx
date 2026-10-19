@@ -79,7 +79,7 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
     isUnauthenticated,
     getTimeRemainingMs,
     refetch,
-  } = useLearnerTickets();
+  } = useLearnerTickets({ enableCountdown: isOpen });
 
   // Re-fetch when drawer opens
   useEffect(() => {

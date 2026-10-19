@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { ShieldAlert, ArrowLeft, ArrowRight, X, RotateCcw } from 'lucide-react';
 import QuizStep from './QuizStep';
 import PersonalizationBadge from './PersonalizationBadge';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 export interface QuizAnswers {
   experience_level: string;
@@ -28,6 +29,7 @@ export default function AntiPiracyModal({
   userEmail,
 }: AntiPiracyModalProps) {
   const t = useTranslations('quiz');
+  const { shouldRender, dataState } = useAnimatedPresence(isOpen, 180);
 
   const [step, setStep] = useState<number>(1);
   const [experienceLevel, setExperienceLevel] = useState<string>(
@@ -40,7 +42,7 @@ export default function AntiPiracyModal({
     initialAnswers?.weekly_hours || '6_to_10'
   );
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const handleNext = () => {
     if (step < 3) {
@@ -69,8 +71,14 @@ export default function AntiPiracyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 overflow-hidden">
+    <div
+      data-state={dataState}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
+    >
+      <div
+        data-state={dataState}
+        className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 overflow-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:duration-200 data-[state=closed]:duration-150"
+      >
         {/* Close Button */}
         <button
           onClick={onClose}

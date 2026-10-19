@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\Admin\DrawLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,12 +20,17 @@ class DrawWinnerResource extends JsonResource
 
         $prize = $this->prize;
         $winner = $this->winner;
+        $winnerUser = $winner && $winner->relationLoaded('ticket') ? $winner->ticket?->user : null;
+        $rawName = trim((string) ($winnerUser?->display_name ?: ($winner?->winner_masked_name ?? '')));
+        $firstNameParts = $rawName !== '' ? preg_split('/\s+/u', $rawName) : [];
+        $firstName = !empty($firstNameParts[0]) ? $firstNameParts[0] : '';
+        $governorate = (string) ($winner?->winner_governorate ?: 'SD');
 
         return [
             'id' => (string) $this->id,
             'tier' => (string) $this->tier,
             'title' => $isEn ? $this->title_en : $this->title_ar,
-            'concluded_at' => ($this->ends_at ?? $winner?->drawn_at)?->toIso8601String(),
+            'concluded_at' => ($winner?->drawn_at ?? $this->ends_at)?->toIso8601String(),
             'broadcast_replay_url' => $this->broadcast_url ?? $winner?->stream_recording_url,
             'prize' => $prize ? [
                 'title' => $isEn ? $prize->title_en : $prize->title_ar,
@@ -35,7 +41,10 @@ class DrawWinnerResource extends JsonResource
             'winner' => $winner ? [
                 'winning_ticket_serial' => (string) $winner->winning_ticket_serial,
                 'masked_name' => (string) $winner->winner_masked_name,
-                'governorate' => (string) $winner->winner_governorate,
+                'first_name' => (string) $firstName,
+                'avatar_url' => $winnerUser?->avatar_url ? (string) $winnerUser->avatar_url : null,
+                'governorate' => $governorate,
+                'country_code' => DrawLifecycleService::resolveCountryCode($governorate),
                 'prize_delivered' => (bool) $winner->prize_delivered,
             ] : null,
             'seed_verification' => $this->server_seed_hash ? [

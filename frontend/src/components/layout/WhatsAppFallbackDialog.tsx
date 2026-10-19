@@ -26,13 +26,15 @@ export function WhatsAppFallbackDialog({ isOpen, onClose }: WhatsAppFallbackDial
 
   const handleGoToFaq = () => {
     onClose();
-    // Smooth scroll to #faq with header offset clearance
-    const faqElement = document.getElementById('faq');
-    if (faqElement) {
-      faqElement.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      window.location.href = `/${locale}/#faq`;
-    }
+    // Smooth scroll to #faq after dialog close releases body scroll lock
+    window.requestAnimationFrame(() => {
+      const faqElement = document.getElementById('faq');
+      if (faqElement) {
+        faqElement.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        window.location.href = `/${locale}/#faq`;
+      }
+    });
   };
 
   return (

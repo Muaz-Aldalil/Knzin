@@ -19,7 +19,6 @@ import {
   Loader2,
   Ticket,
   Wallet,
-  BookOpen,
   Users,
   Gift,
   Trophy,
@@ -27,13 +26,13 @@ import {
   Sun,
   Moon,
   Globe,
-  Sparkles,
   Smartphone,
 } from 'lucide-react';
-import { useTour } from '@/components/tour/TourProvider';
 import { usePwa } from '@/components/pwa/PwaProvider';
+import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import { USER_MENU_ITEMS, UserMenuItemId } from '@/lib/user-menu';
 import { AdminCapability } from '@/types/admin';
+import { resolveAvatarUrl } from '@/lib/api/profile';
 
 const USER_MENU_ICONS: Record<UserMenuItemId, { icon: React.ElementType; className: string }> = {
   'learning-hub': { icon: UserIcon, className: 'text-primary' },
@@ -62,7 +61,6 @@ interface MobileNavSheetProps {
   isLoggingOut?: boolean;
   onGoogleLogin: () => void;
   onOpenSearch: () => void;
-  onOpenHowItWorks?: () => void;
 }
 
 export default function MobileNavSheet({
@@ -77,11 +75,9 @@ export default function MobileNavSheet({
   isLoggingOut = false,
   onGoogleLogin,
   onOpenSearch,
-  onOpenHowItWorks,
 }: MobileNavSheetProps) {
   const t = useTranslations('nav');
   const tCommon = useTranslations('common');
-  const tHowItWorks = useTranslations('howItWorks');
   const tPwa = useTranslations('pwa');
   const locale = useLocale();
   const router = useRouter();
@@ -90,8 +86,14 @@ export default function MobileNavSheet({
 
   const { resolvedTheme, toggleTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const { startTour } = useTour();
   const { isStandalone, triggerInstall } = usePwa();
+  const [avatarError, setAvatarError] = React.useState(false);
+
+  React.useEffect(() => {
+    setAvatarError(false);
+  }, [user?.avatarUrl]);
+
+  const resolvedAvatarUrl = !avatarError ? resolveAvatarUrl(user?.avatarUrl) : null;
 
   const toggleLanguage = () => {
     const nextLocale = locale === 'ar' ? 'en' : 'ar';
@@ -115,9 +117,7 @@ export default function MobileNavSheet({
           {/* Sheet Header */}
           <SheetHeader className="text-start">
             <SheetTitle className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-xs">
-                {isRtl ? 'ك' : 'K'}
-              </div>
+              <KnzinTreasureIcon className="w-7 h-7 shrink-0" />
               <div className="flex items-baseline gap-1.5">
                 <span className="font-bold text-base text-content-primary">
                   {isRtl ? 'كَنزين' : 'KNZIN'}
@@ -191,47 +191,6 @@ export default function MobileNavSheet({
               {isAffiliateActive && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
             </Link>
 
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                onOpenHowItWorks?.();
-              }}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-content-secondary hover:text-content-primary bg-surface-secondary/60 hover:bg-surface-secondary transition-colors text-start cursor-pointer mt-2"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <BookOpen className="w-4 h-4 text-primary shrink-0" />
-                <div className="truncate">
-                  <span className="font-semibold block text-sm text-content-primary truncate">
-                    {tHowItWorks('trigger')}
-                  </span>
-                  <span className="text-[11px] text-content-muted block truncate">
-                    {isRtl ? 'تعرف على آلية الدورات والتذاكر' : 'Understand courses & tickets'}
-                  </span>
-                </div>
-              </div>
-              <span className="text-[10px] text-content-muted font-medium shrink-0 ms-2">
-                {isRtl ? '3 خطوات' : '3 Steps'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                startTour('public');
-              }}
-              data-testid="mobile-sheet-start-tour"
-              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60 transition-colors text-start cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Sparkles className="w-4 h-4 text-brand-gold shrink-0" />
-                <span className="font-medium block text-xs text-content-primary truncate">
-                  {isRtl ? 'الجولة الإرشادية التفاعلية' : 'Interactive Tour'}
-                </span>
-              </div>
-            </button>
-
             {!isStandalone && (
               <button
                 type="button"
@@ -299,7 +258,17 @@ export default function MobileNavSheet({
             {user ? (
               <div className="pt-2 space-y-2">
                 <div className="flex items-center gap-2.5 p-2 rounded-lg bg-surface-secondary/50">
-                  <UserIcon className="w-4 h-4 text-content-muted" />
+                  {resolvedAvatarUrl ? (
+                    <img
+                      src={resolvedAvatarUrl}
+                      alt=""
+                      onError={() => setAvatarError(true)}
+                      data-testid="mobile-user-avatar-img"
+                      className="w-6 h-6 rounded-full object-cover shrink-0 border border-border-subtle"
+                    />
+                  ) : (
+                    <UserIcon className="w-4 h-4 text-content-muted shrink-0" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-content-primary truncate">
                       {user.displayName || user.email}
@@ -307,6 +276,16 @@ export default function MobileNavSheet({
                     <p className="text-[11px] text-content-muted truncate">{user.email}</p>
                   </div>
                 </div>
+
+                <Link
+                  href="/profile"
+                  onClick={close}
+                  data-testid="mobile-profile-link"
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-content-primary transition-colors"
+                >
+                  <UserIcon className="w-4 h-4 text-primary shrink-0" />
+                  <span>{isRtl ? 'حسابي والملف الشخصي' : 'My Profile & Account'}</span>
+                </Link>
 
                 {isAdmin && (
                   <Link

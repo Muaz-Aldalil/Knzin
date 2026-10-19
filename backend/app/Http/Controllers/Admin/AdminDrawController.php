@@ -79,7 +79,7 @@ class AdminDrawController extends ApiController
      */
     public function show(string $id): JsonResponse
     {
-        $draw = Draw::with(['prizes', 'winner'])->findOrFail($id);
+        $draw = Draw::findOrFailByIdOrAlias($id, ['prizes', 'winner']);
 
         return $this->successResponse(new AdminDrawResource($draw));
     }
@@ -89,7 +89,7 @@ class AdminDrawController extends ApiController
      */
     public function update(UpdateDrawRequest $request, string $id): JsonResponse
     {
-        $draw = Draw::findOrFail($id);
+        $draw = Draw::findOrFailByIdOrAlias($id);
         $auditContext = $request->auditContext(AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
 
         $updated = $this->drawLifecycle->update(
@@ -107,7 +107,7 @@ class AdminDrawController extends ApiController
      */
     public function publish(Request $request, string $id): JsonResponse
     {
-        $draw = Draw::findOrFail($id);
+        $draw = Draw::findOrFailByIdOrAlias($id);
         $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
@@ -126,7 +126,7 @@ class AdminDrawController extends ApiController
      */
     public function complete(Request $request, string $id): JsonResponse
     {
-        $draw = Draw::findOrFail($id);
+        $draw = Draw::findOrFailByIdOrAlias($id);
         $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );

@@ -1,14 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, ShieldCheck, Bell, Loader2, Check } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   fetchNotificationPreferences,
   updateNotificationPreferences,
+  normalizeNotificationPreferences,
 } from '@/lib/api/notifications';
 import { NotificationPreferences } from '@/types/notification';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 interface NotificationPreferencesModalProps {
   isOpen: boolean;
@@ -22,6 +25,7 @@ export function NotificationPreferencesModal({
   const locale = useLocale();
   const isRtl = locale === 'ar';
   const queryClient = useQueryClient();
+  const { shouldRender, dataState } = useAnimatedPresence(isOpen, 180);
 
   const [userEdits, setUserEdits] = useState<Partial<NotificationPreferences>>({});
 
@@ -31,26 +35,52 @@ export function NotificationPreferencesModal({
     enabled: isOpen,
   });
 
+  const persistedPrefs = normalizeNotificationPreferences(data);
+
   const formState: NotificationPreferences = {
-    course_announcements: true,
-    prize_draw_promotions: true,
-    admin_broadcasts: true,
-    is_unsubscribed_from_all: false,
-    ...data?.data,
+    ...persistedPrefs,
     ...userEdits,
+  };
+
+  const handleClose = () => {
+    setUserEdits({});
+    onClose();
   };
 
   const updateMutation = useMutation({
     mutationFn: (updated: Partial<NotificationPreferences>) =>
       updateNotificationPreferences(updated),
-    onSuccess: (res) => {
-      queryClient.setQueryData(['notifications', 'preferences'], res);
+    onSuccess: async (savedPrefs) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications', 'preferences'] });
+      queryClient.setQueryData(['notifications', 'preferences'], savedPrefs);
       setUserEdits({});
       onClose();
     },
+    onError: () => {
+      toast.error(
+        isRtl
+          ? 'تعذّر حفظ تفضيلات الإشعارات. يرجى المحاولة مرة أخرى.'
+          : 'Failed to save notification preferences. Please try again.'
+      );
+    },
   });
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) {
+      setUserEdits({});
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
+  if (!shouldRender) return null;
 
   const handleToggle = (key: keyof NotificationPreferences) => {
     setUserEdits((prev) => ({
@@ -60,22 +90,30 @@ export function NotificationPreferencesModal({
   };
 
   const handleSave = () => {
-    updateMutation.mutate(formState);
+    updateMutation.mutate({
+      course_announcements: formState.course_announcements,
+      prize_draw_promotions: formState.prize_draw_promotions,
+      admin_broadcasts: formState.admin_broadcasts,
+    });
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div data-state={dataState} className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
+        data-slot="dialog-overlay"
+        data-state={dataState}
+        className="fixed inset-0 bg-black/50 backdrop-blur-xs data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
+        onClick={handleClose}
         aria-hidden="true"
       />
 
       {/* Modal Dialog */}
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
-        className="relative z-10 w-full max-w-md bg-surface border border-border-subtle rounded-2xl shadow-2xl overflow-hidden text-content-primary"
+        data-slot="dialog-content"
+        data-state={dataState}
+        className="relative z-10 w-full max-w-md bg-surface border border-border-subtle rounded-2xl shadow-2xl overflow-hidden text-content-primary data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:duration-200 data-[state=closed]:duration-150"
         role="dialog"
         aria-modal="true"
       >
@@ -89,7 +127,7 @@ export function NotificationPreferencesModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-secondary transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -105,7 +143,7 @@ export function NotificationPreferencesModal({
             </div>
           ) : (
             <>
-              {/* Mandatory Transactional Notice */}
+              {/* Mandatory Transactional Notice (Option 13A & 13C) */}
               <div className="p-3 rounded-xl bg-surface-secondary text-content-secondary flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                 <div className="text-xs leading-relaxed">
@@ -114,8 +152,8 @@ export function NotificationPreferencesModal({
                   </p>
                   <p>
                     {isRtl
-                      ? 'تأكيدات الشراء، أرقام التذاكر الترويجية، وتنبيهات السحب المباشر تصلك دائماً لحماية حقوقك.'
-                      : 'Order receipts, sweepstakes ticket grants, and draw stream alerts are mandatory for security.'}
+                      ? 'تأكيدات الشراء، أرقام التذاكر الترويجية، وإشعارات الفوز تصلك دائماً لحماية حقوقك.'
+                      : 'Order receipts, promotional ticket grants, and winner notifications are mandatory to protect your rights.'}
                   </p>
                 </div>
               </div>
@@ -134,6 +172,7 @@ export function NotificationPreferencesModal({
                 </div>
                 <button
                   type="button"
+                  data-testid="pref-toggle-course_announcements"
                   onClick={() => handleToggle('course_announcements')}
                   className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                     formState.course_announcements ? 'bg-primary' : 'bg-surface-secondary'
@@ -157,12 +196,13 @@ export function NotificationPreferencesModal({
                   </h4>
                   <p className="text-[11px] text-content-muted">
                     {isRtl
-                      ? 'إشعارات بإطلاق جوائز كبرى جديدة وتفاصيل السحوبات.'
-                      : 'Alerts for marquee prizes and scheduled promotional draws.'}
+                      ? 'إشعارات بإطلاق جوائز كبرى جديدة وتنبيهات البث المباشر للسحوبات.'
+                      : 'Alerts for marquee prizes and scheduled live draw broadcasts.'}
                   </p>
                 </div>
                 <button
                   type="button"
+                  data-testid="pref-toggle-prize_draw_promotions"
                   onClick={() => handleToggle('prize_draw_promotions')}
                   className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                     formState.prize_draw_promotions ? 'bg-primary' : 'bg-surface-secondary'
@@ -192,6 +232,7 @@ export function NotificationPreferencesModal({
                 </div>
                 <button
                   type="button"
+                  data-testid="pref-toggle-admin_broadcasts"
                   onClick={() => handleToggle('admin_broadcasts')}
                   className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                     formState.admin_broadcasts ? 'bg-primary' : 'bg-surface-secondary'
@@ -214,13 +255,15 @@ export function NotificationPreferencesModal({
         <div className="p-4 sm:p-5 border-t border-border-subtle flex items-center justify-end gap-2 bg-surface-secondary/40">
           <button
             type="button"
-            onClick={onClose}
+            data-testid="pref-cancel-btn"
+            onClick={handleClose}
             className="px-3.5 py-1.5 rounded-lg border border-border-subtle text-xs font-semibold hover:bg-surface-secondary transition-colors cursor-pointer"
           >
             {isRtl ? 'إلغاء' : 'Cancel'}
           </button>
           <button
             type="button"
+            data-testid="pref-save-btn"
             onClick={handleSave}
             disabled={updateMutation.isPending || isLoading}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
@@ -237,3 +280,4 @@ export function NotificationPreferencesModal({
     </div>
   );
 }
+

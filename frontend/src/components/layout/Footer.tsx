@@ -6,6 +6,7 @@ import { Link } from '@/i18n/routing';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { DeveloperAttribution } from '@/components/layout/DeveloperAttribution';
 import { HowItWorksModal } from '@/components/layout/HowItWorksModal';
+import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import {
   Dialog,
   DialogContent,
@@ -16,14 +17,11 @@ import {
 import {
   ShieldCheck,
   Scale,
-  FileText,
   MapPin,
-  CheckCircle2,
   BookOpen,
   Trophy,
   Ticket,
   Users,
-  Award,
   Sparkles,
 } from 'lucide-react';
 
@@ -107,32 +105,23 @@ export default function Footer() {
     }
   };
 
-  // Tickets Drawer Trigger
-  const handleTicketsClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('knzin:open-tickets-drawer'));
-    }
-  };
-
   return (
     <footer
       dir={isAr ? 'rtl' : 'ltr'}
       className="w-full bg-[#0b1e3a] dark:bg-black text-slate-300 border-t border-slate-700/60 dark:border-border-subtle transition-colors"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8 space-y-8">
         {/* =========================================================================
-            TOP SECTION: 4-COLUMN RICH GRID
+            TOP SECTION: KNZIN (1) & SOCIAL LINKS (2)
             ========================================================================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-12">
-          
-          {/* COLUMN 1: BRAND IDENTITY & PLATFORM ESSENCE (Takes 4 cols on desktop) */}
-          <div className="lg:col-span-4 space-y-4">
-            {/* Logo & Brand Name */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 pb-8 border-b border-slate-700/50 dark:border-slate-800">
+          {/* 1. KNZiN SECTION: BRAND IDENTITY & TRUST PILLARS */}
+          <div
+            data-testid="footer-section-knzin"
+            className="lg:col-span-7 space-y-4"
+          >
             <Link href="/" className="inline-flex items-center gap-2.5 group focus:outline-none">
-              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white font-bold text-base shadow-sm group-hover:bg-primary-hover transition-colors">
-                <span>{isAr ? 'ك' : 'K'}</span>
-              </div>
+              <KnzinTreasureIcon variant="dark-surface" className="w-9 h-9 shrink-0" />
               <div className="flex items-baseline gap-2">
                 <span className="font-extrabold text-xl tracking-tight text-white group-hover:text-primary transition-colors">
                   {isAr ? 'كَنزين' : 'KNZIN'}
@@ -140,24 +129,15 @@ export default function Footer() {
               </div>
             </Link>
 
-            {/* Tagline */}
-            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-semibold">
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-semibold max-w-xl">
               {t('tagline')}
             </p>
 
-            {/* Platform Description */}
-            <p className="text-xs text-slate-400 leading-relaxed">
-              {isAr
-                ? 'منصة تعليمية مهنية مرخصة في العراق تجمع بين التدريب العملي الموجه للعمل الحر، والجوائز الترويجية الشفافة بنزاهة رقمية معلنة وفق الأطر القانونية.'
-                : 'Licensed vocational learning platform in Iraq combining high-impact practical freelance training with transparent, provably fair promotional awards.'}
-            </p>
-
-            {/* Key Trust Pillars */}
-            <div className="pt-2 flex flex-col gap-2 text-xs">
+            <div className="pt-1 flex flex-col gap-2 text-xs">
               <div className="flex items-center gap-2 text-slate-300">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="text-[11px] font-medium">
-                  {isAr ? 'ترخيص مهني متوافق مع قوانين حماية المستهلك' : 'Licensed under Iraqi Consumer Protection Laws'}
+                  {isAr ? 'ترخيص مهني متوافق مع قوانين حماية المستهلك' : 'Licensed under Consumer Protection Laws'}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-slate-300">
@@ -169,116 +149,11 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* COLUMN 2: GET STARTED (ابدأ الآن) (Takes 3 cols on desktop) */}
-          <div className="lg:col-span-3 space-y-3">
-            <h3 className="text-white font-bold text-sm tracking-wide border-b border-slate-700/50 pb-2">
-              {t('colStartNow')}
-            </h3>
-            <ul className="space-y-2 text-xs">
-              <li>
-                <button
-                  type="button"
-                  onClick={handleContactClick}
-                  className="text-slate-300 hover:text-accent transition-colors cursor-pointer text-start"
-                >
-                  {t('linkContact')}
-                </button>
-              </li>
-              <li>
-                <Link href="/courses" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkCourses')}
-                </Link>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setIsHowItWorksOpen(true)}
-                  className="text-slate-300 hover:text-white transition-colors cursor-pointer text-start"
-                >
-                  {t('linkHowItWorks')}
-                </button>
-              </li>
-              <li>
-                <Link href="/draws" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkDraws')}
-                </Link>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={handleTicketsClick}
-                  className="text-slate-300 hover:text-white transition-colors cursor-pointer text-start"
-                >
-                  {t('linkTickets')}
-                </button>
-              </li>
-              <li>
-                <Link href="/affiliate" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkAffiliate')}
-                </Link>
-              </li>
-              <li>
-                <Link href="/#faq" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkFaq')}
-                </Link>
-              </li>
-              <li>
-                <Link href="/raffle" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkTransparency')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* COLUMN 3: ABOUT KNZiN (نبذة عن كَنزين) (Takes 2 cols on desktop) */}
-          <div className="lg:col-span-2 space-y-3">
-            <h3 className="text-white font-bold text-sm tracking-wide border-b border-slate-700/50 pb-2">
-              {t('colAbout')}
-            </h3>
-            <ul className="space-y-2 text-xs">
-              <li>
-                <Link href="/#vision" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkAboutUs')}
-                </Link>
-              </li>
-              <li>
-                <Link href="/#vision" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkVision')}
-                </Link>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setActiveLegalModal('legalShield')}
-                  className="text-slate-300 hover:text-white transition-colors cursor-pointer text-start"
-                >
-                  {t('linkLegalShield')}
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={handleContactClick}
-                  className="text-slate-300 hover:text-white transition-colors cursor-pointer text-start"
-                >
-                  {t('linkHelp')}
-                </button>
-              </li>
-              <li>
-                <Link href="/affiliate#register" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkJoinPartners')}
-                </Link>
-              </li>
-              <li>
-                <Link href="/draws" className="text-slate-300 hover:text-white transition-colors block">
-                  {t('linkNews')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* COLUMN 4: SOCIAL MEDIA (روابط وسائل التواصل الاجتماعي) (Takes 3 cols on desktop) */}
-          <div className="lg:col-span-3 space-y-3">
+          {/* 2. SOCIAL MEDIA SECTION (روابط وسائل التواصل الاجتماعي) */}
+          <div
+            data-testid="footer-section-social"
+            className="lg:col-span-5 space-y-3"
+          >
             <h3 className="text-white font-bold text-sm tracking-wide border-b border-slate-700/50 pb-2">
               {t('colSocial')}
             </h3>
@@ -350,57 +225,31 @@ export default function Footer() {
               </li>
             </ul>
           </div>
-
         </div>
 
         {/* =========================================================================
-            MIDDLE SECTION: DEVELOPER ATTRIBUTION (Required by Architecture)
-            Enhanced with high-contrast text color for dark navy footer background
+            3. COPYRIGHT SECTION
             ========================================================================= */}
-        <div className="py-6 flex flex-col items-center justify-center border-t border-slate-700/40 dark:border-slate-800/60">
+        <div
+          data-testid="footer-section-copyright"
+          className="text-center space-y-1.5 text-xs text-slate-400"
+        >
+          <p className="font-semibold text-slate-200">{copyrightText}</p>
+          <p className="text-[11px] text-slate-400/90 max-w-2xl mx-auto">{disclaimerText}</p>
+        </div>
+
+        {/* =========================================================================
+            4. COMPANY ATTRIBUTION SECTION (DigAge Solutions / ديجتال أيج)
+            ========================================================================= */}
+        <div
+          data-testid="footer-section-company"
+          className="pt-6 flex flex-col items-center justify-center border-t border-slate-700/40 dark:border-slate-800/60"
+        >
           <DeveloperAttribution
             logoSize={64}
             textColor="text-slate-100 dark:text-slate-100 hover:text-white"
             className="opacity-95 hover:opacity-100 transition-opacity"
           />
-        </div>
-
-        {/* =========================================================================
-            BOTTOM BAR: LEGAL LINKS & COPYRIGHT
-            ========================================================================= */}
-        <div className="border-t border-slate-700/50 dark:border-slate-800 pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          {/* Copyright & Regulatory Notice */}
-          <div className="text-center md:text-start space-y-1">
-            <p className="font-semibold text-slate-200">{copyrightText}</p>
-            <p className="text-[11px] text-slate-400/90 max-w-2xl">{disclaimerText}</p>
-          </div>
-
-          {/* Legal Navigation Links */}
-          <div className="flex items-center gap-3 shrink-0 text-[11px] font-medium">
-            <button
-              type="button"
-              onClick={() => setActiveLegalModal('privacy')}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              {t('privacyPolicy')}
-            </button>
-            <span className="text-slate-600">•</span>
-            <button
-              type="button"
-              onClick={() => setActiveLegalModal('terms')}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              {t('termsOfService')}
-            </button>
-            <span className="text-slate-600">•</span>
-            <button
-              type="button"
-              onClick={() => setActiveLegalModal('sitemap')}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              {t('siteMap')}
-            </button>
-          </div>
         </div>
       </div>
 
@@ -428,8 +277,8 @@ export default function Footer() {
               <div className="space-y-3 text-xs text-content-secondary max-h-[60vh] overflow-y-auto pe-1 leading-relaxed">
                 <p>
                   {isAr
-                    ? 'تلتزم منصة كَنزين بأعلى معايير حماية الخصوصية الرقمية وسلامة البيانات وفق القوانين العراقية المنظمة للتجارة الرقمية وحماية المستهلك.'
-                    : 'KNZiN is strictly committed to data privacy and digital safety in compliance with Iraqi consumer protection laws.'}
+                    ? 'تلتزم منصة كَنزين بأعلى معايير حماية الخصوصية الرقمية وسلامة البيانات وفق القوانين المنظمة للتجارة الرقمية وحماية المستهلك.'
+                    : 'KNZiN is strictly committed to data privacy and digital safety in compliance with consumer protection laws.'}
                 </p>
                 <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5">
                   <h4 className="font-bold text-content-primary">
@@ -437,8 +286,8 @@ export default function Footer() {
                   </h4>
                   <p>
                     {isAr
-                      ? 'يتم التحقق من الحسابات عبر رمز التحقق المؤقت (OTP) إلى الهاتف العراقي أو تسجيل الدخول الآمن بحساب Google. لا نشارك أرقام الهواتف مع أي جهات خارجية.'
-                      : 'Accounts are verified via mobile OTP or Google Identity. Phone numbers are strictly encrypted and never shared.'}
+                      ? 'يتم التحقق من الحسابات عبر رمز التحقق المؤقت (OTP) أو تسجيل الدخول الآمن بحساب Google. لا نشارك بيانات المشتركين مع أي جهات خارجية.'
+                      : 'Accounts are verified via OTP or Google Identity. Personal contact details are strictly encrypted and never shared.'}
                   </p>
                 </div>
                 <div className="p-3 rounded-xl bg-surface-secondary space-y-1.5">
@@ -447,8 +296,8 @@ export default function Footer() {
                   </h4>
                   <p>
                     {isAr
-                      ? 'حفاظاً على خصوصية الفائزين، يتم إعلان كود المشترك الفريد والأرقام الأخيرة فقط من الهاتف، ولا يتم الكشف عن العنوان أو التفاصيل الحساسة إلا لممثلي التحقق القانوني.'
-                      : 'During live public draws, only the unique learner code and masked phone digits are shown to safeguard winner privacy.'}
+                      ? 'حفاظاً على خصوصية الفائزين، يتم إعلان كود المشترك الفريد فقط، ولا يتم الكشف عن العنوان أو التفاصيل الحساسة إلا لممثلي التحقق القانوني.'
+                      : 'During live public draws, only the unique learner code is shown to safeguard winner privacy.'}
                   </p>
                 </div>
               </div>
@@ -473,7 +322,7 @@ export default function Footer() {
                   </h4>
                   <p>
                     {isAr
-                      ? 'كَنزين هي منصة لبيع دورات ومحتوى تدريبي مهني مرخص. تذاكر السحب المرفقة مع كل دورة هي هدية ترويجية مجانية بالكامل ومطابقة لتعليمات وزارة التجارة العراقية.'
+                      ? 'كَنزين هي منصة لبيع دورات ومحتوى تدريبي مهني مرخص. تذاكر السحب المرفقة مع كل دورة هي هدية ترويجية مجانية بالكامل ومطابقة للتعليمات التجارية.'
                       : 'KNZiN sells licensed vocational training content. Draw tickets included with course purchases are 100% complimentary promotional gifts.'}
                   </p>
                 </div>
@@ -483,8 +332,8 @@ export default function Footer() {
                   </h4>
                   <p>
                     {isAr
-                      ? 'قيمة الجزء التدريبي 2$ (2,600 د.ع) أو 10$ (13,000 د.ع) للباقة الكاملة. تتم معالجة المدفوعات عبر بوابات الدفع الرسمية (زين كاش، آسيا حوالة).'
-                      : 'Course parts are priced at $2 (2,600 IQD) or $10 (13,000 IQD) for the bundle, processed securely via authorized Iraqi gateways.'}
+                      ? 'قيمة الجزء التدريبي $2 أو $10 للباقة الكاملة بالدولار الأمريكي (USD). تتم معالجة المدفوعات عبر بوابات الدفع المعتمدة.'
+                      : 'Course parts are priced at $2 USD or $10 USD for the full bundle, processed securely via authorized payment gateways.'}
                   </p>
                 </div>
               </div>
@@ -499,14 +348,14 @@ export default function Footer() {
                 </div>
                 <DialogTitle className="text-base font-bold">{t('linkLegalShield')}</DialogTitle>
                 <DialogDescription className="text-xs text-content-secondary">
-                  {isAr ? 'الامتثال لقانون حماية المستهلك العراقي رقم (1) لسنة 2010' : 'Compliance with Iraqi Consumer Protection Law No. 1 (2010)'}
+                  {isAr ? 'الامتثال لقوانين حماية المستهلك والتجارة الرقمية' : 'Compliance with Consumer Protection and Digital Commerce Laws'}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3 text-xs text-content-secondary leading-relaxed">
                 <p className="bg-surface-secondary p-3.5 rounded-xl">
                   {isAr
-                    ? '« منصة كَنزين مرخصة وفق القوانين العراقية. جميع تذاكر السحب هي هدايا ترويجية مجانية مرافقة لشراء الدورات والبرامج التعليمية ولا تباع بشكل منفصل بأي حال من الأحوال. »'
-                    : '« KNZiN is fully licensed under Iraqi regulations. All draw tickets are complimentary promotional gifts awarded with educational course purchases and are never sold separately. »'}
+                    ? '« منصة كَنزين مرخصة وفق الأطر القانونية المعتمدة. جميع تذاكر السحب هي هدايا ترويجية مجانية مرافقة لشراء الدورات والبرامج التعليمية ولا تباع بشكل منفصل بأي حال من الأحوال. »'
+                    : '« KNZiN is fully licensed under applicable regulations. All draw tickets are complimentary promotional gifts awarded with educational course purchases and are never sold separately. »'}
                 </p>
               </div>
             </>

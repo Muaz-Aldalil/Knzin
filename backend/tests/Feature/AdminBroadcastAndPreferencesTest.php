@@ -188,5 +188,9 @@ class AdminBroadcastAndPreferencesTest extends TestCase
             $this->optedOutUser,
             AdminBroadcastNotification::class
         );
+
+        $notif = new AdminBroadcastNotification($broadcast, $this->optedOutUser);
+        $this->assertFalse($notif->shouldSend($this->optedOutUser, 'mail'));
+        $this->assertFalse($notif->shouldSend($this->optedOutUser, 'database'));
     }
 }

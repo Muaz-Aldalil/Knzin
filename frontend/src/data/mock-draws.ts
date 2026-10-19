@@ -92,6 +92,31 @@ export const MOCK_ACTIVE_DRAWS: DrawItem[] = [
       image_url: 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=800',
     },
   },
+  {
+    id: 'draw-hourly-active',
+    tier: 'hourly',
+    execution_type: 'automated_electronic',
+    title: 'السحب الساعي السريع — $100 كاش',
+    status: 'active',
+    starts_at: getPastDate(25),
+    ends_at: getFutureDate(35),
+    badge_label: 'سحب ساعي مضمون ومجدول رسمياً',
+    broadcast_url: null,
+    total_eligible_tickets: 420,
+    track_config: {
+      ribbon_shape: 'straight',
+      theme_color: 'blue',
+      display_pool_size: 500,
+      pointer_target_serial: null,
+    },
+    prize: {
+      title: 'مبلغ $100 نقداً يُسلّم فورياً',
+      description: 'جائزة نقدية فورية بقيمة $100 USD تُسلّم إلى الفائز فور توثيق السحب الساعي.',
+      category: 'cash',
+      valuation_usd: 100,
+      image_url: '/images/prizes/iphone16.svg',
+    },
+  },
 ];
 
 export const MOCK_CONCLUDED_DRAWS: ConcludedDrawItem[] = [
@@ -109,6 +134,8 @@ export const MOCK_CONCLUDED_DRAWS: ConcludedDrawItem[] = [
     winner: {
       winning_ticket_serial: '#KNZ-M01-0023',
       masked_name: 'سامر ل. خ.',
+      first_name: 'سامر',
+      avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200',
       country_code: 'SA',
       prize_delivered: true,
       selection_mode: 'targeted',
@@ -128,6 +155,8 @@ export const MOCK_CONCLUDED_DRAWS: ConcludedDrawItem[] = [
     winner: {
       winning_ticket_serial: '#KNZ-W04-1049',
       masked_name: 'مروة ع. ج.',
+      first_name: 'مروة',
+      avatar_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=200',
       country_code: 'AE',
       prize_delivered: true,
       selection_mode: 'random_real',
@@ -147,6 +176,8 @@ export const MOCK_CONCLUDED_DRAWS: ConcludedDrawItem[] = [
     winner: {
       winning_ticket_serial: '#KNZ-D12-8821',
       masked_name: 'حسين ك. م.',
+      first_name: 'حسين',
+      avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200',
       country_code: 'EG',
       prize_delivered: true,
       selection_mode: 'random_real',

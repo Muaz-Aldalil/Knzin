@@ -196,4 +196,59 @@ class Draw extends Model
 
         return $this->status;
     }
+
+    /**
+     * Resolve a Draw by its UUID primary key or by a canonical frontend tier alias
+     * (e.g. 'draw-daily-active', 'draw-weekly-active', 'draw-monthly-grand').
+     *
+     * @param  string  $idOrAlias
+     * @param  array<int, string>  $with
+     */
+    public static function findOrFailByIdOrAlias(string $idOrAlias, array $with = []): self
+    {
+        $query = static::query();
+        if (!empty($with)) {
+            $query->with($with);
+        }
+
+        $direct = (clone $query)->find($idOrAlias);
+        if ($direct) {
+            return $direct;
+        }
+
+        $aliasTierMap = [
+            'draw-daily-active' => 'daily',
+            'daily-active' => 'daily',
+            'daily' => 'daily',
+            'draw-weekly-active' => 'weekly',
+            'weekly-active' => 'weekly',
+            'weekly' => 'weekly',
+            'draw-monthly-grand' => 'monthly',
+            'draw-monthly-active' => 'monthly',
+            'monthly-active' => 'monthly',
+            'monthly' => 'monthly',
+            'draw-hourly-active' => 'hourly',
+            'hourly-active' => 'hourly',
+            'hourly' => 'hourly',
+        ];
+
+        $normalizedKey = strtolower(trim($idOrAlias));
+        if (isset($aliasTierMap[$normalizedKey])) {
+            $tier = $aliasTierMap[$normalizedKey];
+
+            $resolved = (clone $query)
+                ->where('tier', $tier)
+                ->where('status', '!=', 'completed')
+                ->orderByDesc('is_published')
+                ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+                ->orderByDesc('ends_at')
+                ->first();
+
+            if ($resolved) {
+                return $resolved;
+            }
+        }
+
+        return $query->findOrFail($idOrAlias);
+    }
 }

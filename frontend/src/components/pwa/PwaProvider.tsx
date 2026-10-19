@@ -27,6 +27,8 @@ export interface PwaContextValue {
   hasNativePrompt: boolean;
   isIosSafari: boolean;
   isOnline: boolean;
+  visitCount: number;
+  shouldShowTopBanner: boolean;
   isBannerDismissed: boolean;
   isInstallModalOpen: boolean;
   openInstallModal: () => void;
@@ -37,7 +39,21 @@ export interface PwaContextValue {
 
 export const PWA_DISMISS_STORAGE_KEY = 'knzin_pwa_prompt_dismissed_v1';
 export const PWA_INSTALLED_STORAGE_KEY = 'knzin_pwa_installed_v1';
+export const PWA_VISIT_COUNT_STORAGE_KEY = 'knzin_pwa_visit_count_v1';
 export const PWA_DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+/**
+ * Master feature flag for KNZiN Installable PWA UI & Service Worker.
+ * Set NEXT_PUBLIC_ENABLE_PWA=true (or flip to true) when the client requests PWA activation.
+ */
+export const PWA_FEATURE_ENABLED = process.env.NEXT_PUBLIC_ENABLE_PWA === 'true';
+
+declare global {
+  interface Window {
+    __knzinPwaVisitCounted?: boolean;
+    __knzinPwaDismissedInMemory?: boolean;
+  }
+}
 
 const PwaContext = createContext<PwaContextValue | null>(null);
 
@@ -63,9 +79,27 @@ export function detectStandaloneMode(): boolean {
     const iosStandalone =
       typeof window.navigator !== 'undefined' &&
       Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
-    return mediaStandalone || iosStandalone;
+    const persistedInstalled = Boolean(window.localStorage.getItem(PWA_INSTALLED_STORAGE_KEY));
+    return mediaStandalone || iosStandalone || persistedInstalled;
   } catch {
     return false;
+  }
+}
+
+export function recordAndGetVisitCount(): number {
+  if (typeof window === 'undefined') return 1;
+  try {
+    const raw = window.localStorage.getItem(PWA_VISIT_COUNT_STORAGE_KEY);
+    const current = raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
+    if (!window.__knzinPwaVisitCounted) {
+      const next = current + 1;
+      window.localStorage.setItem(PWA_VISIT_COUNT_STORAGE_KEY, String(next));
+      window.__knzinPwaVisitCounted = true;
+      return next;
+    }
+    return Math.max(1, current);
+  } catch {
+    return 1;
   }
 }
 
@@ -85,21 +119,44 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const isRtl = locale === 'ar';
 
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
-  const [isStandalone, setIsStandalone] = useState<boolean>(false);
+  const [isStandalone, setIsStandalone] = useState<boolean>(!PWA_FEATURE_ENABLED);
   const [hasNativePrompt, setHasNativePrompt] = useState<boolean>(false);
   const [isIosSafari, setIsIosSafari] = useState<boolean>(false);
   const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [visitCount, setVisitCount] = useState<number>(1);
   const [isBannerDismissed, setIsBannerDismissed] = useState<boolean>(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    if (!PWA_FEATURE_ENABLED) {
+      if ('serviceWorker' in window.navigator) {
+        window.navigator.serviceWorker
+          .getRegistrations()
+          .then((registrations) => {
+            for (const registration of registrations) {
+              void registration.unregister();
+            }
+          })
+          .catch(() => {});
+      }
+      const suppressNativeInstallPrompt = (event: Event) => {
+        event.preventDefault();
+      };
+      window.addEventListener('beforeinstallprompt', suppressNativeInstallPrompt);
+      return () => {
+        window.removeEventListener('beforeinstallprompt', suppressNativeInstallPrompt);
+      };
+    }
+
     const standalone = detectStandaloneMode();
+    const recordedVisits = recordAndGetVisitCount();
     setIsStandalone(standalone);
+    setVisitCount(recordedVisits);
     setIsIosSafari(detectIosSafari());
     setIsOnline(window.navigator.onLine !== false);
-    setIsBannerDismissed(isDismissCooldownActive());
+    setIsBannerDismissed(Boolean(window.__knzinPwaDismissedInMemory));
 
     // Register /sw.js
     if ('serviceWorker' in window.navigator) {
@@ -120,6 +177,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       deferredPromptRef.current = null;
       setHasNativePrompt(false);
       setIsStandalone(true);
+      setIsBannerDismissed(true);
       setIsInstallModalOpen(false);
       try {
         window.localStorage.setItem(PWA_INSTALLED_STORAGE_KEY, String(Date.now()));
@@ -183,7 +241,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   }, [isRtl]);
 
   const openInstallModal = useCallback(() => {
-    if (isStandalone) return;
+    if (!PWA_FEATURE_ENABLED || isStandalone) return;
     setIsInstallModalOpen(true);
   }, [isStandalone]);
 
@@ -194,6 +252,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const dismissBanner = useCallback(() => {
     setIsBannerDismissed(true);
     if (typeof window !== 'undefined') {
+      window.__knzinPwaDismissedInMemory = true;
       try {
         window.localStorage.setItem(PWA_DISMISS_STORAGE_KEY, String(Date.now()));
       } catch {
@@ -205,6 +264,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const triggerInstall = useCallback(async (): Promise<
     'accepted' | 'dismissed' | 'ios-guide'
   > => {
+    if (!PWA_FEATURE_ENABLED) return 'dismissed';
     if (deferredPromptRef.current) {
       const promptEvent = deferredPromptRef.current;
       await promptEvent.prompt();
@@ -212,7 +272,14 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       if (choice.outcome === 'accepted') {
         deferredPromptRef.current = null;
         setHasNativePrompt(false);
+        setIsStandalone(true);
+        setIsBannerDismissed(true);
         setIsInstallModalOpen(false);
+        try {
+          window.localStorage.setItem(PWA_INSTALLED_STORAGE_KEY, String(Date.now()));
+        } catch {
+          // Ignore storage errors
+        }
         return 'accepted';
       }
       dismissBanner();
@@ -223,13 +290,17 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     return 'ios-guide';
   }, [dismissBanner]);
 
+  const shouldShowTopBanner = PWA_FEATURE_ENABLED && !isStandalone && visitCount >= 2 && !isBannerDismissed;
+
   const value = useMemo<PwaContextValue>(
     () => ({
-      isStandalone,
-      canInstall: !isStandalone,
+      isStandalone: !PWA_FEATURE_ENABLED || isStandalone,
+      canInstall: PWA_FEATURE_ENABLED && !isStandalone,
       hasNativePrompt,
       isIosSafari,
       isOnline,
+      visitCount,
+      shouldShowTopBanner,
       isBannerDismissed,
       isInstallModalOpen,
       openInstallModal,
@@ -242,6 +313,8 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       hasNativePrompt,
       isIosSafari,
       isOnline,
+      visitCount,
+      shouldShowTopBanner,
       isBannerDismissed,
       isInstallModalOpen,
       openInstallModal,
@@ -258,11 +331,13 @@ export function usePwa(): PwaContextValue {
   const context = useContext(PwaContext);
   if (!context) {
     return {
-      isStandalone: false,
-      canInstall: true,
+      isStandalone: !PWA_FEATURE_ENABLED,
+      canInstall: PWA_FEATURE_ENABLED,
       hasNativePrompt: false,
       isIosSafari: false,
       isOnline: true,
+      visitCount: 1,
+      shouldShowTopBanner: false,
       isBannerDismissed: false,
       isInstallModalOpen: false,
       openInstallModal: () => {},

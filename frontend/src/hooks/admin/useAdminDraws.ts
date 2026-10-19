@@ -5,7 +5,7 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { DrawRecord, PrizeRecord } from '@/types/admin';
 
 export interface CreateDrawPayload {
-  tier: 'hourly' | 'daily' | 'monthly';
+  tier: 'hourly' | 'daily' | 'weekly' | 'monthly';
   execution_type: 'automated_electronic' | 'live_broadcast';
   title_ar: string;
   title_en: string;
@@ -42,6 +42,7 @@ export interface SetWinnerPayload {
   winner_governorate?: string;
   prize_delivered?: boolean;
   stream_recording_url?: string;
+  belt_spin_seconds?: number;
 }
 
 export function useAdminDraws(status?: string, published?: boolean | string, enabled: boolean = true) {

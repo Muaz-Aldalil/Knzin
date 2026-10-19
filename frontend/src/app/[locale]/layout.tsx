@@ -11,8 +11,9 @@ import NavigationProgressBar from '@/components/layout/NavigationProgressBar';
 import { TourProvider } from '@/components/tour/TourProvider';
 import { SiteFrame } from '@/components/layout/SiteFrame';
 import { Toaster } from '@/components/ui/sonner';
-import { PwaProvider } from '@/components/pwa/PwaProvider';
+import { PwaProvider, PWA_FEATURE_ENABLED } from '@/components/pwa/PwaProvider';
 import { InstallPwaModal } from '@/components/pwa/InstallPwaModal';
+import { TopInstallPromptBanner } from '@/components/pwa/TopInstallPromptBanner';
 
 const tajawal = Tajawal({
   subsets: ['arabic', 'latin'],
@@ -31,14 +32,19 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'كَنزين | منصة الدورات المهنية والجوائز الترويجية',
   description: 'منصة كَنزين للتدريب المهني التطبيقي واكتساب المهارات العملية مع تذاكر سحب ترويجية مجانية مرفقة.',
-  manifest: '/manifest.webmanifest',
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'كَنزين',
-  },
+  ...(PWA_FEATURE_ENABLED
+    ? {
+        manifest: '/manifest.webmanifest',
+        appleWebApp: {
+          capable: true,
+          statusBarStyle: 'black-translucent',
+          title: 'كَنزين',
+        },
+      }
+    : {}),
   icons: {
     icon: [
+      { url: '/icons/icon.svg', type: 'image/svg+xml' },
       { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
       { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
     ],
@@ -102,6 +108,7 @@ export default async function LocaleLayout({
                 <TourProvider>
                   <NavigationProgressBar />
                   <Toaster dir={isRtl ? 'rtl' : 'ltr'} position="top-center" />
+                  <TopInstallPromptBanner />
                   <InstallPwaModal />
                   <SiteFrame>
                     {children}

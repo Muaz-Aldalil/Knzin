@@ -77,7 +77,16 @@
     "quizDone": "Interests saved successfully",
     "confirmOrder": "Confirm Order & Pay Now",
     "submitting": "Processing Order...",
-    "legalNotice": "Notice: Digital content purchase is final. Included draw tickets are issued automatically with every purchase."
+    "legalNotice": "Notice: Digital content purchase is final. Included draw tickets are issued automatically with every purchase.",
+    "postPurchaseQuizTitle": "Personalize Your Learning Path",
+    "postPurchaseQuizQuestion": "Your course and draw tickets are now active! Which vocational field interests you most for future recommendations?",
+    "postPurchaseQuizOptBusiness": "Entrepreneurship, E-Commerce & Freelancing",
+    "postPurchaseQuizOptTech": "Hardware Repair, Programming & Technical Skills",
+    "postPurchaseQuizOptDesign": "Graphic Design, Video Editing & Content Creation",
+    "postPurchaseQuizOptSelfDev": "Professional Growth & Financial Management",
+    "postPurchaseQuizSubmit": "Save & Continue",
+    "postPurchaseQuizSkip": "Skip for Now",
+    "checkoutFailed": "Could not complete your order right now. Please try again."
   },
   "quiz": {
     "title": "Personalize Your KNZiN Learning Experience",
@@ -172,6 +181,7 @@
     "termsTitle": "Draw Rules & Ticket Eligibility Criteria",
     "termsHourlyRule": "Included tickets qualify for the active cycle and reset upon winner certification.",
     "termsDailyRule": "Included tickets qualify for daily cash draws within the same calendar day.",
+    "termsWeeklyRule": "Included tickets issued throughout the week qualify for the Weekly Major Draw ($30,000).",
     "termsMonthlyRule": "All tickets issued throughout the calendar month remain active for both the Weekly Draw and the Monthly Grand Prize Draw.",
     "termsLegalShield": "Legal Notice: Draw tickets are included with digital educational course purchases and are never sold separately.",
     "concludedTitle": "Hall of Fame & Verified Winner Archive",
@@ -187,7 +197,13 @@
     "heroMarqueeSubtitle": "Transparent scheduled draw streamed live on YouTube. Enroll in any vocational course and enter automatically!",
     "nextDrawStartingSoon": "Next draw starting shortly per official schedule",
     "emptyActive": "No active draws at this moment; next cycle starts shortly",
-    "emptyConcluded": "No recently concluded draws recorded"
+    "emptyConcluded": "No recently concluded draws recorded",
+    "movingBeltStudioBadge": "ADMIN-ONLY LIVE BROADCAST STUDIO (YouTube / Facebook Live)",
+    "movingBeltStudioTitle": "Live Programmatic Cash Draw Moving Belt",
+    "movingBeltTimeoutLabel": "Belt Spin Timeout (sec):",
+    "movingBeltStartBtn": "Start Live Draw ▼",
+    "movingBeltSpinAgainBtn": "Spin Again",
+    "movingBeltWinnerLocked": "LIVE DRAW WINNER LOCKED!"
   },
   "footer": {
     "copyright": "© 2026 KNZiN. All rights reserved. Global Vocational Learning Platform.",
@@ -246,6 +262,16 @@
     "step4_title": "4. Share & Earn 40% Instant Cash",
     "step4_desc": "Earn 40% instant cash commission on every purchase via your link ($0.80 per part or $4.00 per bundle) + 1 bonus draw ticket for every 3 verified signups!",
     "step4_badge": "40% Instant Commission",
+    "previous": "Previous",
+    "next": "Next",
+    "getStarted": "Get Started",
+    "welcomeTitle": "Welcome to KNZiN",
+    "continueWithGoogle": "Continue with Google",
+    "or": "OR",
+    "emailPlaceholder": "Email address",
+    "continueBtn": "Continue",
+    "terms": "Terms",
+    "privacy": "Privacy",
     "close": "Close"
   },
   "ticker": {
@@ -475,9 +501,12 @@
   },
   "pwa": {
     "installTitle": "Install KNZiN App on Your Device",
-    "installSubtitle": "Launch KNZiN in one tap from your Home Screen in full-screen standalone mode for lessons, draws, and 40% partner commissions",
+    "installSubtitle": "Install KNZiN on your device to use the app in offline mode and launch it in one tap from your Home Screen",
     "installCta": "Install KNZiN App",
-    "installActionDesc": "Instant full-screen launch without browser bars",
+    "installActionDesc": "Use in offline mode & launch in full-screen",
+    "topBannerTitle": "Install to use offline",
+    "topBannerCta": "Install",
+    "topBannerDismiss": "Dismiss",
     "dismiss": "Not Now",
     "iosModalKicker": "Quick Install Guide for iPhone & iPad",
     "iosModalTitle": "Add KNZiN to Your Home Screen",

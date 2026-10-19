@@ -201,6 +201,7 @@ class OtpAuthService
             $user = User::create([
                 'email' => $normalizedEmail,
                 'display_name' => $displayName,
+                'avatar_url' => $guestUser?->avatar_url,
                 'auth_provider' => 'google',
                 'provider_id' => 'email_otp_' . md5($normalizedEmail),
                 'status' => 'active',
@@ -212,6 +213,7 @@ class OtpAuthService
             $user->update([
                 'status' => 'active',
                 'email_verified_at' => $user->email_verified_at ?? now(),
+                'avatar_url' => $user->avatar_url ?? $guestUser?->avatar_url,
                 'referred_by_user_id' => $user->referred_by_user_id ?? $guestUser?->referred_by_user_id,
             ]);
         }

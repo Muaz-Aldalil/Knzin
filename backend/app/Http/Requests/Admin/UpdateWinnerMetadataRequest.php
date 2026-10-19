@@ -15,6 +15,7 @@ class UpdateWinnerMetadataRequest extends AdminFormRequest
             'winner_governorate' => ['nullable', 'string', 'max:255'],
             'prize_delivered' => ['nullable', 'boolean'],
             'stream_recording_url' => ['nullable', 'url', 'max:500'],
+            'belt_spin_seconds' => ['sometimes', 'nullable', 'integer', 'min:3', 'max:120'],
         ];
     }
 }

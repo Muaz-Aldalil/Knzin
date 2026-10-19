@@ -1,6 +1,7 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { ActiveDrawsData, ConcludedDrawsData, DrawItem, ConcludedDrawItem } from '@/types/draws';
 import { MOCK_ACTIVE_DRAWS, MOCK_CONCLUDED_DRAWS, getMockServerTimeUtc } from '@/data/mock-draws';
@@ -26,6 +27,7 @@ export function useActiveDraws(initialData?: ActiveDrawsData) {
       }
     },
     initialData: initialData ?? { server_time_utc: getMockServerTimeUtc(), draws: MOCK_ACTIVE_DRAWS },
+    initialDataUpdatedAt: initialData ? undefined : 0,
     staleTime: 60 * 1000,
     refetchInterval: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
@@ -45,6 +47,7 @@ export function useActiveDraws(initialData?: ActiveDrawsData) {
 }
 
 export function useConcludedDraws(initialData?: ConcludedDrawsData) {
+  const queryClient = useQueryClient();
   const query = useQuery<ConcludedDrawsData>({
     queryKey: ['draws', 'concluded'],
     queryFn: async () => {
@@ -60,10 +63,28 @@ export function useConcludedDraws(initialData?: ConcludedDrawsData) {
       }
     },
     initialData: initialData ?? { draws: MOCK_CONCLUDED_DRAWS },
+    initialDataUpdatedAt: initialData ? undefined : 0,
     staleTime: 2 * 60 * 1000,
   });
 
   const draws = query.data?.draws ?? MOCK_CONCLUDED_DRAWS;
+
+  const prependConcludedWinner = useCallback(
+    (newWinnerDraw: ConcludedDrawItem) => {
+      queryClient.setQueryData<ConcludedDrawsData>(['draws', 'concluded'], (prev) => {
+        const currentList = prev?.draws ?? MOCK_CONCLUDED_DRAWS;
+        const filtered = currentList.filter(
+          (item) =>
+            item.id !== newWinnerDraw.id &&
+            item.winner?.winning_ticket_serial !== newWinnerDraw.winner?.winning_ticket_serial
+        );
+        return {
+          draws: [newWinnerDraw, ...filtered].slice(0, 10),
+        };
+      });
+    },
+    [queryClient]
+  );
 
   return {
     draws,
@@ -71,6 +92,8 @@ export function useConcludedDraws(initialData?: ConcludedDrawsData) {
     isError: query.isError,
     error: query.error,
     refetch: query.refetch,
+    refreshConcluded: query.refetch,
+    prependConcludedWinner,
   };
 }
 

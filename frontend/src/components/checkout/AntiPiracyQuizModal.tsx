@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { CheckCircle2, ShieldAlert, Award, ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 export interface QuizAnswers {
   experience_level: string;
@@ -26,6 +27,7 @@ export default function AntiPiracyQuizModal({
 }: AntiPiracyQuizModalProps) {
   const t = useTranslations('quiz');
   const [mounted, setMounted] = useState(false);
+  const { shouldRender, dataState } = useAnimatedPresence(isOpen, 180);
   const [step, setStep] = useState<number>(1);
   const [experienceLevel, setExperienceLevel] = useState<string>(initialAnswers?.experience_level || 'beginner');
   const [learningGoal, setLearningGoal] = useState<string>(initialAnswers?.learning_goal || 'launch_workshop');
@@ -50,7 +52,7 @@ export default function AntiPiracyQuizModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !mounted) return null;
+  if (!shouldRender || !mounted) return null;
 
   const handleNext = () => {
     if (step < 3) {
@@ -83,12 +85,14 @@ export default function AntiPiracyQuizModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="quiz-modal-title"
+      data-state={dataState}
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
     >
       <div
+        data-state={dataState}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg bg-surface border border-border-subtle rounded-2xl shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden"
+        className="relative w-full max-w-lg bg-surface border border-border-subtle rounded-2xl shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:duration-200 data-[state=closed]:duration-150"
       >
         {/* Close Button (Logical End Corner) */}
         <button

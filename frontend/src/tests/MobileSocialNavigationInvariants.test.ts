@@ -19,12 +19,16 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
   const tourProvider = readSrc('components/tour/TourProvider.tsx');
   const tourOverlay = readSrc('components/tour/TourSpotlightOverlay.tsx');
 
-  it('1. HeaderHUD slims mobile top bar to Brand + Search + Wallet chip and renders 5-tab fixed bottom nav', () => {
+  it('1. HeaderHUD renders full-width sticky solid top bar (Logo + KNZiN + inline Search Input + Wallet chip) and 5-tab sticky solid capsule bottom nav without transparency', () => {
     // Hamburger Menu icon removed from HeaderHUD
     assert.equal(headerHud.includes('<Menu '), false);
     assert.equal(headerHud.includes('setIsMobileMenuOpen(true)'), false);
 
-    // Persistent mobile Wallet chip in top bar (< 1024px)
+    // Sticky full-width solid top bar + inline mobile search input + persistent mobile Wallet chip (< 1024px)
+    assert.equal(headerHud.includes('data-testid="top-glassy-navbar"'), true);
+    assert.equal(headerHud.includes('backdrop-blur'), false);
+    assert.equal(headerHud.includes('data-testid="mobile-top-search-container"'), true);
+    assert.equal(headerHud.includes('data-testid="mobile-top-wallet-chip"'), true);
     assert.equal(headerHud.includes('href="/affiliate"'), true);
     assert.equal(headerHud.includes('<bdi dir="ltr"'), true);
 
@@ -33,14 +37,12 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
     assert.equal(headerHud.includes('<div className="hidden lg:flex">'), true);
     assert.match(headerHud, /href="\/auth\/login"[\s\S]*?className="hidden lg:inline-flex/);
 
-    // 5-tab fixed bottom navigation bar (< 1024px)
-    assert.equal(
-      headerHud.includes(
-        'className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-surface/95 backdrop-blur-md border-t border-border-subtle pb-[env(safe-area-inset-bottom)]"'
-      ),
-      true
-    );
+    // 5-tab sticky solid capsule bottom navigation bar (< 1024px) without top border/indicator bar above icons
+    assert.equal(headerHud.includes('data-testid="mobile-bottom-capsule-nav"'), true);
+    assert.equal(headerHud.includes('rounded-full bg-surface border border-border-subtle'), true);
     assert.equal(headerHud.includes('grid-cols-5 h-16'), true);
+    assert.equal(headerHud.includes('h-0.5 w-6 rounded-full bg-primary'), false);
+    assert.equal(headerHud.includes("'text-primary font-semibold'"), true);
 
     // Mutual exclusion & responsive auto-close handlers
     assert.equal(headerHud.includes('handleToggleMobileNotifications'), true);
@@ -83,13 +85,14 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
     assert.equal(learnerDashboard.includes('<TicketLedgerDrawer'), true);
   });
 
-  it('5. MobileNavSheet supports vertical scrolling, Tickets drawer trigger, Wallet link, and Tour replay', () => {
+  it('5. MobileNavSheet supports vertical scrolling, Tickets drawer trigger, Wallet link, and authenticated Profile link without Tour replay', () => {
     assert.equal(mobileNavSheet.includes('overflow-y-auto'), true);
     assert.equal(mobileNavSheet.includes('onOpenTickets'), true);
     assert.equal(mobileNavSheet.includes('<bdi dir="ltr">{totalTickets}</bdi>'), true);
     assert.equal(mobileNavSheet.includes('href="/affiliate"'), true);
-    assert.equal(mobileNavSheet.includes('data-testid="mobile-sheet-start-tour"'), true);
-    assert.equal(mobileNavSheet.includes("startTour('public')"), true);
+    assert.equal(mobileNavSheet.includes('data-testid="mobile-profile-link"'), true);
+    assert.equal(mobileNavSheet.includes('data-testid="mobile-sheet-start-tour"'), false);
+    assert.equal(mobileNavSheet.includes("startTour('public')"), false);
   });
 
   it('6. TourProvider resolves visible [data-tour] targets and TourSpotlightOverlay auto-flips above bottom bar', () => {

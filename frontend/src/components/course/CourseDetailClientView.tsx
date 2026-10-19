@@ -72,7 +72,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
     };
   }, [slug, course]);
 
-  // Restore pending checkout after returning from login
+  // Restore pending checkout after returning from login or ?buyPart= query param (Req 10)
   React.useEffect(() => {
     try {
       if (typeof window !== 'undefined' && course?.id) {
@@ -83,11 +83,40 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
             sessionStorage.removeItem('knzin_pending_checkout');
             setCheckoutItem(item);
             setIsCheckoutOpen(true);
+            return;
+          }
+        }
+
+        const searchParams = new URLSearchParams(window.location.search);
+        const buyPartRaw = searchParams.get('buyPart');
+        if (buyPartRaw && course.parts && course.parts.length > 0 && !isBundleEnrolled) {
+          const requestedPartNumber = parseInt(buyPartRaw, 10);
+          const targetPart = course.parts.find((p) => p.part_number === requestedPartNumber);
+          const isFree = targetPart
+            ? targetPart.is_free !== undefined
+              ? targetPart.is_free
+              : targetPart.part_number === 1
+            : false;
+          if (targetPart && !isFree) {
+            const courseTitleResolved = locale === 'ar' ? course.title_ar : course.title_en;
+            const partTitleResolved = locale === 'ar' ? targetPart.title_ar : targetPart.title_en;
+            setCheckoutItem({
+              courseId: course.id,
+              courseTitle: courseTitleResolved,
+              itemType: 'part',
+              partId: targetPart.id,
+              partNumber: targetPart.part_number,
+              partTitle: partTitleResolved,
+              priceCents: targetPart.part_price_cents,
+              promotionalTickets: targetPart.part_promotional_tickets,
+              displayPriceLabel: `$${(targetPart.part_price_cents / 100).toFixed(2)}`,
+            });
+            setIsCheckoutOpen(true);
           }
         }
       }
     } catch {}
-  }, [course?.id]);
+  }, [course, isBundleEnrolled, locale]);
 
   // State 1: Loading (only when no initialCourse is available)
   if (isLoading && !course) {
@@ -166,7 +195,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   };
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-8 pb-40 lg:pb-28">
       {/* Back Link */}
       <div>
         <Link

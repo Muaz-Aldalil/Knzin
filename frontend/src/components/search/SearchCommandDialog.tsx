@@ -1,33 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useTransition } from 'react';
-import { useLocale } from 'next-intl';
-import { Link } from '@/i18n/routing';
+import React, { useState, useEffect, useRef } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Link, useRouter } from '@/i18n/routing';
 import {
   Search,
   X,
   Play,
   FileText,
   Clock,
-  Sparkles,
+  TrendingUp,
   ArrowRight,
   ArrowLeft,
   Loader2,
   CheckCircle2,
   Layers,
-  Compass,
-  AlertCircle
+  AlertCircle,
 } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { SearchResult, SearchResponse, SortOption } from '@/lib/search/types';
-import { formatTimestamp } from '@/lib/video';
+import { SearchResponse } from '@/lib/search/types';
 
 const POPULAR_SUGGESTIONS = [
   { ar: 'علاج خدوش الصبغ بالنانو', en: 'Nano scratch removal' },
@@ -40,11 +31,19 @@ const POPULAR_SUGGESTIONS = [
 interface SearchCommandDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  variant?: 'desktop' | 'mobile';
 }
 
-export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogProps) {
+export function SearchCommandDialog({
+  open,
+  onOpenChange,
+  variant = 'desktop',
+}: SearchCommandDialogProps) {
   const locale = useLocale();
+  const t = useTranslations('nav');
   const isRtl = locale === 'ar';
+  const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState('');
@@ -52,20 +51,57 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<SearchResponse | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number>(-1);
 
-  // Focus input automatically when dialog opens
+  // Focus input when opened via keyboard shortcut or mobile button (only for the visible viewport variant)
   useEffect(() => {
     if (open) {
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 50);
+      const timer = setTimeout(() => {
+        if (containerRef.current && containerRef.current.offsetParent !== null) {
+          inputRef.current?.focus();
+        }
+      }, 20);
+      return () => clearTimeout(timer);
     } else {
-      setQuery('');
-      setData(null);
-      setError(null);
-      setFilterKind('all');
+      setActiveIndex(-1);
     }
   }, [open]);
+
+  // Close dropdown when clicking outside or pressing Escape (no page overlay)
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDownOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-search-trigger="true"]')) {
+        return;
+      }
+      if (
+        containerRef.current &&
+        containerRef.current.offsetParent !== null &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        onOpenChange(false);
+      }
+    };
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onOpenChange(false);
+        inputRef.current?.blur();
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDownOutside);
+    document.addEventListener('touchstart', handlePointerDownOutside, { passive: true });
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDownOutside);
+      document.removeEventListener('touchstart', handlePointerDownOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [open, onOpenChange]);
 
   // Debounced search effect
   useEffect(() => {
@@ -73,6 +109,8 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
     if (!trimmed) {
       setData(null);
       setIsLoading(false);
+      setError(null);
+      setActiveIndex(-1);
       return;
     }
 
@@ -93,8 +131,13 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
 
         const json: SearchResponse = await res.json();
         setData(json);
-      } catch (err: any) {
-        setError(isRtl ? 'حدث خطأ أثناء البحث، يرجى المحاولة ثانية' : 'Error retrieving search results');
+        setActiveIndex(json.results.length > 0 ? 0 : -1);
+      } catch {
+        setError(
+          isRtl
+            ? 'حدث خطأ أثناء البحث، يرجى المحاولة ثانية'
+            : 'Error retrieving search results'
+        );
       } finally {
         setIsLoading(false);
       }
@@ -105,301 +148,374 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
 
   const handleSelectSuggestion = (suggestedText: string) => {
     setQuery(suggestedText);
+    onOpenChange(true);
     inputRef.current?.focus();
   };
 
-  const filteredResults = data?.results.filter((result) => {
-    if (filterKind === 'all') return true;
-    return result.kind === filterKind;
-  }) || [];
+  const filteredResults =
+    data?.results.filter((result) => {
+      if (filterKind === 'all') return true;
+      return result.kind === filterKind;
+    }) || [];
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onOpenChange(false);
+      inputRef.current?.blur();
+      return;
+    }
+
+    if (!query.trim()) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev + 1) % POPULAR_SUGGESTIONS.length);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveIndex((prev) =>
+          prev <= 0 ? POPULAR_SUGGESTIONS.length - 1 : prev - 1
+        );
+      } else if (
+        e.key === 'Enter' &&
+        activeIndex >= 0 &&
+        activeIndex < POPULAR_SUGGESTIONS.length
+      ) {
+        e.preventDefault();
+        const picked = POPULAR_SUGGESTIONS[activeIndex];
+        handleSelectSuggestion(isRtl ? picked.ar : picked.en);
+      }
+      return;
+    }
+
+    if (filteredResults.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % filteredResults.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) =>
+        prev <= 0 ? filteredResults.length - 1 : prev - 1
+      );
+    } else if (
+      e.key === 'Enter' &&
+      activeIndex >= 0 &&
+      activeIndex < filteredResults.length
+    ) {
+      e.preventDefault();
+      const target = filteredResults[activeIndex];
+      onOpenChange(false);
+      router.push(target.href as any);
+    }
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-0 gap-0 max-w-3xl overflow-hidden bg-surface border border-border shadow-xl rounded-2xl">
-        <DialogHeader className="sr-only">
-          <DialogTitle>
-            {isRtl ? 'البحث المهني الذكي في كَنزين' : 'KNZiN Vocational Smart Search'}
-          </DialogTitle>
-          <DialogDescription>
-            {isRtl
-              ? 'ابحث فوراً في جميع الدروس، اللحظات التدريبية، وأدوات العمل المهنية'
-              : 'Search across all vocational lessons, moments, and practical tools'}
-          </DialogDescription>
-        </DialogHeader>
+    <div
+      ref={containerRef}
+      data-testid={
+        variant === 'mobile'
+          ? 'search-dropdown-mobile'
+          : 'search-dropdown-desktop'
+      }
+      className={
+        variant === 'mobile'
+          ? 'static sm:relative w-full'
+          : 'relative ms-1.5 hidden lg:block w-56 xl:w-72 2xl:w-80 shrink-0'
+      }
+    >
+      {/* Search Input Box inside the Top Navbar (Desktop, Tablet & Mobile) */}
+      <div
+        className={`flex items-center gap-2 px-2.5 sm:px-3 h-9 rounded-xl bg-surface-secondary border transition-colors ${
+          open
+            ? 'border-border-strong'
+            : 'border-border-subtle hover:border-border'
+        }`}
+      >
+        <Search className="w-4 h-4 text-content-muted shrink-0" />
 
-        {/* Top Search Input Bar */}
-        <div className="relative flex items-center px-4 py-3.5 border-b border-border bg-surface">
-          <Search className="w-5 h-5 text-content-muted shrink-0 me-3 transition-colors" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onFocus={() => onOpenChange(true)}
+          onClick={() => onOpenChange(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (!open) onOpenChange(true);
+          }}
+          onKeyDown={handleInputKeyDown}
+          placeholder={t('searchPlaceholder')}
+          aria-label={t('searchPlaceholder')}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-medium text-content-primary placeholder:text-content-muted outline-none border-none ring-0 focus:ring-0"
+        />
 
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              isRtl
-                ? 'ابحث في المهارات، الأدوات، أو اللحظات التطبيقية...'
-                : 'Search skills, moments, tools (e.g. nano ceramic, BGA, figma)...'
-            }
-            className="flex-1 bg-transparent text-sm sm:text-base font-semibold text-content-primary placeholder:text-content-muted outline-none border-none ring-0 focus:ring-0"
-          />
-
-          <div className="flex items-center gap-2 shrink-0 ms-2">
-            {isLoading && (
-              <Loader2 className="w-4 h-4 text-primary animate-spin" />
-            )}
-
-            {query && !isLoading && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  inputRef.current?.focus();
-                }}
-                className="p-1 rounded-md text-content-muted hover:text-content-primary hover:bg-surface-secondary transition-colors"
-                title={isRtl ? 'مسح البحث' : 'Clear search'}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-
-            <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-mono font-bold text-content-muted bg-surface-secondary border border-border-subtle rounded-md select-none">
-              ESC
-            </kbd>
-          </div>
-        </div>
-
-        {/* Filter Pills when data exists */}
-        {data && data.results.length > 0 && (
-          <div className="flex items-center justify-between px-4 py-2 bg-surface-secondary border-b border-border text-xs">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setFilterKind('all')}
-                className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
-                  filterKind === 'all'
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-content-muted hover:text-content-primary hover:bg-surface-secondary'
-                }`}
-              >
-                {isRtl ? 'الكل' : 'All'} ({data.count})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFilterKind('video')}
-                className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
-                  filterKind === 'video'
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-content-muted hover:text-content-primary hover:bg-surface-secondary'
-                }`}
-              >
-                <Play className="w-3 h-3 fill-current" />
-                <span>{isRtl ? 'لحظات فيديو' : 'Video Moments'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFilterKind('lesson')}
-                className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
-                  filterKind === 'lesson'
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-content-muted hover:text-content-primary hover:bg-surface-secondary'
-                }`}
-              >
-                <FileText className="w-3 h-3" />
-                <span>{isRtl ? 'دروس تطبيقية' : 'Lessons'}</span>
-              </button>
-            </div>
-
-            <span className="text-[11px] text-content-muted hidden sm:inline">
-              {isRtl ? `عبر ${data.courseCount} دورات تدريبية` : `Across ${data.courseCount} courses`}
-            </span>
-          </div>
+        {isLoading && (
+          <Loader2 className="w-3.5 h-3.5 text-primary animate-spin shrink-0" />
         )}
 
-        {/* Scrollable Modal Content Area */}
-        <div className="max-h-[60vh] overflow-y-auto p-4 sm:p-5 space-y-3">
-          {/* Initial State: Suggestions & Shortcuts */}
-          {!query.trim() && (
-            <div className="space-y-5 py-2">
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-content-muted">
-                  <Sparkles className="w-3.5 h-3.5 text-accent" />
-                  <span>{isRtl ? 'مقترحات بحث شائعة في السوق العراقي:' : 'Popular vocational search queries:'}</span>
+        {query && !isLoading && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              inputRef.current?.focus();
+            }}
+            className="p-0.5 rounded-md text-content-muted hover:text-content-primary transition-colors cursor-pointer"
+            title={isRtl ? 'مسح البحث' : 'Clear search'}
+            aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {!query && !open && variant === 'desktop' && (
+          <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-content-muted bg-surface border border-border-subtle rounded select-none shrink-0">
+            /
+          </kbd>
+        )}
+      </div>
+
+      {/* Anchored Dropdown Menu Directly Below the Search Input (Zero Page Overlay, Expanded +15% Left & Right) */}
+      {open && (
+        <div
+          role="listbox"
+          data-testid="search-anchored-dropdown-panel"
+          className={`absolute top-full mt-1.5 z-50 rounded-xl bg-surface border border-border-subtle shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150 ${
+            variant === 'mobile'
+              ? 'start-0 w-full'
+              : '-start-[15%] w-[508px] xl:w-[628px] max-w-[calc(100vw-2rem)]'
+          }`}
+        >
+          {/* Filter Pills when search results exist */}
+          {query.trim() && data && data.results.length > 0 && (
+            <div className="flex items-center justify-between px-3.5 sm:px-4 py-2 sm:py-2.5 bg-surface-secondary border-b border-border-subtle text-xs">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFilterKind('all')}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+                    filterKind === 'all'
+                      ? 'bg-primary text-white'
+                      : 'text-content-muted hover:text-content-primary'
+                  }`}
+                >
+                  {isRtl ? 'الكل' : 'All'} ({data.count})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFilterKind('video')}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors flex items-center gap-1 cursor-pointer ${
+                    filterKind === 'video'
+                      ? 'bg-primary text-white'
+                      : 'text-content-muted hover:text-content-primary'
+                  }`}
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  <span>{isRtl ? 'فيديو' : 'Videos'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFilterKind('lesson')}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors flex items-center gap-1 cursor-pointer ${
+                    filterKind === 'lesson'
+                      ? 'bg-primary text-white'
+                      : 'text-content-muted hover:text-content-primary'
+                  }`}
+                >
+                  <FileText className="w-3 h-3" />
+                  <span>{isRtl ? 'دروس' : 'Lessons'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Dropdown Content Body (+15% max-h on Tablet & Desktop sm:max-h-[69vh], unchanged max-h-[60vh] on Mobile) */}
+          <div
+            data-testid="search-results-scroll-box"
+            className="max-h-[60vh] sm:max-h-[69vh] overflow-y-auto py-2 sm:py-2.5"
+          >
+            {/* Zero-Query State: Polymarket-style "Trending" + TrendingUp icon rows */}
+            {!query.trim() && (
+              <div>
+                <div className="px-4 pt-1.5 pb-2 text-xs font-medium text-content-muted">
+                  {isRtl ? 'الأكثر بحثاً' : 'Trending'}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-col">
                   {POPULAR_SUGGESTIONS.map((sug, i) => {
                     const text = isRtl ? sug.ar : sug.en;
+                    const isHighlighted = activeIndex === i;
                     return (
                       <button
                         key={i}
                         type="button"
                         onClick={() => handleSelectSuggestion(text)}
-                        className="px-3 py-1.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated hover:text-primary border border-border-subtle text-xs font-semibold text-content-secondary transition-colors text-start cursor-pointer"
+                        onMouseEnter={() => setActiveIndex(i)}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-start transition-colors cursor-pointer ${
+                          isHighlighted
+                            ? 'bg-surface-secondary text-content-primary'
+                            : 'text-content-primary hover:bg-surface-secondary/70'
+                        }`}
                       >
-                        {text}
+                        <TrendingUp className="w-4 h-4 text-content-muted shrink-0" />
+                        <span className="text-sm font-bold truncate">
+                          {text}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               </div>
+            )}
 
-              <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle flex items-start gap-3">
-                <Compass className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                <div className="space-y-1 text-xs">
-                  <div className="font-extrabold text-content-primary">
-                    {isRtl ? 'بحث ذكي وفوري باللحظات التدريبية' : 'Instant In-Place Moments Search'}
-                  </div>
-                  <div className="text-content-muted leading-relaxed">
-                    {isRtl
-                      ? 'يمكنك البحث عن أي أداة عملية، عطل إلكتروني، أو تقنية مهنية. اضغط على أي نتيجة للانتقال فوراً إليها بدون مغادرة مسارك الحالي.'
-                      : 'Search for any tool, component, or practical skill. Click any result to navigate directly without leaving your current workspace.'}
-                  </div>
+            {/* Loading State */}
+            {query.trim() && isLoading && !data && (
+              <div className="py-8 text-center space-y-2">
+                <Loader2 className="w-6 h-6 text-primary animate-spin mx-auto" />
+                <div className="text-xs font-semibold text-content-muted">
+                  {isRtl ? 'جارٍ البحث...' : 'Searching...'}
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Loading Indicator */}
-          {isLoading && !data && (
-            <div className="py-12 text-center space-y-3">
-              <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto" />
-              <div className="text-xs font-bold text-content-muted">
-                {isRtl ? 'جارٍ تحليل واسترجاع اللحظات التدريبية المباشرة...' : 'Grounding practical vocational moments...'}
+            {/* Error State */}
+            {query.trim() && error && (
+              <div className="mx-3 my-2 p-3 rounded-xl bg-surface-secondary border border-border-subtle text-center space-y-1.5">
+                <AlertCircle className="w-5 h-5 text-red-500 mx-auto" />
+                <div className="text-xs font-bold text-red-500">{error}</div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Error Message */}
-          {error && (
-            <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle text-center space-y-2">
-              <AlertCircle className="w-6 h-6 text-red-500 mx-auto" />
-              <div className="text-xs font-bold text-red-600 dark:text-red-400">{error}</div>
-            </div>
-          )}
-
-          {/* Empty Results State */}
-          {!isLoading && data && filteredResults.length === 0 && (
-            <div className="py-10 text-center space-y-3">
-              <div className="text-content-muted flex items-center justify-center mx-auto">
-                <Search className="w-10 h-10" />
-              </div>
-              <div className="space-y-1">
-                <div className="text-sm font-bold text-content-primary">
+            {/* Empty State */}
+            {query.trim() && !isLoading && data && filteredResults.length === 0 && (
+              <div className="py-8 px-4 text-center space-y-1.5">
+                <div className="text-xs font-bold text-content-primary">
                   {isRtl ? 'لم نعثر على نتائج مطابقة' : 'No matching results found'}
                 </div>
-                <div className="text-xs text-content-muted max-w-sm mx-auto">
+                <div className="text-[11px] text-content-muted">
                   {isRtl
-                    ? `لم نجد نتائج لـ "${query}". جرّب استخدام كلمات مرادفة أو تصفح الدورات العامة.`
-                    : `No results for "${query}". Try different terms or browse full courses.`}
+                    ? `لا توجد نتائج لـ "${query}"`
+                    : `No results for "${query}"`}
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Results List: 100% Fully Clickable Cards */}
-          {filteredResults.map((result, idx) => {
-            const isVideo = result.kind === 'video';
-            const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+            {/* Live Results List (Horizontal Row Layout Across Expanded Width) */}
+            {query.trim() &&
+              filteredResults.map((result, idx) => {
+                const isVideo = result.kind === 'video';
+                const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+                const isSelected = idx === activeIndex;
 
-            return (
-              <Link
-                key={idx}
-                href={result.href}
-                onClick={() => onOpenChange(false)}
-                className="group block p-4 sm:p-4.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle hover:border-border transition-colors cursor-pointer shadow-2xs"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                  {/* Left Content */}
-                  <div className="space-y-2 flex-1">
-                    {/* Tags row */}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {isVideo ? (
-                        <Badge variant="video" size="sm" icon={<Play className="w-3 h-3 fill-current shrink-0" />}>
-                          <span>{isRtl ? 'فيديو تدريبي' : 'Video Moment'}</span>
-                        </Badge>
-                      ) : (
-                        <Badge variant="lesson" size="sm" icon={<FileText className="w-3 h-3 shrink-0" />}>
-                          <span>{isRtl ? 'درس تطبيقي' : 'Lesson'}</span>
-                        </Badge>
-                      )}
+                return (
+                  <Link
+                    key={idx}
+                    href={result.href}
+                    data-testid="search-result-item"
+                    onClick={() => onOpenChange(false)}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    aria-selected={isSelected}
+                    className={`group block px-4 py-3 sm:px-5 sm:py-3.5 border-b last:border-b-0 border-border-subtle/60 transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-surface-secondary'
+                        : 'hover:bg-surface-secondary/70'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      {/* Start Side: Horizontal Primary Info + Inline Reason */}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0 sm:max-w-[58%] shrink-0">
+                          {isVideo ? (
+                            <Badge
+                              variant="video"
+                              size="sm"
+                              icon={<Play className="w-3 h-3 fill-current shrink-0" />}
+                            >
+                              <span>{isRtl ? 'فيديو' : 'Video'}</span>
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="lesson"
+                              size="sm"
+                              icon={<FileText className="w-3 h-3 shrink-0" />}
+                            >
+                              <span>{isRtl ? 'درس' : 'Lesson'}</span>
+                            </Badge>
+                          )}
 
-                      <span className="text-xs font-bold text-primary">
-                        {result.courseTitle}
-                      </span>
+                          <h3 className="text-xs sm:text-sm font-extrabold text-content-primary group-hover:text-primary transition-colors truncate">
+                            {result.lessonTitle}
+                          </h3>
+                        </div>
 
-                      <span className="text-xs text-content-muted">•</span>
-
-                      <span className="text-xs text-content-muted font-medium">
-                        {result.label}
-                      </span>
-
-                      {isVideo && result.momentLabel && (
-                        <span className="inline-flex items-center gap-1 text-accent text-[11px] font-bold">
-                          <Clock className="w-3 h-3 text-accent" />
-                          <span>{result.momentLabel}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Lesson Title */}
-                    <h3 className="text-sm sm:text-base font-extrabold text-content-primary group-hover:text-primary transition-colors">
-                      {result.lessonTitle}
-                    </h3>
-
-                    {/* Excerpt / Reason */}
-                    <p className="text-xs text-content-secondary leading-relaxed line-clamp-2">
-                      {result.reason}
-                    </p>
-
-                    {/* Key points indicator */}
-                    {result.keyPoints && result.keyPoints.length > 0 && (
-                      <div className="flex items-center gap-2 text-[11px] text-content-muted">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
-                        <span className="truncate">{result.keyPoints[0]}</span>
+                        <div className="flex items-center gap-2 flex-1 min-w-0 text-[11px] text-content-secondary">
+                          <span className="hidden sm:inline text-content-muted">•</span>
+                          <span className="font-bold text-primary truncate max-w-[140px] shrink-0">
+                            {result.courseTitle}
+                          </span>
+                          <span className="text-content-muted">•</span>
+                          <p className="truncate flex-1 min-w-0">
+                            {result.keyPoints && result.keyPoints.length > 0
+                              ? result.keyPoints[0]
+                              : result.reason}
+                          </p>
+                        </div>
                       </div>
-                    )}
-                  </div>
 
-                  {/* Right Action Button Visual (Whole Card is Clickable, Button reinforces affordance) */}
-                  <div className="shrink-0 self-start sm:self-center pt-1 sm:pt-0">
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface group-hover:bg-primary group-hover:text-white text-content-primary border border-border-subtle group-hover:border-transparent text-xs font-semibold transition-colors shadow-2xs">
-                      {isVideo ? (
-                        <>
-                          <Play className="w-3 h-3 fill-current" />
-                          <span>{isRtl ? 'مشاهدة الآن' : 'Watch Now'}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Layers className="w-3 h-3" />
-                          <span>{isRtl ? 'فتح الدرس' : 'Open Lesson'}</span>
-                        </>
-                      )}
-                      <ArrowIcon className="w-3 h-3 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+                      {/* End Side: Timestamp & Action Trigger */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isVideo && result.momentLabel && (
+                          <span className="inline-flex items-center gap-1 text-accent text-[11px] font-bold">
+                            <Clock className="w-3 h-3 text-accent" />
+                            <span>{result.momentLabel}</span>
+                          </span>
+                        )}
 
-        {/* Footer info bar */}
-        <div className="px-4 py-2.5 bg-surface-secondary border-t border-border-subtle flex items-center justify-between text-[11px] text-content-muted">
-          <span>
-            {isRtl ? 'استخدم الأسهم أو الفأرة للاختيار' : 'Use arrow keys or mouse to navigate'}
-          </span>
-          <div className="flex items-center gap-3">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-secondary group-hover:bg-primary group-hover:text-white text-content-primary text-[11px] font-semibold transition-colors">
+                          {isVideo ? (
+                            <Play className="w-3 h-3 fill-current" />
+                          ) : (
+                            <Layers className="w-3 h-3" />
+                          )}
+                          <ArrowIcon className="w-3 h-3" />
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+          </div>
+
+          {/* Footer info bar (Desktop >= 640px only; hidden on touch-first mobile viewports) */}
+          <div
+            data-testid="search-keyboard-instructions"
+            className="hidden sm:flex px-4 py-2 bg-surface-secondary border-t border-border-subtle items-center justify-between text-[11px] text-content-muted"
+          >
             <span>
-              <kbd className="px-1.5 py-0.5 rounded bg-surface-primary border border-border-subtle font-mono text-[10px]">↵</kbd> {isRtl ? 'للانتقال' : 'to select'}
+              {isRtl
+                ? 'استخدم الأسهم أو الفأرة للاختيار'
+                : 'Use arrow keys or mouse to navigate'}
             </span>
-            <span>
-              <kbd className="px-1.5 py-0.5 rounded bg-surface-primary border border-border-subtle font-mono text-[10px]">esc</kbd> {isRtl ? 'للإغلاق' : 'to close'}
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span>
+                <kbd className="px-1.5 py-0.5 rounded bg-surface border border-border-subtle font-mono text-[10px]">
+                  ↵
+                </kbd>{' '}
+                {isRtl ? 'للانتقال' : 'to select'}
+              </span>
+              <span>
+                <kbd className="px-1.5 py-0.5 rounded bg-surface border border-border-subtle font-mono text-[10px]">
+                  esc
+                </kbd>{' '}
+                {isRtl ? 'للإغلاق' : 'to close'}
+              </span>
+            </div>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+    </div>
   );
 }

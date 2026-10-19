@@ -53,6 +53,8 @@ class SiteWideCmsTest extends TestCase
 
         // Check defaults
         $this->assertTrue($sections['site_shell']['ticker_enabled']);
+        $this->assertCount(4, $sections['site_shell']['how_it_works_steps']);
+        $this->assertEquals('40% Partners — Instant Cash Commission', $sections['site_shell']['how_it_works_steps'][3]['title_en']);
         $this->assertEquals('Licensed Promotional Draws', $sections['raffle_arena']['hero_badge_en']);
         $this->assertEquals('KNZiN Certified Vocational Guarantee', $sections['course_detail']['guarantee_badge_en']);
         $this->assertEquals('This Lesson Part Is Locked', $sections['lesson_player']['paywall_headline_en']);

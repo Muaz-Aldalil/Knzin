@@ -19,23 +19,28 @@ function read(rel: string): string {
 describe('Public Platform Dropdown Invariants', () => {
   const headerHud = read('components/layout/HeaderHUD.tsx');
 
-  it('orders dropdown items strictly: Theme -> Language -> How It Works', () => {
+  it('orders dropdown items strictly: Theme -> Language -> Authenticated Profile & Account Actions (without How KNZiN Works or Interactive Tour replay)', () => {
     const themeIdx = headerHud.indexOf('toggleTheme');
     const langIdx = headerHud.indexOf('toggleLanguage');
-    const howItWorksIdx = headerHud.indexOf('setIsHowItWorksOpen(true)');
+    const profileIdx = headerHud.indexOf('data-testid="header-profile-link"');
 
     assert.ok(themeIdx !== -1, 'Theme toggle must be in dropdown');
     assert.ok(langIdx !== -1, 'Language toggle must be in dropdown');
-    assert.ok(howItWorksIdx !== -1, 'How It Works trigger must be in dropdown');
+    assert.ok(profileIdx !== -1, 'Profile / My Account link must be in authenticated dropdown');
 
     assert.ok(themeIdx < langIdx, 'Language toggle must be placed underneath Theme toggle');
-    assert.ok(langIdx < howItWorksIdx, 'How It Works must be placed underneath Language toggle');
+    assert.ok(langIdx < profileIdx, 'Profile link must be placed underneath Language toggle inside authenticated section');
+
+    // Removed entries per Requirement A & G
+    assert.ok(!headerHud.includes('setIsHowItWorksOpen'), 'HeaderHUD dropdown must not contain How KNZiN Works entry');
+    assert.ok(!headerHud.includes('header-start-tour'), 'HeaderHUD dropdown must not contain Interactive Tour replay entry');
+    assert.ok(!headerHud.includes("startTour('public')"), 'HeaderHUD dropdown must not trigger public tour replay');
   });
 
-  it('mounts HowItWorksModal in HeaderHUD and controls it via isHowItWorksOpen state', () => {
-    assert.ok(headerHud.includes('<HowItWorksModal'));
-    assert.ok(headerHud.includes('open={isHowItWorksOpen}'));
-    assert.ok(headerHud.includes('onOpenChange={setIsHowItWorksOpen}'));
+  it('exposes Profile / My Account link only to authenticated users/admins and preserves Guest Sign-In CTA', () => {
+    assert.ok(headerHud.includes('href="/profile"'), 'HeaderHUD must link to /profile');
+    assert.ok(headerHud.includes('data-testid="header-profile-link"'), 'HeaderHUD must include header-profile-link');
+    assert.ok(headerHud.includes('data-testid="header-signin-cta"'), 'HeaderHUD must preserve guest Sign-In CTA');
   });
 
   it('does not expose Admin Dashboard link to non-admins', () => {
@@ -51,23 +56,29 @@ describe('Admin Application Shell & Unified Side Panel Invariants', () => {
     assert.ok(!adminShell.includes('data-testid="admin-topbar-profile-trigger"'));
   });
 
-  it('Side Panel orders utility controls strictly: Theme -> Language -> How It Works', () => {
+  it('Side Panel orders utility controls strictly: Theme -> Language -> Profile / My Account and removes Interactive Tour replay button', () => {
     const themeIdx = adminShell.indexOf('data-testid="admin-sidebar-theme"');
     const langIdx = adminShell.indexOf('data-testid="admin-sidebar-language"');
-    const howItWorksIdx = adminShell.indexOf('data-testid="admin-sidebar-how-it-works"');
+    const profileIdx = adminShell.indexOf('data-testid="admin-sidebar-profile-link"');
 
     assert.ok(themeIdx !== -1, 'Admin sidebar must have theme toggle');
     assert.ok(langIdx !== -1, 'Admin sidebar must have language toggle');
-    assert.ok(howItWorksIdx !== -1, 'Admin sidebar must have How It Works action');
+    assert.ok(profileIdx !== -1, 'Admin sidebar must have Profile / My Account link');
 
     assert.ok(themeIdx < langIdx, 'Language toggle must be directly underneath Theme toggle in Admin sidebar');
-    assert.ok(langIdx < howItWorksIdx, 'How It Works must be directly underneath Language toggle in Admin sidebar');
+    assert.ok(langIdx < profileIdx, 'Profile / My Account link must be directly underneath Language toggle in Admin sidebar');
+
+    // Removed entries per Requirement A & G
+    assert.ok(!adminShell.includes('admin-sidebar-how-it-works'), 'Admin sidebar must not contain Interactive Tour replay button');
+    assert.ok(!adminShell.includes('admin-drawer-how-it-works'), 'Admin mobile drawer must not contain Interactive Tour replay button');
+    assert.ok(!adminShell.includes("startTour('admin')"), 'AdminShell must not contain manual tour replay triggers');
   });
 
-  it('mounts reusable HowItWorksModal in AdminShell for full administrative access', () => {
-    assert.ok(adminShell.includes('<HowItWorksModal'));
-    assert.ok(adminShell.includes('open={isHowItWorksOpen}'));
-    assert.ok(adminShell.includes('onOpenChange={setIsHowItWorksOpen}'));
+  it('provides localized Profile / My Account links across desktop and mobile admin navigation', () => {
+    assert.ok(adminShell.includes('href={`/${locale}/profile`}'));
+    assert.ok(adminShell.includes('data-testid="admin-sidebar-profile-link"'));
+    assert.ok(adminShell.includes('data-testid="admin-drawer-profile-link"'));
+    assert.ok(adminShell.includes('data-testid="admin-topbar-profile-link"'));
   });
 
   it('preserves View Platform actions across desktop and mobile admin viewports', () => {
@@ -101,13 +112,13 @@ describe('Dynamic Locale-Aware Logo Invariants', () => {
   const headerHud = read('components/layout/HeaderHUD.tsx');
   const mobileSheet = read('components/layout/MobileNavSheet.tsx');
 
-  it('HeaderHUD switches brand icon and primary label between Arabic and English dynamically', () => {
-    assert.ok(headerHud.includes("{isRtl ? 'ك' : 'K'}"), 'HeaderHUD must toggle logo icon between ك and K based on locale');
+  it('HeaderHUD renders KnzinTreasureIcon and switches primary label between Arabic and English dynamically', () => {
+    assert.ok(headerHud.includes('<KnzinTreasureIcon'), 'HeaderHUD must render the KnzinTreasureIcon brand mark');
     assert.ok(headerHud.includes("{isRtl ? 'كَنزين' : 'KNZIN'}"), 'HeaderHUD must toggle primary logo brand text based on locale');
   });
 
-  it('MobileNavSheet switches brand icon and primary label between Arabic and English dynamically', () => {
-    assert.ok(mobileSheet.includes("{isRtl ? 'ك' : 'K'}"), 'MobileNavSheet must toggle logo icon between ك and K based on locale');
+  it('MobileNavSheet renders KnzinTreasureIcon and switches primary label between Arabic and English dynamically', () => {
+    assert.ok(mobileSheet.includes('<KnzinTreasureIcon'), 'MobileNavSheet must render the KnzinTreasureIcon brand mark');
     assert.ok(mobileSheet.includes("{isRtl ? 'كَنزين' : 'KNZIN'}"), 'MobileNavSheet must toggle primary logo brand text based on locale');
   });
 });

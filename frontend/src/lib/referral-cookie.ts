@@ -1,13 +1,15 @@
 /**
- * Referral Cookie & LocalStorage Capture Utility (Feature 006 & 018)
- * Preserves referral intent across a 90-day window in both first-party cookies and localStorage.
+ * Referral Cookie & LocalStorage Capture Utility (Feature 006, 018 & 022)
+ * Preserves referral intent across a rolling 400-day window (RFC 6265bis browser cap)
+ * in both first-party cookies and localStorage with automatic self-healing.
  */
 
 export const REFERRAL_COOKIE_NAME = 'knzin_ref';
 export const CAMPAIGN_COOKIE_NAME = 'knzin_campaign';
 export const REFERRAL_STORAGE_KEY = 'knzin_ref_backup';
 export const CAMPAIGN_STORAGE_KEY = 'knzin_campaign_backup';
-export const REFERRAL_COOKIE_MAX_AGE_SECONDS = 90 * 24 * 60 * 60; // 90 days = 7,776,000s
+export const REFERRAL_COOKIE_MAX_AGE_DAYS = 400;
+export const REFERRAL_COOKIE_MAX_AGE_SECONDS = REFERRAL_COOKIE_MAX_AGE_DAYS * 24 * 60 * 60; // 400 days = 34,560,000s
 
 export interface ReferralContext {
   referralCode: string | null;
@@ -44,6 +46,10 @@ export function getReferralData(): ReferralContext {
       }
       if (!campaignTag) {
         campaignTag = localStorage.getItem(CAMPAIGN_STORAGE_KEY) || null;
+        if (campaignTag) {
+          const cookieBase = `max-age=${REFERRAL_COOKIE_MAX_AGE_SECONDS}; path=/; samesite=lax`;
+          document.cookie = `${CAMPAIGN_COOKIE_NAME}=${encodeURIComponent(campaignTag)}; ${cookieBase}`;
+        }
       }
     } catch {
       // Ignore storage access errors in restricted webviews
@@ -57,7 +63,7 @@ export function getReferralData(): ReferralContext {
 }
 
 /**
- * Set referral cookies and localStorage backup in browser client.
+ * Set referral cookies and localStorage backup in browser client (last-click override).
  */
 export function setReferralCookies(referralCode: string, campaignTag?: string | null): void {
   if (typeof document === 'undefined') return;
@@ -85,7 +91,20 @@ export function setReferralCookies(referralCode: string, campaignTag?: string | 
 }
 
 /**
+ * Rolling 400-day renewal: re-stamps active cookie and localStorage backup on each visit.
+ */
+export function refreshReferralCookiePersistence(): void {
+  if (typeof document === 'undefined') return;
+
+  const { referralCode, campaignTag } = getReferralData();
+  if (referralCode) {
+    setReferralCookies(referralCode, campaignTag);
+  }
+}
+
+/**
  * Automatically inspect window location query parameters and capture referral cookies + localStorage.
+ * If no new referral query parameter is present, refreshes rolling 400-day persistence.
  */
 export function captureReferralFromUrl(): void {
   if (typeof window === 'undefined') return;
@@ -94,7 +113,10 @@ export function captureReferralFromUrl(): void {
   const ref = params.get('ref') || params.get('referral') || params.get('referral_code');
   const campaign = params.get('campaign') || params.get('utm_campaign');
 
-  if (ref) {
+  if (ref && ref.trim()) {
     setReferralCookies(ref, campaign);
+  } else {
+    refreshReferralCookiePersistence();
   }
 }
+

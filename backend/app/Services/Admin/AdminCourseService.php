@@ -70,11 +70,15 @@ class AdminCourseService
 
             if ($course->is_active) {
                 DB::afterCommit(function () use ($course) {
-                    User::where('status', 'active')->chunkById(250, function ($users) use ($course) {
-                        foreach ($users as $user) {
-                            $user->notify(new NewCourseNotification($course, $user));
-                        }
-                    });
+                    User::where('status', 'active')
+                        ->with('notificationPreferences')
+                        ->chunkById(250, function ($users) use ($course) {
+                            foreach ($users as $user) {
+                                if ($user->allowsNotificationCategory('course_announcements')) {
+                                    $user->notify(new NewCourseNotification($course, $user));
+                                }
+                            }
+                        });
                 });
             }
 
@@ -175,11 +179,15 @@ class AdminCourseService
 
             if ($course->is_active) {
                 DB::afterCommit(function () use ($course) {
-                    User::where('status', 'active')->chunkById(250, function ($users) use ($course) {
-                        foreach ($users as $user) {
-                            $user->notify(new NewCourseNotification($course, $user));
-                        }
-                    });
+                    User::where('status', 'active')
+                        ->with('notificationPreferences')
+                        ->chunkById(250, function ($users) use ($course) {
+                            foreach ($users as $user) {
+                                if ($user->allowsNotificationCategory('course_announcements')) {
+                                    $user->notify(new NewCourseNotification($course, $user));
+                                }
+                            }
+                        });
                 });
             }
 

@@ -38,9 +38,13 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
         )->toString();
 
         // Check marketing preference for admin_broadcasts
-        $prefs = $notifiable->notificationPreferences;
-        if ($prefs) {
-            if ($prefs->unsubscribed_at !== null || $prefs->admin_broadcasts === false) {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            if (!$notifiable->allowsNotificationCategory('admin_broadcasts')) {
+                return [];
+            }
+        } else {
+            $prefs = $notifiable->notificationPreferences;
+            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->admin_broadcasts === false)) {
                 return [];
             }
         }
@@ -56,6 +60,18 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
         }
 
         return $channels;
+    }
+
+    /**
+     * Re-verify user marketing consent at worker delivery time.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            return $notifiable->allowsNotificationCategory('admin_broadcasts', refresh: true);
+        }
+
+        return true;
     }
 
     /**

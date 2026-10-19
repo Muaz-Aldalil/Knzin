@@ -58,7 +58,6 @@ export default function CourseCard({ course, onQuickCheckout }: CourseCardProps)
           {/* Metadata Row — Borderless inline typography per Law 1 (NO-TEXT-BADGES) */}
           <div className="flex items-center justify-between gap-2 mb-2.5 text-xs">
             <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
-              <span aria-hidden="true">🔥</span>
               <span>{t('purchasedCount', { count: purchaseCount.toLocaleString() })}</span>
             </span>
 

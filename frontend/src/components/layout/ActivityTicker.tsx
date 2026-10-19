@@ -31,7 +31,11 @@ function getBadgeStyles(type: ActivityEventType): string {
   }
 }
 
-export function ActivityTicker() {
+interface ActivityTickerProps {
+  variant?: 'default' | 'hero';
+}
+
+export function ActivityTicker({ variant = 'default' }: ActivityTickerProps = {}) {
   const locale = useLocale();
   const t = useTranslations('ticker');
   const { events } = useActivityFeed();
@@ -42,32 +46,54 @@ export function ActivityTicker() {
     return null;
   }
 
-  // Map CMS announcements if present (sanitizing deprecated references)
-  const cmsEvents: ActivityEvent[] = (siteShell?.ticker_announcements || [])
-    .filter((item) => !item.text_ar?.includes('تويوتا هايلاندر') && !item.text_en?.toLowerCase().includes('highlander'))
+  // Only include custom admin-created CMS announcements (ignoring default ticker-1..3 placeholders)
+  const DEFAULT_CMS_TICKER_IDS = new Set(['ticker-1', 'ticker-2', 'ticker-3']);
+  const customCmsEvents: ActivityEvent[] = (siteShell?.ticker_announcements || [])
+    .filter(
+      (item) =>
+        item &&
+        !DEFAULT_CMS_TICKER_IDS.has(String(item.id)) &&
+        !item.text_ar?.includes('تويوتا هايلاندر') &&
+        !item.text_en?.toLowerCase().includes('highlander')
+    )
     .map((item) => ({
-    id: `cms_${item.id}`,
-    type: 'bulletin' as ActivityEventType,
-    country_code: null,
-    text_ar: item.text_ar,
-    text_en: item.text_en,
-    highlight_label_ar: (locale === 'ar' ? item.highlight_label_ar : item.highlight_label_en) || (locale === 'ar' ? 'إعلان المنصة' : 'Announcement'),
-    highlight_label_en: item.highlight_label_en || 'Announcement',
-    timestamp: new Date().toISOString(),
-  }));
+      id: `cms_${item.id}`,
+      type: 'bulletin' as ActivityEventType,
+      country_code: null,
+      text_ar: item.text_ar,
+      text_en: item.text_en,
+      highlight_label_ar:
+        (locale === 'ar' ? item.highlight_label_ar : item.highlight_label_en) ||
+        (locale === 'ar' ? 'إعلان المنصة' : 'Announcement'),
+      highlight_label_en: item.highlight_label_en || 'Announcement',
+      timestamp: new Date().toISOString(),
+    }));
 
-  const combinedEvents = [...cmsEvents, ...events];
+  const combinedEvents = [...events, ...customCmsEvents];
   const displayEvents = combinedEvents.length > 0 ? combinedEvents : [];
+  const isHeroVariant = variant === 'hero';
 
   return (
     <div
       role="region"
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
+      data-testid="activity-ticker"
+      data-variant={variant}
       aria-label={locale === 'ar' ? 'شريط النشاط المباشر' : 'Live Activity Ticker'}
-      className="h-10 w-full bg-surface-secondary/85 backdrop-blur-xs border-b border-border-subtle overflow-hidden relative flex items-center group z-30 select-none"
+      className={`h-10 w-full overflow-hidden relative flex items-center group z-30 select-none ${
+        isHeroVariant
+          ? 'bg-slate-950/45 backdrop-blur-md border-b border-white/10 text-white'
+          : 'bg-surface-secondary/85 backdrop-blur-xs border-b border-border-subtle'
+      }`}
     >
       {/* Visual pulse & Live indicator tag */}
-      <div className="shrink-0 flex items-center gap-1.5 px-3 py-1 bg-surface-primary border-e border-border-subtle text-primary font-bold text-xs uppercase tracking-wider z-10 shadow-xs">
+      <div
+        className={`shrink-0 flex items-center gap-1.5 px-3 py-1 border-e text-primary font-bold text-xs uppercase tracking-wider z-10 shadow-xs ${
+          isHeroVariant
+            ? 'bg-slate-950/70 border-white/10'
+            : 'bg-surface-primary border-border-subtle'
+        }`}
+      >
         <span className="relative flex h-2 w-2">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
           <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
@@ -92,7 +118,9 @@ export function ActivityTicker() {
             return (
               <div
                 key={`${event.id}-${idx}`}
-                className="inline-flex items-center gap-2 mx-5 text-xs text-content-primary"
+                className={`inline-flex items-center gap-2 mx-5 text-xs ${
+                  isHeroVariant ? 'text-white' : 'text-content-primary'
+                }`}
               >
                 <span aria-hidden="true" className="text-sm leading-none select-none">
                   {flagEmoji}
@@ -104,10 +132,19 @@ export function ActivityTicker() {
                 >
                   {label}
                 </span>
-                <bdi className="font-medium text-content-primary hover:text-primary transition-colors">
+                <bdi
+                  className={`font-medium hover:text-primary transition-colors ${
+                    isHeroVariant ? 'text-slate-100' : 'text-content-primary'
+                  }`}
+                >
                   {text}
                 </bdi>
-                <span className="text-content-muted/40 mx-2 select-none" aria-hidden="true">
+                <span
+                  className={`mx-2 select-none ${
+                    isHeroVariant ? 'text-white/35' : 'text-content-muted/40'
+                  }`}
+                  aria-hidden="true"
+                >
                   •
                 </span>
               </div>

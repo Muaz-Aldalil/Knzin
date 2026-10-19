@@ -54,19 +54,28 @@ describe('Feature 020: Installable PWA, In-App Media Protection & 40% Referral S
     }
   });
 
-  it('T006–T010: PwaProvider manages BeforeInstallPromptEvent, 7-day dismissal cooldown, standalone detection, and entry points', () => {
+  it('T006–T010: PwaProvider manages BeforeInstallPromptEvent, returning-visit counter (visitCount >= 2), top slide-down banner, standalone detection, and entry points', () => {
     const pwaProviderSrc = readRepoFile('frontend/src/components/pwa/PwaProvider.tsx');
 
     assert.ok(pwaProviderSrc.includes("knzin_pwa_prompt_dismissed_v1"));
     assert.ok(pwaProviderSrc.includes("knzin_pwa_installed_v1"));
-    assert.ok(pwaProviderSrc.includes('7 * 24 * 60 * 60 * 1000'));
+    assert.ok(pwaProviderSrc.includes("knzin_pwa_visit_count_v1"));
+    assert.ok(pwaProviderSrc.includes('!isStandalone && visitCount >= 2 && !isBannerDismissed'));
     assert.ok(pwaProviderSrc.includes('beforeinstallprompt'));
     assert.ok(pwaProviderSrc.includes('appinstalled'));
     assert.ok(pwaProviderSrc.includes("matchMedia('(display-mode: standalone)')"));
     assert.ok(pwaProviderSrc.includes(".register('/sw.js', { scope: '/' })"));
 
+    const topBannerSrc = readRepoFile('frontend/src/components/pwa/TopInstallPromptBanner.tsx');
+    assert.ok(topBannerSrc.includes('data-testid="pwa-top-install-banner"'));
+    assert.ok(topBannerSrc.includes('fixed top-3'));
+    assert.ok(topBannerSrc.includes('slide-in-from-top-4'));
+    assert.ok(topBannerSrc.includes("t('topBannerTitle')"));
+    assert.ok(topBannerSrc.includes('triggerInstall'));
+    assert.ok(topBannerSrc.includes('dismissBanner'));
+
     const profilePageSrc = readRepoFile('frontend/src/app/[locale]/profile/page.tsx');
-    assert.ok(profilePageSrc.includes('usePwa'));
+    assert.ok(profilePageSrc.includes('profile-install-pwa-btn'));
     assert.ok(profilePageSrc.includes('!isStandalone'));
     assert.ok(profilePageSrc.includes('triggerInstall'));
 
@@ -76,7 +85,7 @@ describe('Feature 020: Installable PWA, In-App Media Protection & 40% Referral S
     assert.ok(mobileNavSrc.includes('triggerInstall'));
   });
 
-  it('T011–T013: InstallPwaModal uses ResponsiveModal, 2-step iOS guide with tabular-nums, and layout.tsx exports appleWebApp & viewportFit cover', () => {
+  it('T011–T013: InstallPwaModal uses ResponsiveModal, 2-step iOS guide with tabular-nums, and layout.tsx mounts TopInstallPromptBanner & InstallPwaModal', () => {
     const modalSrc = readRepoFile('frontend/src/components/pwa/InstallPwaModal.tsx');
     assert.ok(modalSrc.includes('ResponsiveModal'));
     assert.ok(modalSrc.includes('font-mono'));
@@ -91,6 +100,7 @@ describe('Feature 020: Installable PWA, In-App Media Protection & 40% Referral S
     assert.ok(layoutSrc.includes('appleWebApp'));
     assert.ok(layoutSrc.includes("statusBarStyle: 'black-translucent'"));
     assert.ok(layoutSrc.includes('<PwaProvider>'));
+    assert.ok(layoutSrc.includes('<TopInstallPromptBanner />'));
     assert.ok(layoutSrc.includes('<InstallPwaModal />'));
   });
 

@@ -8,6 +8,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\URL;
 use Ramsey\Uuid\Uuid;
 
 class LiveDrawAlertNotification extends Notification implements ShouldQueue
@@ -44,7 +45,31 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
             "draw_15m:{$this->draw->id}:{$notifiable->id}"
         )->toString();
 
+        // Option 13A: Governed by prize_draw_promotions consent toggle
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            if (!$notifiable->allowsNotificationCategory('prize_draw_promotions')) {
+                return [];
+            }
+        } else {
+            $prefs = $notifiable->notificationPreferences;
+            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
+                return [];
+            }
+        }
+
         return ['database', 'mail'];
+    }
+
+    /**
+     * Re-verify user marketing consent at worker delivery time.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            return $notifiable->allowsNotificationCategory('prize_draw_promotions', refresh: true);
+        }
+
+        return true;
     }
 
     /**
@@ -54,14 +79,18 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
     {
         $drawTitle = $this->draw->title_ar ?: $this->draw->title_en;
         $drawsArenaUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/') . '/draws';
+        $unsubscribeUrl = URL::signedRoute('api.v1.notifications.unsubscribe', [
+            'user' => $notifiable->id,
+            'category' => 'prize_draw_promotions',
+        ]);
         $serialsPreview = !empty($this->sampleSerials)
             ? implode(', ', array_slice($this->sampleSerials, 0, 5))
             : '';
 
         $mail = (new MailMessage)
-            ->subject("تنبيه: السحب المباشر سيبدأ خلال 15 دقيقة! | Live Draw Alert")
+            ->subject("تنبيه: السحب المباشر سيبدأ خلال 3 ساعات! | Live Draw Alert")
             ->greeting("مرحباً {$notifiable->display_name}")
-            ->line("نود تذكيرك بأن السحب على {$drawTitle} سيبدأ مباشرة خلال 15 دقيقة!")
+            ->line("نود تذكيرك بأن السحب على {$drawTitle} سيبدأ خلال أقل من 3 ساعات!")
             ->line("لديك {$this->activeTicketCount} تذكرة سحب نشطة ومؤهلة في هذا المسار.");
 
         if ($serialsPreview !== '') {
@@ -77,6 +106,7 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
                 'calloutValue' => "{$this->activeTicketCount} ACTIVE TICKET(S)",
                 'calloutMeta' => "السحب: {$drawTitle}",
                 'serialBadges' => array_slice($this->sampleSerials, 0, 5),
+                'unsubscribeUrl' => $unsubscribeUrl,
             ]);
     }
 
@@ -88,11 +118,11 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'category' => 'transactional',
-            'title_ar' => "السحب المباشر سيبدأ خلال 15 دقيقة!",
-            'title_en' => "Live Draw starts in 15 minutes!",
-            'body_ar' => "السحب على جائزة {$this->draw->title_ar} سيبدأ قريباً. لديك {$this->activeTicketCount} تذكرة نشطة مؤهلة!",
-            'body_en' => "The live draw for {$this->draw->title_en} is starting soon. You have {$this->activeTicketCount} active eligible tickets!",
+            'category' => 'prize_draw_promotions',
+            'title_ar' => "اقترب موعد السحب المباشر (تبقّى أقل من 3 ساعات)!",
+            'title_en' => "Live Draw starts within 3 hours!",
+            'body_ar' => "السحب على جائزة {$this->draw->title_ar} سيبدأ خلال أقل من 3 ساعات. لديك {$this->activeTicketCount} تذكرة نشطة مؤهلة!",
+            'body_en' => "The live draw for {$this->draw->title_en} starts within 3 hours. You have {$this->activeTicketCount} active eligible tickets!",
             'action_type' => 'navigate',
             'action_url' => '/draws',
             'entity_type' => 'draw',

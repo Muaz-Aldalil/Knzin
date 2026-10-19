@@ -274,7 +274,7 @@ class LandingCmsService
                 'timer_active' => true,
                 'timer_title_ar' => 'السحب الشهري القادم',
                 'timer_title_en' => 'Next Monthly Draw Countdown',
-                'hero_image_url' => '',
+                'hero_image_url' => '/images/hero/hero-direction-1-architectural-stage.jpg',
             ],
             'skill_capital' => [
                 'title_ar' => 'المهارة هي رأس المال الحقيقي',
@@ -438,8 +438,8 @@ class LandingCmsService
                 'whatsapp_greeting_en' => 'Hello, I have an inquiry regarding KNZiN platform and available vocational courses',
                 'how_it_works_title_ar' => 'كيف تعمل منصة كَنزين؟',
                 'how_it_works_title_en' => 'How Does KNZiN Work?',
-                'how_it_works_subtitle_ar' => 'ثلاث خطوات بسيطة لاكتساب مهارة تطبيقية والمنافسة على تمويل مالي حقيقي لمشروعك',
-                'how_it_works_subtitle_en' => 'Three simple steps to gain applied skills and compete for real cash funding for your venture',
+                'how_it_works_subtitle_ar' => 'أربع خطوات بسيطة لاكتساب مهارة تطبيقية، المنافسة على تمويل مالي حقيقي، وكسب عمولة فورية 40%',
+                'how_it_works_subtitle_en' => 'Four simple steps to gain applied skills, compete for real cash funding, and earn 40% instant commission',
                 'how_it_works_steps' => [
                     [
                         'step' => 1,
@@ -467,6 +467,15 @@ class LandingCmsService
                         'desc_en' => 'Your tickets automatically enter the Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) tracks.',
                         'badge_ar' => 'سحب برمجي مباشر داخل المنصة',
                         'badge_en' => 'In-Platform Programmatic Draw',
+                    ],
+                    [
+                        'step' => 4,
+                        'title_ar' => 'برنامج الشركاء 40% — اربح عمولة نقدية فورية',
+                        'title_en' => '40% Partners — Instant Cash Commission',
+                        'desc_ar' => 'شارك رابط الإحالة الخاص بك؛ ستحصل على 40% عمولة نقدية فورية ($4.00 عن كل باقة بـ $10 أو $0.80 عن كل جزء بـ $2) بالإضافة إلى تذكرة سحب إضافية مجانية.',
+                        'desc_en' => 'Share your referral link and earn a 40% instant cash commission ($4.00 per $10 bundle or $0.80 per $2 part) plus 1 bonus draw ticket.',
+                        'badge_ar' => 'عمولة نقدية فورية 40%',
+                        'badge_en' => '40% Instant Cash Commission',
                     ],
                 ],
                 'footer_copyright_ar' => '© 2026 كَنزين للتدريب التطبيقي وتمويل المشاريع. جميع الحقوق محفوظة.',

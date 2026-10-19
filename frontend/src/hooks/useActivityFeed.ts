@@ -59,8 +59,9 @@ export function useActivityFeed(initialData?: { events: ActivityEvent[]; meta: A
       }
     },
     initialData: initialData ?? FALLBACK_FEED_DATA,
-    staleTime: 2 * 60 * 1000,
-    refetchInterval: 3 * 60 * 1000,
+    initialDataUpdatedAt: initialData ? undefined : 0,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: false,
   });
 

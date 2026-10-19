@@ -24,9 +24,19 @@ class CreateOrderRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $authenticatedEmail = $this->user('sanctum')?->email ?? $this->user()?->email;
+        $rawEmail = $this->input('email');
+
+        if ((!is_string($rawEmail) || trim($rawEmail) === '') && is_string($authenticatedEmail) && trim($authenticatedEmail) !== '') {
+            $this->merge([
+                'email' => strtolower(trim($authenticatedEmail)),
+            ]);
+            return;
+        }
+
         if ($this->has('email')) {
             $this->merge([
-                'email' => strtolower(trim((string) $this->input('email'))),
+                'email' => strtolower(trim((string) $rawEmail)),
             ]);
         }
     }

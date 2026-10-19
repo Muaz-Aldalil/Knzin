@@ -1,0 +1,336 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Draw;
+use App\Models\Prize;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Support\AdminCapabilities;
+use Database\Seeders\PromotionalDrawSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class AdminMovingBeltDrawTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createAdminWithSettingsCapability(): array
+    {
+        $admin = User::factory()->create([
+            'status' => 'active',
+            'auth_provider' => 'google',
+            'email_verified_at' => now(),
+        ]);
+
+        $admin->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'test_bootstrap');
+        $token = $admin->createToken('admin_test_token')->plainTextToken;
+
+        return [$admin, ['Authorization' => "Bearer {$token}"]];
+    }
+
+    public function test_non_admin_and_unauthenticated_users_cannot_access_belt_pool_or_execute_live(): void
+    {
+        $this->seed(PromotionalDrawSeeder::class);
+        $draw = Draw::where('status', 'active')->firstOrFail();
+
+        // Unauthenticated (401)
+        $this->getJson("/api/v1/admin/draws/{$draw->id}/belt-pool")->assertStatus(401);
+        $this->postJson("/api/v1/admin/draws/{$draw->id}/execute-live")->assertStatus(401);
+
+        // Regular learner without admin capabilities (403)
+        $learner = User::factory()->create(['status' => 'active']);
+        $learnerToken = $learner->createToken('learner_token')->plainTextToken;
+        $learnerHeaders = ['Authorization' => "Bearer {$learnerToken}"];
+
+        $this->withHeaders($learnerHeaders)->getJson("/api/v1/admin/draws/{$draw->id}/belt-pool")->assertStatus(403);
+        $this->withHeaders($learnerHeaders)->postJson("/api/v1/admin/draws/{$draw->id}/execute-live")->assertStatus(403);
+    }
+
+    public function test_belt_pool_returns_84_strictly_unique_serials_with_winner_hidden_at_landing_index_64(): void
+    {
+        [, $headers] = $this->createAdminWithSettingsCapability();
+
+        $learner = User::factory()->create(['status' => 'active']);
+        for ($i = 1; $i <= 35; $i++) {
+            Ticket::create([
+                'id' => (string) Str::uuid(),
+                'serial_number' => sprintf('#KNZ-REAL-%04d', $i),
+                'user_id' => $learner->id,
+                'source_type' => 'course_bundle',
+                'status' => 'active',
+            ]);
+        }
+
+        $targetSerial = '#KNZ-ADM-0777';
+        Ticket::create([
+            'id' => (string) Str::uuid(),
+            'serial_number' => $targetSerial,
+            'user_id' => $learner->id,
+            'source_type' => 'admin_reserve',
+            'status' => 'active',
+        ]);
+
+        $draw = Draw::create([
+            'id' => (string) Str::uuid(),
+            'title_ar' => 'السحب الشهري الكبرى 100,000$',
+            'title_en' => 'Monthly $100,000 Grand Draw',
+            'tier' => 'monthly',
+            'execution_type' => 'live_broadcast',
+            'status' => 'active',
+            'is_published' => true,
+            'starts_at' => now()->subDays(5),
+            'ends_at' => now()->addDays(10),
+            'total_eligible_tickets' => 120000,
+        ]);
+
+        Prize::create([
+            'id' => (string) Str::uuid(),
+            'draw_id' => $draw->id,
+            'title_ar' => 'جائزة 100,000$ نقداً',
+            'title_en' => '$100,000 Cash Prize',
+            'category' => 'cash',
+            'valuation_usd_cents' => 10000000,
+            'display_iqd_label' => '$100,000 USD',
+            'image_url' => '/images/prizes/cash-monthly.webp',
+        ]);
+
+        // Pre-configure winner in Admin Dashboard (/admin/draws/{id}/winner)
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$draw->id}/winner", [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => $targetSerial,
+            'winner_masked_name' => 'أح*** ال***',
+            'winner_governorate' => 'الخرطوم',
+        ])->assertStatus(200);
+
+        // Ensure public /api/v1/draws/active does NOT leak pointer_target_serial before draw is concluded
+        $publicActive = $this->getJson('/api/v1/draws/active')->assertStatus(200);
+        $publicMatched = collect($publicActive->json('data.draws'))->firstWhere('id', $draw->id);
+        $this->assertNotNull($publicMatched);
+        $this->assertNull($publicMatched['track_config']['pointer_target_serial']);
+
+        // Fetch belt pool as Admin
+        $poolRes = $this->withHeaders($headers)
+            ->getJson("/api/v1/admin/draws/{$draw->id}/belt-pool")
+            ->assertStatus(200);
+
+        $beltTickets = $poolRes->json('data.belt_tickets');
+        $landingIndex = $poolRes->json('data.landing_index');
+
+        $this->assertCount(84, $beltTickets);
+        $this->assertSame(64, $landingIndex);
+
+        // 100% unique serials across all 84 cards
+        $this->assertCount(84, array_unique($beltTickets), 'All 84 belt tickets must be 100% unique with zero duplicates.');
+
+        // Winning ticket is placed exclusively at index 64 (never at start 0..15, center 3..8, or end 75..83)
+        $this->assertSame($targetSerial, $beltTickets[64]);
+        $winnerIndices = array_keys($beltTickets, $targetSerial, true);
+        $this->assertSame([64], $winnerIndices);
+
+        // Includes real DB tickets from `tickets` table
+        $this->assertContains('#KNZ-REAL-0001', $beltTickets);
+        $this->assertSame('SD', $poolRes->json('data.winner.country_code'));
+    }
+
+    public function test_execute_live_publishes_winner_to_number_one_in_concluded_draws_while_preserving_active_tier_draws(): void
+    {
+        $this->seed(PromotionalDrawSeeder::class);
+        [, $headers] = $this->createAdminWithSettingsCapability();
+
+        $activeDaily = Draw::with('prize')
+            ->where('status', 'active')
+            ->where('tier', 'daily')
+            ->firstOrFail();
+
+        $targetSerial = '#KNZ-LIVE-9999';
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$activeDaily->id}/winner", [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => $targetSerial,
+            'winner_masked_name' => 'م*** د***',
+            'winner_governorate' => 'السودان',
+        ])->assertStatus(200);
+
+        // Execute live draw from the Moving Belt Studio
+        $execRes = $this->withHeaders($headers)
+            ->postJson("/api/v1/admin/draws/{$activeDaily->id}/execute-live")
+            ->assertStatus(200);
+
+        $this->assertSame($targetSerial, $execRes->json('data.concluded_draw.winner.winning_ticket_serial'));
+        $this->assertSame('SD', $execRes->json('data.concluded_draw.winner.country_code'));
+
+        // Verify winner is immediately #1 (index 0) in public Last 10 Cash Draw Winners (/api/v1/draws/concluded)
+        $concludedRes = $this->getJson('/api/v1/draws/concluded')->assertStatus(200);
+        $concludedDraws = $concludedRes->json('data.draws');
+        $this->assertNotEmpty($concludedDraws);
+        $this->assertSame($targetSerial, $concludedDraws[0]['winner']['winning_ticket_serial']);
+        $this->assertSame('م*** د***', $concludedDraws[0]['winner']['masked_name']);
+        $this->assertSame('SD', $concludedDraws[0]['winner']['country_code']);
+
+        // Verify re-spinning (Spin Again for a video re-take) is idempotent and does not duplicate the concluded row
+        $countBefore = count($concludedDraws);
+        $this->withHeaders($headers)
+            ->postJson("/api/v1/admin/draws/{$activeDaily->id}/execute-live")
+            ->assertStatus(200);
+        $concludedAfterRetake = $this->getJson('/api/v1/draws/concluded')->json('data.draws');
+        $this->assertCount($countBefore, $concludedAfterRetake);
+        $this->assertSame($targetSerial, $concludedAfterRetake[0]['winner']['winning_ticket_serial']);
+
+        // Verify the active Daily draw remains active in /api/v1/draws/active
+        $activeAfter = $this->getJson('/api/v1/draws/active')->json('data.draws');
+        $stillActiveDaily = collect($activeAfter)->firstWhere('id', $activeDaily->id);
+        $this->assertNotNull($stillActiveDaily, 'Active daily draw must remain in /api/v1/draws/active after live execution.');
+    }
+
+    public function test_admin_draw_routes_resolve_tier_aliases_such_as_draw_daily_active(): void
+    {
+        $this->seed(PromotionalDrawSeeder::class);
+        [, $headers] = $this->createAdminWithSettingsCapability();
+
+        $dailyRes = $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/draws/draw-daily-active')
+            ->assertStatus(200);
+        $this->assertSame('daily', $dailyRes->json('data.tier'));
+
+        $weeklyRes = $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/draws/draw-weekly-active')
+            ->assertStatus(200);
+        $this->assertSame('weekly', $weeklyRes->json('data.tier'));
+
+        $monthlyRes = $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/draws/draw-monthly-grand')
+            ->assertStatus(200);
+        $this->assertSame('monthly', $monthlyRes->json('data.tier'));
+
+        $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/draws/draw-daily-active/belt-pool')
+            ->assertStatus(200)
+            ->assertJsonPath('data.tier', 'daily');
+
+        $hourlyRes = $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/draws/draw-hourly-active')
+            ->assertStatus(200);
+        $this->assertSame('hourly', $hourlyRes->json('data.tier'));
+    }
+
+    public function test_belt_pool_get_is_side_effect_free_and_persists_belt_spin_seconds_on_patch(): void
+    {
+        [, $headers] = $this->createAdminWithSettingsCapability();
+
+        $draw = Draw::create([
+            'id' => (string) Str::uuid(),
+            'title_ar' => 'سحب تجريبي بدون فائز مسبق',
+            'title_en' => 'Test Draw Without Preassigned Winner',
+            'tier' => 'hourly',
+            'execution_type' => 'automated_electronic',
+            'status' => 'active',
+            'is_published' => true,
+            'starts_at' => now()->subMinutes(15),
+            'ends_at' => now()->addMinutes(45),
+            'total_eligible_tickets' => 100,
+        ]);
+
+        Prize::create([
+            'id' => (string) Str::uuid(),
+            'draw_id' => $draw->id,
+            'title_ar' => 'جائزة 100$ نقداً',
+            'title_en' => '$100 Cash Prize',
+            'category' => 'cash',
+            'valuation_usd_cents' => 10000,
+            'display_iqd_label' => '$100 USD',
+            'image_url' => '/images/prizes/iphone16.svg',
+        ]);
+
+        // 1. GET /belt-pool must NOT create a DrawWinner row in the DB
+        $this->assertSame(0, \App\Models\DrawWinner::where('draw_id', $draw->id)->count());
+
+        $poolRes = $this->withHeaders($headers)
+            ->getJson("/api/v1/admin/draws/{$draw->id}/belt-pool")
+            ->assertStatus(200);
+
+        $this->assertSame(0, \App\Models\DrawWinner::where('draw_id', $draw->id)->count(), 'GET /belt-pool must be strictly side-effect-free.');
+        $this->assertCount(84, $poolRes->json('data.belt_tickets'));
+        $this->assertSame(12, $poolRes->json('data.winner.belt_spin_seconds'));
+
+        // 2. PATCH /winner with belt_spin_seconds persists and validates range 3..120
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$draw->id}/winner", [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => '#KNZ-ADM-0100',
+            'belt_spin_seconds' => 2,
+        ])->assertStatus(422);
+
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$draw->id}/winner", [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => '#KNZ-ADM-0100',
+            'belt_spin_seconds' => 18,
+        ])->assertStatus(200)
+          ->assertJsonPath('data.belt_spin_seconds', 18);
+
+        $this->withHeaders($headers)
+            ->getJson("/api/v1/admin/draws/{$draw->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.winner.belt_spin_seconds', 18);
+
+        $poolAfterPatch = $this->withHeaders($headers)
+            ->getJson("/api/v1/admin/draws/{$draw->id}/belt-pool")
+            ->assertStatus(200);
+        $this->assertSame(18, $poolAfterPatch->json('data.winner.belt_spin_seconds'));
+    }
+
+    public function test_admin_can_update_starts_at_and_ends_at_on_active_and_locked_draws_even_with_winner(): void
+    {
+        $this->seed(PromotionalDrawSeeder::class);
+        [, $headers] = $this->createAdminWithSettingsCapability();
+
+        $activeDaily = Draw::where('status', 'active')->where('tier', 'daily')->firstOrFail();
+
+        // Assign a pre-selected winner on the active draw
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$activeDaily->id}/winner", [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => '#KNZ-ADM-0055',
+            'belt_spin_seconds' => 15,
+        ])->assertStatus(200);
+
+        // Updating starts_at and ends_at on an active draw with a pre-assigned winner must succeed (200 OK)
+        $newStartsAt = now()->subHours(2)->toIso8601String();
+        $newEndsAt = now()->addHours(12)->toIso8601String();
+
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$activeDaily->id}", [
+            'starts_at' => $newStartsAt,
+            'ends_at' => $newEndsAt,
+        ])->assertStatus(200);
+
+        // Completed draw must still reject schedule mutations (422 ProtectedFieldException)
+        $completedDraw = Draw::where('status', 'completed')->firstOrFail();
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$completedDraw->id}", [
+            'ends_at' => now()->addDays(5)->toIso8601String(),
+        ])->assertStatus(422);
+    }
+
+    public function test_public_active_draws_returns_all_four_tiers_and_activity_feed_includes_winners_and_courses(): void
+    {
+        $this->seed(\Database\Seeders\CourseCatalogSeeder::class);
+        $this->seed(PromotionalDrawSeeder::class);
+
+        $activeRes = $this->getJson('/api/v1/draws/active')->assertStatus(200);
+        $tiers = collect($activeRes->json('data.draws'))->pluck('tier')->all();
+
+        $this->assertContains('monthly', $tiers);
+        $this->assertContains('weekly', $tiers);
+        $this->assertContains('daily', $tiers);
+        $this->assertContains('hourly', $tiers);
+
+        $activityRes = $this->getJson('/api/v1/activity/recent')->assertStatus(200);
+        $events = collect($activityRes->json('data.events'));
+        $this->assertNotEmpty($events);
+
+        foreach ($events as $event) {
+            $this->assertMatchesRegularExpression('/^evt_(ord|drw|blt)_[a-f0-9]{12}$/', $event['id']);
+        }
+
+        // Verify concluded draw winners appear in the activity feed
+        $winnerEvents = $events->filter(fn ($e) => str_contains($e['text_en'], 'won ') && str_contains($e['text_en'], '#KNZ-'));
+        $this->assertNotEmpty($winnerEvents, 'Activity feed must include real concluded DrawWinner records from DB.');
+    }
+}

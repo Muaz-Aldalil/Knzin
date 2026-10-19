@@ -9,6 +9,7 @@ import {
   Info,
   X,
 } from 'lucide-react';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 export type FeedbackType = 'success' | 'error' | 'warning' | 'info';
 
@@ -31,6 +32,7 @@ export function FeedbackDialog({
 }: FeedbackDialogProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const { shouldRender, dataState } = useAnimatedPresence(isOpen, 180);
 
   // Keyboard accessibility: Escape or Enter closes dialog
   useEffect(() => {
@@ -45,7 +47,7 @@ export function FeedbackDialog({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const defaultTitles: Record<FeedbackType, { ar: string; en: string }> = {
     success: { ar: 'تمت العملية بنجاح', en: 'Success' },
@@ -86,12 +88,14 @@ export function FeedbackDialog({
       role="dialog"
       aria-modal="true"
       dir={isAr ? 'rtl' : 'ltr'}
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+      data-state={dataState}
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
       onClick={onClose}
     >
       <div
+        data-state={dataState}
         onClick={(e) => e.stopPropagation()}
-        className="bg-surface border border-border-subtle rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 relative"
+        className="bg-surface border border-border-subtle rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 relative data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:duration-200 data-[state=closed]:duration-150"
       >
         {/* Close Button Top Corner */}
         <button

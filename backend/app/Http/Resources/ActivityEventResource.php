@@ -2,7 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Course;
 use App\Models\Draw;
+use App\Models\DrawWinner;
 use App\Models\Order;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -22,8 +24,16 @@ class ActivityEventResource extends JsonResource
             return $this->transformOrder($this->resource);
         }
 
+        if ($this->resource instanceof DrawWinner) {
+            return $this->transformWinner($this->resource);
+        }
+
         if ($this->resource instanceof Draw) {
             return $this->transformDraw($this->resource);
+        }
+
+        if ($this->resource instanceof Course) {
+            return $this->transformCourse($this->resource);
         }
 
         if (is_array($this->resource)) {
@@ -42,10 +52,10 @@ class ActivityEventResource extends JsonResource
         $firstItem = $order->items->first();
         $courseTitleAr = $firstItem?->course?->title_ar ?? 'كورس تدريبي';
         $courseTitleEn = $firstItem?->course?->title_en ?? 'Vocational Course';
-        $tickets = (int) ($order->promotional_tickets_granted ?? 1);
+        $tickets = max(1, (int) ($order->promotional_tickets_granted ?? 1));
         $flags = ['SA', 'AE', 'QA', 'KW', 'JO', 'OM', 'BH', 'EG', 'MA'];
         $flagIndex = abs(crc32((string) $order->id)) % count($flags);
-        $countryCode = $order->user?->country_code ?: $flags[$flagIndex];
+        $countryCode = $flags[$flagIndex];
 
         $textAr = $tickets > 1
             ? "انضمام متعلم جديد إلى {$courseTitleAr} — حصل على {$tickets} تذاكر سحب مرفقة!"
@@ -68,6 +78,31 @@ class ActivityEventResource extends JsonResource
     }
 
     /**
+     * Transform verified draw winner into live ticker win announcement.
+     */
+    protected function transformWinner(DrawWinner $winner): array
+    {
+        $maskedId = 'evt_drw_' . substr(hash('sha256', 'winner_' . (string) $winner->id), 0, 12);
+        $serial = str_starts_with((string) $winner->winning_ticket_serial, '#')
+            ? (string) $winner->winning_ticket_serial
+            : ('#' . $winner->winning_ticket_serial);
+        $prize = $winner->prize ?? $winner->draw?->prize;
+        $valuationUsd = (int) round((float) ($prize?->valuation_usd ?? 0));
+        $usdLabel = $valuationUsd > 0 ? ('$' . number_format($valuationUsd) . ' USD') : ($prize?->title_en ?? 'Cash Award');
+
+        return [
+            'id' => $maskedId,
+            'type' => 'countdown_alert',
+            'country_code' => null,
+            'text_ar' => "فوز التذكرة {$serial} بجائزة نقدية قدرها {$usdLabel} في السحب الرسمي!",
+            'text_en' => "Ticket {$serial} won a {$usdLabel} cash prize in the official draw!",
+            'highlight_label_ar' => 'فائز رسمي',
+            'highlight_label_en' => 'Verified Winner',
+            'timestamp' => ($winner->drawn_at ?? $winner->created_at ?? Carbon::now('UTC'))->toIso8601String(),
+        ];
+    }
+
+    /**
      * Transform scheduled/active draw into urgency countdown alert.
      */
     protected function transformDraw(Draw $draw): array
@@ -83,6 +118,26 @@ class ActivityEventResource extends JsonResource
             'highlight_label_ar' => 'تنبيه السحب',
             'highlight_label_en' => 'Draw Urgency',
             'timestamp' => $draw->updated_at?->toIso8601String() ?? Carbon::now('UTC')->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Transform active database course into real course bulletin.
+     */
+    protected function transformCourse(Course $course): array
+    {
+        $maskedId = 'evt_blt_' . substr(hash('sha256', 'course_' . (string) $course->id), 0, 12);
+        $tickets = max(1, (int) ($course->bundle_promotional_tickets ?: 12));
+
+        return [
+            'id' => $maskedId,
+            'type' => 'bulletin',
+            'country_code' => null,
+            'text_ar' => "كورس متاح الآن: {$course->title_ar} — يتضمن {$tickets} تذكرة سحب رسمية مع الباقة الكاملة!",
+            'text_en' => "Course available now: {$course->title_en} — includes {$tickets} official draw tickets with the full bundle!",
+            'highlight_label_ar' => 'كورس مهني',
+            'highlight_label_en' => 'Active Course',
+            'timestamp' => ($course->updated_at ?? $course->created_at ?? Carbon::now('UTC'))->toIso8601String(),
         ];
     }
 

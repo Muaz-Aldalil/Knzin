@@ -66,6 +66,8 @@ export interface ActiveDrawsResponse {
 export interface ConcludedDrawWinner {
   winning_ticket_serial: string;
   masked_name: string;
+  first_name?: string | null;
+  avatar_url?: string | null;
   country_code?: string | null;
   governorate?: string | null;
   prize_delivered: boolean;
@@ -117,3 +119,25 @@ export interface CountdownTimeRemaining {
   isLocked: boolean;
   totalSeconds: number;
 }
+
+export interface AdminBeltWinnerPayload {
+  winning_ticket_serial: string;
+  selection_mode: 'targeted' | 'random_real';
+  masked_name: string;
+  governorate: string;
+  country_code: string;
+  belt_spin_seconds?: number;
+  prize_valuation_usd: number;
+  prize_title_ar: string;
+  prize_title_en: string;
+}
+
+export interface AdminBeltPoolData {
+  draw_id: string;
+  tier: DrawTier;
+  total_slots: number;
+  landing_index: number;
+  belt_tickets: string[];
+  winner: AdminBeltWinnerPayload;
+}
+

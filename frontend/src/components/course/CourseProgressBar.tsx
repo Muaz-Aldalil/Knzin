@@ -3,7 +3,7 @@
 import React from 'react';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Button } from '@/components/ui/button';
-import { Sparkles, Ticket } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface CourseProgressBarProps {
@@ -29,9 +29,10 @@ export function CourseProgressBar({
 }: CourseProgressBarProps) {
   return (
     <aside
+      data-testid="course-progress-bar"
       aria-label="شريط التقدم والشراء السريع"
       className={cn(
-        'fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-border-subtle py-3 px-4 shadow-lg transition-all animate-in slide-in-from-bottom duration-300',
+        'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border-subtle py-3 px-4 shadow-lg transition-all animate-in slide-in-from-bottom duration-300',
         className
       )}
     >
@@ -81,10 +82,9 @@ export function CourseProgressBar({
           ) : (
             <>
               <div className="text-start sm:text-end">
-                <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
-                  <span>${bundlePriceUsd.toFixed(2)}</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-secondary text-accent text-[11px] font-bold">
-                    <Ticket className="w-3 h-3 text-accent" />
+                <div className="flex items-center gap-2 text-xs font-bold text-content-primary tabular-nums">
+                  <bdi dir="ltr">${bundlePriceUsd.toFixed(2)}</bdi>
+                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-accent text-[11px] font-bold">
                     <span>{promotionalTickets} تذكرة</span>
                   </span>
                 </div>

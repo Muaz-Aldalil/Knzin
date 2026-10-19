@@ -101,8 +101,10 @@ Route::prefix('v1')->group(function () {
         });
     }
 
-    // Learner Hub & Ticket Ledger (Feature 005 & Feature 017)
+    // Learner Hub, Profile Management & Ticket Ledger (Feature 005 & Feature 017)
     Route::get('/user/dashboard', [DashboardController::class, 'index'])->middleware('auth:sanctum');
+    Route::patch('/user/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->middleware(['auth:sanctum', 'throttle:30,1']);
+    Route::post('/user/profile/avatar', [\App\Http\Controllers\ProfileController::class, 'uploadAvatar'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::post('/user/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
     Route::post('/learner/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
     Route::post('/dashboard/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
@@ -270,6 +272,8 @@ Route::prefix('v1')->group(function () {
             Route::delete('/prizes/{id}', [\App\Http\Controllers\Admin\AdminPrizeController::class, 'destroy']);
 
             Route::patch('/draws/{drawId}/winner', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'update']);
+            Route::get('/draws/{drawId}/belt-pool', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'beltPool']);
+            Route::post('/draws/{drawId}/execute-live', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'executeLive']);
 
             Route::post('/awards', [\App\Http\Controllers\Admin\AdminPromotionalAwardController::class, 'store']);
 

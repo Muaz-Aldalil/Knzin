@@ -65,19 +65,33 @@ class AuthController extends ApiController
 
         return $this->successResponse([
             'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'email' => $user->email,
-                'display_name' => $user->display_name,
-                'displayName' => $user->display_name,
-                'auth_provider' => $user->auth_provider,
-                'authProvider' => $user->auth_provider,
-                'is_verified' => $user->isVerified(),
-                'isVerified' => $user->isVerified(),
-                'country_code' => $user->country_code,
-                'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
-            ],
+            'user' => self::formatUserPayload($user),
         ]);
+    }
+
+    /**
+     * Format authoritative user profile payload consistently across auth and profile endpoints.
+     *
+     * @return array<string, mixed>
+     */
+    public static function formatUserPayload(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'email' => $user->email,
+            'display_name' => $user->display_name,
+            'displayName' => $user->display_name,
+            'avatar_url' => $user->avatar_url,
+            'avatarUrl' => $user->avatar_url,
+            'learner_code' => $user->learner_code,
+            'learnerCode' => $user->learner_code,
+            'auth_provider' => $user->auth_provider,
+            'authProvider' => $user->auth_provider,
+            'is_verified' => $user->isVerified(),
+            'isVerified' => $user->isVerified(),
+            'country_code' => $user->country_code,
+            'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
+        ];
     }
 
     /**
@@ -128,18 +142,7 @@ class AuthController extends ApiController
 
         return $this->successResponse([
             'token' => $result['token'],
-            'user' => [
-                'id' => $user->id,
-                'email' => $user->email,
-                'display_name' => $user->display_name,
-                'displayName' => $user->display_name,
-                'auth_provider' => $user->auth_provider,
-                'authProvider' => $user->auth_provider,
-                'is_verified' => $user->isVerified(),
-                'isVerified' => $user->isVerified(),
-                'country_code' => $user->country_code,
-                'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
-            ],
+            'user' => self::formatUserPayload($user),
             'merge_stats' => $result['merge_stats'],
         ]);
     }
@@ -156,18 +159,7 @@ class AuthController extends ApiController
         }
 
         return $this->successResponse([
-            'user' => [
-                'id' => $user->id,
-                'email' => $user->email,
-                'display_name' => $user->display_name,
-                'displayName' => $user->display_name,
-                'auth_provider' => $user->auth_provider,
-                'authProvider' => $user->auth_provider,
-                'is_verified' => $user->isVerified(),
-                'isVerified' => $user->isVerified(),
-                'country_code' => $user->country_code,
-                'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
-            ],
+            'user' => self::formatUserPayload($user),
         ]);
     }
 
@@ -256,20 +248,7 @@ class AuthController extends ApiController
 
         return $this->successResponse([
             'token' => $result['token'],
-            'user' => [
-                'id' => $user->id,
-                'email' => $user->email,
-                'display_name' => $user->display_name,
-                'displayName' => $user->display_name,
-                'avatar_url' => $user->avatar_url,
-                'avatarUrl' => $user->avatar_url,
-                'auth_provider' => $user->auth_provider,
-                'authProvider' => $user->auth_provider,
-                'is_verified' => $user->isVerified(),
-                'isVerified' => $user->isVerified(),
-                'country_code' => $user->country_code,
-                'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
-            ],
+            'user' => self::formatUserPayload($user),
             'merge_stats' => $result['merge_stats'],
         ]);
     }

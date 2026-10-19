@@ -7,7 +7,12 @@ import { useState, useEffect } from 'react';
  * Defaults to true on SSR so desktop layouts hydrate cleanly, then syncs on mount.
  */
 export function useMediaQuery(query: string, defaultState = true): boolean {
-  const [matches, setMatches] = useState<boolean>(defaultState);
+  const [matches, setMatches] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia(query).matches;
+    }
+    return defaultState;
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import {
@@ -31,6 +32,7 @@ interface BaseProps {
 interface RootResponsiveModalProps extends BaseProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  forceDialog?: boolean;
 }
 
 interface ResponsiveModalProps extends BaseProps {
@@ -38,6 +40,7 @@ interface ResponsiveModalProps extends BaseProps {
   asChild?: true;
   id?: string;
   dir?: 'rtl' | 'ltr';
+  hideCloseButton?: boolean;
 }
 
 const ResponsiveModalContext = React.createContext<{ isDesktop: boolean }>({
@@ -49,10 +52,11 @@ const useResponsiveModalContext = () => React.useContext(ResponsiveModalContext)
 /**
  * Credenza-pattern Responsive Modal:
  * - Desktop (>= 768px): Renders a centered Radix Dialog.
- * - Mobile (< 768px): Renders a swipeable Vaul Bottom Sheet Drawer with grabber handle.
+ * - Mobile (< 768px): Renders a swipeable Vaul Bottom Sheet Drawer with grabber handle (unless forceDialog is true).
  */
-function ResponsiveModal({ children, ...props }: RootResponsiveModalProps) {
-  const isDesktop = useMediaQuery('(min-width: 768px)');
+function ResponsiveModal({ children, forceDialog = false, ...props }: RootResponsiveModalProps) {
+  const mediaDesktop = useMediaQuery('(min-width: 768px)');
+  const isDesktop = forceDialog || mediaDesktop;
   const ModalComponent = isDesktop ? Dialog : Drawer;
 
   return (
@@ -84,12 +88,21 @@ function ResponsiveModalClose({ children, className, ...props }: ResponsiveModal
   );
 }
 
-function ResponsiveModalContent({ children, className, ...props }: ResponsiveModalProps) {
+function ResponsiveModalContent({
+  children,
+  className,
+  hideCloseButton = false,
+  ...props
+}: ResponsiveModalProps) {
   const { isDesktop } = useResponsiveModalContext();
 
   if (isDesktop) {
     return (
-      <DialogContent className={className} {...props}>
+      <DialogContent
+        className={className}
+        hideCloseButton={hideCloseButton}
+        {...props}
+      >
         {children}
       </DialogContent>
     );
@@ -97,10 +110,23 @@ function ResponsiveModalContent({ children, className, ...props }: ResponsiveMod
 
   return (
     <DrawerContent
-      className={cn('px-4 pt-1 pb-6 overflow-y-auto', className)}
+      className={cn(
+        'px-4 pt-1 pb-5 overflow-hidden after:hidden',
+        hideCloseButton && '[&>[data-vaul-handle]]:hidden',
+        className
+      )}
       {...props}
     >
-      <div className="overflow-y-auto max-h-[80dvh] px-1">{children}</div>
+      {!hideCloseButton && (
+        <DrawerClose
+          data-testid="modal-top-close-x"
+          className="absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 cursor-pointer z-10"
+        >
+          <X className="h-4 w-4" />
+          <span className="sr-only">Close</span>
+        </DrawerClose>
+      )}
+      <div className="max-h-[85dvh] overflow-y-auto">{children}</div>
     </DrawerContent>
   );
 }
@@ -142,7 +168,7 @@ function ResponsiveModalBody({ children, className, ...props }: ResponsiveModalP
   const { isDesktop } = useResponsiveModalContext();
   return (
     <div
-      className={cn(isDesktop ? 'px-0' : 'px-5 pb-4', className)}
+      className={cn(isDesktop ? 'px-0' : 'px-1 pb-1', className)}
       {...props}
     >
       {children}

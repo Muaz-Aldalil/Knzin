@@ -17,8 +17,13 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
   const isAr = locale === 'ar';
 
   const isEditing = !!initialDraw;
+  const isCompleted =
+    initialDraw?.status === 'completed' || initialDraw?.effective_status === 'completed';
+  const isScheduleLocked = Boolean(isCompleted);
 
-  const [tier, setTier] = useState<'hourly' | 'daily' | 'monthly'>(initialDraw?.tier ?? 'monthly');
+  const [tier, setTier] = useState<'hourly' | 'daily' | 'weekly' | 'monthly'>(
+    initialDraw?.tier ?? 'monthly'
+  );
   const [executionType, setExecutionType] = useState<'automated_electronic' | 'live_broadcast'>(
     initialDraw?.execution_type ?? 'automated_electronic'
   );
@@ -102,6 +107,7 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
             >
               <option value="hourly">{isAr ? 'ساعي (Hourly)' : 'Hourly'}</option>
               <option value="daily">{isAr ? 'يومي (Daily)' : 'Daily'}</option>
+              <option value="weekly">{isAr ? 'أسبوعي (Weekly)' : 'Weekly'}</option>
               <option value="monthly">{isAr ? 'شهري (Monthly)' : 'Monthly'}</option>
             </select>
           </div>
@@ -130,9 +136,10 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
           <input
             type="datetime-local"
             required
+            disabled={isScheduleLocked}
             value={startsAt}
             onChange={(e) => setStartsAt(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
             data-testid="input-draw-starts-at"
           />
         </div>
@@ -143,9 +150,10 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
           <input
             type="datetime-local"
             required
+            disabled={isScheduleLocked}
             value={endsAt}
             onChange={(e) => setEndsAt(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
             data-testid="input-draw-ends-at"
           />
         </div>

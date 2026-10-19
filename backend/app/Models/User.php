@@ -127,6 +127,24 @@ class User extends Authenticatable
     }
 
     /**
+     * Authoritative check whether this user allows a given marketing notification category.
+     * When $refresh is true (e.g. inside a queued worker's shouldSend check), reloads preferences from DB.
+     */
+    public function allowsNotificationCategory(string $category, bool $refresh = false): bool
+    {
+        if ($refresh) {
+            $this->unsetRelation('notificationPreferences');
+        }
+
+        $prefs = $this->notificationPreferences;
+        if (!$prefs) {
+            return true;
+        }
+
+        return $prefs->allowsCategory($category);
+    }
+
+    /**
      * Get the verified user account this record merged into.
      */
     public function mergedIntoUser(): BelongsTo

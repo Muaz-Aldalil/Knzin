@@ -21,6 +21,7 @@ import { NotificationPreferencesModal } from './NotificationPreferencesModal';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 interface NotificationDrawerProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ export function NotificationDrawer({
   const [activeScope, setActiveScope] = useState<'learner' | 'admin'>('learner');
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const { shouldRender, dataState } = useAnimatedPresence(isOpen, 200);
 
   const { token } = useAuth();
   const { isAdmin: probeIsAdmin } = useAdminAccess(token);
@@ -88,13 +90,15 @@ export function NotificationDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !mounted) return null;
+  if (!shouldRender || !mounted) return null;
 
   return createPortal(
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-200"
+        data-slot="drawer-overlay"
+        data-state={dataState}
+        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -102,7 +106,10 @@ export function NotificationDrawer({
       {/* Slide-over Drawer Panel */}
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
-        className="fixed inset-y-0 end-0 z-50 w-full sm:max-w-md h-full h-[100dvh] bg-surface border-s border-border-subtle shadow-2xl flex flex-col transform transition-transform duration-250 ease-out"
+        data-slot="drawer-content"
+        data-testid="notification-drawer"
+        data-state={dataState}
+        className="fixed inset-y-0 end-0 z-50 w-full sm:max-w-md h-full h-[100dvh] bg-surface border-s border-border-subtle shadow-2xl flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-end data-[state=closed]:slide-out-to-end data-[state=open]:duration-[240ms] data-[state=closed]:duration-[180ms]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="notification-center-title"

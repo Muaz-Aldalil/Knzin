@@ -178,20 +178,22 @@ describe('Surface Annotations & Target Existence Invariants', () => {
     assert.ok(content.includes('data-tour="public-catalog"'), 'Catalog section must have data-tour="public-catalog"');
   });
 
-  it('verifies HeaderHUD provides data-tour targets and replay tour trigger', () => {
+  it('verifies HeaderHUD provides data-tour targets and removes manual tour replay trigger', () => {
     const headerPath = path.resolve(frontendRoot, 'src/components/layout/HeaderHUD.tsx');
     const content = fs.readFileSync(headerPath, 'utf8');
 
     assert.ok(content.includes('data-tour="header-tickets"'), 'Tickets HUD must have data-tour="header-tickets"');
     assert.ok(content.includes('data-tour="header-menu"'), 'User menu HUD must have data-tour="header-menu"');
-    assert.ok(content.includes("startTour('public')"), 'Header dropdown must have interactive tour replay trigger');
+    assert.ok(!content.includes("startTour('public')"), 'Header dropdown must not contain interactive tour replay trigger');
   });
 
-  it('verifies HowItWorksModal provides a live tour launch bridge', () => {
+  it('verifies HowItWorksModal removes the Start Interactive Tour button and retains the Close button (Feature 023 Req 12)', () => {
     const modalPath = path.resolve(frontendRoot, 'src/components/layout/HowItWorksModal.tsx');
     const content = fs.readFileSync(modalPath, 'utf8');
 
-    assert.ok(content.includes("startTour('public')"), 'HowItWorksModal must offer direct button to start interactive live tour');
+    assert.ok(!content.includes('how-it-works-start-tour'), 'HowItWorksModal must not render how-it-works-start-tour');
+    assert.ok(!content.includes('startTour'), 'HowItWorksModal must not call startTour');
+    assert.ok(content.includes('onClick={() => onOpenChange(false)}'), 'HowItWorksModal must retain its Close button');
   });
 
   it('verifies AdminNav provides data-tour targets on operational modules', () => {
@@ -201,13 +203,13 @@ describe('Surface Annotations & Target Existence Invariants', () => {
     assert.ok(content.includes('data-tour={`admin-nav-${group.id}`}'));
   });
 
-  it('verifies AdminShell provides dedicated admin tour trigger and no public modal mix-up', () => {
+  it('verifies AdminShell preserves first-visit data-tour targets and removes manual replay button', () => {
     const shellPath = path.resolve(frontendRoot, 'src/components/admin/AdminShell.tsx');
     const content = fs.readFileSync(shellPath, 'utf8');
 
     assert.ok(content.includes('data-tour="admin-sidebar"'), 'Sidebar must have data-tour="admin-sidebar"');
-    assert.ok(content.includes('data-tour="admin-sidebar-guide"'), 'Guide trigger must have data-tour="admin-sidebar-guide"');
-    assert.ok(content.includes("startTour('admin')"), 'AdminShell must call startTour("admin") for back-office guidance');
+    assert.ok(content.includes('data-tour="admin-sidebar-guide"'), 'Sidebar controls must preserve data-tour="admin-sidebar-guide" for first-visit tour');
+    assert.ok(!content.includes("startTour('admin')"), 'AdminShell must not render manual tour replay button');
   });
 
   it('verifies Course PartModal provides ContextualTip for video toggle and PDF preservation', () => {

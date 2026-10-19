@@ -43,7 +43,12 @@ export interface LearnerTicketsData {
   tickets: TicketItem[];
 }
 
-export function useLearnerTickets() {
+export interface UseLearnerTicketsOptions {
+  enableCountdown?: boolean;
+}
+
+export function useLearnerTickets(options?: UseLearnerTicketsOptions) {
+  const enableCountdown = options?.enableCountdown ?? false;
   const hasToken = typeof window !== 'undefined' ? !!localStorage.getItem('knzin_auth_token') : false;
   const lastRequestTimestampRef = useRef<number>(0);
 
@@ -80,14 +85,17 @@ export function useLearnerTickets() {
     refetchOnWindowFocus: false,
   });
 
-  // Synchronized countdown ticker
+  // Synchronized countdown ticker (runs only when countdown UI is actively visible)
   useEffect(() => {
+    if (!enableCountdown) return;
+
+    setSyncedCurrentTimeMs(Date.now() + clockSkewMs);
     const interval = setInterval(() => {
       setSyncedCurrentTimeMs(Date.now() + clockSkewMs);
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [clockSkewMs]);
+  }, [clockSkewMs, enableCountdown]);
 
   const getTimeRemainingMs = useCallback(
     (targetDateIso: string | null | undefined): number => {

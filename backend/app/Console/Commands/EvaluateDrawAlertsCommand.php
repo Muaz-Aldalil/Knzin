@@ -25,7 +25,7 @@ class EvaluateDrawAlertsCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Evaluate draws concluding within 15 minutes and dispatch live stream alerts to ticket holders';
+    protected $description = 'Evaluate draws concluding within 3 hours and dispatch live stream alerts to ticket holders';
 
     /**
      * Execute the console command.
@@ -33,9 +33,9 @@ class EvaluateDrawAlertsCommand extends Command
     public function handle(): int
     {
         $now = Carbon::now();
-        $windowEnd = Carbon::now()->addMinutes(15);
+        $windowEnd = Carbon::now()->addHours(3);
 
-        // Find published draws ending within the [now, now + 15m] window
+        // Find published draws ending within the [now, now + 3h] window
         $draws = Draw::query()
             ->where('is_published', true)
             ->whereIn('status', ['upcoming', 'active'])

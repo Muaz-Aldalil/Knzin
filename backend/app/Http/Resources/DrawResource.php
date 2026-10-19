@@ -45,6 +45,22 @@ class DrawResource extends JsonResource
         }
 
         $winner = $this->relationLoaded('winner') ? $this->winner : null;
+        $exposeTargetSerial = $effectiveStatus === 'completed';
+
+        $defaultImage = match ($tierStr) {
+            'monthly' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=1200',
+            'weekly' => 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&q=80&w=800',
+            'hourly' => '/images/prizes/iphone16.svg',
+            default => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=800',
+        };
+        $rawLabel = trim((string) ($prize?->display_iqd_label ?? ''));
+        $usdFormatted = '$' . number_format((int) round($valuationUsd)) . ' USD';
+        $displayUsdLabel = ($rawLabel === '' || str_contains($rawLabel, 'د.ع') || stripos($rawLabel, 'IQD') !== false)
+            ? $usdFormatted
+            : $rawLabel;
+        $imageUrl = trim((string) ($prize?->image_url ?? '')) !== ''
+            ? (string) $prize->image_url
+            : $defaultImage;
 
         return [
             'id' => (string) $this->id,
@@ -61,15 +77,17 @@ class DrawResource extends JsonResource
                 'ribbon_shape' => $ribbonShape,
                 'theme_color' => $themeColor,
                 'display_pool_size' => $displayPoolSize,
-                'pointer_target_serial' => $winner?->winning_ticket_serial ? (string) $winner->winning_ticket_serial : null,
+                'pointer_target_serial' => ($exposeTargetSerial && $winner?->winning_ticket_serial)
+                    ? (string) $winner->winning_ticket_serial
+                    : null,
             ],
             'prize' => $prize ? [
                 'title' => $isEn ? $prize->title_en : $prize->title_ar,
                 'description' => $isEn ? $prize->description_en : $prize->description_ar,
                 'category' => (string) $prize->category,
                 'valuation_usd' => (float) $prize->valuation_usd,
-                'display_iqd_label' => (string) $prize->display_iqd_label,
-                'image_url' => (string) $prize->image_url,
+                'display_iqd_label' => $displayUsdLabel,
+                'image_url' => $imageUrl,
             ] : null,
             'seed_commitment' => $this->server_seed_hash ? [
                 'server_seed_hash' => (string) $this->server_seed_hash,

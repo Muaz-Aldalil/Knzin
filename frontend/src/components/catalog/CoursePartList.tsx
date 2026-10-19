@@ -163,9 +163,12 @@ export default function CoursePartList({
                         </div>
 
                         <Button
+                          type="button"
                           variant="primary"
                           size="sm"
-                          onClick={() =>
+                          data-testid={`buy-part-btn-${part.part_number}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
                             onSelectPart({
                               courseId,
                               courseTitle,
@@ -176,8 +179,8 @@ export default function CoursePartList({
                               priceCents: part.part_price_cents,
                               promotionalTickets: part.part_promotional_tickets,
                               displayPriceLabel: `$${(part.part_price_cents / 100).toFixed(2)}`,
-                            })
-                          }
+                            });
+                          }}
                           className="font-bold text-xs rounded-lg"
                         >
                           {isRtl ? 'فتح الجزء ($2.00)' : 'Unlock ($2.00)'}

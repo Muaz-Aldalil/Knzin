@@ -8,6 +8,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\URL;
 use Ramsey\Uuid\Uuid;
 
 class NewCourseNotification extends Notification implements ShouldQueue
@@ -38,14 +39,30 @@ class NewCourseNotification extends Notification implements ShouldQueue
         )->toString();
 
         // Check user marketing preferences for course_announcements
-        $prefs = $notifiable->notificationPreferences;
-        if ($prefs) {
-            if ($prefs->unsubscribed_at !== null || $prefs->course_announcements === false) {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            if (!$notifiable->allowsNotificationCategory('course_announcements')) {
+                return [];
+            }
+        } else {
+            $prefs = $notifiable->notificationPreferences;
+            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->course_announcements === false)) {
                 return [];
             }
         }
 
         return ['database', 'mail'];
+    }
+
+    /**
+     * Re-verify user marketing consent at worker delivery time.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            return $notifiable->allowsNotificationCategory('course_announcements', refresh: true);
+        }
+
+        return true;
     }
 
     /**
@@ -55,14 +72,23 @@ class NewCourseNotification extends Notification implements ShouldQueue
     {
         $courseTitle = $this->course->title_ar ?: $this->course->title_en;
         $courseUrl = config('app.frontend_url', config('app.url')) . "/courses/{$this->course->slug}";
+        $unsubscribeUrl = URL::signedRoute('api.v1.notifications.unsubscribe', [
+            'user' => $notifiable->id,
+            'category' => 'course_announcements',
+        ]);
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject("دورة تدريبية جديدة متاحة الآن: {$courseTitle} | New Vocational Course")
             ->greeting("مرحباً {$notifiable->display_name}")
             ->line("يسرنا الإعلان عن إطلاق دورة مهنية جديدة: {$courseTitle}.")
             ->line("طوّر مهاراتك العملية واستفد من المحتوى التدريبي الشامل مع حجز التذاكر الترويجية للسحوبات.")
             ->action('استكشاف الدورة التدريبية / Explore Course', $courseUrl)
-            ->line("تعلّم مهارة حقيقية وافتح آفاقاً جديدة لمستقبلك المهني.");
+            ->line("تعلّم مهارة حقيقية وافتح آفاقاً جديدة لمستقبلك المهني.")
+            ->line("لإلغاء الاشتراك من إشعارات الدورات التدريبية الجديدة: {$unsubscribeUrl}");
+
+        $mail->viewData['unsubscribeUrl'] = $unsubscribeUrl;
+
+        return $mail;
     }
 
     /**

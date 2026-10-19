@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Exceptions\ProtectedFieldException;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Validation\Rule;
 
 class UpdateDrawRequest extends AdminFormRequest
 {
@@ -22,7 +23,7 @@ class UpdateDrawRequest extends AdminFormRequest
     public function rules(): array
     {
         return [
-            'tier' => ['sometimes', 'string', 'in:hourly,daily,monthly'],
+            'tier' => ['sometimes', 'string', Rule::in(['hourly', 'daily', 'weekly', 'monthly'])],
             'execution_type' => ['sometimes', 'string', 'in:automated_electronic,live_broadcast'],
             'title_ar' => ['sometimes', 'string', 'max:255'],
             'title_en' => ['sometimes', 'string', 'max:255'],

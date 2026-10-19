@@ -55,7 +55,15 @@ class AdminDrawResource extends JsonResource
                 'revealed_at' => $this->seed_revealed_at?->toIso8601String(),
             ] : null,
             'prizes' => $this->whenLoaded('prizes'),
-            'winner' => $this->whenLoaded('winner'),
+            'winner' => $this->whenLoaded('winner', function () {
+                if (!$this->winner) {
+                    return null;
+                }
+
+                return array_merge($this->winner->toArray(), [
+                    'belt_spin_seconds' => (int) ($this->winner->belt_spin_seconds ?? 12),
+                ]);
+            }),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

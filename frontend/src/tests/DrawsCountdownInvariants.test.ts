@@ -35,13 +35,14 @@ describe('Promotional Draws & Countdown Invariants (Feature 003)', () => {
   });
 
   describe('Offline Mock Data Invariants', () => {
-    it('MOCK_ACTIVE_DRAWS provides all 3 tiers with positive USD valuations', () => {
-      assert.equal(MOCK_ACTIVE_DRAWS.length, 3);
+    it('MOCK_ACTIVE_DRAWS provides all 4 tiers with positive USD valuations', () => {
+      assert.equal(MOCK_ACTIVE_DRAWS.length, 4);
 
       const tiers = MOCK_ACTIVE_DRAWS.map((d) => d.tier);
       assert.ok(tiers.includes('monthly'));
       assert.ok(tiers.includes('weekly'));
       assert.ok(tiers.includes('daily'));
+      assert.ok(tiers.includes('hourly'));
 
       for (const draw of MOCK_ACTIVE_DRAWS) {
         assert.ok(draw.prize, 'Mock active draw must have a prize configured');

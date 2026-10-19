@@ -67,6 +67,22 @@ export async function apiClient<T = any>(
   }
 
   if (typeof window !== 'undefined') {
+    const pathname = window.location?.pathname || '';
+    const pathLocale = pathname.startsWith('/en')
+      ? 'en'
+      : pathname.startsWith('/ar')
+        ? 'ar'
+        : '';
+    const htmlLang = typeof document !== 'undefined' ? document.documentElement.lang : '';
+    const resolvedLocale = pathLocale || (htmlLang.startsWith('en') ? 'en' : 'ar');
+
+    if (!headers['X-Locale']) {
+      headers['X-Locale'] = resolvedLocale;
+    }
+    if (!headers['Accept-Language']) {
+      headers['Accept-Language'] = resolvedLocale;
+    }
+
     try {
       const refBackup = localStorage.getItem('knzin_ref_backup');
       if (refBackup && !headers['X-Referral-Code']) {

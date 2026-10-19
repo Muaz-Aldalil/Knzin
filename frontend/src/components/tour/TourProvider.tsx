@@ -100,17 +100,25 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [isActive, currentStep, getVisibleTarget, updateTargetRect]);
 
-  // Window resize and scroll listeners to keep spotlight aligned
+  // Window resize and scroll listeners to keep spotlight aligned (rAF-throttled)
   useEffect(() => {
     if (!isActive) return;
 
+    let rafId: number | null = null;
     const handleScrollOrResize = () => {
-      updateTargetRect();
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updateTargetRect();
+      });
     };
 
     window.addEventListener('scroll', handleScrollOrResize, { passive: true });
     window.addEventListener('resize', handleScrollOrResize);
     return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
       window.removeEventListener('scroll', handleScrollOrResize);
       window.removeEventListener('resize', handleScrollOrResize);
     };
@@ -165,7 +173,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     }
   }, [currentStepIndex]);
 
-  // Auto-start detection on first visit
+  // Auto-start detection on first visit (Admin workspace only; Public onboarding is handled by HowItWorksModal)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -176,12 +184,6 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         const seen = localStorage.getItem(ADMIN_TOUR_STORAGE_KEY);
         if (!seen) {
           startTour('admin');
-        }
-      } else {
-        const isLanding = pathname === '/' || pathname === '/ar' || pathname === '/en';
-        const seen = localStorage.getItem(PUBLIC_TOUR_STORAGE_KEY);
-        if (isLanding && !seen) {
-          startTour('public');
         }
       }
     }, 700);

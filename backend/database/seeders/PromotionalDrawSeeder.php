@@ -112,7 +112,7 @@ class PromotionalDrawSeeder extends Seeder
             ]
         );
 
-        // 4. Legacy Hourly Draw (kept for backward-compatible test fixtures, USD-only)
+        // 4. Active Hourly Cash Draw ($100 USD)
         $hourlyActive = Draw::updateOrCreate(
             ['id' => '11111111-1111-1111-1111-111111111111'],
             [
@@ -121,6 +121,7 @@ class PromotionalDrawSeeder extends Seeder
                 'title_ar' => 'السحب الساعي السريع ($100 كاش)',
                 'title_en' => 'Hourly Micro-Draw ($100 Instant Cash)',
                 'status' => 'active',
+                'is_published' => true,
                 'starts_at' => $now->copy()->subMinutes(25),
                 'ends_at' => $now->copy()->addMinutes(35),
                 'broadcast_url' => null,
@@ -134,12 +135,12 @@ class PromotionalDrawSeeder extends Seeder
                 'id' => 'aaaa1111-1111-1111-1111-111111111111',
                 'title_ar' => 'مبلغ $100 نقداً يُسلّم فورياً',
                 'title_en' => '$100 Instant Cash Award',
-                'description_ar' => 'جائزة نقدية فورية تُسلّم إلى الفائز فور توثيق السحب.',
-                'description_en' => 'Instant cash award transferred directly upon certification.',
+                'description_ar' => 'جائزة نقدية فورية بقيمة 100 دولار أمريكي تُسلّم إلى الفائز فور توثيق السحب الساعي.',
+                'description_en' => '$100 USD instant cash award transferred directly upon hourly draw certification.',
                 'category' => 'cash',
                 'valuation_usd_cents' => 10000,
                 'display_iqd_label' => '$100 USD',
-                'image_url' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=800',
+                'image_url' => '/images/prizes/iphone16.svg',
             ]
         );
 

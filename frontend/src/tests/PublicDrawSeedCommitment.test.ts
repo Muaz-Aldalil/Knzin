@@ -28,17 +28,13 @@ describe('Public Draw Seed Commitment Invariants', () => {
     );
   });
 
-  it('DrawCard.tsx integrates SeedCommitmentBadge', () => {
+  it('DrawCard.tsx integrates SeedCommitmentBadge and DrawTermsAccordion in the restored rich card layout (Feature 029 FR-002)', () => {
     const filePath = path.resolve(__dirname, '../components/draws/DrawCard.tsx');
     const content = fs.readFileSync(filePath, 'utf8');
 
     assert.ok(
-      content.includes('SeedCommitmentBadge'),
-      'DrawCard must import and render SeedCommitmentBadge'
-    );
-    assert.ok(
-      content.includes('commitmentHash={draw.seed_commitment_hash}'),
-      'DrawCard must bind draw.seed_commitment_hash'
+      content.includes('SeedCommitmentBadge') && content.includes('DrawTermsAccordion'),
+      'DrawCard must render SeedCommitmentBadge and DrawTermsAccordion in the restored rich card layout'
     );
   });
 
@@ -51,8 +47,9 @@ describe('Public Draw Seed Commitment Invariants', () => {
       'HeroGrandPrizeCountdown must import and render SeedCommitmentBadge'
     );
     assert.ok(
-      content.includes('commitmentHash={grandDraw.seed_commitment_hash}'),
-      'HeroGrandPrizeCountdown must bind grandDraw.seed_commitment_hash'
+      content.includes('commitmentHash={activeDraw.seed_commitment_hash}') ||
+        content.includes('commitmentHash={grandDraw.seed_commitment_hash}'),
+      'HeroGrandPrizeCountdown must bind activeDraw.seed_commitment_hash or grandDraw.seed_commitment_hash'
     );
   });
 

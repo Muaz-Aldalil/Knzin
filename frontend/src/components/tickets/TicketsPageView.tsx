@@ -33,7 +33,7 @@ export function TicketsPageView() {
     isUnauthenticated,
     getTimeRemainingMs,
     refetch,
-  } = useLearnerTickets();
+  } = useLearnerTickets({ enableCountdown: true });
 
   const [copiedSerial, setCopiedSerial] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
