@@ -30,29 +30,44 @@ class EvaluateAbandonedOrdersCommand extends Command
     {
         $threshold = Carbon::now()->subHours(2);
 
-        // Find pending orders created at least 2 hours ago that haven't received recovery notification
-        $orders = Order::query()
+        $count = 0;
+
+        // Stream pending orders created at least 2 hours ago in memory-safe chunks (YouTube-scale)
+        Order::query()
             ->where('status', 'pending')
             ->where('created_at', '<=', $threshold)
             ->whereNull('recovery_notification_sent_at')
             ->with('user')
-            ->get();
+            ->chunkById(250, function ($orders) use (&$count) {
+                $expectedIds = [];
+                foreach ($orders as $o) {
+                    $expectedIds[$o->id] = \Ramsey\Uuid\Uuid::uuid5(
+                        \Ramsey\Uuid\Uuid::NAMESPACE_OID,
+                        "order_abandoned:{$o->id}"
+                    )->toString();
+                }
 
-        $count = 0;
+                $existingNotifIds = array_flip(
+                    \Illuminate\Support\Facades\DB::table('notifications')
+                        ->whereIn('id', array_values($expectedIds))
+                        ->pluck('id')
+                        ->all()
+                );
 
-        foreach ($orders as $order) {
-            // Atomic row-level update prevents race conditions across overlapping/concurrent command instances
-            $affected = Order::query()
-                ->where('id', $order->id)
-                ->where('status', 'pending')
-                ->whereNull('recovery_notification_sent_at')
-                ->update(['recovery_notification_sent_at' => Carbon::now()]);
+                foreach ($orders as $order) {
+                    // Atomic row-level update prevents race conditions across overlapping/concurrent command instances
+                    $affected = Order::query()
+                        ->where('id', $order->id)
+                        ->where('status', 'pending')
+                        ->whereNull('recovery_notification_sent_at')
+                        ->update(['recovery_notification_sent_at' => Carbon::now()]);
 
-            if ($affected > 0 && $order->user) {
-                $order->user->notify(new AbandonedOrderRecoveryNotification($order));
-                $count++;
-            }
-        }
+                    if ($affected > 0 && $order->user && !isset($existingNotifIds[$expectedIds[$order->id]])) {
+                        $order->user->notify(new AbandonedOrderRecoveryNotification($order));
+                        $count++;
+                    }
+                }
+            });
 
         $this->info("Processed {$count} abandoned order recovery notifications.");
 

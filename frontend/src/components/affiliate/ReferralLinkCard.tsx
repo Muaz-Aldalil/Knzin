@@ -9,8 +9,6 @@ import {
   Link as LinkIcon,
   Sparkles,
   Tag,
-  Users,
-  Ticket,
   Share2,
   MessageSquareShare,
 } from 'lucide-react';
@@ -96,10 +94,14 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
         </div>
         <div>
           <h3 className="text-lg font-bold text-content-primary">
-            {t('referralLinkCardTitle')}
+            {(isRtl
+              ? affiliatePortalCms?.referral_card_title_ar
+              : affiliatePortalCms?.referral_card_title_en) || t('referralLinkCardTitle')}
           </h3>
           <p className="text-xs text-content-secondary">
-            {t('subtitle', { rate: '40%' })}
+            {(isRtl
+              ? affiliatePortalCms?.referral_card_subtitle_ar
+              : affiliatePortalCms?.referral_card_subtitle_en) || t('subtitle', { rate: '40%' })}
           </p>
         </div>
       </div>
@@ -108,9 +110,17 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
       <div className="mb-6 p-4 rounded-2xl bg-surface-secondary border border-border-subtle space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-content-primary">
-            {isRtl
-              ? `تقدم مكافأة التسجيل: ${signupCurrent} / ${signupTarget} مسجلين موثقين`
-              : `Signup Bonus Progress: ${signupCurrent} / ${signupTarget} verified signups`}
+            {(isRtl
+              ? affiliatePortalCms?.bonus_progress_title_ar
+              : affiliatePortalCms?.bonus_progress_title_en)
+              ? `${
+                  isRtl
+                    ? affiliatePortalCms?.bonus_progress_title_ar
+                    : affiliatePortalCms?.bonus_progress_title_en
+                }: ${signupCurrent} / ${signupTarget}`
+              : isRtl
+                ? `تقدم مكافأة التسجيل: ${signupCurrent} / ${signupTarget} مسجلين موثقين`
+                : `Signup Bonus Progress: ${signupCurrent} / ${signupTarget} verified signups`}
           </span>
           <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-brand-gold tabular-nums">
             {isRtl
@@ -126,9 +136,12 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
         </div>
         <div className="flex items-center justify-between text-[11px] text-content-secondary">
           <span>
-            {isRtl
-              ? 'تذكرة سحب واحدة عن كل 5 مسجلين موثقين عبر رابطك (1 حساب لكل جهاز)'
-              : '1 Draw Ticket for every 5 verified signups via your link (1 account per device)'}
+            {(isRtl
+              ? affiliatePortalCms?.bonus_progress_hint_ar
+              : affiliatePortalCms?.bonus_progress_hint_en) ||
+              (isRtl
+                ? 'تذكرة سحب واحدة عن كل 5 مسجلين موثقين عبر رابطك (1 حساب لكل جهاز)'
+                : '1 Draw Ticket for every 5 verified signups via your link (1 account per device)')}
           </span>
           <span className="tabular-nums font-mono">
             {isRtl ? `الإجمالي: ${verifiedSignupsTotal}` : `Total: ${verifiedSignupsTotal}`}

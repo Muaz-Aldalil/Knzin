@@ -3,10 +3,8 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { ActiveDrawsData, ConcludedDrawsData, DrawItem, ConcludedDrawItem } from '@/types/draws';
+import { ActiveDrawsData, ConcludedDrawsData, ConcludedDrawItem } from '@/types/draws';
 import { MOCK_ACTIVE_DRAWS, MOCK_CONCLUDED_DRAWS, getMockServerTimeUtc } from '@/data/mock-draws';
-
-const isDev = process.env.NODE_ENV !== 'production';
 
 export function useActiveDraws(initialData?: ActiveDrawsData) {
   const query = useQuery<ActiveDrawsData>({
@@ -14,7 +12,7 @@ export function useActiveDraws(initialData?: ActiveDrawsData) {
     queryFn: async () => {
       try {
         const result = await apiClient<ActiveDrawsData>('/draws/active');
-        if (result && Array.isArray(result.draws) && result.draws.length > 0) {
+        if (result && Array.isArray(result.draws)) {
           return result;
         }
         return { server_time_utc: getMockServerTimeUtc(), draws: MOCK_ACTIVE_DRAWS };
@@ -28,7 +26,7 @@ export function useActiveDraws(initialData?: ActiveDrawsData) {
     },
     initialData: initialData ?? { server_time_utc: getMockServerTimeUtc(), draws: MOCK_ACTIVE_DRAWS },
     initialDataUpdatedAt: initialData ? undefined : 0,
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     refetchInterval: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
@@ -53,7 +51,7 @@ export function useConcludedDraws(initialData?: ConcludedDrawsData) {
     queryFn: async () => {
       try {
         const result = await apiClient<ConcludedDrawsData>('/draws/concluded');
-        if (result && Array.isArray(result.draws) && result.draws.length > 0) {
+        if (result && Array.isArray(result.draws)) {
           return result;
         }
         return { draws: MOCK_CONCLUDED_DRAWS };
@@ -64,7 +62,7 @@ export function useConcludedDraws(initialData?: ConcludedDrawsData) {
     },
     initialData: initialData ?? { draws: MOCK_CONCLUDED_DRAWS },
     initialDataUpdatedAt: initialData ? undefined : 0,
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
   });
 
   const draws = query.data?.draws ?? MOCK_CONCLUDED_DRAWS;

@@ -1,9 +1,11 @@
 'use client';
 
 import React from 'react';
+import { useLocale } from 'next-intl';
+import { Link } from '@/i18n/routing';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Button } from '@/components/ui/button';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, PlayCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface CourseProgressBarProps {
@@ -14,6 +16,9 @@ interface CourseProgressBarProps {
   promotionalTickets: number;
   onBuyBundle: () => void;
   isEnrolled?: boolean;
+  resumePartNumber?: number;
+  ownedPartsCount?: number;
+  totalActiveParts?: number;
   className?: string;
 }
 
@@ -25,12 +30,20 @@ export function CourseProgressBar({
   promotionalTickets,
   onBuyBundle,
   isEnrolled = false,
+  resumePartNumber = 1,
+  ownedPartsCount = 0,
+  totalActiveParts = 0,
   className,
 }: CourseProgressBarProps) {
+  const locale = useLocale();
+  const isAr = locale === 'ar';
+  const learnHref = `/courses/${courseSlug || 'course'}/learn?part=${resumePartNumber || 1}`;
+  const hasPartialParts = !isEnrolled && ownedPartsCount > 0;
+
   return (
     <aside
       data-testid="course-progress-bar"
-      aria-label="شريط التقدم والشراء السريع"
+      aria-label={isAr ? 'شريط التقدم والشراء السريع' : 'Progress and Quick Purchase Bar'}
       className={cn(
         'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border-subtle py-3 px-4 shadow-lg transition-all animate-in slide-in-from-bottom duration-300',
         className
@@ -44,14 +57,20 @@ export function CourseProgressBar({
               {courseTitle}
             </span>
             <span className="text-[11px] text-content-muted font-medium">
-              مسار مهني تدريبي معتمد
+              {hasPartialParts && totalActiveParts > 0
+                ? (isAr ? `تمتلك ${ownedPartsCount} من ${totalActiveParts} أجزاء` : `${ownedPartsCount} of ${totalActiveParts} parts owned`)
+                : (isAr ? 'مسار مهني تدريبي معتمد' : 'Accredited Vocational Track')}
             </span>
           </div>
 
           <div className="flex-1 max-w-md">
             <ProgressBar
               value={percentComplete}
-              label={percentComplete > 0 ? `${percentComplete}% مكتمل` : 'جاهز للبدء'}
+              label={
+                percentComplete > 0
+                  ? (isAr ? `${percentComplete}% مكتمل` : `${percentComplete}% complete`)
+                  : (isAr ? 'جاهز للبدء' : 'Ready to start')
+              }
               showPercentage
               size="sm"
             />
@@ -61,35 +80,49 @@ export function CourseProgressBar({
         {/* Action Controls */}
         <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-3 shrink-0">
           {isEnrolled ? (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 w-full sm:w-auto">
               <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hidden sm:inline">
-                أنت مشترك في الحقيبة الكاملة ✓
+                {isAr ? 'أنت مشترك في الحقيبة الكاملة ✓' : 'Full Bundle Enrolled ✓'}
               </span>
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  if (courseSlug) {
-                    window.location.href = `/ar/lessons/${courseSlug}?part=1`;
-                  }
-                }}
-                leftIcon={<Sparkles className="w-4 h-4 text-accent" />}
-                className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white"
+              <Link
+                href={learnHref as any}
+                data-testid="course-progress-bar-continue-link"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 transition-colors"
               >
-                <span>متابعة التدريب والمشاهدة</span>
-              </Button>
+                <Sparkles className="w-4 h-4 text-accent" />
+                <span>
+                  {percentComplete > 0
+                    ? (isAr ? 'متابعة التعلم' : 'Continue Learning')
+                    : (isAr ? 'ابدأ التعلم الآن' : 'Start Learning Now')}
+                </span>
+              </Link>
             </div>
           ) : (
             <>
+              {hasPartialParts && (
+                <Link
+                  href={learnHref as any}
+                  data-testid="course-progress-bar-resume-part-link"
+                  className="px-3.5 py-2.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-emerald-400 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <PlayCircle className="w-4 h-4" />
+                  <span>
+                    {percentComplete > 0
+                      ? (isAr ? 'متابعة التعلم' : 'Continue Learning')
+                      : (isAr ? 'ابدأ التعلم الآن' : 'Start Learning Now')}
+                  </span>
+                </Link>
+              )}
+
               <div className="text-start sm:text-end">
                 <div className="flex items-center gap-2 text-xs font-bold text-content-primary tabular-nums">
                   <bdi dir="ltr">${bundlePriceUsd.toFixed(2)}</bdi>
                   <span className="inline-flex items-center bg-transparent border-0 p-0 text-accent text-[11px] font-bold">
-                    <span>{promotionalTickets} تذكرة</span>
+                    <span>{promotionalTickets} {isAr ? 'تذكرة' : 'Tickets'}</span>
                   </span>
                 </div>
                 <span className="text-[11px] text-success font-semibold hidden sm:inline">
-                  وفر 17% مع الحقيبة الكاملة
+                  {isAr ? 'وفر 17% مع الحقيبة الكاملة' : 'Save 17% with Full Bundle'}
                 </span>
               </div>
 
@@ -100,7 +133,7 @@ export function CourseProgressBar({
                 leftIcon={<Sparkles className="w-4 h-4 text-accent" />}
                 className="w-full sm:w-auto"
               >
-                <span>شراء الحقيبة كاملة</span>
+                <span>{isAr ? 'شراء الحقيبة كاملة' : 'Buy Full Bundle'}</span>
               </Button>
             </>
           )}

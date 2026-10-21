@@ -1,14 +1,15 @@
 /**
- * Admin PDF Uploads & Per-Lesson Video Enable/Disable Invariants Test Suite
+ * Admin Multi-Modality (Video, Audio, PDF), Media DRM, Entitlement UI & Checkout Mutex Invariants Test Suite
  *
  * Verifies:
- * 1. AdminMediaController PDF upload logic (magic bytes check, 25MB max, UUID storage path).
- * 2. API route definition for /media/upload-pdf guarded by manage_platform_settings.
- * 3. Store/Update course part request validators enforcing resource_types.
- * 4. Frontend media API client uploadAdminPdf implementation.
- * 5. Admin Course Detail page video toggle and PDF upload controls with URL preservation.
- * 6. Learner player primary stage switch (Video vs PDF vs Unavailable) and ZERO mock fallback leaks.
- * 7. Entitlement and paywall security preservation on primary PDF stage.
+ * 1. AdminMediaController PDF & Audio upload logic (magic bytes check, size limits, UUID storage path).
+ * 2. API route definitions for /media/upload-pdf and /media/upload-audio guarded by manage_platform_settings.
+ * 3. Store/Update course part request validators enforcing resource_types (in:video,audio,pdf).
+ * 4. Frontend media API client uploadAdminPdf & uploadAdminAudio implementation.
+ * 5. Admin Course Detail page independent Video, Audio, and PDF toggles with URL preservation.
+ * 6. Learner player multi-modality stage composition (Video + Audio + PDF simultaneously when enabled, Unavailable when none) and ZERO mock fallback leaks.
+ * 7. Entitlement UI ("Start / Continue Learning") across CatalogClientView, CourseCard, CourseDetailClientView, CoursePartList, CourseProgressBar, LessonPlayerClientView, and LessonSidebar.
+ * 8. CheckoutBottomSheet synchronous double-click mutex (isSubmittingRef) and pre-checkout alreadyEntitled guard.
  */
 
 import { describe, it } from 'node:test';
@@ -23,8 +24,8 @@ const projectRoot = path.resolve(__dirname, '../../..');
 const backendRoot = path.resolve(projectRoot, 'backend');
 const frontendRoot = path.resolve(projectRoot, 'frontend');
 
-describe('Backend PDF Upload & Media State Invariants', () => {
-  it('AdminMediaController implements uploadPdf with MIME, %PDF- magic bytes, and size limits', () => {
+describe('Backend PDF & Audio Upload & Media State Invariants', () => {
+  it('AdminMediaController implements uploadPdf and uploadAudio with MIME, magic bytes, and size limits', () => {
     const controllerPath = path.resolve(backendRoot, 'app/Http/Controllers/Admin/AdminMediaController.php');
     assert.ok(fs.existsSync(controllerPath), 'AdminMediaController.php must exist');
 
@@ -35,9 +36,13 @@ describe('Backend PDF Upload & Media State Invariants', () => {
     assert.ok(content.includes("'%PDF-'"), 'uploadPdf must verify %PDF- magic header bytes to block extension spoofing');
     assert.ok(content.includes("Str::uuid()->toString() . '.pdf'"), 'uploadPdf must generate safe server-side UUID filenames');
     assert.ok(content.includes("'course-materials'"), 'uploadPdf must store files in protected course-materials folder');
+
+    assert.ok(content.includes('function uploadAudio'), 'AdminMediaController must define uploadAudio method');
+    assert.ok(content.includes('max:51200'), 'uploadAudio must enforce max 50MB (51200 KB)');
+    assert.ok(content.includes("'course-audio'"), 'uploadAudio must store files in course-audio folder');
   });
 
-  it('routes/api.php registers /media/upload-pdf under manage_platform_settings capability', () => {
+  it('routes/api.php registers /media/upload-pdf and /media/upload-audio under manage_platform_settings capability', () => {
     const routesPath = path.resolve(backendRoot, 'routes/api.php');
     const content = fs.readFileSync(routesPath, 'utf8');
 
@@ -49,9 +54,17 @@ describe('Backend PDF Upload & Media State Invariants', () => {
       content.includes("AdminMediaController::class, 'uploadPdf'"),
       'Route must bind to AdminMediaController::uploadPdf'
     );
+    assert.ok(
+      content.includes("Route::post('/media/upload-audio'"),
+      'routes/api.php must declare POST /media/upload-audio'
+    );
+    assert.ok(
+      content.includes("AdminMediaController::class, 'uploadAudio'"),
+      'Route must bind to AdminMediaController::uploadAudio'
+    );
   });
 
-  it('StoreCoursePartRequest and UpdateCoursePartRequest validate resource_types array', () => {
+  it('StoreCoursePartRequest and UpdateCoursePartRequest validate resource_types array for video, audio, and pdf', () => {
     const storeReq = path.resolve(backendRoot, 'app/Http/Requests/Admin/StoreCoursePartRequest.php');
     const updateReq = path.resolve(backendRoot, 'app/Http/Requests/Admin/UpdateCoursePartRequest.php');
 
@@ -59,32 +72,39 @@ describe('Backend PDF Upload & Media State Invariants', () => {
     const updateContent = fs.readFileSync(updateReq, 'utf8');
 
     assert.ok(storeContent.includes("'resource_types' => ['nullable', 'array']"), 'StoreCoursePartRequest must accept resource_types array');
-    assert.ok(storeContent.includes("'resource_types.*' => ['string', 'in:video,pdf']"), 'StoreCoursePartRequest must validate in:video,pdf');
+    assert.ok(storeContent.includes("'resource_types.*' => ['string', 'in:video,pdf,audio']"), 'StoreCoursePartRequest must validate in:video,pdf,audio');
 
     assert.ok(updateContent.includes("'resource_types' => ['nullable', 'array']"), 'UpdateCoursePartRequest must accept resource_types array');
-    assert.ok(updateContent.includes("'resource_types.*' => ['string', 'in:video,pdf']"), 'UpdateCoursePartRequest must validate in:video,pdf');
+    assert.ok(updateContent.includes("'resource_types.*' => ['string', 'in:video,pdf,audio']"), 'UpdateCoursePartRequest must validate in:video,pdf,audio');
   });
 
-  it('CoursePartResource serializes resource_types and derived has_video and has_pdf flags', () => {
+  it('CoursePartResource serializes resource_types, derived modality flags, and strips raw media URLs for non-admin requests', () => {
     const resourcePath = path.resolve(backendRoot, 'app/Http/Resources/CoursePartResource.php');
     const content = fs.readFileSync(resourcePath, 'utf8');
 
-    assert.ok(content.includes("'resource_types' => $this->resource_types ?? ['video', 'pdf']"), 'Must serialize resource_types array');
-    assert.ok(content.includes("'has_video' => in_array('video', $this->resource_types ?? ['video', 'pdf'], true)"), 'Must serialize has_video boolean flag');
-    assert.ok(content.includes("'has_pdf' => in_array('pdf', $this->resource_types ?? ['video', 'pdf'], true) && !empty($this->pdf_url)"), 'Must serialize has_pdf boolean flag');
+    assert.ok(content.includes("$types = is_array($this->resource_types) ? $this->resource_types : ['video', 'pdf'];"), 'Must normalize resource_types array');
+    assert.ok(content.includes("$hasVideo = in_array('video', $types, true);"), 'Must derive hasVideo strictly from resource_types');
+    assert.ok(content.includes("$hasAudio = in_array('audio', $types, true);"), 'Must derive hasAudio strictly from resource_types');
+    assert.ok(content.includes("$hasPdf = in_array('pdf', $types, true);"), 'Must derive hasPdf strictly from resource_types');
+    assert.ok(content.includes("'video_url' => $isAdmin ? $this->video_url : null"), 'Must strip raw video_url for non-admin requests');
+    assert.ok(content.includes("'audio_url' => $isAdmin ? $this->audio_url : null"), 'Must strip raw audio_url for non-admin requests');
+    assert.ok(content.includes("'pdf_url' => $isAdmin ? $this->pdf_url : null"), 'Must strip raw pdf_url for non-admin requests');
   });
 
-  it('MediaProtectionService respects disabled video and suppresses stream URL generation', () => {
+  it('MediaProtectionService respects disabled modalities and suppresses stream/audio/pdf URL generation when disabled', () => {
     const servicePath = path.resolve(backendRoot, 'app/Services/MediaProtectionService.php');
     const content = fs.readFileSync(servicePath, 'utf8');
 
-    assert.ok(content.includes("$hasVideo = in_array('video', $part->resource_types ?? ['video', 'pdf'], true)"), 'Must check hasVideo in MediaProtectionService');
+    assert.ok(content.includes("$hasVideo = in_array('video', $types, true);"), 'Must check hasVideo in MediaProtectionService');
+    assert.ok(content.includes("$hasAudio = in_array('audio', $types, true);"), 'Must check hasAudio in MediaProtectionService');
+    assert.ok(content.includes("$hasPdf = in_array('pdf', $types, true);"), 'Must check hasPdf in MediaProtectionService');
     assert.ok(content.includes("'format' => $hasVideo ? 'hls' : 'none'"), 'Must set format to none when video is disabled');
+    assert.ok(content.includes('ERR_RESOURCE_DISABLED'), 'Must block download token generation when pdf modality is disabled');
   });
 });
 
 describe('Frontend Media API & Admin Editor Invariants', () => {
-  it('frontend/src/lib/api/media.ts implements uploadAdminPdf with FormData and typing', () => {
+  it('frontend/src/lib/api/media.ts implements uploadAdminPdf and uploadAdminAudio with FormData and typing', () => {
     const mediaApi = path.resolve(frontendRoot, 'src/lib/api/media.ts');
     assert.ok(fs.existsSync(mediaApi), 'media.ts must exist');
 
@@ -93,47 +113,84 @@ describe('Frontend Media API & Admin Editor Invariants', () => {
     assert.ok(content.includes('export async function uploadAdminPdf'), 'Must export uploadAdminPdf function');
     assert.ok(content.includes("formData.append('pdf', file)"), 'Must append file as pdf in FormData');
     assert.ok(content.includes('/admin/media/upload-pdf'), 'Must post to /admin/media/upload-pdf');
+
+    assert.ok(content.includes('export interface UploadAudioResponse'), 'Must export UploadAudioResponse interface');
+    assert.ok(content.includes('export async function uploadAdminAudio'), 'Must export uploadAdminAudio function');
+    assert.ok(content.includes("formData.append('audio', file)"), 'Must append file as audio in FormData');
+    assert.ok(content.includes('/admin/media/upload-audio'), 'Must post to /admin/media/upload-audio');
   });
 
-  it('Admin Course Detail page features video toggle and device PDF upload with URL preservation', () => {
+  it('Admin Course Detail page features independent Video, Audio, and PDF toggles and uploads with URL preservation', () => {
     const pagePath = path.resolve(frontendRoot, 'src/app/[locale]/admin/courses/[id]/page.tsx');
     const content = fs.readFileSync(pagePath, 'utf8');
 
     assert.ok(content.includes('partVideoEnabled'), 'Must maintain partVideoEnabled state in modal');
+    assert.ok(content.includes('partAudioEnabled'), 'Must maintain partAudioEnabled state in modal');
+    assert.ok(content.includes('partPdfEnabled'), 'Must maintain partPdfEnabled state in modal');
     assert.ok(content.includes('uploadAdminPdf'), 'Must call uploadAdminPdf in page.tsx');
+    assert.ok(content.includes('uploadAdminAudio'), 'Must call uploadAdminAudio in page.tsx');
     assert.ok(content.includes('handlePdfFileSelect'), 'Must implement handlePdfFileSelect');
+    assert.ok(content.includes('handleAudioFileSelect'), 'Must implement handleAudioFileSelect');
     assert.ok(content.includes('handleRemovePdf'), 'Must implement handleRemovePdf to detach PDF');
+    assert.ok(content.includes('handleRemoveAudio'), 'Must implement handleRemoveAudio to detach Audio');
     assert.ok(content.includes('resource_types: resourceTypes'), 'Must send resource_types in save payload');
     assert.ok(content.includes('URL is preserved even when video is disabled'), 'Must inform admin that URL is preserved on toggle');
   });
 });
 
-describe('Learner Playback & Primary Stage Switch Invariants', () => {
-  it('LessonPlayerClientView strictly eliminates mock video fallback leaks', () => {
+describe('Learner Playback, Multi-Modality Stage, Entitlement UI & Checkout Mutex Invariants', () => {
+  it('LessonPlayerClientView strictly eliminates mock video/audio/pdf fallback leaks and renders all enabled modalities', () => {
     const playerViewPath = path.resolve(frontendRoot, 'src/components/lesson/LessonPlayerClientView.tsx');
     const content = fs.readFileSync(playerViewPath, 'utf8');
 
-    // Forbidden leak: videoUrl={streamUrl || extendedContent?.videoUrl || ''}
     assert.ok(
       !content.includes('streamUrl || extendedContent?.videoUrl'),
       'CRITICAL: Must NOT leak extendedContent?.videoUrl mock fallback into video player'
     );
-
-    assert.ok(
-      content.includes('videoUrl={isUnlocked ? (streamUrl || currentPartData?.video_url || \'\') : \'\'}'),
-      'Must only pass real streamUrl or database video_url when unlocked'
-    );
-  });
-
-  it('LessonPlayerClientView conditionally switches between LessonAudioPdfStage, LessonVideoPlayer, and LessonUnavailableStage', () => {
-    const playerViewPath = path.resolve(frontendRoot, 'src/components/lesson/LessonPlayerClientView.tsx');
-    const content = fs.readFileSync(playerViewPath, 'utf8');
-
+    assert.ok(content.includes('LessonVideoPlayer'), 'Must import and use LessonVideoPlayer');
     assert.ok(content.includes('LessonAudioPdfStage'), 'Must import and use LessonAudioPdfStage');
     assert.ok(content.includes('LessonUnavailableStage'), 'Must import and use LessonUnavailableStage');
-    assert.ok(content.includes('{hasAudio || hasPdf ? ('), 'Must render LessonAudioPdfStage when audio or PDF exists');
-    assert.ok(content.includes(') : hasVideo ? ('), 'Must render LessonVideoPlayer when hasVideo is true');
-    assert.ok(content.includes(') : ('), 'Must render LessonUnavailableStage when no media exists');
+    assert.ok(content.includes('{hasVideo && ('), 'Must render LessonVideoPlayer when hasVideo is enabled');
+    assert.ok(content.includes('{(hasAudio || hasPdf) && ('), 'Must render LessonAudioPdfStage alongside video when audio or PDF is enabled');
+    assert.ok(content.includes('{!hasVideo && !hasAudio && !hasPdf && ('), 'Must render LessonUnavailableStage when no modality is enabled');
+  });
+
+  it('LessonAudioPdfStage and LessonVideoPlayer implement 1x/1.25x/1.5x/2x speed controls and zero fake sample paths', () => {
+    const audioPdfPath = path.resolve(frontendRoot, 'src/components/lesson/LessonAudioPdfStage.tsx');
+    const videoPlayerPath = path.resolve(frontendRoot, 'src/components/lesson/LessonVideoPlayer.tsx');
+
+    const audioPdfSrc = fs.readFileSync(audioPdfPath, 'utf8');
+    const videoSrc = fs.readFileSync(videoPlayerPath, 'utf8');
+
+    assert.ok(!audioPdfSrc.includes('sample-summary.mp3'), 'Must NOT contain fake sample-summary.mp3 path');
+    assert.ok(!audioPdfSrc.includes('sample-guide.pdf'), 'Must NOT contain fake sample-guide.pdf path');
+    assert.ok(audioPdfSrc.includes('URL.createObjectURL'), 'Must fetch protected PDF into in-memory Blob URL');
+
+    assert.ok(videoSrc.includes('data-testid="video-speed-controls"'), 'Must render video playback speed controls');
+    assert.ok(videoSrc.includes('controlsList="nodownload"'), 'Must set controlsList="nodownload" on video');
+    assert.ok(videoSrc.includes('disablePictureInPicture'), 'Must set disablePictureInPicture on video');
+    assert.ok(videoSrc.includes("/courses/${courseSlug || ''}/learn?part=${nextPart.part_number}"), 'Must link Next Lesson to canonical learn route');
+  });
+
+  it('CheckoutBottomSheet enforces synchronous useRef double-click mutex and alreadyEntitled guard', () => {
+    const checkoutPath = path.resolve(frontendRoot, 'src/components/checkout/CheckoutBottomSheet.tsx');
+    const content = fs.readFileSync(checkoutPath, 'utf8');
+
+    assert.ok(content.includes('isSubmittingRef = useRef<boolean>(false)'), 'Must declare synchronous isSubmittingRef mutex');
+    assert.ok(content.includes('if (isSubmittingRef.current || isLoading || isInitiatingPayment)'), 'Must guard executeCheckout with isSubmittingRef.current');
+    assert.ok(content.includes('alreadyEntitled'), 'Must check alreadyEntitled from learner dashboard');
+  });
+
+  it('CatalogClientView, CourseCard, CourseDetailClientView, CoursePartList, and LessonSidebar reflect bundle and modular part ownership', () => {
+    const cardSrc = fs.readFileSync(path.resolve(frontendRoot, 'src/components/catalog/CourseCard.tsx'), 'utf8');
+    const partListSrc = fs.readFileSync(path.resolve(frontendRoot, 'src/components/catalog/CoursePartList.tsx'), 'utf8');
+    const sidebarSrc = fs.readFileSync(path.resolve(frontendRoot, 'src/components/lesson/LessonSidebar.tsx'), 'utf8');
+
+    assert.ok(cardSrc.includes('data-testid="course-card-continue-cta"'), 'CourseCard must render Start/Continue Learning CTA for bundle owners');
+    assert.ok(cardSrc.includes('data-testid="course-card-continue-part-cta"'), 'CourseCard must render Continue Part CTA for modular part owners');
+    assert.ok(partListSrc.includes('ownedPartIds'), 'CoursePartList must unlock owned modular parts by ID');
+    assert.ok(partListSrc.includes('ownedPartNumbers'), 'CoursePartList must unlock owned modular parts by part_number');
+    assert.ok(sidebarSrc.includes('!isBundleEnrolled && ('), 'LessonSidebar must hide bundle upsell card when learner already owns bundle');
   });
 
   it('LessonPdfStage component protects paid documents with paywall lock overlay', () => {

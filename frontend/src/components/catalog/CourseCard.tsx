@@ -3,8 +3,9 @@
 import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { Ticket } from 'lucide-react';
+import { Ticket, PlayCircle } from 'lucide-react';
 import { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
+import { EnrolledCourseItem } from '@/hooks/useLearnerDashboard';
 
 export interface CourseData {
   id: string;
@@ -20,24 +21,35 @@ export interface CourseData {
   bundle_promotional_tickets: number;
   display_price_label: string;
   parts_count: number;
+  category_ar?: string | null;
+  category_en?: string | null;
+  categories?: Array<{ name_ar: string; name_en: string }> | null;
 }
 
 interface CourseCardProps {
   course: CourseData;
   onQuickCheckout?: (item: CheckoutItemData) => void;
+  enrolledCourse?: EnrolledCourseItem | null;
 }
 
-export default function CourseCard({ course, onQuickCheckout }: CourseCardProps) {
+export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: CourseCardProps) {
   const locale = useLocale();
+  const isAr = locale === 'ar';
   const t = useTranslations('catalog');
   const tCommon = useTranslations('common');
 
-  const title = locale === 'ar' ? course.title_ar : course.title_en;
-  const description = locale === 'ar' ? course.description_ar : course.description_en;
+  const title = isAr ? course.title_ar : course.title_en;
+  const description = isAr ? course.description_ar : course.description_en;
   const purchaseCount = course.purchase_count ?? 2397;
   const originalBundleCents = course.original_bundle_price_cents ?? 1200;
 
+  const isBundleOwned = enrolledCourse?.entitlement_type === 'bundle';
+  const isPartOwned = enrolledCourse?.entitlement_type === 'part';
+  const resumePart = enrolledCourse?.resume_part_number || 1;
+  const progressPct = enrolledCourse?.overall_progress_percentage ?? 0;
+
   const handleBundleClick = (e: React.MouseEvent) => {
+    if (isBundleOwned) return;
     if (onQuickCheckout) {
       e.preventDefault();
       onQuickCheckout({
@@ -86,7 +98,7 @@ export default function CourseCard({ course, onQuickCheckout }: CourseCardProps)
                   {title}
                 </h2>
                 <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] text-content-muted font-medium mt-0.5">
-                  {course.parts_count || 6} {locale === 'ar' ? 'أجزاء تطبيقية (PDF + صوت)' : 'parts (PDF + Audio)'}
+                  {course.parts_count || 6} {isAr ? 'أجزاء تطبيقية (PDF + صوت)' : 'parts (PDF + Audio)'}
                 </span>
               </div>
             </div>
@@ -96,47 +108,94 @@ export default function CourseCard({ course, onQuickCheckout }: CourseCardProps)
           </Link>
         </div>
 
-        {/* Pricing & Actions Section (Polymarket-style Dual Action Bar + USD-Only Pricing) */}
+        {/* Pricing & Actions Section (Polymarket-style Dual Action Bar + Entitlement-Aware CTA) */}
         <div className="mt-4 pt-3.5 border-t border-border-subtle/70 space-y-3">
-          {/* Price Tag Row */}
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <span className="text-[11px] text-content-muted font-medium block">
-                {t('bundleOffer')}
-              </span>
-              <div className="flex items-baseline gap-2 tabular-nums">
-                <bdi dir="ltr" className="text-lg font-extrabold text-content-primary font-mono">
-                  ${(course.bundle_price_cents / 100).toFixed(2)}
-                </bdi>
-                {originalBundleCents > course.bundle_price_cents && (
-                  <bdi dir="ltr" className="text-xs text-content-muted line-through font-mono">
-                    ${(originalBundleCents / 100).toFixed(2)}
-                  </bdi>
-                )}
+          {isBundleOwned ? (
+            <>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-emerald-400 font-bold">
+                  {isAr ? 'مملوكة بالكامل' : 'Full Bundle Owned'}
+                </span>
+                <span className="text-content-secondary font-semibold tabular-nums">
+                  {progressPct}%
+                </span>
               </div>
-            </div>
+              <div className="w-full h-1.5 bg-surface-secondary rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.max(0, progressPct))}%` }}
+                />
+              </div>
+              <Link
+                href={`/courses/${course.slug}/learn?part=${resumePart}` as any}
+                data-testid="course-card-continue-cta"
+                className="w-full py-2.5 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <PlayCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {progressPct > 0
+                    ? (isAr ? `متابعة التعلم (${progressPct}%)` : `Continue Learning (${progressPct}%)`)
+                    : (isAr ? 'ابدأ التعلم الآن' : 'Start Learning Now')}
+                </span>
+              </Link>
+            </>
+          ) : (
+            <>
+              {/* Price Tag Row */}
+              <div className="flex items-baseline justify-between gap-2">
+                <div>
+                  <span className="text-[11px] text-content-muted font-medium block">
+                    {t('bundleOffer')}
+                  </span>
+                  <div className="flex items-baseline gap-2 tabular-nums">
+                    <bdi dir="ltr" className="text-lg font-extrabold text-content-primary font-mono">
+                      ${(course.bundle_price_cents / 100).toFixed(2)}
+                    </bdi>
+                    {originalBundleCents > course.bundle_price_cents && (
+                      <bdi dir="ltr" className="text-xs text-content-muted line-through font-mono">
+                        ${(originalBundleCents / 100).toFixed(2)}
+                      </bdi>
+                    )}
+                  </div>
+                </div>
 
-            <div className="text-start sm:text-end text-[11px] font-semibold text-emerald-400">
-              {t('bundleValueNote')}
-            </div>
-          </div>
+                <div className="text-start sm:text-end text-[11px] font-semibold text-emerald-400">
+                  {t('bundleValueNote')}
+                </div>
+              </div>
 
-          {/* Polymarket-Style Dual Action Buttons (Solid primary button per Law 2) */}
-          <div className="grid grid-cols-2 gap-2 pt-0.5">
-            <Link
-              href={`/courses/${course.slug}`}
-              className="w-full py-2 px-3 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs font-semibold text-center transition-colors tabular-nums"
-            >
-              {locale === 'ar' ? 'الأجزاء ($2.00)' : 'Parts ($2.00)'}
-            </Link>
+              {/* Polymarket-Style Dual Action Buttons */}
+              <div className="grid grid-cols-2 gap-2 pt-0.5">
+                {isPartOwned && enrolledCourse ? (
+                  <Link
+                    href={`/courses/${course.slug}/learn?part=${resumePart}` as any}
+                    data-testid="course-card-continue-part-cta"
+                    className="w-full py-2 px-3 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-emerald-400 text-xs font-bold text-center transition-colors tabular-nums flex items-center justify-center gap-1"
+                  >
+                    <span>
+                      {isAr
+                        ? `متابعة الجزء (${enrolledCourse.owned_parts_count}/${enrolledCourse.total_active_parts})`
+                        : `Continue Part (${enrolledCourse.owned_parts_count}/${enrolledCourse.total_active_parts})`}
+                    </span>
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/courses/${course.slug}`}
+                    className="w-full py-2 px-3 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs font-semibold text-center transition-colors tabular-nums"
+                  >
+                    {isAr ? 'الأجزاء ($2.00)' : 'Parts ($2.00)'}
+                  </Link>
+                )}
 
-            <button
-              onClick={handleBundleClick}
-              className="w-full py-2 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
-            >
-              {t('buyBundle')}
-            </button>
-          </div>
+                <button
+                  onClick={handleBundleClick}
+                  className="w-full py-2 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  {t('buyBundle')}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

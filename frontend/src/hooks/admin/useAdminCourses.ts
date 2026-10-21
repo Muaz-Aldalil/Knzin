@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { AdminCourse, AdminCoursePart, OutcomeItem } from '@/types/admin';
+import { AdminCourse, AdminCourseFilterTab, AdminCoursePart, CourseCategoryEntry, OutcomeItem } from '@/types/admin';
 
 export interface AdminCourseListResponse {
   items: AdminCourse[];
@@ -22,6 +22,9 @@ export interface AdminCourseListResponse {
 export interface CreateCoursePayload {
   title_ar: string;
   title_en: string;
+  category_ar?: string | null;
+  category_en?: string | null;
+  categories?: CourseCategoryEntry[] | null;
   slug?: string;
   description_ar: string;
   description_en: string;
@@ -38,6 +41,9 @@ export interface CreateCoursePayload {
 export interface UpdateCoursePayload {
   title_ar?: string;
   title_en?: string;
+  category_ar?: string | null;
+  category_en?: string | null;
+  categories?: CourseCategoryEntry[] | null;
   slug?: string;
   description_ar?: string;
   description_en?: string;
@@ -56,14 +62,23 @@ export interface CreateCoursePartPayload {
   title_en: string;
   description_ar?: string;
   description_en?: string;
+  syllabus_ar?: string;
+  syllabus_en?: string;
   part_number?: number;
   duration_minutes?: number;
-  video_url?: string;
-  video_storage_path?: string;
-  pdf_url?: string;
-  pdf_storage_path?: string;
-  pdf_title_ar?: string;
-  pdf_title_en?: string;
+  part_price_cents?: number;
+  part_promotional_tickets?: number;
+  resource_types?: string[];
+  video_url?: string | null;
+  video_storage_path?: string | null;
+  audio_url?: string | null;
+  audio_storage_path?: string | null;
+  audio_title_ar?: string | null;
+  audio_title_en?: string | null;
+  pdf_url?: string | null;
+  pdf_storage_path?: string | null;
+  pdf_title_ar?: string | null;
+  pdf_title_en?: string | null;
   is_free?: boolean;
   is_active?: boolean;
 }
@@ -73,14 +88,23 @@ export interface UpdateCoursePartPayload {
   title_en?: string;
   description_ar?: string;
   description_en?: string;
+  syllabus_ar?: string;
+  syllabus_en?: string;
   part_number?: number;
   duration_minutes?: number;
-  video_url?: string;
-  video_storage_path?: string;
-  pdf_url?: string;
-  pdf_storage_path?: string;
-  pdf_title_ar?: string;
-  pdf_title_en?: string;
+  part_price_cents?: number;
+  part_promotional_tickets?: number;
+  resource_types?: string[];
+  video_url?: string | null;
+  video_storage_path?: string | null;
+  audio_url?: string | null;
+  audio_storage_path?: string | null;
+  audio_title_ar?: string | null;
+  audio_title_en?: string | null;
+  pdf_url?: string | null;
+  pdf_storage_path?: string | null;
+  pdf_title_ar?: string | null;
+  pdf_title_en?: string | null;
   is_free?: boolean;
   is_active?: boolean;
 }
@@ -89,12 +113,13 @@ export function useAdminCourses(
   search?: string,
   isActive?: boolean | string,
   page: number = 1,
-  enabled: boolean = true
+  enabled: boolean = true,
+  category?: string
 ) {
   const queryClient = useQueryClient();
 
   const query = useQuery<AdminCourseListResponse, ApiError>({
-    queryKey: ['admin', 'courses', search, isActive, page],
+    queryKey: ['admin', 'courses', search, isActive, page, category],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), per_page: '20' });
       if (search && search.trim() !== '') {
@@ -102,6 +127,9 @@ export function useAdminCourses(
       }
       if (isActive !== undefined && isActive !== 'all' && isActive !== '') {
         params.append('is_active', String(isActive));
+      }
+      if (category && category !== 'all' && category.trim() !== '') {
+        params.append('category', category.trim());
       }
       return apiClient<AdminCourseListResponse>(`/admin/courses?${params.toString()}`);
     },
@@ -281,5 +309,66 @@ export function useAdminCourseDetail(id: string) {
     isRestoringPart: restorePartMutation.isPending,
     reorderParts: reorderPartsMutation.mutateAsync,
     isReorderingParts: reorderPartsMutation.isPending,
+  };
+}
+
+export interface UpsertCourseFilterPayload {
+  name_ar: string;
+  name_en: string;
+  old_name_ar?: string;
+  old_name_en?: string;
+  course_ids?: string[];
+}
+
+export interface DeleteCourseFilterPayload {
+  name_ar?: string;
+  name_en?: string;
+  key?: string;
+}
+
+export function useAdminCourseFilters(enabled: boolean = true) {
+  const queryClient = useQueryClient();
+
+  const query = useQuery<{ filters: AdminCourseFilterTab[] }, ApiError>({
+    queryKey: ['admin', 'course-filters'],
+    queryFn: () => apiClient<{ filters: AdminCourseFilterTab[] }>('/admin/courses/filters'),
+    enabled,
+  });
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['admin', 'course-filters'] });
+    queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
+    queryClient.invalidateQueries({ queryKey: ['admin', 'course'] });
+    queryClient.invalidateQueries({ queryKey: ['admin', 'cms'] });
+    queryClient.invalidateQueries({ queryKey: ['public', 'landing-cms'] });
+    queryClient.invalidateQueries({ queryKey: ['courses'] });
+  };
+
+  const upsertMutation = useMutation<{ filters: AdminCourseFilterTab[] }, ApiError, UpsertCourseFilterPayload>({
+    mutationFn: (payload) =>
+      apiClient<{ filters: AdminCourseFilterTab[] }>('/admin/courses/filters', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: invalidateAll,
+  });
+
+  const deleteMutation = useMutation<{ filters: AdminCourseFilterTab[] }, ApiError, DeleteCourseFilterPayload>({
+    mutationFn: (payload) =>
+      apiClient<{ filters: AdminCourseFilterTab[] }>('/admin/courses/filters', {
+        method: 'DELETE',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: invalidateAll,
+  });
+
+  return {
+    filters: query.data?.filters ?? [],
+    isLoading: query.isLoading,
+    refetch: query.refetch,
+    upsertFilter: upsertMutation.mutateAsync,
+    isSavingFilter: upsertMutation.isPending,
+    deleteFilter: deleteMutation.mutateAsync,
+    isDeletingFilter: deleteMutation.isPending,
   };
 }

@@ -98,7 +98,7 @@ export function NotificationPreferencesModal({
   };
 
   return (
-    <div data-state={dataState} className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div data-state={dataState} className="fixed inset-0 z-[120] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
         data-slot="dialog-overlay"

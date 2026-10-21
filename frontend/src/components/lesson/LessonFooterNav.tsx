@@ -29,7 +29,7 @@ export function LessonFooterNav({
       {/* Previous Part */}
       {previousPart ? (
         <Link
-          href={`/lessons/${courseSlug}?part=${previousPart.part_number}`}
+          href={`/courses/${courseSlug}/learn?part=${previousPart.part_number}` as any}
           className="w-full sm:w-auto p-4 rounded-xl border border-border-subtle bg-surface hover:border-border hover:bg-surface-secondary/50 transition-all flex items-center gap-3 text-start group"
         >
           <div className="w-9 h-9 rounded-lg bg-surface-secondary text-content-secondary group-hover:text-primary flex items-center justify-center shrink-0 transition-colors">
@@ -55,7 +55,7 @@ export function LessonFooterNav({
       {/* Next Part */}
       {nextPart ? (
         <Link
-          href={`/lessons/${courseSlug}?part=${nextPart.part_number}`}
+          href={`/courses/${courseSlug}/learn?part=${nextPart.part_number}` as any}
           className="w-full sm:w-auto p-4 rounded-xl border border-border-subtle bg-surface hover:border-border hover:bg-surface-secondary/50 transition-all flex items-center justify-between sm:justify-end gap-3 text-end group ms-auto"
         >
           <div className="min-w-0">

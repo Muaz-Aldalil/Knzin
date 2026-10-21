@@ -216,4 +216,48 @@ class DownloadAuthorizationTest extends TestCase
 
         $this->get($tamperedUrl)->assertStatus(403);
     }
+
+    /**
+     * 9. Disabling PDF modality in resource_types blocks download token generation and direct media access.
+     */
+    public function test_disabled_pdf_modality_blocks_download_token_and_media_access(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+        $this->createEntitlement($user, $this->courseA, $this->part2);
+
+        // Generate valid download URL while PDF is enabled
+        $validResp = $this->postJson("/api/v1/lessons/{$this->courseA->slug}/parts/2/downloads/schematic-v1");
+        $validResp->assertStatus(200);
+        $downloadUrl = $validResp->json('data.download_url');
+
+        // Admin disables PDF modality (keeps only video)
+        $this->part2->update(['resource_types' => ['video']]);
+
+        // Requesting a new download token is rejected with 403 ERR_RESOURCE_DISABLED
+        $blockedTokenResp = $this->postJson("/api/v1/lessons/{$this->courseA->slug}/parts/2/downloads/schematic-v1");
+        $blockedTokenResp->assertStatus(403)
+            ->assertJsonPath('code', 'ERR_RESOURCE_DISABLED');
+
+        // Even an already-issued signed download URL is blocked at media origin when PDF modality is disabled
+        $this->get($downloadUrl)->assertStatus(403);
+    }
+
+    /**
+     * 10. Signed download URL bound to User A cannot be used by User B.
+     */
+    public function test_signed_download_url_cannot_be_shared_to_different_authenticated_user(): void
+    {
+        $userA = User::factory()->create();
+        $userB = User::factory()->create();
+        $this->createEntitlement($userA, $this->courseA, $this->part2);
+
+        Sanctum::actingAs($userA, ['*']);
+        $resp = $this->postJson("/api/v1/lessons/{$this->courseA->slug}/parts/2/downloads/schematic-v1");
+        $downloadUrl = $resp->json('data.download_url');
+
+        // User B attempts to open User A's signed download link
+        Sanctum::actingAs($userB, ['*']);
+        $this->get($downloadUrl)->assertStatus(403);
+    }
 }

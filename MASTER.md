@@ -1,11 +1,12 @@
 # KNZiN Master Design System & Architecture Lock (`MASTER.md`)
 
-> **Status**: ACTIVE UNIFIED LOCK (`018-draw-tracks-and-marketing-ui` + `019-email-notifications` + `020-installable-pwa`)
-> **Scope**: All Public, Protected, Standalone PWA, Admin CMS & Email Surfaces (`Screens 1–5: 018 Storefront, 3-Track Draw Arena, 40% Partners Hub, Profile & Admin Financial Center`, `Screen 6: 019 Admin Broadcasts, Subscriber CSV Directory & Hybrid Executive HTML Emails /[locale]/admin/broadcasts`, `Screen 7: 020 Standalone PWA Install Sheet, Compact Sticky Audio + Embedded No-Download PDF Stage & 1-Row 40% Share Strip /[locale]/courses/[slug]/learn`, `Screen 8: 020 Admin CMS Pre-Written 40% Referral Share Template Editor /[locale]/admin/landing/affiliate-portal`)
+> **Status**: ACTIVE UNIFIED LOCK (`018-draw-tracks-and-marketing-ui` + `019-email-notifications` + `020-installable-pwa` + `021-ui-navigation-and-landing-cleanup` + `022-referral-cookie-and-part-checkout` + `023-interactive-tour-first-visit` + `024-notification-preferences-and-consent`)
+> **Scope**: All Public, Protected, Standalone PWA, Admin CMS & Email Surfaces (`Screens 1–5: 018/021 Storefront, 3-Track Draw Arena, 40% Partners Hub, Profile & Admin Financial Center`, `Screen 6: 019 Admin Broadcasts, Subscriber CSV Directory & Hybrid Executive HTML Emails /[locale]/admin/broadcasts`, `Screen 7: 020 Standalone PWA Install Sheet, Compact Sticky Audio + Embedded No-Download PDF Stage & 1-Row 40% Share Strip /[locale]/courses/[slug]/learn`, `Screen 8: 020 Admin CMS Pre-Written 40% Referral Share Template Editor /[locale]/admin/landing/affiliate-portal`, `Screen 9: 021–024 Visitor Header, 4-Part Footer, Course Detail Sticky Bar, 4-Element Checkout Dialog, First-Visit Tour & Notification Consent`)
 > **Enforced Skill Governance Hierarchy**:
 > - **Primary UI Craft & Anti-Slop Direction**: `/impeccable` (paired with `/taste-design`; per `/impeccable` *"The brief wins"*, KNZiN's ratified `#000000` AMOLED Obsidian Canvas and `'Tajawal'` `--font-tajawal` override generic `/taste-design` defaults)
 > - **Responsiveness, Mobile Ergonomics & Touch Physics**: `/muaz-skill` (mobile-first `< 768px` layout adaptation, `44x44px` `min-h-11` touch targets, `viewport-fit=cover` safe-area insets, responsive tables with 2–4 word cell truncation + tooltips)
-> - **Full-Stack CMS, Admin Workspace, Data Table & Form Armor**: `/feature-febe` + `/rtl-logical-guard` (Sticky Public Navbar `top-0`, Sticky Admin Sidebar `h-dvh`, 5-State UI Matrix `Idle / Loading / Success / Error / Empty`, single primary CTA per view, Toast/Modal confirmations with zero `window.alert()`, 100% CSS Logical Properties)
+> - **Frontend Component & App Router Architecture**: `/shadcn-ui` + `/nextjs-fullstack` + `/rtl-logical-guard` (Radix overlay-scoped `[data-state="closed"]` pointer-events rules, 100% CSS Logical Properties, Server/Client boundary discipline)
+> - **Backend, Identity, Operations & Database Architecture**: `/backend-api` + `/backend-http` + `/backend-identity` + `/backend-ops` + `/laravel-mastery` + `/pest-security-guard` + `/database` + `/backend-data` (FormRequest validation, Sanctum identity derivation, `via()` / `shouldSend()` queue & worker consent enforcement, Eloquent eager-loading & transaction boundaries)
 
 ---
 
@@ -17,7 +18,7 @@
 - **Concrete Examples**:
   - **Hero & Section Kickers (`سحوبات نقدية مرافقة للتعلم التطبيقي`, `جلسة إدارية مشفرة ومراقبة`)**: Pure text (`text-xs font-bold tracking-wide text-primary bg-transparent border-0 p-0`) — **no leading icon, no pill border, no background**.
   - **Ticket Inclusion (`12 تذكرة سحب مرفقة` / `1 تذكرة سحب مرفقة`)**: Pure `tabular-nums` text (`text-xs font-semibold text-accent tabular-nums bg-transparent border-0 p-0`).
-  - **90-Day Smart Cookie Notice (`كوكيز ذكي محفوظ لمدة 90 يوماً + ربط دائم بالحساب`)**: Pure inline muted/secondary text — **no badge wrapper, no icon**.
+  - **400-Day Smart Cookie Notice (`كوكيز ذكي محفوظ لمدة 400 يوم + ربط دائم بالحساب`)**: Pure inline muted/secondary text — **no badge wrapper, no icon**.
 
 ### Law 2 — Zero Same-Color Background + Text/Icon Tinting (`NO-MONOCHROME-TINT-SOUP`)
 - **Rule**: Icons and text must **NEVER** sit inside a background of the same color family (e.g., blue text on light-blue background, emerald text on light-emerald background, gold text on light-gold background).
@@ -72,16 +73,13 @@ All tokens map directly to `frontend/src/app/globals.css`:
 
 ---
 
-## 4. Screen-by-Screen Blueprint Lock (`018` + `019` + `020`)
+## 4. Screen-by-Screen Blueprint Lock (`018` + `019` + `020` + `021`–`024`)
 
-### Screen 1 (`/[locale]`) — Marketing Hero, 10-Min Pre-Draw Alert & `12`-Ticket Course Catalog
-1. **Official KNZiN Hook in Hero Stage (`CatalogClientView.tsx`, `TheHookSection.tsx`)**:
-   - Displays `«كنزين : حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي»` + supporting subtitle + `صالة الشرف` (`Hall of Fame`) + the **3 Cash Draw Countdown Cards** (`Monthly $100,000`, `Weekly $30,000`, `Daily $6,000`).
-2. **10-Minute Pre-Draw Interactive Alert (`HeroGrandPrizeCountdown.tsx`, `CatalogClientView.tsx`)**:
-   - When any active draw has `0 < remainingSeconds <= 600` (`<= 10` minutes before draw execution, or when preview mode is toggled), activates an interactive golden border pulse (`ring-2 ring-amber-400/80 shadow-[0_0_28px_rgba(245,158,11,0.28)]`) and displays the solid **`[ مشاهدة السحوبات المباشرة ]`** (`Watch Live Draws`) button routing to `/[locale]/draws`.
-3. **Course Catalog (`12` Tickets Full 6-Part Bundle vs `1` Ticket per Part)**:
-   - Single part CTA: `شراء جزء بـ $2 + 1 تذكرة سحب`.
-   - Full 6-part course bundle CTA: `الكورس كامل (6 أجزاء) بـ $10 (بدل $12) + 12 تذكرة سحب (بدل 6)`.
+### Screen 1 (`/[locale]`) — Streamlined 3-Stage Homepage (`021-ui-navigation-and-landing-cleanup` Reqs 3, 4 & 5)
+1. **Strict 3-Section Homepage Sequence (`CatalogClientView.tsx`, `HeroGrandPrizeCountdown.tsx`)**:
+   - **Stage 1 — Hero (`data-tour="public-hero"`)**: Displays the official KNZiN headline, subtitle, and primary Hero CTA (`استكشف الدورات المتاحة` / `Explore Courses`). The Hero bottom promotional bar (`3` promotional bullets, payment methods list, and duplicate secondary scroll link) and `<TheHookSection />` are **removed** from the homepage render tree (`TheHookSection.tsx` remains on disk for existing isolated tests).
+   - **Stage 2 — Single Main Grand-Prize / Draw Card (`HeroGrandPrizeCountdown.tsx`)**: Renders immediately below the Hero (`<= 10` minute pre-draw golden pulse + `[ مشاهدة السحوبات المباشرة ]` CTA). The lower 3-card (`Monthly`, `Weekly`, `Daily`) draw row inside `HeroGrandPrizeCountdown.tsx` and the lower Ticket Ladder + 2 promo cards in `CatalogClientView.tsx` are **removed** (`DrawsArena.tsx` on `/[locale]/draws` remains the dedicated 3-track arena).
+   - **Stage 3 — Courses / Catalog (`#catalog-grid`, `data-tour="public-catalog"`)**: For authenticated learners with active progress, `<ResumeHeroCard />` renders at the top of the Courses section, followed by the course cards (`$2.00` part + `1` ticket vs `$10.00` full 6-part bundle + `12` tickets), with `<FaqAccordion />` below Courses.
 
 ### Screen 2 (`/[locale]/draws` & `/[locale]/raffle`) — 3-Track Programmatic Draw Arena + Last 10 Winners
 1. **3-Track Programmatic Draw Visualizer (`DrawsArena.tsx`)** matching client diagram `media_1792085202749_ff9099e2.png`:
@@ -96,9 +94,9 @@ All tokens map directly to `frontend/src/app/globals.css`:
 4. **Inline "Last 10 Winners (`آخر 10 فائزين`)" Section**:
    - Rendered directly below the 3-Track Arena on `/[locale]/draws`, showing the latest 10 winners (`winning_ticket_serial`, `winner_display_name`, `$` prize won, draw cadence, and date).
 
-### Screen 3 (`/[locale]/affiliate`) — `شركاء الـ 40%` & 3-Layer Persistent Referral Cookie
-1. **3-Layer Persistent Referral Cookie (`SiteFrame.tsx`, `referral-cookie.ts`, `OrderService.php`)**:
-   - Auto-captures `?ref=CODE` on any page entry into a **90-day cookie (`knzin_ref`) + `localStorage` (`knzin_ref_backup`)**, binds `users.referred_by_user_id` on signup/login, and guarantees the `40%` promoter commission (`$4.00` on `$10` bundle / `$0.80` on `$2` part) even when the visitor buys days or weeks later.
+### Screen 3 (`/[locale]/affiliate`) — `شركاء الـ 40%` & 400-Day Persistent Referral Cookie (`022` Req 8)
+1. **400-Day Persistent Referral Cookie (`middleware.ts`, `referral-cookie.ts`, `SiteFrame.tsx`, `OrderService.php`)**:
+   - Auto-captures `?ref=CODE` on any page entry into a **400-day persistent cookie (`knzin_ref`, `Max-Age=34560000`, RFC 6265bis browser persistent cookie ceiling) + `localStorage` (`knzin_ref_backup`)**, performs rolling 400-day renewal on returning visits, preserves last-click override on new valid `?ref=` visits, binds `users.referred_by_user_id` on signup/login, and guarantees the `40%` promoter commission (`$4.00` on `$10` bundle / `$0.80` on `$2` part) with immutable per-order `referral_attributions`.
 2. **Manual Transfer / Western Union Payout Request (`PayoutRequestModal.tsx`)**:
    - Simple request form where the promoter enters their Full Legal Name, WhatsApp/Phone Number, and Transfer Note (`ويسترن يونيون / تواصل يدوي من الإدارة`).
 
@@ -147,3 +145,20 @@ All tokens map directly to `frontend/src/app/globals.css`:
    - Governed by `/feature-febe` and `/rtl-logical-guard`: adds a dedicated bilingual form section inside `/[locale]/admin/landing/affiliate-portal/page.tsx` for `share_message_template_ar` and `share_message_template_en`.
    - Includes a live helper notice explaining the `[رابط_الإحالة_هنا]` placeholder token, a 1-click **"إعادة ضبط القالب الافتراضي / Reset to Default Template"** secondary button, and saves via the existing single primary Save button with Toast feedback (zero `window.alert()`).
 
+### Screen 9 (`021`–`024`: Visitor Header, 4-Part Footer, Course Detail Bar Clearance, 4-Element Checkout Dialog, First-Visit Tour & Notification Consent)
+1. **Radix `[data-state="closed"]` Overlay-Scoped Pointer-Events (`globals.css` — Req 2)**:
+   - `[data-state="closed"] { pointer-events: none; }` is scoped strictly to closing overlay/content layers (`[data-slot$="-overlay"][data-state="closed"]`, `[data-slot="dialog-content"][data-state="closed"]`, `[data-slot="dropdown-menu-content"][data-state="closed"]`, `[data-slot="sheet-content"][data-state="closed"]`, `[data-slot="drawer-content"][data-state="closed"]`, `[role="dialog"][data-state="closed"]`, `[role="menu"][data-state="closed"]`) while closed triggers and `AccordionItem` containers remain interactive (`pointer-events: auto`).
+2. **Visitor Header vs. Authenticated Account Dropdown (`HeaderHUD.tsx` — Req 1 Option A & Req 7)**:
+   - Unauthenticated visitors see the primary Sign-In CTA (`/auth/login`, `data-testid="header-signin-cta"`) and a compact Preferences trigger (`data-testid="preferences-menu-trigger"`) exposing only `Theme`, `Language`, and `How It Works` (zero `زائر` / `Guest` profile badge or guest login block inside the dropdown). Authenticated learners and admins retain `#user-menu-trigger`.
+   - Mobile bottom navigation uses `z-[45]` with `touch-manipulation` on `data-testid="mobile-bottom-nav-notifications"` and `pointer-events-none` on inner icon/badge spans so tapping reliably opens `NotificationDrawer.tsx`.
+3. **Streamlined 4-Part Global Footer (`Footer.tsx` — Req 6 Option A)**:
+   - Removes the `ابدأ الآن` (`Start Now`) column and brief KNZiN description paragraph; orders retained sections strictly as: `1. KNZiN section (brand identity + navigation/legal links)` $\rightarrow$ `2. Social media links` $\rightarrow$ `3. Copyright notice` $\rightarrow$ `4. Company name (DigAge Solutions / ديجتال أيج)`.
+4. **Course Detail Navigation & Sticky Progress Bar Clearance (`CourseProgressBar.tsx`, `CourseDetailClientView.tsx` — Req 9 Option A)**:
+   - Keeps top and mobile/tablet bottom navigation visible on `/[locale]/courses/[slug]` (while preserving immersive `/learn` chrome hiding in `SiteFrame.tsx`) and positions `CourseProgressBar.tsx` at `bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-30` with `pb-40 lg:pb-28` on `CourseDetailClientView.tsx`.
+5. **Individual Course-Part Purchases & 4-Element Checkout Dialog (`CoursePartList.tsx`, `LessonPlayerClientView.tsx`, `CheckoutBottomSheet.tsx`, `CreateOrderRequest.php` — Req 10 Option A & Req 11 Options 11.1A / 11.2A)**:
+   - Individual `$2.00` part purchases work from both the syllabus accordion (`CoursePartList.tsx` with `e.stopPropagation()`) and the locked-lesson paywall (`LessonPlayerClientView.tsx` $\rightarrow$ `/courses/${course.slug}?buyPart=${activePartNumber}`).
+   - `CheckoutBottomSheet.tsx` displays only the strict 4-element sequence: `1. Course or part summary and price` $\rightarrow$ `2. Payment method selection` $\rightarrow$ `3. Required acknowledgment checkbox` $\rightarrow$ `4. المتابعة للدفع` (zero displayed username/email fields, zero demo-unlock button, unauthenticated visitors redirected to `/auth/login?redirect=...`, and authenticated email auto-populated in `CreateOrderRequest::prepareForValidation()`).
+6. **First-Visit Interactive Tour (`HowItWorksModal.tsx`, `TourProvider.tsx` — Req 12 Option A)**:
+   - Removes `data-testid="how-it-works-start-tour"` only from `HowItWorksModal.tsx` while keeping its Close button (`onClick={() => onOpenChange(false)}`), all 4 explanatory steps, `HeaderHUD.tsx` tour triggers, and first-visit auto-start (`knzin_public_tour_v1`) unchanged.
+7. **Notification Preference Persistence & Consent Enforcement (`NotificationPreferencesModal.tsx`, `notifications.ts`, `User.php` — Req 13 Options 13A & 13C)**:
+   - Normalizes JSend responses so disabled (`false`) toggles persist across modal reopen and reload; enforces `course_announcements`, `prize_draw_promotions` (including `LiveDrawAlertNotification` per `13A` and updated modal notice copy), and `admin_broadcasts` in `via()` and `shouldSend(..., refresh: true)` while keeping the 8 transactional/operational notifications mandatory (`13C`).

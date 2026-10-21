@@ -113,6 +113,10 @@ class NewPrizeNotification extends Notification implements ShouldQueue
             'metadata' => [
                 'prize_id' => $this->prize->id,
                 'draw_id' => $this->prize->draw_id,
+                'tier' => $this->draw?->tier ?? $this->prize->draw?->tier,
+                'valuation_usd' => isset($this->prize->valuation_usd_cents)
+                    ? (int) round($this->prize->valuation_usd_cents / 100)
+                    : null,
                 'display_iqd_label' => $this->prize->display_iqd_label,
             ],
         ];

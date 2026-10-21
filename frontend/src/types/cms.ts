@@ -3,6 +3,7 @@
  */
 
 export interface HeroSectionContent {
+  is_visible?: boolean;
   badge_ar: string;
   badge_en: string;
   heading_ar: string;
@@ -20,6 +21,19 @@ export interface HeroSectionContent {
   timer_active: boolean;
   timer_title_ar: string;
   timer_title_en: string;
+  countdown_badge_ar?: string;
+  countdown_badge_en?: string;
+  countdown_prize_label_ar?: string;
+  countdown_prize_label_en?: string;
+  countdown_watch_cta_ar?: string;
+  countdown_watch_cta_en?: string;
+  countdown_browse_cta_ar?: string;
+  countdown_browse_cta_en?: string;
+  latest_winners_visible?: boolean;
+  latest_winners_title_ar?: string;
+  latest_winners_title_en?: string;
+  latest_winners_cta_ar?: string;
+  latest_winners_cta_en?: string;
   hero_image_url: string;
 }
 
@@ -35,7 +49,15 @@ export interface SkillCapitalSectionContent {
   is_visible: boolean;
 }
 
+export interface CourseCategoryFilterItem {
+  id: string;
+  name_ar: string;
+  name_en: string;
+}
+
 export interface CoursesDisplaySectionContent {
+  section_badge_ar?: string;
+  section_badge_en?: string;
   section_title_ar: string;
   section_title_en: string;
   section_subtitle_ar: string;
@@ -44,11 +66,21 @@ export interface CoursesDisplaySectionContent {
   show_bundle_discount_badge: boolean;
   bundle_badge_text_ar: string;
   bundle_badge_text_en: string;
+  show_category_filter?: boolean;
+  all_filter_label_ar?: string;
+  all_filter_label_en?: string;
+  show_more_label_ar?: string;
+  show_more_label_en?: string;
+  show_less_label_ar?: string;
+  show_less_label_en?: string;
+  custom_categories?: CourseCategoryFilterItem[];
   is_visible: boolean;
 }
 
 export interface PromotionalBannerSectionContent {
   is_visible: boolean;
+  badge_ar?: string;
+  badge_en?: string;
   headline_ar: string;
   headline_en: string;
   subheadline_ar: string;
@@ -104,8 +136,12 @@ export interface FaqItem {
 
 export interface ReferralFaqSectionContent {
   is_visible: boolean;
+  badge_ar?: string;
+  badge_en?: string;
   title_ar: string;
   title_en: string;
+  subtitle_ar?: string;
+  subtitle_en?: string;
   items: FaqItem[];
 }
 
@@ -132,10 +168,16 @@ export interface AffiliateReferralSectionContent {
 
 export interface DrawContentSectionContent {
   is_visible?: boolean;
+  hall_of_fame_badge_ar?: string;
+  hall_of_fame_badge_en?: string;
   hall_of_fame_title_ar: string;
   hall_of_fame_title_en: string;
   hall_of_fame_subtitle_ar: string;
   hall_of_fame_subtitle_en: string;
+  verified_badge_ar?: string;
+  verified_badge_en?: string;
+  empty_winners_ar?: string;
+  empty_winners_en?: string;
   podcast_title_ar: string;
   podcast_title_en: string;
   podcast_description_ar: string;
@@ -197,6 +239,29 @@ export interface RaffleArenaSectionContent {
   hero_title_en: string;
   hero_description_ar: string;
   hero_description_en: string;
+  active_draws_title_ar?: string;
+  active_draws_title_en?: string;
+  active_draws_subtitle_ar?: string;
+  active_draws_subtitle_en?: string;
+  empty_draws_title_ar?: string;
+  empty_draws_title_en?: string;
+  empty_draws_desc_ar?: string;
+  empty_draws_desc_en?: string;
+  daily_badge_ar?: string;
+  daily_badge_en?: string;
+  daily_description_ar?: string;
+  daily_description_en?: string;
+  weekly_badge_ar?: string;
+  weekly_badge_en?: string;
+  weekly_description_ar?: string;
+  weekly_description_en?: string;
+  monthly_badge_ar?: string;
+  monthly_badge_en?: string;
+  monthly_description_ar?: string;
+  monthly_description_en?: string;
+  cta_label_ar?: string;
+  cta_label_en?: string;
+  cta_url?: string;
   next_draw_title_ar: string;
   next_draw_title_en: string;
   next_draw_date_text_ar: string;
@@ -256,6 +321,8 @@ export interface LessonPlayerSectionContent {
 }
 
 export interface AffiliatePortalSectionContent {
+  badge_ar?: string;
+  badge_en?: string;
   onboarding_title_ar: string;
   onboarding_title_en: string;
   onboarding_desc_ar: string;
@@ -266,6 +333,14 @@ export interface AffiliatePortalSectionContent {
   banner_title_en: string;
   banner_subtitle_ar: string;
   banner_subtitle_en: string;
+  referral_card_title_ar?: string;
+  referral_card_title_en?: string;
+  referral_card_subtitle_ar?: string;
+  referral_card_subtitle_en?: string;
+  bonus_progress_title_ar?: string;
+  bonus_progress_title_en?: string;
+  bonus_progress_hint_ar?: string;
+  bonus_progress_hint_en?: string;
   policy_notice_title_ar: string;
   policy_notice_title_en: string;
   policy_notice_text_ar: string;

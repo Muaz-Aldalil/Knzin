@@ -23,18 +23,41 @@ class MediaProtectionService
     {
         $partNumber = (int) $part->part_number;
         $isFree = (bool) ($part->is_free ?? ($partNumber === 1));
+        $types = is_array($part->resource_types) ? $part->resource_types : ['video', 'pdf'];
 
-        $hasVideo = in_array('video', $part->resource_types ?? ['video', 'pdf'], true);
-        $hasAudio = in_array('audio', $part->resource_types ?? [], true) || !empty($part->audio_url);
-        $hasPdf = in_array('pdf', $part->resource_types ?? ['video', 'pdf'], true) && !empty($part->pdf_url);
+        $hasVideo = in_array('video', $types, true);
+        $hasAudio = in_array('audio', $types, true);
+        $hasPdf = in_array('pdf', $types, true);
+
+        $expiresAt = Carbon::now('UTC')->addSeconds(self::TOKEN_VALIDITY_SECONDS);
 
         // Free preview part (part 1 by default, or any part configured as free by admin)
         if ($isFree) {
-            $streamUrl = '';
+            $streamUrl = null;
             if ($hasVideo) {
-                $streamUrl = !empty($part->video_url)
+                $streamUrl = (!empty($part->video_url) && !str_starts_with($part->video_url, '/storage/'))
                     ? $part->video_url
                     : url("/api/v1/media/stream/{$course->slug}/{$partNumber}");
+            }
+
+            $audioUrl = null;
+            if ($hasAudio && !empty($part->audio_url)) {
+                $audioUrl = str_starts_with((string) $part->audio_url, '/storage/')
+                    ? URL::temporarySignedRoute('api.media.audio', $expiresAt, [
+                        'courseSlug' => $course->slug,
+                        'partNumber' => $partNumber,
+                    ])
+                    : $part->audio_url;
+            }
+
+            $pdfUrl = null;
+            if ($hasPdf && !empty($part->pdf_url)) {
+                $pdfUrl = str_starts_with((string) $part->pdf_url, '/storage/')
+                    ? URL::temporarySignedRoute('api.media.pdf', $expiresAt, [
+                        'courseSlug' => $course->slug,
+                        'partNumber' => $partNumber,
+                    ])
+                    : $part->pdf_url;
             }
 
             return [
@@ -48,10 +71,10 @@ class MediaProtectionService
                 'has_video' => $hasVideo,
                 'has_audio' => $hasAudio,
                 'has_pdf' => $hasPdf,
-                'audio_url' => $part->audio_url,
+                'audio_url' => $audioUrl,
                 'audio_title_ar' => $part->audio_title_ar ?? $part->title_ar,
                 'audio_title_en' => $part->audio_title_en ?? $part->title_en,
-                'pdf_url' => $part->pdf_url,
+                'pdf_url' => $pdfUrl,
                 'pdf_title_ar' => $part->pdf_title_ar,
                 'pdf_title_en' => $part->pdf_title_en,
                 'stream' => [
@@ -87,20 +110,43 @@ class MediaProtectionService
             ];
         }
 
-        $expiresAt = Carbon::now('UTC')->addSeconds(self::TOKEN_VALIDITY_SECONDS);
-
-        $signedStreamUrl = '';
+        $signedStreamUrl = null;
         if ($hasVideo) {
-            $signedStreamUrl = !empty($part->video_url)
-                ? $part->video_url
-                : URL::temporarySignedRoute(
-                    'api.media.stream',
-                    $expiresAt,
-                    [
-                        'courseSlug' => $course->slug,
-                        'partNumber' => $partNumber,
-                    ]
-                );
+            $signedStreamUrl = URL::temporarySignedRoute(
+                'api.media.stream',
+                $expiresAt,
+                [
+                    'courseSlug' => $course->slug,
+                    'partNumber' => $partNumber,
+                    'uid' => $user->id,
+                ]
+            );
+        }
+
+        $signedAudioUrl = null;
+        if ($hasAudio && !empty($part->audio_url)) {
+            $signedAudioUrl = URL::temporarySignedRoute(
+                'api.media.audio',
+                $expiresAt,
+                [
+                    'courseSlug' => $course->slug,
+                    'partNumber' => $partNumber,
+                    'uid' => $user->id,
+                ]
+            );
+        }
+
+        $signedPdfUrl = null;
+        if ($hasPdf && !empty($part->pdf_url)) {
+            $signedPdfUrl = URL::temporarySignedRoute(
+                'api.media.pdf',
+                $expiresAt,
+                [
+                    'courseSlug' => $course->slug,
+                    'partNumber' => $partNumber,
+                    'uid' => $user->id,
+                ]
+            );
         }
 
         return [
@@ -114,10 +160,10 @@ class MediaProtectionService
             'has_video' => $hasVideo,
             'has_audio' => $hasAudio,
             'has_pdf' => $hasPdf,
-            'audio_url' => $part->audio_url,
+            'audio_url' => $signedAudioUrl,
             'audio_title_ar' => $part->audio_title_ar ?? $part->title_ar,
             'audio_title_en' => $part->audio_title_en ?? $part->title_en,
-            'pdf_url' => $part->pdf_url,
+            'pdf_url' => $signedPdfUrl,
             'pdf_title_ar' => $part->pdf_title_ar,
             'pdf_title_en' => $part->pdf_title_en,
             'stream' => [
@@ -147,6 +193,15 @@ class MediaProtectionService
             ];
         }
 
+        $types = is_array($part->resource_types) ? $part->resource_types : ['video', 'pdf'];
+        if (!in_array('pdf', $types, true)) {
+            return [
+                'error' => 'ERR_RESOURCE_DISABLED',
+                'message' => 'تم تعطيل الملف المرفق لهذا الجزء التدريبي.',
+                'status_code' => 403,
+            ];
+        }
+
         $isFree = (bool) ($part->is_free ?? ($part->part_number === 1));
 
         if (!$isFree && !$this->entitlementService->hasAccess($user, $course, $part)) {
@@ -159,17 +214,16 @@ class MediaProtectionService
 
         $expiresAt = Carbon::now('UTC')->addSeconds(self::TOKEN_VALIDITY_SECONDS);
 
-        $downloadUrl = !empty($part->pdf_url)
-            ? $part->pdf_url
-            : URL::temporarySignedRoute(
-                'api.media.download',
-                $expiresAt,
-                [
-                    'courseSlug' => $course->slug,
-                    'partNumber' => (int) $part->part_number,
-                    'resourceId' => $resourceId,
-                ]
-            );
+        $downloadUrl = URL::temporarySignedRoute(
+            'api.media.download',
+            $expiresAt,
+            [
+                'courseSlug' => $course->slug,
+                'partNumber' => (int) $part->part_number,
+                'resourceId' => $resourceId,
+                'uid' => $user->id,
+            ]
+        );
 
         return [
             'resource_id' => $resourceId,

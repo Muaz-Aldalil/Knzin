@@ -15,11 +15,16 @@ import { ArrowRight, Gift, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-const TARGET_TIERS: DrawTier[] = ['monthly', 'weekly', 'daily'];
+const TIER_PRIORITY: Record<DrawTier, number> = {
+  monthly: 1,
+  weekly: 2,
+  daily: 3,
+  hourly: 4,
+};
 const AUTO_ADVANCE_MS = 6000;
 const DRAW_IMMINENT_WINDOW_MS = 3 * 60 * 60 * 1000; // 3 hours in milliseconds
 
-function getDrawNameByTier(tier: DrawTier, isAr: boolean): string {
+function getDrawNameByTier(tier: DrawTier, isAr: boolean, customTitle?: string): string {
   if (tier === 'monthly') {
     return isAr ? 'السحب الشهري' : 'Monthly Draw';
   }
@@ -29,17 +34,27 @@ function getDrawNameByTier(tier: DrawTier, isAr: boolean): string {
   if (tier === 'daily') {
     return isAr ? 'السحب اليومي' : 'Daily Draw';
   }
-  return isAr ? 'السحب المباشر' : 'Live Draw';
+  if (tier === 'hourly') {
+    return isAr ? 'السحب الساعي' : 'Hourly Draw';
+  }
+  return customTitle || (isAr ? 'السحب المباشر' : 'Live Draw');
 }
 
 function getDrawHeadlineByTier(draw: DrawItem, isAr: boolean): string {
+  const isMockDraw = String(draw.id).startsWith('draw-');
+  if (!isMockDraw && draw.title && draw.title.trim().length > 0) {
+    return draw.title;
+  }
+
   const usd = draw.prize?.valuation_usd
     ? `$${draw.prize.valuation_usd.toLocaleString()}`
     : draw.tier === 'monthly'
       ? '$100,000'
       : draw.tier === 'weekly'
         ? '$30,000'
-        : '$6,000';
+        : draw.tier === 'daily'
+          ? '$6,000'
+          : '$100';
 
   if (draw.tier === 'monthly') {
     return isAr
@@ -65,6 +80,7 @@ export function HeroGrandPrizeCountdown() {
   const isAr = locale === 'ar';
   const queryClient = useQueryClient();
   const { data: cmsData } = useSiteWideCms();
+  const heroCms = cmsData?.sections?.hero;
   const raffleCms = cmsData?.sections?.raffle_arena;
   const bannerCms = cmsData?.sections?.promotional_banner;
   const { draws, serverTimeUtc, isLoading } = useActiveDraws();
@@ -90,16 +106,21 @@ export function HeroGrandPrizeCountdown() {
     return () => clearInterval(interval);
   }, [serverTimeUtc]);
 
-  // Build ordered 3-card deck: Monthly ($100k), Weekly ($30k), Daily ($6k)
+  // Build ordered active draw deck from authoritative backend draws (supports adding, disabling, and alternating draws)
   const threeDrawCards = useMemo<DrawItem[]>(() => {
-    const source = draws && draws.length > 0 ? draws : MOCK_ACTIVE_DRAWS;
-    return TARGET_TIERS.map((tier) => {
-      return (
-        source.find((d) => d.tier === tier && Boolean(d.prize)) ??
-        MOCK_ACTIVE_DRAWS.find((d) => d.tier === tier) ??
-        source[0]
-      );
-    }).filter((d): d is DrawItem => Boolean(d && d.prize));
+    if (!draws || draws.length === 0) {
+      return [];
+    }
+    const withPrizes = draws.filter((d): d is DrawItem => Boolean(d && d.prize));
+    // If all 4 default mock draws are present, show the 3 main showcase tiers (Monthly, Weekly, Daily) by default
+    const allAreMock = withPrizes.every((d) => String(d.id).startsWith('draw-'));
+    const filtered = allAreMock
+      ? withPrizes.filter((d) => d.tier !== 'hourly')
+      : withPrizes;
+
+    return [...filtered].sort(
+      (a, b) => (TIER_PRIORITY[a.tier] ?? 99) - (TIER_PRIORITY[b.tier] ?? 99)
+    );
   }, [draws]);
 
   // Auto-advance across the 3 draw cards (pauses when user hovers/focuses)
@@ -138,7 +159,13 @@ export function HeroGrandPrizeCountdown() {
     }
   }, [threeDrawCards, nowMs, isAr, queryClient]);
 
-  if (isLoading || !grandDraw || !grandDraw.prize || threeDrawCards.length === 0) {
+  if (
+    heroCms?.timer_active === false ||
+    isLoading ||
+    !grandDraw ||
+    !grandDraw.prize ||
+    threeDrawCards.length === 0
+  ) {
     return null;
   }
 
@@ -158,9 +185,9 @@ export function HeroGrandPrizeCountdown() {
     activeRemainingMs > 0 &&
     activeRemainingMs <= DRAW_IMMINENT_WINDOW_MS;
 
-  const activeDrawName = getDrawNameByTier(activeDraw.tier, isAr);
-  const prevDrawName = getDrawNameByTier(prevDraw.tier, isAr);
-  const nextDrawName = getDrawNameByTier(nextDraw.tier, isAr);
+  const activeDrawName = getDrawNameByTier(activeDraw.tier, isAr, activeDraw.title);
+  const prevDrawName = getDrawNameByTier(prevDraw.tier, isAr, prevDraw.title);
+  const nextDrawName = getDrawNameByTier(nextDraw.tier, isAr, nextDraw.title);
 
   const handlePrevCard = () => {
     setActiveIndex(prevIndex);
@@ -190,7 +217,9 @@ export function HeroGrandPrizeCountdown() {
           <div className="lg:col-span-7 space-y-4 text-start">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
-                {(isAr ? raffleCms?.hero_badge_ar : raffleCms?.hero_badge_en) ||
+                {(isAr
+                  ? heroCms?.countdown_badge_ar || raffleCms?.hero_badge_ar
+                  : heroCms?.countdown_badge_en || raffleCms?.hero_badge_en) ||
                   t('heroMarqueeBadge')}
               </span>
               <span className="text-content-muted text-xs">•</span>
@@ -231,7 +260,9 @@ export function HeroGrandPrizeCountdown() {
             {/* USD-Only Prize Valuation with numeric isolation architecture */}
             <div className="inline-flex flex-wrap items-center gap-2.5 bg-transparent border-0 p-0 tabular-nums">
               <span className="text-xs text-content-secondary font-semibold">
-                {t('prizeValueUsd')}:
+                {(isAr ? heroCms?.countdown_prize_label_ar : heroCms?.countdown_prize_label_en) ||
+                  t('prizeValueUsd')}
+                :
               </span>
               <span
                 data-testid="hero-draw-card-valuation"
@@ -253,7 +284,10 @@ export function HeroGrandPrizeCountdown() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-gold hover:bg-brand-gold-hover text-brand-navy-dark text-xs sm:text-sm font-bold transition-colors"
               >
                 <span className="w-2 h-2 rounded-full bg-brand-navy-dark shrink-0" />
-                <span>{isAr ? 'مشاهدة السحوبات المباشرة' : 'Watch Live Draws'}</span>
+                <span>
+                  {(isAr ? heroCms?.countdown_watch_cta_ar : heroCms?.countdown_watch_cta_en) ||
+                    (isAr ? 'مشاهدة السحوبات المباشرة' : 'Watch Live Draws')}
+                </span>
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" />
               </Link>
 
@@ -262,7 +296,10 @@ export function HeroGrandPrizeCountdown() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs sm:text-sm font-semibold transition-colors"
               >
                 <Gift className="h-4 w-4 text-accent" />
-                <span>{t('browseCoursesToEnter')}</span>
+                <span>
+                  {(isAr ? heroCms?.countdown_browse_cta_ar : heroCms?.countdown_browse_cta_en) ||
+                    t('browseCoursesToEnter')}
+                </span>
               </Link>
             </div>
           </div>

@@ -14,6 +14,13 @@ class StoreDrawRequest extends AdminFormRequest
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'broadcast_url' => ['nullable', 'url', 'max:500'],
+            'activate_immediately' => ['nullable', 'boolean'],
+            'prize_title_ar' => ['nullable', 'string', 'max:255'],
+            'prize_title_en' => ['nullable', 'string', 'max:255'],
+            'prize_valuation_usd' => ['nullable', 'numeric', 'min:1'],
+            'prize_valuation_usd_cents' => ['nullable', 'integer', 'min:100'],
+            'prize_category' => ['nullable', 'string', 'in:cash,merchandise'],
+            'prize_image_url' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

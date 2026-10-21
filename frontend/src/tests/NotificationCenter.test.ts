@@ -89,6 +89,10 @@ describe('NotificationCenter Invariants (Feature 009 - US2, FR-013, FR-014, FR-0
       content.includes("isRtl ? '-translate-x-4' : 'translate-x-4'"),
       'Toggle switch translation must be bi-directionally mirrored for RTL vs LTR'
     );
+    assert.ok(
+      content.includes('z-[120]'),
+      'NotificationPreferencesModal must use z-[120] so it layers above NotificationDrawer (z-[100])'
+    );
   });
 
   it('useNotifications safely extracts unread_count without TypeError on undefined or raw responses', () => {
@@ -102,6 +106,10 @@ describe('NotificationCenter Invariants (Feature 009 - US2, FR-013, FR-014, FR-0
     assert.ok(
       content.includes('rawUnread?.unread_count') && content.includes('unreadCount,'),
       'Must safely inspect unread_count across both raw and nested envelope structures'
+    );
+    assert.ok(
+      content.includes('Array.isArray(rawList)'),
+      'Must handle unwrapped NotificationItem[] array directly when apiClient unwraps data.data'
     );
   });
 
@@ -120,6 +128,12 @@ describe('NotificationCenter Invariants (Feature 009 - US2, FR-013, FR-014, FR-0
     assert.ok(
       content.includes("document.body.style.overflow = 'hidden'"),
       'NotificationDrawer must lock body overflow while open'
+    );
+    assert.ok(
+      content.includes('shouldRender') &&
+        content.includes('isEntered') &&
+        content.includes("isRtl ? '-translate-x-full' : 'translate-x-full'"),
+      'NotificationDrawer must animate both entrance and exit smoothly before unmounting'
     );
   });
 });

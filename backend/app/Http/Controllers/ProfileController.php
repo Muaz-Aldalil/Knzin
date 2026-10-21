@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class ProfileController extends ApiController
 {
     /**
-     * Update the authenticated user's displayed name.
+     * Update the authenticated user's displayed name and/or UI preferences.
      */
     public function update(UpdateProfileRequest $request): JsonResponse
     {
@@ -27,16 +27,35 @@ final class ProfileController extends ApiController
         }
 
         $validated = $request->validated();
+        $updates = [];
 
-        $user->update([
-            'display_name' => $validated['display_name'],
-        ]);
+        if (array_key_exists('display_name', $validated) && $validated['display_name'] !== null) {
+            $updates['display_name'] = $validated['display_name'];
+        }
+        if (array_key_exists('preferred_locale', $validated) && $validated['preferred_locale'] !== null) {
+            $updates['preferred_locale'] = $validated['preferred_locale'];
+        }
+        if (array_key_exists('preferred_theme', $validated) && $validated['preferred_theme'] !== null) {
+            $updates['preferred_theme'] = $validated['preferred_theme'];
+        }
+
+        if (!empty($updates)) {
+            $user->update($updates);
+        }
 
         $freshUser = $user->fresh() ?? $user;
 
         return $this->successResponse([
             'user' => AuthController::formatUserPayload($freshUser),
         ]);
+    }
+
+    /**
+     * Update the authenticated user's preferred locale and theme settings.
+     */
+    public function updateSettings(UpdateProfileRequest $request): JsonResponse
+    {
+        return $this->update($request);
     }
 
     /**

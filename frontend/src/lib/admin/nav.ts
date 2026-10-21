@@ -172,51 +172,72 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
   },
   {
     id: 'landing_cms',
-    labelAr: 'إدارة الصفحة الرئيسية (CMS)',
-    labelEn: 'Landing Page CMS',
+    labelAr: 'إدارة محتوى الصفحات (CMS)',
+    labelEn: 'Pages CMS Studio',
     icon: 'Globe',
     requiredCapabilities: ['manage_platform_settings'],
     subItems: [
       {
-        id: 'hero',
-        path: '/admin/landing/hero',
-        labelAr: 'البانر الرئيسي (Hero)',
-        labelEn: 'Hero Section',
-        icon: 'Sparkles',
+        id: 'cms_hub',
+        path: '/admin/landing',
+        labelAr: 'استوديو المحتوى الشامل (CMS)',
+        labelEn: 'CMS Studio Hub',
+        icon: 'LayoutDashboard',
       },
       {
-        id: 'skill_capital',
-        path: '/admin/landing/skill-capital',
-        labelAr: 'المهارة هي رأس المال',
-        labelEn: 'Skill & Capital',
-        icon: 'BookOpen',
+        id: 'hero',
+        path: '/admin/landing/hero',
+        labelAr: '1. الرئيسية: البانر والعداد',
+        labelEn: '1. Home: Hero & Countdown',
+        icon: 'Sparkles',
       },
       {
         id: 'courses_display',
         path: '/admin/landing/courses-display',
-        labelAr: 'عرض الدورات والمناهج',
-        labelEn: 'Courses Display',
+        labelAr: '1. الرئيسية: قسم الدورات',
+        labelEn: '1. Home: Courses Section',
         icon: 'BookOpen',
+      },
+      {
+        id: 'referral_faq',
+        path: '/admin/landing/referral-faq',
+        labelAr: '1. الرئيسية: الأسئلة الشائعة',
+        labelEn: '1. Home: FAQ Accordion',
+        icon: 'ScrollText',
+      },
+      {
+        id: 'raffle_arena',
+        path: '/admin/landing/raffle-arena',
+        labelAr: '2. صفحة السحوبات والجوائز',
+        labelEn: '2. Draws & Prizes Page',
+        icon: 'Trophy',
+      },
+      {
+        id: 'hall_of_fame_cms',
+        path: '/admin/draws/hall-of-fame',
+        labelAr: '2. آخر 10 فائزين ولوحة الشرف',
+        labelEn: '2. Last 10 Winners & Hall of Fame',
+        icon: 'Trophy',
+      },
+      {
+        id: 'affiliate_portal',
+        path: '/admin/landing/affiliate-portal',
+        labelAr: '3. صفحة الشركاء 40%',
+        labelEn: '3. 40% Partners Page',
+        icon: 'Users',
+      },
+      {
+        id: 'site_shell',
+        path: '/admin/landing/site-shell',
+        labelAr: 'الهيكل العام والشريط الإخباري',
+        labelEn: 'Global Header, Ticker & Footer',
+        icon: 'Globe',
       },
       {
         id: 'promotional_banner',
         path: '/admin/landing/promotional-banner',
-        labelAr: 'البانر الترويجي',
+        labelAr: 'البانر الترويجي الإضافي',
         labelEn: 'Promotional Banner',
-        icon: 'Gift',
-      },
-      {
-        id: 'promotional_referral',
-        path: '/admin/landing/promotional-referral',
-        labelAr: 'برنامج الإحالة الترويجي',
-        labelEn: 'Promotional Referral',
-        icon: 'Users',
-      },
-      {
-        id: 'free_referral',
-        path: '/admin/landing/free-referral',
-        labelAr: 'بطاقة التذكرة المجانية',
-        labelEn: 'Free Referral Card',
         icon: 'Gift',
       },
       {
@@ -225,20 +246,6 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
         labelAr: 'النصوص القانونية والامتثال',
         labelEn: 'Legal & Compliance',
         icon: 'ShieldCheck',
-      },
-      {
-        id: 'referral_faq',
-        path: '/admin/landing/referral-faq',
-        labelAr: 'الأسئلة الشائعة حول المنصة',
-        labelEn: 'Referral FAQ',
-        icon: 'ScrollText',
-      },
-      {
-        id: 'ticket_ladder',
-        path: '/admin/landing/ticket-ladder',
-        labelAr: 'سلم التذاكر الترويجية',
-        labelEn: 'Ticket Ladder',
-        icon: 'BadgeDollarSign',
       },
     ],
   },
@@ -259,8 +266,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
       {
         id: 'affiliates_content',
         path: '/admin/affiliates/content',
-        labelAr: 'محتوى صفحة الشركاء',
-        labelEn: 'Partner Page Content',
+        labelAr: 'محتوى صفحة الشركاء (40%)',
+        labelEn: '40% Partner Page Content',
         icon: 'Globe',
       },
     ],
@@ -275,15 +282,15 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
       {
         id: 'draws_prizes',
         path: '/admin/draws',
-        labelAr: 'السحوبات والجوائز',
-        labelEn: 'Draws & Prizes',
+        labelAr: 'السحوبات والجوائز (التحكم الحي)',
+        labelEn: 'Draws & Prizes Switchboard',
         icon: 'Sparkles',
       },
       {
         id: 'hall_of_fame',
         path: '/admin/draws/hall-of-fame',
-        labelAr: 'لوحة الشرف وتوثيق الفائزين',
-        labelEn: 'Hall of Fame Presentation',
+        labelAr: 'إدارة آخر 10 فائزين ولوحة الشرف',
+        labelEn: 'Last 10 Winners & Hall of Fame',
         icon: 'Trophy',
       },
       {
@@ -363,7 +370,6 @@ export function getVisibleAdminNavGroups(capabilities: AdminCapability[]): Admin
     if (!group.subItems) {
       return group;
     }
-    // Filter sub-items by capability if defined
     const visibleSubItems = group.subItems.filter((sub) => {
       if (!sub.requiredCapabilities || sub.requiredCapabilities.length === 0) {
         return true;
@@ -376,4 +382,3 @@ export function getVisibleAdminNavGroups(capabilities: AdminCapability[]): Admin
     };
   });
 }
-

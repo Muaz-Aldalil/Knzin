@@ -261,4 +261,58 @@ class AdminSalesNotificationTest extends TestCase
         $learnerNotif = DB::table('notifications')->where('id', $learnerNotifId)->first();
         $this->assertNull($learnerNotif->read_at);
     }
+
+    public function test_admin_order_detail_endpoint_returns_buyer_identity_and_tickets_for_sale_verification(): void
+    {
+        $order = $this->createPendingOrder();
+        $orderService = app(OrderService::class);
+        $orderService->fulfillOrder($order);
+
+        $res = $this->actingAs($this->managingAdmin)
+            ->getJson("/api/v1/checkout/orders/{$order->id}");
+
+        $res->assertOk();
+        $res->assertJsonPath('data.order_number', $order->order_number);
+        $res->assertJsonPath('data.buyer.email', $this->learner->email);
+        $res->assertJsonPath('data.buyer.display_name', $this->learner->display_name);
+        $res->assertJsonPath('data.items.0.course.slug', $this->course->slug);
+    }
+
+    public function test_affiliate_payout_request_dispatches_admin_ops_notification_to_finance_admins(): void
+    {
+        Notification::fake();
+
+        \App\Models\AffiliateLedgerEntry::create([
+            'user_id' => $this->learner->id,
+            'entry_type' => 'sales_commission',
+            'amount_cents' => 5000,
+            'currency' => 'USD',
+            'status' => 'available',
+            'idempotency_key' => 'seed_avail_' . Str::random(8),
+        ]);
+
+        $payoutService = app(\App\Services\AffiliatePayoutService::class);
+        $payout = $payoutService->requestPayout(
+            $this->learner,
+            2500,
+            'zaincash',
+            ['wallet_phone' => '07701234567']
+        );
+
+        Notification::assertSentTo(
+            $this->financeAdmin,
+            \App\Notifications\AffiliatePayoutStatusNotification::class,
+            function (\App\Notifications\AffiliatePayoutStatusNotification $notif) use ($payout) {
+                $payload = $notif->toArray($this->financeAdmin);
+                return $notif->payout->id === $payout->id
+                    && $payload['category'] === 'admin_ops'
+                    && $payload['action_url'] === '/admin';
+            }
+        );
+
+        Notification::assertNotSentTo(
+            $this->auditAdmin,
+            \App\Notifications\AffiliatePayoutStatusNotification::class
+        );
+    }
 }

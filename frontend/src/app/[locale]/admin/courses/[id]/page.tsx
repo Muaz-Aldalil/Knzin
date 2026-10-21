@@ -6,9 +6,13 @@ import { useParams, useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useAdminCourseDetail } from '@/hooks/admin/useAdminCourses';
 import { AdminGuard } from '@/components/admin/AdminGuard';
-import { AdminCoursePart, OutcomeItem } from '@/types/admin';
+import { AdminCoursePart, CourseCategoryEntry, OutcomeItem } from '@/types/admin';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
+import {
+  CourseFiltersSelector,
+  mergePendingCourseFilters,
+} from '@/components/admin/courses/CourseFiltersSelector';
 import {
   BookOpen,
   ArrowRight,
@@ -21,6 +25,7 @@ import {
   Sparkles,
   Layers,
   Video,
+  Headphones,
   FileText,
   PlayCircle,
   Lock,
@@ -32,7 +37,6 @@ import {
   Edit,
   Loader2,
   AlertTriangle,
-  Info,
   ImageIcon,
   Upload,
   X,
@@ -41,7 +45,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { normalizeImageUrl } from '@/lib/image';
-import { uploadAdminImage, uploadAdminPdf } from '@/lib/api/media';
+import { uploadAdminAudio, uploadAdminImage, uploadAdminPdf } from '@/lib/api/media';
 import { isSafeMediaUrl, sanitizeMediaUrl, validateMediaUrlInput } from '@/lib/safe-url';
 import { ContextualTip } from '@/components/tour/ContextualTip';
 
@@ -81,6 +85,9 @@ export default function CourseDetailPage() {
   // Form states for General Info & Pricing
   const [titleAr, setTitleAr] = useState('');
   const [titleEn, setTitleEn] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<CourseCategoryEntry[]>([]);
+  const [categoryAr, setCategoryAr] = useState('');
+  const [categoryEn, setCategoryEn] = useState('');
   const [slug, setSlug] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [coverImageError, setCoverImageError] = useState<string | null>(null);
@@ -146,15 +153,23 @@ export default function CourseDetailPage() {
   const [partDuration, setPartDuration] = useState('45');
   const [partIsFree, setPartIsFree] = useState(false);
   const [partVideoUrl, setPartVideoUrl] = useState('');
+  const [partAudioUrl, setPartAudioUrl] = useState('');
+  const [partAudioTitleAr, setPartAudioTitleAr] = useState('');
+  const [partAudioTitleEn, setPartAudioTitleEn] = useState('');
   const [partPdfUrl, setPartPdfUrl] = useState('');
   const [partPdfTitleAr, setPartPdfTitleAr] = useState('');
   const [partPdfTitleEn, setPartPdfTitleEn] = useState('');
   const [partPriceDollars, setPartPriceDollars] = useState('2.00');
   const [partTickets, setPartTickets] = useState('1');
   const [partVideoUrlError, setPartVideoUrlError] = useState<string | null>(null);
+  const [partAudioUrlError, setPartAudioUrlError] = useState<string | null>(null);
   const [partPdfUrlError, setPartPdfUrlError] = useState<string | null>(null);
   const [partVideoEnabled, setPartVideoEnabled] = useState(true);
+  const [partAudioEnabled, setPartAudioEnabled] = useState(true);
+  const [partPdfEnabled, setPartPdfEnabled] = useState(true);
+  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+  const audioFileInputRef = useRef<HTMLInputElement>(null);
   const pdfFileInputRef = useRef<HTMLInputElement>(null);
 
   // Delete course confirmation
@@ -169,6 +184,27 @@ export default function CourseDetailPage() {
     if (course) {
       setTitleAr(course.title_ar || '');
       setTitleEn(course.title_en || '');
+      setCategoryAr('');
+      setCategoryEn('');
+      if (Array.isArray(course.categories) && course.categories.length > 0) {
+        setSelectedCategories(
+          course.categories
+            .map((c) => ({
+              name_ar: (c.name_ar || c.name_en || '').trim(),
+              name_en: (c.name_en || c.name_ar || '').trim(),
+            }))
+            .filter((c) => c.name_ar || c.name_en)
+        );
+      } else if (course.category_ar || course.category_en) {
+        setSelectedCategories([
+          {
+            name_ar: (course.category_ar || course.category_en || '').trim(),
+            name_en: (course.category_en || course.category_ar || '').trim(),
+          },
+        ]);
+      } else {
+        setSelectedCategories([]);
+      }
       setSlug(course.slug || '');
       setCoverImageUrl(course.cover_image_url || '');
       setCoverImageError(null);
@@ -219,9 +255,17 @@ export default function CourseDetailPage() {
 
     try {
       const priceCents = Math.round(parseFloat(priceDollars || '0') * 100);
+      const finalCategories = mergePendingCourseFilters(selectedCategories, categoryAr, categoryEn);
+      setSelectedCategories(finalCategories);
+      setCategoryAr('');
+      setCategoryEn('');
+
       await updateCourse({
         title_ar: titleAr.trim(),
         title_en: titleEn.trim(),
+        category_ar: finalCategories[0]?.name_ar || null,
+        category_en: finalCategories[0]?.name_en || null,
+        categories: finalCategories,
         slug: slug.trim() || undefined,
         cover_image_url: coverImageUrl.trim() || undefined,
         bundle_price_cents: priceCents,
@@ -288,6 +332,68 @@ export default function CourseDetailPage() {
     });
   };
 
+  const handleAudioFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const lowerName = file.name.toLowerCase();
+    const isValidAudio =
+      file.type.startsWith('audio/') ||
+      lowerName.endsWith('.mp3') ||
+      lowerName.endsWith('.wav') ||
+      lowerName.endsWith('.m4a') ||
+      lowerName.endsWith('.aac') ||
+      lowerName.endsWith('.ogg') ||
+      lowerName.endsWith('.webm');
+
+    if (!isValidAudio) {
+      showWarning(isAr ? 'يرجى اختيار ملف صوتي صالح (MP3, WAV, M4A, AAC, OGG).' : 'Please select a valid audio file (MP3, WAV, M4A, AAC, OGG).');
+      return;
+    }
+
+    if (file.size > 50 * 1024 * 1024) {
+      showWarning(isAr ? 'حجم الملف الصوتي كبير جداً. الحد الأقصى المسموح هو 50 ميغابايت.' : 'Audio file is too large. Max allowed size is 50MB.');
+      return;
+    }
+
+    setIsUploadingAudio(true);
+    try {
+      const data = await uploadAdminAudio(file);
+      if (data?.url) {
+        setPartAudioUrl(data.url);
+        setPartAudioEnabled(true);
+        setPartAudioUrlError(null);
+        const baseName = file.name.replace(/\.[^/.]+$/, '');
+        if (!partAudioTitleAr.trim()) {
+          setPartAudioTitleAr(baseName);
+        }
+        if (!partAudioTitleEn.trim()) {
+          setPartAudioTitleEn(baseName);
+        }
+        showSuccess(isAr ? 'تم رفع الملف الصوتي بنجاح.' : 'Audio file uploaded successfully.');
+      }
+    } catch (err: any) {
+      console.error(err);
+      showError(err?.message || (isAr ? 'فشل رفع الملف الصوتي.' : 'Failed to upload audio file.'));
+    } finally {
+      setIsUploadingAudio(false);
+      if (audioFileInputRef.current) {
+        audioFileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleRemoveAudio = () => {
+    setPartAudioUrl('');
+    setPartAudioTitleAr('');
+    setPartAudioTitleEn('');
+    setPartAudioUrlError(null);
+    if (audioFileInputRef.current) {
+      audioFileInputRef.current.value = '';
+    }
+    showSuccess(isAr ? 'تم إزالة الملف الصوتي المرفق.' : 'Audio file detached.');
+  };
+
   const handlePdfFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -307,6 +413,7 @@ export default function CourseDetailPage() {
       const data = await uploadAdminPdf(file);
       if (data?.url) {
         setPartPdfUrl(data.url);
+        setPartPdfEnabled(true);
         setPartPdfUrlError(null);
         // Suggest titles if currently empty
         const baseName = file.name.replace(/\.[^/.]+$/, '');
@@ -351,14 +458,21 @@ export default function CourseDetailPage() {
     // First part defaults to free preview if no parts yet
     setPartIsFree(nextNumber === 1);
     setPartVideoEnabled(true);
+    setPartAudioEnabled(true);
+    setPartPdfEnabled(true);
     setPartVideoUrl('');
+    setPartAudioUrl('');
+    setPartAudioTitleAr('');
+    setPartAudioTitleEn('');
     setPartPdfUrl('');
     setPartPdfTitleAr('');
     setPartPdfTitleEn('');
     setPartPriceDollars('2.00');
     setPartTickets('1');
     setPartVideoUrlError(null);
+    setPartAudioUrlError(null);
     setPartPdfUrlError(null);
+    setIsUploadingAudio(false);
     setIsUploadingPdf(false);
     setIsPartModalOpen(true);
   };
@@ -371,16 +485,23 @@ export default function CourseDetailPage() {
     setPartSyllabusEn(part.syllabus_en || '');
     setPartDuration(String(part.duration_minutes || 45));
     setPartIsFree(!!part.is_free);
-    const hasVideo = (part.resource_types ?? ['video', 'pdf']).includes('video');
-    setPartVideoEnabled(hasVideo);
+    const types = Array.isArray(part.resource_types) ? part.resource_types : ['video', 'pdf'];
+    setPartVideoEnabled(types.includes('video'));
+    setPartAudioEnabled(types.includes('audio'));
+    setPartPdfEnabled(types.includes('pdf'));
     setPartVideoUrl(part.video_url || '');
+    setPartAudioUrl(part.audio_url || '');
+    setPartAudioTitleAr(part.audio_title_ar || '');
+    setPartAudioTitleEn(part.audio_title_en || '');
     setPartPdfUrl(part.pdf_url || '');
     setPartPdfTitleAr(part.pdf_title_ar || '');
     setPartPdfTitleEn(part.pdf_title_en || '');
     setPartPriceDollars(((part.part_price_cents || 200) / 100).toFixed(2));
     setPartTickets(String(part.part_promotional_tickets || 1));
     setPartVideoUrlError(null);
+    setPartAudioUrlError(null);
     setPartPdfUrlError(null);
+    setIsUploadingAudio(false);
     setIsUploadingPdf(false);
     setIsPartModalOpen(true);
   };
@@ -401,6 +522,15 @@ export default function CourseDetailPage() {
       }
     }
 
+    if (partAudioUrl.trim()) {
+      const audioVal = validateMediaUrlInput(partAudioUrl, isAr);
+      if (!audioVal.isValid) {
+        setPartAudioUrlError(audioVal.error);
+        showError(audioVal.error || (isAr ? 'رابط الملف الصوتي غير آمن أو غير صالح.' : 'Audio URL is unsafe or invalid.'));
+        return;
+      }
+    }
+
     if (partPdfUrl.trim()) {
       const pdfVal = validateMediaUrlInput(partPdfUrl, isAr);
       if (!pdfVal.isValid) {
@@ -414,7 +544,10 @@ export default function CourseDetailPage() {
     if (partVideoEnabled) {
       resourceTypes.push('video');
     }
-    if (partPdfUrl.trim()) {
+    if (partAudioEnabled) {
+      resourceTypes.push('audio');
+    }
+    if (partPdfEnabled) {
       resourceTypes.push('pdf');
     }
 
@@ -427,6 +560,9 @@ export default function CourseDetailPage() {
       is_free: partIsFree,
       resource_types: resourceTypes,
       video_url: partVideoUrl.trim() || null,
+      audio_url: partAudioUrl.trim() || null,
+      audio_title_ar: partAudioTitleAr.trim() || null,
+      audio_title_en: partAudioTitleEn.trim() || null,
       pdf_url: partPdfUrl.trim() || null,
       pdf_title_ar: partPdfTitleAr.trim() || null,
       pdf_title_en: partPdfTitleEn.trim() || null,
@@ -703,6 +839,17 @@ export default function CourseDetailPage() {
                   />
                 </div>
               </div>
+
+              {/* Category / Filtration Assignment (Multi-Select & Inline New Filter Creator) */}
+              <CourseFiltersSelector
+                isAr={isAr}
+                selectedCategories={selectedCategories}
+                onChangeSelectedCategories={setSelectedCategories}
+                newFilterAr={categoryAr}
+                onChangeNewFilterAr={setCategoryAr}
+                newFilterEn={categoryEn}
+                onChangeNewFilterEn={setCategoryEn}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1187,8 +1334,8 @@ export default function CourseDetailPage() {
                   </div>
                   <p className="text-xs text-content-muted mt-0.5">
                     {isAr
-                      ? 'يمكنك هنا إضافة الدروس، إدارة روابط الفيديو و ملفات الـ PDF، وضبط نموذج الوصول (معاينة مجانية مقابل اشتراك).'
-                      : 'Manage modular parts, video/PDF resources, and configure Free Preview vs. Subscription Access.'}
+                      ? 'يمكنك هنا إضافة الدروس، إدارة روابط الفيديو والصوت وملفات الـ PDF، وضبط نموذج الوصول (معاينة مجانية مقابل اشتراك).'
+                      : 'Manage modular parts, video/audio/PDF resources, and configure Free Preview vs. Subscription Access.'}
                   </p>
                 </div>
 
@@ -1223,6 +1370,10 @@ export default function CourseDetailPage() {
                     const isFirst = index === 0;
                     const isLast = index === course.parts!.length - 1;
                     const isArchived = !part.is_active;
+                    const partTypes = Array.isArray(part.resource_types) ? part.resource_types : ['video', 'pdf'];
+                    const isVideoOn = partTypes.includes('video');
+                    const isAudioOn = partTypes.includes('audio');
+                    const isPdfOn = partTypes.includes('pdf');
 
                     return (
                       <div
@@ -1311,28 +1462,52 @@ export default function CourseDetailPage() {
                             </h3>
 
                             {/* Media indicators */}
-                            <div className="flex items-center gap-3 pt-1 text-xs">
-                              {part.video_url ? (
+                            <div className="flex items-center gap-3 flex-wrap pt-1 text-xs">
+                              {isVideoOn ? (
                                 <span className="inline-flex items-center gap-1 text-emerald-400">
                                   <Video className="w-3.5 h-3.5" />
-                                  <span>{isAr ? 'فيديو مخصص' : 'Video configured'}</span>
+                                  <span>
+                                    {part.video_url
+                                      ? (isAr ? 'فيديو مفعّل' : 'Video active')
+                                      : (isAr ? 'الفيديو الافتراضي' : 'Default video')}
+                                  </span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 text-content-muted">
                                   <Video className="w-3.5 h-3.5" />
-                                  <span>{isAr ? 'الفيديو الافتراضي' : 'Default video'}</span>
+                                  <span>{isAr ? 'الفيديو معطّل' : 'Video disabled'}</span>
                                 </span>
                               )}
 
-                              {part.pdf_url ? (
+                              {isAudioOn && part.audio_url ? (
+                                <span className="inline-flex items-center gap-1 text-emerald-400">
+                                  <Headphones className="w-3.5 h-3.5" />
+                                  <span>{isAr ? 'ملف صوتي متاح' : 'Audio active'}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-content-muted">
+                                  <Headphones className="w-3.5 h-3.5" />
+                                  <span>
+                                    {part.audio_url
+                                      ? (isAr ? 'الصوت معطّل (الرابط محفوظ)' : 'Audio disabled (saved)')
+                                      : (isAr ? 'بدون صوت' : 'No Audio')}
+                                  </span>
+                                </span>
+                              )}
+
+                              {isPdfOn && part.pdf_url ? (
                                 <span className="inline-flex items-center gap-1 text-emerald-400">
                                   <FileText className="w-3.5 h-3.5" />
-                                  <span>{isAr ? 'ملف PDF متاح' : 'PDF attached'}</span>
+                                  <span>{isAr ? 'ملف PDF متاح' : 'PDF active'}</span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 text-content-muted">
                                   <FileText className="w-3.5 h-3.5" />
-                                  <span>{isAr ? 'بدون PDF' : 'No PDF'}</span>
+                                  <span>
+                                    {part.pdf_url
+                                      ? (isAr ? 'الـ PDF معطّل (الرابط محفوظ)' : 'PDF disabled (saved)')
+                                      : (isAr ? 'بدون PDF' : 'No PDF')}
+                                  </span>
                                 </span>
                               )}
                             </div>
@@ -1538,8 +1713,8 @@ export default function CourseDetailPage() {
                   tipId="course_part_media"
                   titleAr="إدارة وسائط الدرس وحفظ الروابط"
                   titleEn="Lesson Media & Link Preservation"
-                  descAr="يمكنك تعطيل الفيديو وجعل الـ PDF هو المادة الأساسية للدرس دون فقدان رابط الفيديو المحفوظ. سيظل الرابط آمناً ويمكنك إعادة تفعيله في أي وقت."
-                  descEn="You can disable video to make the PDF the primary study material without losing your saved video URL. The link remains preserved and can be re-enabled anytime."
+                  descAr="يمكنك تفعيل أو تعطيل الفيديو، الملخص الصوتي، أو ملف الـ PDF بشكل مستقل لكل جزء مع الحفاظ الكامل على جميع الروابط المحفوظة في قاعدة البيانات."
+                  descEn="You can independently enable or disable Video, Audio, or PDF for each part while keeping all saved media URLs safely preserved in the database."
                 />
 
                 {/* Video Resource & Toggle */}
@@ -1555,6 +1730,7 @@ export default function CourseDetailPage() {
                       <label className="relative inline-flex items-center cursor-pointer">
                         <input
                           type="checkbox"
+                          data-testid="part-video-toggle"
                           checked={partVideoEnabled}
                           onChange={(e) => setPartVideoEnabled(e.target.checked)}
                           className="sr-only peer"
@@ -1568,7 +1744,7 @@ export default function CourseDetailPage() {
                       }`}>
                         {partVideoEnabled
                           ? isAr ? 'الفيديو مفعّل' : 'Video Enabled'
-                          : isAr ? 'الفيديو معطّل (الـ PDF أساسي)' : 'Video Disabled (PDF Primary)'}
+                          : isAr ? 'الفيديو معطّل' : 'Video Disabled'}
                       </span>
                     </div>
                   </div>
@@ -1576,11 +1752,11 @@ export default function CourseDetailPage() {
                   <p className="text-[11px] text-content-muted">
                     {partVideoEnabled
                       ? isAr
-                        ? 'سيتم عرض مشغل الفيديو المعتمد كالمحتوى الأساسي للدرس في مشغل الطلاب.'
-                        : 'Standard authenticated video player will render as primary content in learner view.'
+                        ? 'سيتم عرض مشغل الفيديو المعتمد في مشغل الطلاب.'
+                        : 'Authenticated video player will render in learner view.'
                       : isAr
-                        ? 'تم تعطيل الفيديو لهذا الدرس؛ سيتم عرض ملف الـ PDF كالمادة الأساسية بدلاً منه مع الحفاظ على الرابط المحفوظ.'
-                        : 'Video is disabled; the attached PDF guide will render as primary stage material while keeping saved video URL intact.'}
+                        ? 'تم تعطيل عرض الفيديو لهذا الدرس مع الحفاظ على الرابط المحفوظ في قاعدة البيانات.'
+                        : 'Video playback is hidden for this lesson while keeping the saved video URL intact.'}
                   </p>
 
                   <div>
@@ -1614,41 +1790,197 @@ export default function CourseDetailPage() {
                   </div>
                 </div>
 
-                {/* PDF Resource & Local Upload */}
+                {/* Audio Resource, Independent Toggle & Local Upload */}
                 <div className="p-4 bg-surface-elevated/30 border border-border-subtle rounded-xl space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
+                      <Headphones className="w-4 h-4 text-primary" />
+                      <span>{isAr ? 'الملف الصوتي والشرح المسموع' : 'Audio Lesson & Commentary'}</span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2">
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            data-testid="part-audio-toggle"
+                            checked={partAudioEnabled}
+                            onChange={(e) => setPartAudioEnabled(e.target.checked)}
+                            className="sr-only peer"
+                          />
+                          <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
+                        </label>
+                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                          partAudioEnabled
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                        }`}>
+                          {partAudioEnabled
+                            ? isAr ? 'الصوت مفعّل' : 'Audio Enabled'
+                            : isAr ? 'الصوت معطّل' : 'Audio Disabled'}
+                        </span>
+                      </div>
+
+                      <div>
+                        <input
+                          ref={audioFileInputRef}
+                          type="file"
+                          accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/webm,.mp3,.wav,.m4a,.aac,.ogg,.webm"
+                          onChange={handleAudioFileSelect}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => audioFileInputRef.current?.click()}
+                          disabled={isUploadingAudio}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary transition-colors disabled:opacity-50"
+                        >
+                          {isUploadingAudio ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>{isAr ? 'جاري الرفع...' : 'Uploading...'}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{partAudioUrl ? (isAr ? 'استبدال الملف الصوتي' : 'Replace Audio') : (isAr ? 'رفع ملف صوتي' : 'Upload Audio')}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {partAudioUrl && (
+                    <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-lg flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Headphones className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span className="text-xs font-bold text-emerald-300 truncate">
+                          {partAudioTitleAr || partAudioTitleEn || (isAr ? 'ملف صوتي مرفق' : 'Attached Audio Track')}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveAudio}
+                        className="text-xs text-rose-400 hover:text-rose-300 font-bold shrink-0 px-2 py-0.5 rounded hover:bg-rose-500/10 transition-colors"
+                      >
+                        {isAr ? 'إزالة' : 'Remove'}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-content-muted mb-1">
+                        {isAr ? 'عنوان الملف الصوتي (بالعربية)' : 'Audio Title (Arabic)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={partAudioTitleAr}
+                        onChange={(e) => setPartAudioTitleAr(e.target.value)}
+                        placeholder={isAr ? 'الملخص الصوتي للدرس' : 'Audio Lesson Summary (AR)'}
+                        className="w-full px-3 py-1.5 bg-surface-card border border-border-subtle rounded-lg text-xs text-content-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-content-muted mb-1">
+                        {isAr ? 'عنوان الملف الصوتي (بالإنجليزية)' : 'Audio Title (English)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={partAudioTitleEn}
+                        onChange={(e) => setPartAudioTitleEn(e.target.value)}
+                        placeholder="Audio Lesson Summary"
+                        className="w-full px-3 py-1.5 bg-surface-card border border-border-subtle rounded-lg text-xs text-content-primary"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-content-muted mb-1">
+                      {isAr ? 'رابط الملف الصوتي (تلقائي عند الرفع أو مخصص)' : 'Audio File URL (Auto on upload or custom)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={partAudioUrl}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPartAudioUrl(val);
+                        const valRes = validateMediaUrlInput(val, isAr);
+                        setPartAudioUrlError(valRes.error);
+                      }}
+                      placeholder={isAr ? 'https://... أو مسار التخزين /storage/' : 'https://... or /storage/ path'}
+                      className={`w-full px-3 py-2 bg-surface-card border rounded-lg text-xs font-mono text-content-primary focus:outline-hidden transition-colors ${
+                        partAudioUrlError ? 'border-rose-500 focus:border-rose-500' : 'border-border-subtle focus:border-primary'
+                      }`}
+                    />
+                    {partAudioUrlError && (
+                      <span className="text-[11px] text-rose-400 mt-1 block">
+                        {partAudioUrlError}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* PDF Resource, Independent Toggle & Local Upload */}
+                <div className="p-4 bg-surface-elevated/30 border border-border-subtle rounded-xl space-y-3">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
                       <FileText className="w-4 h-4 text-emerald-400" />
                       <span>{isAr ? 'ملف الـ PDF المرفق للدرس' : 'PDF Study Guide / Syllabus'}</span>
                     </div>
 
-                    {/* Local PDF Upload Trigger */}
-                    <div>
-                      <input
-                        ref={pdfFileInputRef}
-                        type="file"
-                        accept="application/pdf,.pdf"
-                        onChange={handlePdfFileSelect}
-                        className="hidden"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => pdfFileInputRef.current?.click()}
-                        disabled={isUploadingPdf}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary transition-colors disabled:opacity-50"
-                      >
-                        {isUploadingPdf ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>{isAr ? 'جاري الرفع...' : 'Uploading...'}</span>
-                          </>
-                        ) : (
-                          <>
-                            <Upload className="w-3.5 h-3.5" />
-                            <span>{partPdfUrl ? (isAr ? 'استبدال ملف PDF' : 'Replace PDF') : (isAr ? 'رفع ملف PDF' : 'Upload PDF')}</span>
-                          </>
-                        )}
-                      </button>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2">
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            data-testid="part-pdf-toggle"
+                            checked={partPdfEnabled}
+                            onChange={(e) => setPartPdfEnabled(e.target.checked)}
+                            className="sr-only peer"
+                          />
+                          <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
+                        </label>
+                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                          partPdfEnabled
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                        }`}>
+                          {partPdfEnabled
+                            ? isAr ? 'الـ PDF مفعّل' : 'PDF Enabled'
+                            : isAr ? 'الـ PDF معطّل' : 'PDF Disabled'}
+                        </span>
+                      </div>
+
+                      {/* Local PDF Upload Trigger */}
+                      <div>
+                        <input
+                          ref={pdfFileInputRef}
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          onChange={handlePdfFileSelect}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => pdfFileInputRef.current?.click()}
+                          disabled={isUploadingPdf}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary transition-colors disabled:opacity-50"
+                        >
+                          {isUploadingPdf ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>{isAr ? 'جاري الرفع...' : 'Uploading...'}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{partPdfUrl ? (isAr ? 'استبدال ملف PDF' : 'Replace PDF') : (isAr ? 'رفع ملف PDF' : 'Upload PDF')}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
 

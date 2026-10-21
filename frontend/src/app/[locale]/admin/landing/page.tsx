@@ -12,7 +12,6 @@ import {
   Users,
   ShieldCheck,
   ScrollText,
-  BadgeDollarSign,
   ArrowRight,
   ArrowLeft,
   Trophy,
@@ -22,7 +21,10 @@ import {
   Search,
   AlertTriangle,
   Sliders,
-  Layers,
+  Eye,
+  EyeOff,
+  RotateCw,
+  ExternalLink,
 } from 'lucide-react';
 
 interface CmsHubSection {
@@ -35,146 +37,183 @@ interface CmsHubSection {
   descAr: string;
   descEn: string;
   icon: React.ComponentType<{ className?: string }>;
-  category: 'global' | 'landing' | 'gaming' | 'learning' | 'commerce' | 'affiliate' | 'system';
+  category: 'page1_home' | 'page2_draws' | 'page3_partners' | 'global' | 'other';
 }
 
 const ALL_CMS_SECTIONS: CmsHubSection[] = [
-  // 1. Global Shell
-  {
-    id: 'site_shell',
-    path: '/admin/landing/site-shell',
-    targetRoute: '/',
-    targetLabel: 'Global / All Pages',
-    titleAr: 'الهيكل العام للمنصة (Global Shell)',
-    titleEn: 'Global Site Shell & Navigation',
-    descAr: 'التحكم في شريط الإعلانات العاجلة (Ticker)، زر وتفاصيل واتساب، نافذة كيف يعمل، وتذييل الصفحات.',
-    descEn: 'Configure ticker announcements, WhatsApp concierge, how-it-works modal, and footer copy.',
-    icon: Globe,
-    category: 'global',
-  },
-  // 2. Landing Page Surfaces
+  // =========================================================================
+  // PAGE 1: MAIN / COURSES PAGE (/[locale])
+  // =========================================================================
   {
     id: 'hero',
     path: '/admin/landing/hero',
     targetRoute: '/#hero',
-    targetLabel: 'Landing (Hero)',
-    titleAr: 'البانر الرئيسي (Hero Section)',
-    titleEn: 'Hero Section',
-    descAr: 'تعديل العنوان الرئيسي، الشعار، نصوص وأزرار الدعوة للإجراء، والعداد التنازلي.',
-    descEn: 'Configure main headline, badge, call-to-action buttons, links, and draw countdown.',
+    targetLabel: '1. الصفحة الرئيسية (/)',
+    titleAr: '1. البانر الرئيسي وبطاقة العداد التنازلي وآخر 3 فائزين',
+    titleEn: '1. Hero Banner, Live Countdown Card & Last 3 Winners',
+    descAr:
+      'التحكم الكامل في عنوان ووصف وصورة البانر الرئيسي، أزرار التوجيه، بطاقة العداد التنازلي للسحب، وقسم آخر 3 فائزين في الصفحة الرئيسية.',
+    descEn:
+      'Full control over hero headline, subheading, background image, CTAs, live draw countdown card labels, and last 3 winners row.',
     icon: Sparkles,
-    category: 'landing',
-  },
-  {
-    id: 'skill_capital',
-    path: '/admin/landing/skill-capital',
-    targetRoute: '/#skills',
-    targetLabel: 'Landing (Narrative)',
-    titleAr: 'المهارة هي رأس المال الحقيقي',
-    titleEn: 'Skill & Capital Narrative',
-    descAr: 'تعديل مقولة المؤسس، الاقتباس الملهم، واسم ومسمى الكاتب في واجهة المنصة.',
-    descEn: 'Update founder quote, narrative, and author presentation on the public landing page.',
-    icon: BookOpen,
-    category: 'landing',
+    category: 'page1_home',
   },
   {
     id: 'courses_display',
     path: '/admin/landing/courses-display',
     targetRoute: '/#catalog',
-    targetLabel: 'Landing (Courses)',
-    titleAr: 'عرض المناهج والدورات التدريبية',
-    titleEn: 'Courses Display & Curricula',
-    descAr: 'التحكم في عنوان وشارات قسم الدورات والبانر الترويجي للباقات الكاملة.',
-    descEn: 'Control course grid titles, bundle discount badges, and highlighted curricula presentation.',
+    targetLabel: '1. قسم الدورات (/#catalog)',
+    titleAr: '1. قسم عرض الدورات والمناهج وشريط التصنيفات',
+    titleEn: '1. Courses Display, Badges & Category Filter Tabs',
+    descAr:
+      'تعديل شارة وعنوان ووصف قسم الدورات التدريبية، شارة خصم الباقة الكاملة ($10)، وأزرار فلترة التصنيفات.',
+    descEn:
+      'Control course catalog badge, title, subtitle, full bundle discount badge, and category filter tabs.',
     icon: BookOpen,
-    category: 'landing',
+    category: 'page1_home',
   },
   {
-    id: 'promotional_banner',
-    path: '/admin/landing/promotional-banner',
-    targetRoute: '/#promotional-banner',
-    targetLabel: 'Landing (Banner)',
-    titleAr: 'البانر الترويجي للجائزة الكبرى',
-    titleEn: 'Promotional Banner',
-    descAr: 'تعديل عنوان الجائزة الكبرى (السيارة)، الشارات، وروابط التوجيه المباشر.',
-    descEn: 'Update grand draw prize banner headline, visual cues, and action URLs.',
-    icon: Gift,
-    category: 'landing',
-  },
-  {
-    id: 'promotional_referral',
-    path: '/admin/landing/promotional-referral',
-    targetRoute: '/#referral',
-    targetLabel: 'Landing (Referral)',
-    titleAr: 'برنامج الإحالة والشراكة الترويجي',
-    titleEn: 'Promotional Referral Section',
-    descAr: 'عرض نسب العمولة (25%) ومشاركة الجائزة (40%) ونصوص التسجيل في برنامج الشركاء.',
-    descEn: 'Configure referral rates presentation, co-prize share badges, and invitation copy.',
-    icon: Users,
-    category: 'landing',
-  },
-  {
-    id: 'free_referral',
-    path: '/admin/landing/free-referral',
-    targetRoute: '/#referral-card',
-    targetLabel: 'Landing (Free Card)',
-    titleAr: 'بطاقة التذكرة الترويجية المجانية',
-    titleEn: 'Free Referral Reward Card',
-    descAr: 'تعديل رسالة الحصول على تذكرة مجانية عند دعوة 3 أصدقاء ونصوص المكافأة.',
-    descEn: 'Update copy for the free promotional ticket reward on sharing with 3 friends.',
-    icon: Gift,
-    category: 'landing',
-  },
-  {
-    id: 'legal_compliance',
-    path: '/admin/landing/legal-compliance',
-    targetRoute: '/#legal',
-    targetLabel: 'Landing (Legal)',
-    titleAr: 'النصوص القانونية والامتثال العراقي',
-    titleEn: 'Legal & Iraqi Compliance Statements',
-    descAr: 'إدارة إشعارات قانون حماية المستهلك العراقي رقم (1) لسنة 2010 وشروط التحقق من الهوية.',
-    descEn: 'Manage Consumer Protection Law citations, digital product disclosures, and KYC notices.',
-    icon: ShieldCheck,
-    category: 'landing',
+    id: 'courses_crud',
+    path: '/admin/courses',
+    targetRoute: '/#catalog',
+    targetLabel: '1. بطاقات الدورات',
+    titleAr: '1. إدارة بطاقات الدورات والمناهج والأسعار',
+    titleEn: '1. Course Cards, Curricula & Pricing Manager',
+    descAr:
+      'إضافة أو تعديل أو إخفاء الدورات التدريبية، عناوينها، أوصافها، صورها، وأسعار الأجزاء والباقات.',
+    descEn:
+      'Create, edit, or hide courses, titles, descriptions, thumbnails, and part/bundle pricing.',
+    icon: BookOpen,
+    category: 'page1_home',
   },
   {
     id: 'referral_faq',
     path: '/admin/landing/referral-faq',
     targetRoute: '/#faq',
-    targetLabel: 'Landing (FAQ)',
-    titleAr: 'الأسئلة الشائعة حول المنصة والجوائز',
-    titleEn: 'Promotional Referral FAQ',
-    descAr: 'إضافة، تعديل، وحذف بنود الأسئلة الشائعة وتنسيق إجاباتها باللغتين العربية والإنجليزية.',
-    descEn: 'Add, update, or remove accordion FAQ items and manage bilingual Q&A pairs.',
+    targetLabel: '1. الأسئلة الشائعة (/#faq)',
+    titleAr: '1. قسم الأسئلة الشائعة والشفافية (FAQ Accordion)',
+    titleEn: '1. FAQ & Legal Transparency Accordion',
+    descAr:
+      'تعديل شارة وعنوان ووصف قسم الأسئلة الشائعة، وإضافة أو تعديل أو حذف الأسئلة والأجوبة باللغتين.',
+    descEn:
+      'Configure FAQ section badge, heading, subtitle, and add/edit/remove bilingual Q&A items.',
     icon: ScrollText,
-    category: 'landing',
+    category: 'page1_home',
   },
   {
-    id: 'ticket_ladder',
-    path: '/admin/landing/ticket-ladder',
-    targetRoute: '/#ladder',
-    targetLabel: 'Landing (Ladder)',
-    titleAr: 'سلم التذاكر الترويجية',
-    titleEn: 'Promotional Ticket Ladder',
-    descAr: 'تعديل جدول توزيع التذاكر المجانية مع أجزاء الدورات والباقات الكاملة.',
-    descEn: 'Manage display rates for free sweepstakes tickets earned per course or bundle.',
-    icon: BadgeDollarSign,
-    category: 'landing',
+    id: 'legal_compliance',
+    path: '/admin/landing/legal-compliance',
+    targetRoute: '/#legal',
+    targetLabel: '1. الضمانات القانونية',
+    titleAr: '1. النصوص القانونية وشروط تسليم الجوائز (KYC)',
+    titleEn: '1. Legal Compliance & Winner KYC Notice',
+    descAr:
+      'التحكم في نصوص الامتثال القانوني وشروط التحقق من الهوية لاستلام الجوائز النقدية.',
+    descEn:
+      'Manage legal compliance statements, consumer protection disclosures, and KYC notices.',
+    icon: ShieldCheck,
+    category: 'page1_home',
   },
-  // 3. Gaming & Draws
+  {
+    id: 'promotional_banner',
+    path: '/admin/landing/promotional-banner',
+    targetRoute: '/#promotional-banner',
+    targetLabel: '1. بانر ترويجي إضافي',
+    titleAr: '1. البانر الترويجي الإضافي في الصفحة الرئيسية',
+    titleEn: '1. Optional Promotional Highlight Banner',
+    descAr:
+      'تفعيل أو إخفاء بانر ترويجي إضافي تحت البانر الرئيسي مع عنوان ووصف وزر توجيه مخصص.',
+    descEn:
+      'Show or hide an optional promotional highlight banner below the hero section.',
+    icon: Gift,
+    category: 'page1_home',
+  },
+
+  // =========================================================================
+  // PAGE 2: DRAWS & PRIZES PAGE (/[locale]/draws & /[locale]/raffle)
+  // =========================================================================
+  {
+    id: 'draws_switchboard',
+    path: '/admin/draws',
+    targetRoute: '/draws',
+    targetLabel: '2. السحوبات النشطة (/draws)',
+    titleAr: '2. لوحة التحكم الحية بالسحوبات والجوائز (إضافة / تعطيل / تبديل)',
+    titleEn: '2. Live Draws & Prizes Switchboard (Add / Disable / Alternate)',
+    descAr:
+      'إضافة سحب جديد وتفعيله فوراً بالعداد، تعطيل أو تفعيل أي سحب بنقرة واحدة، أو تبديل السحب النشط.',
+    descEn:
+      'Add & activate new draws on the live countdown, disable/enable any draw with 1 click, or alternate active draws.',
+    icon: Sparkles,
+    category: 'page2_draws',
+  },
+  {
+    id: 'hall_of_fame_winners',
+    path: '/admin/draws/hall-of-fame',
+    targetRoute: '/draws#hall-of-fame',
+    targetLabel: '2. آخر 10 فائزين',
+    titleAr: '2. إدارة قائمة آخر 10 فائزين ونصوص لوحة الشرف',
+    titleEn: '2. Last 10 Winners Manager & Hall of Fame CMS',
+    descAr:
+      'إضافة فائز جديد (تلقائياً أو يدوياً)، تعديل بيانات أي فائز، أو حذف فائز من قائمة آخر 10 فائزين + تعديل عناوين القسم.',
+    descEn:
+      'Add, edit, or remove any winner in the Last 10 Winners list and customize Hall of Fame headings.',
+    icon: Trophy,
+    category: 'page2_draws',
+  },
   {
     id: 'raffle_arena',
     path: '/admin/landing/raffle-arena',
-    targetRoute: '/raffle',
-    targetLabel: '/raffle',
-    titleAr: 'صالة السحوبات والجوائز (Raffle Arena)',
-    titleEn: 'Raffle & Draws Arena Presentation',
-    descAr: 'التحكم في واجهة السحوبات الكبرى، مميزات التذاكر الفردية والباقات، وأسئلة السحب الشائعة.',
-    descEn: 'Manage grand draw hero, single/bundle participation perks copy, and draw FAQs.',
+    targetRoute: '/draws',
+    targetLabel: '2. نصوص صفحة السحوبات',
+    titleAr: '2. عناوين وأوصاف صفحة السحوبات والجوائز (/draws)',
+    titleEn: '2. Draws & Prizes Page Headings & Descriptions',
+    descAr:
+      'تعديل الشارة العلوية، العنوان الرئيسي، الوصف، عنوان قسم السحوبات النشطة، ورسائل الحالة الفارغة في صفحة السحوبات.',
+    descEn:
+      'Configure top badge, main title, subtitle, active draws section heading, and empty state copy on /draws.',
     icon: Trophy,
-    category: 'gaming',
+    category: 'page2_draws',
   },
-  // 4. Learning & Courses
+
+  // =========================================================================
+  // PAGE 3: 40% PARTNERS PAGE (/[locale]/affiliate)
+  // =========================================================================
+  {
+    id: 'affiliate_portal',
+    path: '/admin/landing/affiliate-portal',
+    targetRoute: '/affiliate',
+    targetLabel: '3. صفحة الشركاء (/affiliate)',
+    titleAr: '3. محتوى صفحة الشركاء 40% بالكامل (Affiliate Portal CMS)',
+    titleEn: '3. Full 40% Partners Page Content & Share Templates',
+    descAr:
+      'التحكم في جميع العناوين، الأوصاف، شارة 40%، بطاقة رابط الإحالة، شريط التقدم، سياسة السحب، وقالب رسالة المشاركة الجاهزة.',
+    descEn:
+      'Control all titles, subtitles, 40% co-prize rules, referral link card copy, signup bonus tracker, and share templates.',
+    icon: Users,
+    category: 'page3_partners',
+  },
+
+  // =========================================================================
+  // GLOBAL HEADER, TICKER & FOOTER
+  // =========================================================================
+  {
+    id: 'site_shell',
+    path: '/admin/landing/site-shell',
+    targetRoute: '/',
+    targetLabel: 'Global / All 3 Pages',
+    titleAr: 'الهيكل العام: شريط الأخبار العاجلة، نافذة كيف تعمل، والتذييل',
+    titleEn: 'Global Site Shell: Live News Belt, How-It-Works & Footer',
+    descAr:
+      'التحكم في شريط الأخبار المتحرك (Ticker)، نافذة "كيف تعمل كَنزين"، روابط الفوتر، وحقوق الملكية في جميع الصفحات.',
+    descEn:
+      'Configure the live news ticker, How-It-Works modal steps, footer description, and copyright across all pages.',
+    icon: Globe,
+    category: 'global',
+  },
+
+  // =========================================================================
+  // OTHER SURFACES (COURSE DETAIL, PLAYER, CHECKOUT, SEARCH, SYSTEM)
+  // =========================================================================
   {
     id: 'course_detail',
     path: '/admin/landing/course-detail',
@@ -185,7 +224,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     descAr: 'تعديل شارات الضمان الذهبي، ترويج الباقات الكاملة، وعناوين مخرجات التعلم المكتسبة.',
     descEn: 'Configure guarantee badges, full bundle promotion banners, and learning outcomes copy.',
     icon: BookOpen,
-    category: 'learning',
+    category: 'other',
   },
   {
     id: 'lesson_player',
@@ -197,7 +236,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     descAr: 'التحكم في شاشة حجب الدروس المدفوعة (Paywall)، نصوص الترقية، وبانر إتمام الدورة.',
     descEn: 'Manage paywall teaser lock screen, purchase motivation copy, and completion celebration.',
     icon: PlayCircle,
-    category: 'learning',
+    category: 'other',
   },
   {
     id: 'learner_dashboard',
@@ -209,35 +248,20 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     descAr: 'التحكم في رسالة الترحيب والتحفيز، وحالة الحساب الفارغ للمتدرب الذي لم يشترك بعد.',
     descEn: 'Configure welcome greeting, motivational quotes, and empty enrolled courses states.',
     icon: LayoutDashboard,
-    category: 'learning',
+    category: 'other',
   },
-  // 5. Commerce & Checkout
   {
     id: 'checkout_cart',
     path: '/admin/landing/checkout-cart',
     targetRoute: '/#catalog',
-    targetLabel: 'Cart & /order-summary',
+    targetLabel: 'Cart & Checkout',
     titleAr: 'السلة والدفع (Checkout & Cart)',
     titleEn: 'Checkout & Cart Presentation',
     descAr: 'التحكم في شارة الأمان والضمان، رسالة إهداء التذاكر المجانية، ورسائل تأكيد نجاح الطلب.',
     descEn: 'Configure security badges, free ticket gift reassurance notices, and post-order celebration copy.',
     icon: ShoppingCart,
-    category: 'commerce',
+    category: 'other',
   },
-  // 6. Affiliate Portal
-  {
-    id: 'affiliate_portal',
-    path: '/admin/landing/affiliate-portal',
-    targetRoute: '/affiliate',
-    targetLabel: '/affiliate',
-    titleAr: 'بوابة الشركاء والمسوقين (Affiliate Portal)',
-    titleEn: 'Affiliate Portal Presentation',
-    descAr: 'التحكم في نصوص الترحيب بالمسوقين، إشعار حظر الترويج المضلل، وقواعد الجائزة المشتركة (Co-Prize).',
-    descEn: 'Manage marketer onboarding guidance, compliance policy disclosures, and co-prize 40% rules.',
-    icon: Users,
-    category: 'affiliate',
-  },
-  // 7. Search & Discovery
   {
     id: 'search_page',
     path: '/admin/landing/search-page',
@@ -248,9 +272,8 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     descAr: 'التحكم في عنوان البحث التوجيهي، وسوم الكلمات المقترحة، نصائح البحث، وحالة البحث دون نتائج.',
     descEn: 'Configure search hub header, suggested query chips, search guidelines, and zero-results empty states.',
     icon: Search,
-    category: 'landing',
+    category: 'other',
   },
-  // 8. System Notices & Error Pages
   {
     id: 'system_notices',
     path: '/admin/landing/system-notices',
@@ -258,22 +281,20 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     targetLabel: '404 & 500 Pages',
     titleAr: 'إشعارات النظام وأخطاء التوجيه (System Notices)',
     titleEn: 'System Notices & Error Presentation',
-    descAr: 'التحكم في رسائل وأزرار صفحات الخطأ 404 (الصفحة غير موجودة) وحدود معالجة الأخطاء غير المتوقعة 500.',
-    descEn: 'Configure copy, recovery buttons, and guidance for 404 Not Found and application error boundaries.',
+    descAr: 'التحكم في رسائل وأزرار صفحات الخطأ 404 وحدود معالجة الأخطاء.',
+    descEn: 'Configure copy, recovery buttons, and guidance for 404 Not Found and error boundaries.',
     icon: AlertTriangle,
-    category: 'system',
+    category: 'other',
   },
 ];
 
 const CATEGORIES = [
-  { id: 'all', labelAr: 'جميع الأقسام (All)', labelEn: 'All Surfaces' },
-  { id: 'global', labelAr: 'الهيكل العام (Global)', labelEn: 'Global Shell' },
-  { id: 'landing', labelAr: 'الصفحة الرئيسية والبحث (Landing & Search)', labelEn: 'Landing & Search' },
-  { id: 'gaming', labelAr: 'السحوبات والجوائز (Draws)', labelEn: 'Raffle & Draws' },
-  { id: 'learning', labelAr: 'التعليم والمتدرب (Learning)', labelEn: 'Learning & Dashboard' },
-  { id: 'commerce', labelAr: 'السلة والدفع (Commerce)', labelEn: 'Cart & Checkout' },
-  { id: 'affiliate', labelAr: 'برنامج الشركاء (Affiliate)', labelEn: 'Affiliate Program' },
-  { id: 'system', labelAr: 'إشعارات النظام (System)', labelEn: 'System & Errors' },
+  { id: 'all', labelAr: 'جميع الصفحات (All)', labelEn: 'All Pages' },
+  { id: 'page1_home', labelAr: '1. الصفحة الرئيسية والدورات', labelEn: '1. Courses & Home Page' },
+  { id: 'page2_draws', labelAr: '2. السحوبات والجوائز وآخر 10 فائزين', labelEn: '2. Draws, Prizes & Last 10 Winners' },
+  { id: 'page3_partners', labelAr: '3. صفحة الشركاء 40%', labelEn: '3. 40% Partners Page' },
+  { id: 'global', labelAr: 'الهيكل العام والشريط الإخباري', labelEn: 'Global Header & Footer' },
+  { id: 'other', labelAr: 'صفحات التعلم والدفع والنظام', labelEn: 'Learning, Checkout & System' },
 ] as const;
 
 export default function AdminLandingCmsHubPage() {
@@ -281,11 +302,17 @@ export default function AdminLandingCmsHubPage() {
   const isAr = locale === 'ar';
   const Arrow = isAr ? ArrowLeft : ArrowRight;
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [showLivePreview, setShowLivePreview] = useState<boolean>(false);
+  const [previewPath, setPreviewPath] = useState<'/' | '/draws' | '/affiliate'>('/');
+  const [previewLocale, setPreviewLocale] = useState<'ar' | 'en'>(isAr ? 'ar' : 'en');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const filteredSections =
     selectedCategory === 'all'
       ? ALL_CMS_SECTIONS
       : ALL_CMS_SECTIONS.filter((sec) => sec.category === selectedCategory);
+
+  const livePreviewUrl = `/${previewLocale}${previewPath === '/' ? '' : previewPath}`;
 
   return (
     <AdminGuard requiredCapability="manage_platform_settings">
@@ -297,21 +324,46 @@ export default function AdminLandingCmsHubPage() {
                 <Globe className="w-7 h-7 text-primary" />
                 <span>
                   {isAr
-                    ? 'إدارة محتوى المنصة الشامل (Site-Wide CMS Hub)'
-                    : 'Site-Wide CMS & Application Control Hub'}
+                    ? 'استوديو التحكم الشامل في الصفحات الثلاث (CMS & Live Preview)'
+                    : 'Unified 3-Page CMS & Live Operations Studio'}
                 </span>
               </h1>
               <p className="text-sm text-content-secondary mt-1">
                 {isAr
-                  ? 'التحكم المركزي في جميع الأقسام، النصوص، الشارات، ورسائل التطبيق من الهيكل العام والصفحة الرئيسية حتى السلة وبوابة الشركاء.'
-                  : 'Centralized presentation control across all application surfaces, from global shell and landing page to checkout and affiliate portal.'}
+                  ? 'تحكم كامل في كل عنوان، فقرة، وصف، قسم، سحب نشط، وقائمة آخر 10 فائزين في: (1) الرئيسية والدورات، (2) السحوبات والجوائز، و(3) الشركاء 40%.'
+                  : 'Complete control over every title, paragraph, description, section, active draw, and Last 10 Winners across Courses/Home, Draws & Prizes, and 40% Partners.'}
               </p>
             </div>
-            <div className="flex items-center gap-2 text-primary text-xs font-semibold self-start sm:self-auto">
-              <Sliders className="w-4 h-4" />
-              <span>
-                {ALL_CMS_SECTIONS.length} {isAr ? 'أقسام مُدارة' : 'Managed Surfaces'}
-              </span>
+            <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setShowLivePreview((prev) => !prev)}
+                data-testid="hub-toggle-live-preview-btn"
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                  showLivePreview
+                    ? 'bg-primary text-white border-primary shadow-sm'
+                    : 'bg-surface border-border-subtle hover:border-primary/50 text-content-primary'
+                }`}
+              >
+                {showLivePreview ? (
+                  <>
+                    <EyeOff className="w-4 h-4" />
+                    <span>{isAr ? 'إخفاء المعاينة الحية' : 'Hide Live Preview'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-4 h-4 text-primary" />
+                    <span>{isAr ? 'معاينة الصفحات الثلاث حياً' : 'Preview All 3 Pages Live'}</span>
+                  </>
+                )}
+              </button>
+
+              <div className="flex items-center gap-1.5 text-primary text-xs font-semibold px-3 py-2 rounded-xl bg-surface border border-border-subtle">
+                <Sliders className="w-4 h-4" />
+                <span>
+                  {ALL_CMS_SECTIONS.length} {isAr ? 'وحدات تحكم' : 'Control Modules'}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -322,7 +374,7 @@ export default function AdminLandingCmsHubPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   selectedCategory === cat.id
                     ? 'bg-primary text-white shadow-xs'
                     : 'bg-surface border border-border-subtle text-content-secondary hover:text-content-primary hover:border-primary/30'
@@ -333,6 +385,107 @@ export default function AdminLandingCmsHubPage() {
             ))}
           </div>
         </div>
+
+        {/* Interactive 3-Page Live Preview Dock */}
+        {showLivePreview && (
+          <div
+            data-testid="hub-live-preview-dock"
+            className="rounded-2xl bg-surface border-2 border-primary/30 shadow-xl overflow-hidden"
+          >
+            <div className="p-3.5 bg-surface-elevated border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewPath('/')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    previewPath === '/'
+                      ? 'bg-primary text-white'
+                      : 'bg-surface text-content-secondary hover:text-content-primary border border-border-subtle'
+                  }`}
+                >
+                  {isAr ? '1. الرئيسية والدورات (/)' : '1. Courses & Home (/)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewPath('/draws')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    previewPath === '/draws'
+                      ? 'bg-primary text-white'
+                      : 'bg-surface text-content-secondary hover:text-content-primary border border-border-subtle'
+                  }`}
+                >
+                  {isAr ? '2. السحوبات والجوائز (/draws)' : '2. Draws & Prizes (/draws)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewPath('/affiliate')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    previewPath === '/affiliate'
+                      ? 'bg-primary text-white'
+                      : 'bg-surface text-content-secondary hover:text-content-primary border border-border-subtle'
+                  }`}
+                >
+                  {isAr ? '3. الشركاء 40% (/affiliate)' : '3. 40% Partners (/affiliate)'}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="inline-flex items-center rounded-xl bg-surface border border-border-subtle p-0.5 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewLocale('ar')}
+                    className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                      previewLocale === 'ar'
+                        ? 'bg-primary text-white'
+                        : 'text-content-secondary hover:text-content-primary'
+                    }`}
+                  >
+                    العربية
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewLocale('en')}
+                    className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                      previewLocale === 'en'
+                        ? 'bg-primary text-white'
+                        : 'text-content-secondary hover:text-content-primary'
+                    }`}
+                  >
+                    English
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setRefreshKey((k) => k + 1)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-secondary border border-border-subtle text-xs font-bold text-content-primary cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5 text-primary" />
+                  <span>{isAr ? 'تحديث' : 'Refresh'}</span>
+                </button>
+
+                <Link
+                  href={livePreviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-secondary border border-border-subtle text-xs font-bold text-primary"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'فتح بنافذة كاملة' : 'Full Tab'}</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="h-[580px] w-full bg-background">
+              <iframe
+                key={`${livePreviewUrl}-${refreshKey}`}
+                src={livePreviewUrl}
+                title="Live Page Preview"
+                className="w-full h-full border-0"
+              />
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredSections.map((sec) => {
@@ -364,7 +517,7 @@ export default function AdminLandingCmsHubPage() {
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-border-subtle/60 flex items-center justify-between text-xs font-semibold text-primary">
-                  <span>{isAr ? 'تعديل القسم' : 'Edit Section'}</span>
+                  <span>{isAr ? 'فتح وحدة التحكم' : 'Open Control Module'}</span>
                   <Arrow className="w-4 h-4 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform" />
                 </div>
               </Link>

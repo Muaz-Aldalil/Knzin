@@ -3,8 +3,9 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { Link } from '@/i18n/routing';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { DrawItem } from '@/types/draws';
+import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { DrawTermsAccordion } from './DrawTermsAccordion';
@@ -27,6 +28,10 @@ export function DrawCard({
   onToggleTerms,
 }: DrawCardProps) {
   const t = useTranslations('draws');
+  const locale = useLocale();
+  const isAr = locale === 'ar';
+  const { data: cmsData } = usePublicLandingCms();
+  const raffleCms = cmsData?.sections?.raffle_arena;
   const [isLocallyLocked, setIsLocallyLocked] = useState(draw.status === 'locked');
 
   const isLocked = isLocallyLocked || draw.status === 'locked';
@@ -41,14 +46,49 @@ export function DrawCard({
           ? 'text-primary'
           : 'text-violet-400';
 
-  const tierName =
+  const cmsTierBadge =
     draw.tier === 'monthly'
+      ? isAr
+        ? raffleCms?.monthly_badge_ar
+        : raffleCms?.monthly_badge_en
+      : draw.tier === 'weekly'
+        ? isAr
+          ? raffleCms?.weekly_badge_ar
+          : raffleCms?.weekly_badge_en
+        : draw.tier === 'daily'
+          ? isAr
+            ? raffleCms?.daily_badge_ar
+            : raffleCms?.daily_badge_en
+          : undefined;
+
+  const cmsTierDescription =
+    draw.tier === 'monthly'
+      ? isAr
+        ? raffleCms?.monthly_description_ar
+        : raffleCms?.monthly_description_en
+      : draw.tier === 'weekly'
+        ? isAr
+          ? raffleCms?.weekly_description_ar
+          : raffleCms?.weekly_description_en
+        : draw.tier === 'daily'
+          ? isAr
+            ? raffleCms?.daily_description_ar
+            : raffleCms?.daily_description_en
+          : undefined;
+
+  const tierName =
+    cmsTierBadge ||
+    (draw.tier === 'monthly'
       ? t('tierMonthly')
       : draw.tier === 'weekly'
         ? t('tierWeekly')
         : draw.tier === 'daily'
           ? t('tierDaily')
-          : t('tierHourly');
+          : t('tierHourly'));
+
+  const ctaLabel =
+    (isAr ? raffleCms?.cta_label_ar : raffleCms?.cta_label_en) || t('browseCoursesToEnter');
+  const ctaUrl = raffleCms?.cta_url || '/#catalog';
 
   const valuationUsd =
     draw.prize?.valuation_usd ??
@@ -125,7 +165,7 @@ export function DrawCard({
               {draw.title}
             </h3>
             <p className="text-xs sm:text-sm text-content-secondary mt-1 line-clamp-2 leading-relaxed">
-              {draw.prize?.description || draw.prize?.title || ''}
+              {cmsTierDescription || draw.prize?.description || draw.prize?.title || ''}
             </p>
           </div>
 
@@ -165,11 +205,11 @@ export function DrawCard({
       <div className="p-4 sm:p-5 pt-0 space-y-2.5 mt-auto">
         {/* Course Entry CTA (Solid high-contrast fill per Law 2) */}
         <Link
-          href="/#catalog"
+          href={ctaUrl}
           className="min-h-11 w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold shadow-md transition-colors"
         >
           <Gift className="h-4 w-4 shrink-0" />
-          <span>{t('browseCoursesToEnter')}</span>
+          <span>{ctaLabel}</span>
         </Link>
 
         {/* Terms Accordion */}

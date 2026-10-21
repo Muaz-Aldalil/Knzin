@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\AdminStateConflictException;
+use App\Exceptions\AlreadyEntitledException;
 use App\Exceptions\AmbiguousCommitException;
 use App\Exceptions\CoPrizeApprovalsIncompleteException;
 use App\Exceptions\IdempotencyConflictException;
@@ -109,6 +110,24 @@ return Application::configure(basePath: dirname(__DIR__))
                 'status' => 'fail',
                 'code' => 'ERR_IDEMPOTENCY_KEY_CONFLICT',
                 'message' => $e->getMessage() ?: 'Idempotency key belongs to another customer order.',
+            ], 409);
+        });
+
+        $exceptions->render(function (AlreadyEntitledException $e, Request $request) {
+            $msgAr = $e->getMessage() ?: 'أنت تمتلك هذه الدورة أو هذا الجزء بالفعل ولا داعي لإعادة الشراء.';
+            $msgEn = $e->messageEn ?: 'You already own this course or lesson part.';
+
+            return response()->json([
+                'success' => false,
+                'status' => 'fail',
+                'code' => 'ERR_ALREADY_ENTITLED',
+                'message' => $msgAr,
+                'message_en' => $msgEn,
+                'error' => [
+                    'code' => 'ERR_ALREADY_ENTITLED',
+                    'message' => $msgAr,
+                    'message_en' => $msgEn,
+                ],
             ], 409);
         });
 

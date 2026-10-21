@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from '@/i18n/routing';
@@ -29,12 +29,14 @@ interface CheckoutBottomSheetProps {
   isOpen: boolean;
   onClose: () => void;
   item: CheckoutItemData;
+  alreadyEntitled?: boolean;
 }
 
 export default function CheckoutBottomSheet({
   isOpen,
   onClose,
   item,
+  alreadyEntitled = false,
 }: CheckoutBottomSheetProps) {
   const t = useTranslations('checkout');
   const tCommon = useTranslations('common');
@@ -56,6 +58,7 @@ export default function CheckoutBottomSheet({
     return isSimulatorAllowed ? 'simulator' : 'stripe';
   });
   const [isInitiatingPayment, setIsInitiatingPayment] = useState(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState<string>(() => {
     return typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
@@ -72,6 +75,7 @@ export default function CheckoutBottomSheet({
   // Reset idempotency key per checkout session on open
   useEffect(() => {
     if (isOpen) {
+      isSubmittingRef.current = false;
       setCheckoutIdempotencyKey(
         typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
@@ -119,6 +123,18 @@ export default function CheckoutBottomSheet({
   };
 
   const executeCheckout = async (answersToUse: QuizAnswers) => {
+    if (isSubmittingRef.current || isLoading || isInitiatingPayment) {
+      return;
+    }
+    if (alreadyEntitled) {
+      setLegalError(
+        isRtl
+          ? 'أنت تمتلك هذه الدورة أو هذا الجزء بالفعل ولا داعي لإعادة الشراء.'
+          : 'You already own this course or lesson part.'
+      );
+      return;
+    }
+
     setLegalError(null);
 
     if (!isLoggedIn || !user) {
@@ -126,6 +142,7 @@ export default function CheckoutBottomSheet({
       return;
     }
 
+    isSubmittingRef.current = true;
     const cleanEmail = (user.email || '').trim().toLowerCase();
 
     try {
@@ -182,12 +199,26 @@ export default function CheckoutBottomSheet({
       router.push(`/order-summary/${order.order_number}` as any);
     } catch {
       // Error handled by useCheckout hook
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current || isLoading || isInitiatingPayment) {
+      return;
+    }
     setLegalError(null);
+
+    if (alreadyEntitled) {
+      setLegalError(
+        isRtl
+          ? 'أنت تمتلك هذه الدورة أو هذا الجزء بالفعل ولا داعي لإعادة الشراء.'
+          : 'You already own this course or lesson part.'
+      );
+      return;
+    }
 
     if (!isLoggedIn || !user) {
       handleSignInRedirect();
@@ -323,4 +354,3 @@ export default function CheckoutBottomSheet({
     document.body
   );
 }
-

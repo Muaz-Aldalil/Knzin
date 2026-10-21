@@ -33,7 +33,10 @@ class NotificationController extends ApiController
         if ($scope === 'admin') {
             $query->whereIn('data->category', ['admin_sales', 'admin_ops']);
         } elseif ($scope === 'learner') {
-            $query->whereNotIn('data->category', ['admin_sales', 'admin_ops']);
+            $query->where(function ($q) {
+                $q->whereNull('data->category')
+                    ->orWhereNotIn('data->category', ['admin_sales', 'admin_ops']);
+            });
         }
 
         if ($filter === 'unread') {
@@ -75,7 +78,10 @@ class NotificationController extends ApiController
         $adminUnread = $user->isAdmin()
             ? (clone $unreadQuery)->whereIn('data->category', ['admin_sales', 'admin_ops'])->count()
             : 0;
-        $learnerUnread = (clone $unreadQuery)->whereNotIn('data->category', ['admin_sales', 'admin_ops'])->count();
+        $learnerUnread = (clone $unreadQuery)->where(function ($q) {
+            $q->whereNull('data->category')
+                ->orWhereNotIn('data->category', ['admin_sales', 'admin_ops']);
+        })->count();
 
         return response()->json([
             'data' => [
@@ -139,7 +145,10 @@ class NotificationController extends ApiController
             }
             $query->whereIn('data->category', ['admin_sales', 'admin_ops']);
         } elseif ($scope === 'learner') {
-            $query->whereNotIn('data->category', ['admin_sales', 'admin_ops']);
+            $query->where(function ($q) {
+                $q->whereNull('data->category')
+                    ->orWhereNotIn('data->category', ['admin_sales', 'admin_ops']);
+            });
         }
 
         $query->update(['read_at' => now()]);

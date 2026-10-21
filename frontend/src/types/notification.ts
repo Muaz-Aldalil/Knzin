@@ -55,6 +55,8 @@ export interface NotificationsResponse {
   meta: PaginationMeta;
 }
 
+export type PaginatedNotificationsResponse = NotificationsResponse;
+
 export interface UnreadCountResponse {
   unread_count?: number;
   learner_unread_count?: number;

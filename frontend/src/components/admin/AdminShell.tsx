@@ -27,6 +27,9 @@ import {
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { resolveAvatarUrl } from '@/lib/api/profile';
 import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
+import { useNotifications } from '@/hooks/useNotifications';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { NotificationDrawer } from '@/components/notifications/NotificationDrawer';
 
 interface AdminShellProps {
   children: React.ReactNode;
@@ -67,6 +70,10 @@ export function AdminShell({ children }: AdminShellProps) {
   const { shouldRender: shouldRenderMobileMenu, dataState: mobileMenuDataState } =
     useAnimatedPresence(mobileMenuOpen, 200);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
+
+  // Mount live notification polling & top slide-down toast alerts inside Admin Panel
+  const { unreadCount } = useNotifications(1, 15, 'all', Boolean(user));
 
   useEffect(() => {
     const handleScroll = () => {
@@ -118,8 +125,6 @@ export function AdminShell({ children }: AdminShellProps) {
       window.location.href = `/${locale}/auth/login?logged_out=1`;
     }
   };
-
-
 
   return (
     <AdminFeedbackProvider>
@@ -260,7 +265,11 @@ export function AdminShell({ children }: AdminShellProps) {
             {isAr ? 'لوحة التحكم الإدارية' : 'Admin Panel'}
           </span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <NotificationBell
+            unreadCount={unreadCount}
+            onClick={() => setIsNotificationDrawerOpen(true)}
+          />
           <Link
             href={`/${locale}`}
             data-testid="admin-mobile-header-view-platform"
@@ -404,6 +413,12 @@ export function AdminShell({ children }: AdminShellProps) {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Admin Notification Bell (Sales, Payouts & Platform Alerts) */}
+            <NotificationBell
+              unreadCount={unreadCount}
+              onClick={() => setIsNotificationDrawerOpen(true)}
+            />
+
             {/* Profile / My Account Shortcut */}
             <Link
               href={`/${locale}/profile`}
@@ -446,6 +461,14 @@ export function AdminShell({ children }: AdminShellProps) {
           {children}
         </main>
       </div>
+
+      {/* Shared Notification Drawer (Defaults to Admin & Sales tab inside Admin Portal) */}
+      <NotificationDrawer
+        isOpen={isNotificationDrawerOpen}
+        onClose={() => setIsNotificationDrawerOpen(false)}
+        isAdmin={true}
+        defaultScope="admin"
+      />
 
       {/* 1-Minute Warning Countdown Modal for Admin Session */}
       <AdminSessionTimeoutModal

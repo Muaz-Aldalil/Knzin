@@ -46,13 +46,12 @@ export function ActivityTicker({ variant = 'default' }: ActivityTickerProps = {}
     return null;
   }
 
-  // Only include custom admin-created CMS announcements (ignoring default ticker-1..3 placeholders)
-  const DEFAULT_CMS_TICKER_IDS = new Set(['ticker-1', 'ticker-2', 'ticker-3']);
+  // Include all admin-configured CMS announcements (excluding any legacy Highlander strings)
   const customCmsEvents: ActivityEvent[] = (siteShell?.ticker_announcements || [])
     .filter(
       (item) =>
         item &&
-        !DEFAULT_CMS_TICKER_IDS.has(String(item.id)) &&
+        Boolean(item.text_ar?.trim() || item.text_en?.trim()) &&
         !item.text_ar?.includes('تويوتا هايلاندر') &&
         !item.text_en?.toLowerCase().includes('highlander')
     )

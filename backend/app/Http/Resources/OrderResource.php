@@ -15,7 +15,12 @@ class OrderResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        return [
+        /** @var \App\Models\User|null $authUser */
+        $authUser = $request->user('sanctum') ?? $request->user();
+        $isOwnerOrAdmin = $authUser && ($authUser->id === $this->user_id || $authUser->isAdmin());
+        $isAdmin = $authUser && $authUser->isAdmin();
+
+        $payload = [
             'id' => $this->id,
             'order_number' => $this->order_number,
             'total_amount_cents' => (int) $this->total_amount_cents,
@@ -58,5 +63,59 @@ class OrderResource extends JsonResource
                 });
             }),
         ];
+
+        if ($isOwnerOrAdmin) {
+            $payload['tickets_status'] = $this->tickets_status ?? 'pending';
+            if ($this->relationLoaded('user') && $this->user) {
+                $payload['buyer'] = [
+                    'id' => $this->user->id,
+                    'display_name' => $this->user->display_name,
+                    'email' => $this->user->email,
+                    'learner_code' => $this->user->learner_code,
+                    'phone' => $isAdmin ? $this->user->phone : null,
+                ];
+            }
+
+            if ($this->relationLoaded('tickets')) {
+                $payload['tickets'] = $this->tickets->map(function ($ticket) {
+                    return [
+                        'id' => $ticket->id,
+                        'serial_number' => $ticket->serial_number,
+                        'status' => $ticket->status ?? 'active',
+                        'issued_at' => $ticket->issued_at instanceof \Carbon\CarbonInterface
+                            ? $ticket->issued_at->toIso8601String()
+                            : (string) $ticket->issued_at,
+                    ];
+                })->values()->all();
+            }
+
+            if ($this->relationLoaded('latestPaymentTransaction') && $this->latestPaymentTransaction) {
+                $txn = $this->latestPaymentTransaction;
+                $payload['latest_transaction'] = [
+                    'gateway' => $txn->gateway,
+                    'gateway_transaction_id' => $txn->gateway_transaction_id,
+                    'status' => $txn->status,
+                    'paid_at' => $txn->paid_at instanceof \Carbon\CarbonInterface
+                        ? $txn->paid_at->toIso8601String()
+                        : (string) $txn->paid_at,
+                ];
+            }
+        }
+
+        if ($isAdmin && $this->relationLoaded('referralAttribution') && $this->referralAttribution) {
+            $attr = $this->referralAttribution;
+            $commissionEntry = $this->relationLoaded('affiliateLedgerEntries')
+                ? $this->affiliateLedgerEntries->firstWhere('entry_type', 'sales_commission')
+                : null;
+
+            $payload['referral_summary'] = [
+                'referral_code' => $attr->referral_code,
+                'referrer_name' => $attr->referrer?->display_name,
+                'referrer_email' => $attr->referrer?->email,
+                'commission_cents' => $commissionEntry ? (int) $commissionEntry->amount_cents : null,
+            ];
+        }
+
+        return $payload;
     }
 }

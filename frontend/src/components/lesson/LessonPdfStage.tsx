@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import {
   FileText,
@@ -8,7 +8,6 @@ import {
   Ticket,
   ShieldCheck,
   AlertCircle,
-  Eye,
   RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,19 +42,71 @@ export function LessonPdfStage({
   const isAr = locale === 'ar';
   const [loadError, setLoadError] = useState(false);
   const [viewerKey, setViewerKey] = useState(0);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
 
   // Normalize relative /storage URLs to full origin URL if running in browser
   const resolvedPdfUrl = React.useMemo(() => {
-    if (!pdfUrl) return '';
-    if (pdfUrl.startsWith('http://') || pdfUrl.startsWith('https://')) {
-      return pdfUrl;
+    const raw = (pdfUrl || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) {
+      return raw;
     }
     if (typeof window !== 'undefined') {
       const apiHost = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || window.location.origin;
-      return pdfUrl.startsWith('/') ? `${apiHost}${pdfUrl}` : `${apiHost}/${pdfUrl}`;
+      return raw.startsWith('/') ? `${apiHost}${raw}` : `${apiHost}/${raw}`;
     }
-    return pdfUrl;
+    return raw;
   }, [pdfUrl]);
+
+  useEffect(() => {
+    if (!isUnlocked || !resolvedPdfUrl) {
+      setPdfBlobUrl(null);
+      return;
+    }
+
+    if (typeof window === 'undefined' || typeof fetch === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      setPdfBlobUrl(null);
+      return;
+    }
+
+    let isCancelled = false;
+    let objectUrl: string | null = null;
+    const token = localStorage.getItem('knzin_auth_token');
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    fetch(resolvedPdfUrl, {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        if (isCancelled) return;
+        const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+        objectUrl = URL.createObjectURL(pdfBlob);
+        setPdfBlobUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!isCancelled) {
+          setPdfBlobUrl(null);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+      if (objectUrl && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [isUnlocked, resolvedPdfUrl, viewerKey]);
+
+  const effectivePdfSrc = pdfBlobUrl || resolvedPdfUrl;
 
   return (
     <div
@@ -191,7 +242,7 @@ export function LessonPdfStage({
             {!loadError ? (
               <iframe
                 key={viewerKey}
-                src={`${resolvedPdfUrl}#toolbar=0&navpanes=0&scrollbar=1`}
+                src={`${effectivePdfSrc}#toolbar=0&navpanes=0&scrollbar=1`}
                 className="w-full h-[65dvh] sm:h-[680px] border-0 bg-slate-900"
                 title={pdfTitle}
                 onError={() => setLoadError(true)}

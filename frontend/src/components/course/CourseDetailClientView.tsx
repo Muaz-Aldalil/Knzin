@@ -8,12 +8,13 @@ import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/Che
 import { LearningOutcomes } from '@/components/course/LearningOutcomes';
 import { CourseProgressBar } from '@/components/course/CourseProgressBar';
 import { fetchCourseProgress } from '@/lib/progress';
-import { Loader2, AlertCircle, Ticket, ArrowRight, Check, ShieldCheck, PlayCircle, Share2 } from 'lucide-react';
+import { Loader2, AlertCircle, Ticket, ArrowRight, Check, ShieldCheck, PlayCircle, Share2, Settings } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link } from '@/i18n/routing';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { useAuth } from '@/hooks/useAuth';
+import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
 import {
   buildReferralShareMessage,
   shareOrCopyReferralMessage,
@@ -32,7 +33,9 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const { data: cmsData } = useSiteWideCms();
   const courseDetail = cmsData?.sections?.course_detail;
   const affiliatePortalCms = cmsData?.sections?.affiliate_portal;
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const { isAdmin: hasAdminAccess } = useAdminAccess(token);
+  const isUserAdmin = Boolean(user?.is_admin || user?.isAdmin || hasAdminAccess);
 
   const [checkoutItem, setCheckoutItem] = useState<CheckoutItemData | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -54,6 +57,9 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const { enrolledCourses } = useLearnerDashboard();
   const currentEnrolled = enrolledCourses.find((c) => c.slug === slug || c.course_id === course?.id);
   const isBundleEnrolled = currentEnrolled?.entitlement_type === 'bundle';
+  const ownedPartIds = currentEnrolled?.owned_part_ids ?? [];
+  const ownedPartNumbers = currentEnrolled?.owned_part_numbers ?? [];
+  const resumePartNumber = currentEnrolled?.resume_part_number ?? 1;
 
   React.useEffect(() => {
     let mounted = true;
@@ -196,8 +202,8 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
 
   return (
     <div className="space-y-8 pb-40 lg:pb-28">
-      {/* Back Link */}
-      <div>
+      {/* Back Link & Optional Admin Quick-Inspect Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-content-secondary hover:text-primary transition-colors"
@@ -205,6 +211,28 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
           <ArrowRight className="w-3.5 h-3.5 rtl:rotate-0 ltr:rotate-180" />
           <span>{locale === 'ar' ? 'العودة لجميع الدورات' : 'Back to all courses'}</span>
         </Link>
+
+        {isUserAdmin && (
+          <div
+            data-testid="admin-course-quick-inspect-bar"
+            className="flex items-center gap-2 flex-wrap"
+          >
+            <Link
+              href={`/courses/${course.slug}/learn?part=1`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-bold transition-colors"
+            >
+              <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
+              <span>{isAr ? 'معاينة محتوى الدورة' : 'Preview Course Content'}</span>
+            </Link>
+            <Link
+              href="/admin/courses"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>{isAr ? 'إدارة الدورة في لوحة التحكم' : 'Manage in Admin Catalog'}</span>
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Hero Header & Bundle Feature Section */}
@@ -300,11 +328,15 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
             </div>
 
             <Link
-              href={`/courses/${course.slug}/learn?part=1`}
+              href={`/courses/${course.slug}/learn?part=${resumePartNumber}`}
               className="w-full min-h-11 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
             >
               <PlayCircle className="w-4 h-4" />
-              <span>{isAr ? 'بدء الدراسة والاستماع الآن' : 'Start Reading & Listening Now'}</span>
+              <span>
+                {studentProgress > 0
+                  ? (isAr ? `متابعة التعلم (${studentProgress}%)` : `Continue Learning (${studentProgress}%)`)
+                  : (isAr ? 'ابدأ التعلم الآن' : 'Start Learning Now')}
+              </span>
             </Link>
 
             <button
@@ -411,6 +443,9 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
           parts={course.parts || []}
           onSelectPart={handlePartCheckout}
           isCourseEnrolled={isBundleEnrolled}
+          ownedPartIds={ownedPartIds}
+          ownedPartNumbers={ownedPartNumbers}
+          resumePartNumber={resumePartNumber}
         />
       </div>
 
@@ -418,11 +453,14 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
       <CourseProgressBar
         courseTitle={title}
         courseSlug={course.slug}
-        percentComplete={studentProgress}
+        percentComplete={studentProgress || currentEnrolled?.overall_progress_percentage || 0}
         bundlePriceUsd={course.bundle_price_cents / 100}
         promotionalTickets={course.bundle_promotional_tickets}
         onBuyBundle={handleBundleCheckout}
         isEnrolled={isBundleEnrolled}
+        resumePartNumber={resumePartNumber}
+        ownedPartsCount={currentEnrolled?.owned_parts_count ?? 0}
+        totalActiveParts={currentEnrolled?.total_active_parts ?? (course.parts?.length || course.parts_count || 6)}
       />
 
       {/* Checkout Bottom Sheet */}

@@ -21,6 +21,11 @@ class UpdateCourseRequest extends AdminFormRequest
         return [
             'title_ar' => ['sometimes', 'required', 'string', 'max:255'],
             'title_en' => ['sometimes', 'required', 'string', 'max:255'],
+            'category_ar' => ['nullable', 'string', 'max:120'],
+            'category_en' => ['nullable', 'string', 'max:120'],
+            'categories' => ['nullable', 'array'],
+            'categories.*.name_ar' => ['nullable', 'string', 'max:120'],
+            'categories.*.name_en' => ['nullable', 'string', 'max:120'],
             'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('courses', 'slug')->ignore($courseId)],
             'description_ar' => ['sometimes', 'required', 'string'],
             'description_en' => ['sometimes', 'required', 'string'],

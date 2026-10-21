@@ -227,9 +227,28 @@ class AdminBroadcastController extends ApiController
         $recipientQuery
             ->with('notificationPreferences')
             ->chunkById(250, function ($recipients) use ($broadcast, &$sentCount) {
+                $expectedIds = [];
+                foreach ($recipients as $r) {
+                    $expectedIds[$r->id] = \Ramsey\Uuid\Uuid::uuid5(
+                        \Ramsey\Uuid\Uuid::NAMESPACE_OID,
+                        "broadcast:{$broadcast->id}:{$r->id}"
+                    )->toString();
+                }
+
+                $existingIds = array_flip(
+                    DB::table('notifications')
+                        ->whereIn('id', array_values($expectedIds))
+                        ->pluck('id')
+                        ->all()
+                );
+
                 foreach ($recipients as $recipient) {
                     $prefs = $recipient->notificationPreferences;
                     if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->admin_broadcasts === false)) {
+                        continue;
+                    }
+
+                    if (isset($existingIds[$expectedIds[$recipient->id]])) {
                         continue;
                     }
 

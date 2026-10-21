@@ -33,6 +33,23 @@ describe('Notification Dual-Persona Invariants (Feature 010 - US2, US3, US4)', (
       content.includes('markAllNotificationsAsRead(targetScope ?? scope)'),
       'markAllAsRead mutation must pass target scope to API client'
     );
+    assert.ok(
+      content.includes("window.addEventListener('online'") &&
+        content.includes("document.addEventListener('visibilitychange'"),
+      'useNotifications must resync unread counts when returning online or tab becomes visible'
+    );
+    assert.ok(
+      content.includes('toast.custom('),
+      'useNotifications must trigger top slide-down notification toast when new unread notifications arrive online'
+    );
+    const kycPath = path.resolve(__dirname, '../app/[locale]/account/kyc/page.tsx');
+    const kycContent = fs.readFileSync(kycPath, 'utf8');
+    assert.ok(
+      kycContent.includes('data-testid="winner-kyc-context-banner"') &&
+        kycContent.includes('data-testid="kyc-phone-error"') &&
+        kycContent.includes("replace(/[^0-9+]/g, '')"),
+      'WinnerKycPage must render winner context banner and enforce digits + plus sign only with inline phone error'
+    );
   });
 
   it('NotificationDrawer renders dual-persona segmented tabs strictly when effectiveIsAdmin is true', () => {
@@ -67,6 +84,14 @@ describe('Notification Dual-Persona Invariants (Feature 010 - US2, US3, US4)', (
       content.includes('markAllAsRead(currentScope)'),
       'NotificationDrawer mark-all-read must pass current active scope'
     );
+    const kycPath = path.resolve(__dirname, '../app/[locale]/account/kyc/page.tsx');
+    const kycContent = fs.readFileSync(kycPath, 'utf8');
+    assert.ok(
+      kycContent.includes('data-testid="winner-kyc-context-banner"') &&
+        kycContent.includes('data-testid="kyc-phone-error"') &&
+        kycContent.includes("replace(/[^0-9+]/g, '')"),
+      'WinnerKycPage must render winner context banner and enforce digits + plus sign only with inline phone error'
+    );
   });
 
   it('NotificationsPage renders dual-persona tabs for administrators with scoped unread counters', () => {
@@ -93,9 +118,22 @@ describe('Notification Dual-Persona Invariants (Feature 010 - US2, US3, US4)', (
       content.includes('markAllAsRead(currentScope)'),
       'NotificationsPage mark-all-read must be scoped to active tab'
     );
+    assert.ok(
+      content.includes('data-testid="notifications-back-button"') &&
+        content.includes('router.back()'),
+      'NotificationsPage must include a back button to return to the previous page'
+    );
+    const kycPath = path.resolve(__dirname, '../app/[locale]/account/kyc/page.tsx');
+    const kycContent = fs.readFileSync(kycPath, 'utf8');
+    assert.ok(
+      kycContent.includes('data-testid="winner-kyc-context-banner"') &&
+        kycContent.includes('data-testid="kyc-phone-error"') &&
+        kycContent.includes("replace(/[^0-9+]/g, '')"),
+      'WinnerKycPage must render winner context banner and enforce digits + plus sign only with inline phone error'
+    );
   });
 
-  it('NotificationItem supports admin_sales and admin_ops with commercial badge and navigation', () => {
+  it('NotificationItem supports admin_sales and admin_ops with commercial badge and destination resolution', () => {
     const itemPath = path.resolve(__dirname, '../components/notifications/NotificationItem.tsx');
     const content = fs.readFileSync(itemPath, 'utf8');
 
@@ -119,9 +157,22 @@ describe('Notification Dual-Persona Invariants (Feature 010 - US2, US3, US4)', (
       content.includes('<bdi>{title}</bdi>') && content.includes('<bdi>{body}</bdi>'),
       'NotificationItem must preserve semantic <bdi> wrappers on title and body'
     );
+    assert.ok(
+      content.includes('export function resolveNotificationDestination') &&
+        content.includes('from=admin_sales'),
+      'NotificationItem must export resolveNotificationDestination with admin_sales deep-linking'
+    );
+    const kycPath = path.resolve(__dirname, '../app/[locale]/account/kyc/page.tsx');
+    const kycContent = fs.readFileSync(kycPath, 'utf8');
+    assert.ok(
+      kycContent.includes('data-testid="winner-kyc-context-banner"') &&
+        kycContent.includes('data-testid="kyc-phone-error"') &&
+        kycContent.includes("replace(/[^0-9+]/g, '')"),
+      'WinnerKycPage must render winner context banner and enforce digits + plus sign only with inline phone error'
+    );
   });
 
-  it('HeaderHUD passes isAdmin to NotificationDrawer and feeds NotificationBell with total unreadCount', () => {
+  it('HeaderHUD and AdminShell mount NotificationBell and NotificationDrawer', () => {
     const hudPath = path.resolve(__dirname, '../components/layout/HeaderHUD.tsx');
     const content = fs.readFileSync(hudPath, 'utf8');
 
@@ -132,6 +183,42 @@ describe('Notification Dual-Persona Invariants (Feature 010 - US2, US3, US4)', (
     assert.ok(
       content.includes('<NotificationBell') && content.includes('unreadCount={unreadCount}'),
       'HeaderHUD NotificationBell must receive total unreadCount'
+    );
+
+    const adminShellPath = path.resolve(__dirname, '../components/admin/AdminShell.tsx');
+    const adminShellContent = fs.readFileSync(adminShellPath, 'utf8');
+    assert.ok(
+      adminShellContent.includes('<NotificationBell') &&
+        adminShellContent.includes('<NotificationDrawer') &&
+        adminShellContent.includes('defaultScope="admin"'),
+      'AdminShell must mount NotificationBell and NotificationDrawer defaulting to admin scope'
+    );
+    const kycPath = path.resolve(__dirname, '../app/[locale]/account/kyc/page.tsx');
+    const kycContent = fs.readFileSync(kycPath, 'utf8');
+    assert.ok(
+      kycContent.includes('data-testid="winner-kyc-context-banner"') &&
+        kycContent.includes('data-testid="kyc-phone-error"') &&
+        kycContent.includes("replace(/[^0-9+]/g, '')"),
+      'WinnerKycPage must render winner context banner and enforce digits + plus sign only with inline phone error'
+    );
+  });
+
+  it('OrderSummaryCard renders dedicated Admin Sale Verification Receipt when inspected by Admin', () => {
+    const cardPath = path.resolve(__dirname, '../components/checkout/OrderSummaryCard.tsx');
+    const cardContent = fs.readFileSync(cardPath, 'utf8');
+
+    assert.ok(
+      cardContent.includes('data-testid="admin-order-sale-receipt"') &&
+        cardContent.includes('isAdminSaleInspection'),
+      'OrderSummaryCard must render dedicated Admin Course Sale & Order Verification view for admins'
+    );
+    const kycPath = path.resolve(__dirname, '../app/[locale]/account/kyc/page.tsx');
+    const kycContent = fs.readFileSync(kycPath, 'utf8');
+    assert.ok(
+      kycContent.includes('data-testid="winner-kyc-context-banner"') &&
+        kycContent.includes('data-testid="kyc-phone-error"') &&
+        kycContent.includes("replace(/[^0-9+]/g, '')"),
+      'WinnerKycPage must render winner context banner and enforce digits + plus sign only with inline phone error'
     );
   });
 
@@ -160,6 +247,14 @@ describe('Notification Dual-Persona Invariants (Feature 010 - US2, US3, US4)', (
       apiContent.includes('markAllNotificationsAsRead(') &&
         apiContent.includes("scope: NotificationScope = 'all'"),
       'api/notifications.ts markAllNotificationsAsRead must accept scope parameter'
+    );
+    const kycPath = path.resolve(__dirname, '../app/[locale]/account/kyc/page.tsx');
+    const kycContent = fs.readFileSync(kycPath, 'utf8');
+    assert.ok(
+      kycContent.includes('data-testid="winner-kyc-context-banner"') &&
+        kycContent.includes('data-testid="kyc-phone-error"') &&
+        kycContent.includes("replace(/[^0-9+]/g, '')"),
+      'WinnerKycPage must render winner context banner and enforce digits + plus sign only with inline phone error'
     );
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 import { useLocale } from 'next-intl';
 import {
   Layers,
@@ -10,9 +10,7 @@ import {
   BookOpen,
   Info,
   Clock,
-  Sparkles,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 
 interface LessonUnavailableStageProps {
   partNumber: number;
@@ -30,9 +28,7 @@ interface LessonUnavailableStageProps {
 }
 
 export function LessonUnavailableStage({
-  partNumber,
   partTitle,
-  courseTitle,
   courseSlug,
   nextPart,
   previousPart,
@@ -43,7 +39,10 @@ export function LessonUnavailableStage({
   const PrevArrow = isAr ? ArrowRight : ArrowLeft;
 
   return (
-    <div className="relative w-full rounded-2xl overflow-hidden border border-border-subtle bg-surface shadow-sm p-8 sm:p-12 text-center min-h-[460px] flex flex-col items-center justify-center space-y-6">
+    <div
+      data-testid="lesson-unavailable-stage"
+      className="relative w-full rounded-2xl overflow-hidden border border-border-subtle bg-surface shadow-sm p-8 sm:p-12 text-center min-h-[460px] flex flex-col items-center justify-center space-y-6"
+    >
       <div className="relative">
         <div className="w-16 h-16 rounded-2xl bg-surface-secondary text-amber-500 flex items-center justify-center mx-auto">
           <Layers className="w-8 h-8" />
@@ -72,7 +71,7 @@ export function LessonUnavailableStage({
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         {previousPart && (
           <Link
-            href={`/${locale}/courses/${courseSlug}/lessons/${previousPart.part_number}`}
+            href={`/courses/${courseSlug}/learn?part=${previousPart.part_number}`}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-secondary hover:text-content-primary transition-colors"
           >
             <PrevArrow className="w-4 h-4" />
@@ -82,7 +81,7 @@ export function LessonUnavailableStage({
 
         {nextPart && (
           <Link
-            href={`/${locale}/courses/${courseSlug}/lessons/${nextPart.part_number}`}
+            href={`/courses/${courseSlug}/learn?part=${nextPart.part_number}`}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary-hover text-xs font-bold transition-colors shadow-xs"
           >
             <span>{isAr ? `الانتقال للجزء التالي (${nextPart.part_number})` : `Next Part (${nextPart.part_number})`}</span>
@@ -91,7 +90,7 @@ export function LessonUnavailableStage({
         )}
 
         <Link
-          href={`/${locale}/courses/${courseSlug}`}
+          href={`/courses/${courseSlug}`}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-muted hover:text-content-secondary transition-colors"
         >
           <BookOpen className="w-4 h-4" />

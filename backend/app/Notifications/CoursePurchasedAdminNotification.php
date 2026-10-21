@@ -20,7 +20,7 @@ class CoursePurchasedAdminNotification extends Notification implements ShouldQue
     ) {
         $this->id = Uuid::uuid5(
             Uuid::NAMESPACE_OID,
-            "course_purchased:{$order->id}:{$admin->id}"
+            "admin_sale:{$order->id}:{$admin->id}"
         )->toString();
     }
 
@@ -31,6 +31,11 @@ class CoursePurchasedAdminNotification extends Notification implements ShouldQue
      */
     public function via(object $notifiable): array
     {
+        $this->id = Uuid::uuid5(
+            Uuid::NAMESPACE_OID,
+            "admin_sale:{$this->order->id}:{$notifiable->id}"
+        )->toString();
+
         return ['database', 'mail'];
     }
 
@@ -85,9 +90,14 @@ class CoursePurchasedAdminNotification extends Notification implements ShouldQue
                 'order_number' => $this->order->order_number,
                 'course_slug' => $course?->slug,
                 'course_title' => $courseTitleAr,
+                'course_title_ar' => $courseTitleAr,
+                'course_title_en' => $courseTitleEn,
+                'item_type' => $firstItem?->item_type ?? 'bundle',
+                'promotional_tickets_granted' => (int) $this->order->promotional_tickets_granted,
                 'total_amount_cents' => $this->order->total_amount_cents,
                 'currency' => $this->order->currency,
                 'buyer_name' => $buyerName,
+                'buyer_email' => $this->order->user?->email,
                 'buyer_code' => $this->order->user?->learner_code,
             ],
         ];

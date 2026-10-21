@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useConcludedDraws } from '@/hooks/useDraws';
+import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { resolveAvatarUrl } from '@/lib/api/profile';
 import { ConcludedDrawItem } from '@/types/draws';
 import { Trophy, ChevronRight } from 'lucide-react';
@@ -107,6 +108,12 @@ export function LatestThreeWinnersRow() {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const { draws, isLoading } = useConcludedDraws();
+  const { data: cmsData } = useSiteWideCms();
+  const heroCms = cmsData?.sections?.hero;
+
+  if (heroCms?.latest_winners_visible === false) {
+    return null;
+  }
 
   const latestThree = (draws || []).slice(0, 3);
 
@@ -141,7 +148,10 @@ export function LatestThreeWinnersRow() {
           href="/raffle"
           className="inline-flex items-center gap-1 text-sm font-extrabold text-content-primary hover:text-primary transition-colors"
         >
-          <span>{isAr ? 'آخر الفائزين في السحوبات' : 'Recent Draw Winners'}</span>
+          <span>
+            {(isAr ? heroCms?.latest_winners_title_ar : heroCms?.latest_winners_title_en) ||
+              (isAr ? 'آخر الفائزين في السحوبات' : 'Recent Draw Winners')}
+          </span>
           <ChevronRight className="w-4 h-4 text-content-muted rtl:rotate-180" />
         </Link>
       </div>
@@ -157,7 +167,8 @@ export function LatestThreeWinnersRow() {
         data-testid="latest-winners-explore-all"
         className="w-full h-10 rounded-full bg-surface hover:bg-surface-secondary border border-border-subtle text-xs font-bold text-content-primary flex items-center justify-center transition-colors"
       >
-        {isAr ? 'استكشف جميع الفائزين' : 'Explore all'}
+        {(isAr ? heroCms?.latest_winners_cta_ar : heroCms?.latest_winners_cta_en) ||
+          (isAr ? 'استكشف جميع الفائزين' : 'Explore all')}
       </Link>
     </section>
   );

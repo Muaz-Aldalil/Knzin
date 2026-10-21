@@ -33,6 +33,9 @@ export interface EnrolledCourseItem {
   cover_image_url: string;
   entitlement_type: 'bundle' | 'part';
   owned_parts_count: number;
+  owned_part_ids?: string[];
+  owned_part_numbers?: number[];
+  resume_part_number?: number;
   total_active_parts: number;
   completed_parts_count: number;
   owned_scope_progress_percentage: number;

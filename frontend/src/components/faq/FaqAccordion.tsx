@@ -17,6 +17,9 @@ export interface FaqAccordionProps {
   kycSlot?: React.ReactNode;
 }
 
+const DEFAULT_REFERRAL_FAQ_TITLE_AR = 'الأسئلة الشائعة حول برنامج الشراكة الترويجي';
+const DEFAULT_REFERRAL_FAQ_TITLE_EN = 'Promotional Referral Program FAQ';
+
 export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
   const t = useTranslations('faq');
   const locale = useLocale();
@@ -24,6 +27,7 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
 
   const { data: cmsData } = usePublicLandingCms();
   const faqCms = cmsData?.sections?.referral_faq;
+  const legalCms = cmsData?.sections?.legal_compliance;
 
   // Visibility guard
   if (faqCms?.is_visible === false) {
@@ -31,6 +35,22 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
   }
 
   const renderedKycSlot = kycSlot !== undefined ? kycSlot : <WinnerKycCard variant="embedded" />;
+
+  const customHeadingAr =
+    faqCms?.title_ar && faqCms.title_ar !== DEFAULT_REFERRAL_FAQ_TITLE_AR
+      ? faqCms.title_ar
+      : null;
+  const customHeadingEn =
+    faqCms?.title_en && faqCms.title_en !== DEFAULT_REFERRAL_FAQ_TITLE_EN
+      ? faqCms.title_en
+      : null;
+
+  const sectionHeading = (isAr ? customHeadingAr : customHeadingEn) || t('heading');
+  const sectionSubheading =
+    (isAr ? faqCms?.subtitle_ar : faqCms?.subtitle_en) || t('subheading');
+  const sectionBadge =
+    (isAr ? faqCms?.badge_ar : faqCms?.badge_en) ||
+    (isAr ? 'الأسئلة الشائعة والضمانات القانونية' : 'FAQ & Legal Guarantees');
 
   const categories = [
     {
@@ -78,19 +98,28 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
       id: 'referral',
       title: (isAr ? faqCms?.title_ar : faqCms?.title_en) || t('categoryReferral'),
       icon: Users,
-      items: (faqCms?.items && faqCms.items.length > 0)
-        ? faqCms.items.map((item) => ({
-            id: item.id,
-            question: (isAr ? item.question_ar : item.question_en) || item.question_ar || item.question_en || '',
-            answer: (isAr ? item.answer_ar : item.answer_en) || item.answer_ar || item.answer_en || '',
-          }))
-        : [
-            {
-              id: 'faq-referral-1',
-              question: t('q_referral_1'),
-              answer: t('a_referral_1'),
-            },
-          ],
+      items:
+        faqCms?.items && faqCms.items.length > 0
+          ? faqCms.items.map((item) => ({
+              id: item.id,
+              question:
+                (isAr ? item.question_ar : item.question_en) ||
+                item.question_ar ||
+                item.question_en ||
+                '',
+              answer:
+                (isAr ? item.answer_ar : item.answer_en) ||
+                item.answer_ar ||
+                item.answer_en ||
+                '',
+            }))
+          : [
+              {
+                id: 'faq-referral-1',
+                question: t('q_referral_1'),
+                answer: t('a_referral_1'),
+              },
+            ],
     },
     {
       id: 'kyc',
@@ -124,16 +153,16 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
       <div className="text-center max-w-3xl mx-auto space-y-3">
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
           <HelpCircle className="w-3.5 h-3.5 text-primary" />
-          <span>{isAr ? 'الأسئلة الشائعة والضمانات القانونية' : 'FAQ & Legal Guarantees'}</span>
+          <span>{sectionBadge}</span>
         </div>
         <h2
           id="faq-heading"
           className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-content-primary"
         >
-          {t('heading')}
+          {sectionHeading}
         </h2>
         <p className="text-sm sm:text-base text-content-secondary leading-relaxed max-w-2xl mx-auto">
-          {t('subheading')}
+          {sectionSubheading}
         </p>
       </div>
 
@@ -190,6 +219,32 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
             );
           })}
         </Accordion>
+
+        {/* Legal & Compliance Disclosure Card (CMS-Controlled) */}
+        {legalCms && legalCms.is_visible !== false && (
+          <div
+            id="legal"
+            data-testid="legal-compliance-card"
+            className="p-5 rounded-2xl bg-surface border border-border-subtle space-y-2 text-start"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold text-primary">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>
+                {isAr
+                  ? legalCms.consumer_protection_law_ar
+                  : legalCms.consumer_protection_law_en}
+              </span>
+            </div>
+            <p className="text-xs text-content-secondary leading-relaxed">
+              {isAr ? legalCms.legal_statement_ar : legalCms.legal_statement_en}
+            </p>
+            {(isAr ? legalCms.kyc_notice_ar : legalCms.kyc_notice_en) && (
+              <p className="text-[11px] text-content-muted leading-relaxed pt-1 border-t border-border-subtle/60">
+                {isAr ? legalCms.kyc_notice_ar : legalCms.kyc_notice_en}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -286,4 +286,50 @@ class DrawNotificationTest extends TestCase
             WinnerKycNotification::class
         );
     }
+
+    public function test_execute_live_draw_dispatches_winner_kyc_notification_with_prize_metadata(): void
+    {
+        Notification::fake();
+
+        $draw = $this->createDraw([
+            'status' => 'upcoming',
+        ]);
+
+        $prize = Prize::create([
+            'id' => (string) Str::uuid(),
+            'draw_id' => $draw->id,
+            'title_ar' => 'جائزة نقدية كبرى',
+            'title_en' => 'Grand Cash Prize',
+            'category' => 'cash',
+            'valuation_usd_cents' => 600000,
+            'display_iqd_label' => '$6,000 USD',
+            'image_url' => 'https://knzin.com/images/cash6000.jpg',
+        ]);
+
+        DrawWinner::create([
+            'id' => (string) Str::uuid(),
+            'draw_id' => $draw->id,
+            'prize_id' => $prize->id,
+            'winning_ticket_serial' => 'TCK-WIN-1001',
+            'selection_mode' => 'targeted',
+            'winner_masked_name' => 'T*** H***',
+            'winner_governorate' => 'SD',
+            'prize_delivered' => false,
+            'drawn_at' => now(),
+        ]);
+
+        $service = app(DrawLifecycleService::class);
+        $service->executeLiveDraw($draw, $this->admin);
+
+        Notification::assertSentTo(
+            $this->ticketHolder,
+            WinnerKycNotification::class,
+            function (WinnerKycNotification $notification) {
+                $payload = $notification->toArray($this->ticketHolder);
+                return $payload['action_url'] === '/account/kyc'
+                    && ltrim((string) $payload['metadata']['winning_ticket_serial'], '#') === 'TCK-WIN-1001'
+                    && (float) $payload['metadata']['prize_valuation_usd'] === 6000.0;
+            }
+        );
+    }
 }

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/responsive-modal';
 import { BookOpen, Ticket, Trophy, Users, X, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { ApiError, getApiBaseUrl } from '@/lib/api-client';
 
 interface HowItWorksModalProps {
@@ -28,6 +29,8 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
   const locale = useLocale();
   const isAr = locale === 'ar';
   const { user, isLoggedIn, sendOtp, verifyOtp } = useAuth();
+  const { data: cmsData } = useSiteWideCms();
+  const siteShell = cmsData?.sections?.site_shell;
 
   const [activeStep, setActiveStep] = useState(0);
   const [showAuthStage, setShowAuthStage] = useState(false);
@@ -46,13 +49,26 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
     'text-emerald-400',
   ];
 
+  const cmsSteps = siteShell?.how_it_works_steps || [];
+  const getCmsStepField = (
+    stepNum: number,
+    fieldAr: 'title_ar' | 'desc_ar' | 'badge_ar',
+    fieldEn: 'title_en' | 'desc_en' | 'badge_en',
+    fallback: string
+  ) => {
+    const found = cmsSteps.find((s) => Number(s.step) === stepNum) || cmsSteps[stepNum - 1];
+    if (!found) return fallback;
+    const val = isAr ? found[fieldAr] : found[fieldEn];
+    return val && val.trim() ? val : fallback;
+  };
+
   const steps = [
     {
       step: 1,
       icon: BookOpen,
-      title: t('step1_title'),
-      desc: t('step1_desc'),
-      badge: t('step1_badge'),
+      title: getCmsStepField(1, 'title_ar', 'title_en', t('step1_title')),
+      desc: getCmsStepField(1, 'desc_ar', 'desc_en', t('step1_desc')),
+      badge: getCmsStepField(1, 'badge_ar', 'badge_en', t('step1_badge')),
       accentColor: stepColors[0],
       image: isAr
         ? '/images/how-it-works/step-1-course-ar.jpg'
@@ -61,9 +77,9 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
     {
       step: 2,
       icon: Ticket,
-      title: t('step2_title'),
-      desc: t('step2_desc'),
-      badge: t('step2_badge'),
+      title: getCmsStepField(2, 'title_ar', 'title_en', t('step2_title')),
+      desc: getCmsStepField(2, 'desc_ar', 'desc_en', t('step2_desc')),
+      badge: getCmsStepField(2, 'badge_ar', 'badge_en', t('step2_badge')),
       accentColor: stepColors[1],
       image: isAr
         ? '/images/how-it-works/step-2-tickets-ar.jpg'
@@ -72,9 +88,9 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
     {
       step: 3,
       icon: Trophy,
-      title: t('step3_title'),
-      desc: t('step3_desc'),
-      badge: t('step3_badge'),
+      title: getCmsStepField(3, 'title_ar', 'title_en', t('step3_title')),
+      desc: getCmsStepField(3, 'desc_ar', 'desc_en', t('step3_desc')),
+      badge: getCmsStepField(3, 'badge_ar', 'badge_en', t('step3_badge')),
       accentColor: stepColors[2],
       image: isAr
         ? '/images/how-it-works/step-3-draws-ar.jpg'
@@ -83,9 +99,9 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
     {
       step: 4,
       icon: Users,
-      title: t('step4_title'),
-      desc: t('step4_desc'),
-      badge: t('step4_badge'),
+      title: getCmsStepField(4, 'title_ar', 'title_en', t('step4_title')),
+      desc: getCmsStepField(4, 'desc_ar', 'desc_en', t('step4_desc')),
+      badge: getCmsStepField(4, 'badge_ar', 'badge_en', t('step4_badge')),
       accentColor: stepColors[3],
       image: isAr
         ? '/images/how-it-works/step-4-partner-ar.jpg'
@@ -224,11 +240,9 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
       >
         <ResponsiveModalHeader className="sr-only">
           <ResponsiveModalTitle id="how-it-works-title">
-            {t('title')}
+            {(isAr ? siteShell?.how_it_works_title_ar : siteShell?.how_it_works_title_en) || t('title')}
           </ResponsiveModalTitle>
-          <ResponsiveModalDescription>
-            {t('subtitle')}
-          </ResponsiveModalDescription>
+          <ResponsiveModalDescription>{t('subtitle')}</ResponsiveModalDescription>
         </ResponsiveModalHeader>
 
         <ResponsiveModalBody className="p-0">

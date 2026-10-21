@@ -134,6 +134,9 @@ class LearnerDashboardTest extends TestCase
         $totalParts = $this->course->parts->where('is_active', true)->count();
         $this->assertEquals($totalParts, $enrolled[0]['total_active_parts']);
         $this->assertEquals($totalParts, $enrolled[0]['owned_parts_count']);
+        $this->assertCount($totalParts, $enrolled[0]['owned_part_ids']);
+        $this->assertCount($totalParts, $enrolled[0]['owned_part_numbers']);
+        $this->assertEquals(1, $enrolled[0]['resume_part_number']);
     }
 
     public function test_single_part_owner_displays_owned_scope_progress_and_overall_progress_accurately(): void
@@ -171,6 +174,9 @@ class LearnerDashboardTest extends TestCase
 
         $this->assertEquals('part', $enrolled['entitlement_type']);
         $this->assertEquals(1, $enrolled['owned_parts_count']);
+        $this->assertEquals([$this->part2->id], $enrolled['owned_part_ids']);
+        $this->assertEquals([2], $enrolled['owned_part_numbers']);
+        $this->assertEquals(2, $enrolled['resume_part_number']);
         $this->assertEquals($totalParts, $enrolled['total_active_parts']);
         $this->assertEquals(1, $enrolled['completed_parts_count']);
 

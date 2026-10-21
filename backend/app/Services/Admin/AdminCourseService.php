@@ -39,10 +39,16 @@ class AdminCourseService
                 $counter++;
             }
 
+            [$normalizedCategories, $categoryAr, $categoryEn] = $this->resolveCategoriesForWrite($data);
+            $this->syncFiltersIntoCmsRegistry($normalizedCategories, $actor);
+
             $course = Course::create([
                 'slug' => $slug,
                 'title_ar' => $data['title_ar'],
                 'title_en' => $data['title_en'] ?? $data['title_ar'],
+                'category_ar' => $categoryAr,
+                'category_en' => $categoryEn,
+                'categories' => $normalizedCategories,
                 'description_ar' => $data['description_ar'],
                 'description_en' => $data['description_en'] ?? $data['description_ar'],
                 'cover_image_url' => $data['cover_image_url'] ?? '',
@@ -69,17 +75,7 @@ class AdminCourseService
             $this->clearCatalogCache();
 
             if ($course->is_active) {
-                DB::afterCommit(function () use ($course) {
-                    User::where('status', 'active')
-                        ->with('notificationPreferences')
-                        ->chunkById(250, function ($users) use ($course) {
-                            foreach ($users as $user) {
-                                if ($user->allowsNotificationCategory('course_announcements')) {
-                                    $user->notify(new NewCourseNotification($course, $user));
-                                }
-                            }
-                        });
-                });
+                $this->dispatchNewCourseNotifications($course);
             }
 
             return $course;
@@ -95,10 +91,18 @@ class AdminCourseService
             $beforeState = $course->toArray();
 
             $updateFields = [];
-            foreach (['title_ar', 'title_en', 'description_ar', 'description_en', 'cover_image_url', 'is_active', 'outcomes', 'curriculum_summary_ar', 'curriculum_summary_en'] as $field) {
+            foreach (['title_ar', 'title_en', 'category_ar', 'category_en', 'description_ar', 'description_en', 'cover_image_url', 'is_active', 'outcomes', 'curriculum_summary_ar', 'curriculum_summary_en'] as $field) {
                 if (array_key_exists($field, $data)) {
                     $updateFields[$field] = $data[$field];
                 }
+            }
+
+            if (array_key_exists('categories', $data) || array_key_exists('category_ar', $updateFields) || array_key_exists('category_en', $updateFields)) {
+                [$normalizedCategories, $catAr, $catEn] = $this->resolveCategoriesForWrite($data, $course);
+                $updateFields['categories'] = $normalizedCategories;
+                $updateFields['category_ar'] = $catAr;
+                $updateFields['category_en'] = $catEn;
+                $this->syncFiltersIntoCmsRegistry($normalizedCategories, $actor);
             }
 
             if (isset($data['slug']) && $data['slug'] !== $course->slug) {
@@ -178,17 +182,7 @@ class AdminCourseService
             $this->clearCatalogCache();
 
             if ($course->is_active) {
-                DB::afterCommit(function () use ($course) {
-                    User::where('status', 'active')
-                        ->with('notificationPreferences')
-                        ->chunkById(250, function ($users) use ($course) {
-                            foreach ($users as $user) {
-                                if ($user->allowsNotificationCategory('course_announcements')) {
-                                    $user->notify(new NewCourseNotification($course, $user));
-                                }
-                            }
-                        });
-                });
+                $this->dispatchNewCourseNotifications($course);
             }
 
             return $course;
@@ -281,6 +275,9 @@ class AdminCourseService
                 'is_active' => $data['is_active'] ?? true,
                 'is_free' => (bool) ($data['is_free'] ?? ($partNumber === 1)),
                 'video_url' => $data['video_url'] ?? null,
+                'audio_url' => $data['audio_url'] ?? null,
+                'audio_title_ar' => $data['audio_title_ar'] ?? null,
+                'audio_title_en' => $data['audio_title_en'] ?? null,
                 'pdf_url' => $data['pdf_url'] ?? null,
                 'pdf_title_ar' => $data['pdf_title_ar'] ?? null,
                 'pdf_title_en' => $data['pdf_title_en'] ?? null,
@@ -315,8 +312,10 @@ class AdminCourseService
             $updateFields = [];
             foreach ([
                 'title_ar', 'title_en', 'syllabus_ar', 'syllabus_en',
+                'preview_summary_ar', 'preview_summary_en',
                 'resource_types', 'duration_minutes', 'is_active', 'is_free',
-                'video_url', 'pdf_url', 'pdf_title_ar', 'pdf_title_en'
+                'video_url', 'audio_url', 'audio_title_ar', 'audio_title_en',
+                'pdf_url', 'pdf_title_ar', 'pdf_title_en'
             ] as $field) {
                 if (array_key_exists($field, $data)) {
                     $updateFields[$field] = $data[$field];
@@ -535,6 +534,45 @@ class AdminCourseService
     protected function clearCatalogCache(): void
     {
         Cache::forget('catalog_courses_index');
+        foreach (['bestselling', 'newest'] as $sort) {
+            foreach ([10, 12, 20, 50] as $limit) {
+                Cache::forget("catalog_courses_index_{$sort}_{$limit}");
+            }
+        }
+    }
+
+    /**
+     * Dispatch NewCourseNotification to opted-in active users with batched UUIDv5 idempotency checking.
+     */
+    protected function dispatchNewCourseNotifications(Course $course): void
+    {
+        DB::afterCommit(function () use ($course) {
+            User::where('status', 'active')
+                ->with('notificationPreferences')
+                ->chunkById(250, function ($users) use ($course) {
+                    $expectedIds = [];
+                    foreach ($users as $u) {
+                        $expectedIds[$u->id] = \Ramsey\Uuid\Uuid::uuid5(
+                            \Ramsey\Uuid\Uuid::NAMESPACE_OID,
+                            "course_pub:{$course->id}:{$u->id}"
+                        )->toString();
+                    }
+
+                    $existingIds = array_flip(
+                        DB::table('notifications')
+                            ->whereIn('id', array_values($expectedIds))
+                            ->pluck('id')
+                            ->all()
+                    );
+
+                    foreach ($users as $user) {
+                        $notifId = $expectedIds[$user->id];
+                        if (!isset($existingIds[$notifId]) && $user->allowsNotificationCategory('course_announcements')) {
+                            $user->notify(new NewCourseNotification($course, $user));
+                        }
+                    }
+                });
+        });
     }
 
     /**
@@ -556,13 +594,24 @@ class AdminCourseService
             }
 
             User::whereIn('id', $userIds)->where('status', 'active')->chunkById(250, function ($users) use ($course, $version) {
-                foreach ($users as $user) {
-                    $notificationId = \Ramsey\Uuid\Uuid::uuid5(
+                $expectedIds = [];
+                foreach ($users as $u) {
+                    $expectedIds[$u->id] = \Ramsey\Uuid\Uuid::uuid5(
                         \Ramsey\Uuid\Uuid::NAMESPACE_OID,
-                        "admin_update:course:{$course->id}:v{$version}:{$user->id}"
+                        "admin_update:course:{$course->id}:v{$version}:{$u->id}"
                     )->toString();
+                }
 
-                    if (!DB::table('notifications')->where('id', $notificationId)->exists()) {
+                $existingIds = array_flip(
+                    DB::table('notifications')
+                        ->whereIn('id', array_values($expectedIds))
+                        ->pluck('id')
+                        ->all()
+                );
+
+                foreach ($users as $user) {
+                    $notificationId = $expectedIds[$user->id];
+                    if (!isset($existingIds[$notificationId])) {
                         $user->notify(new CourseContentUpdatedNotification($course, $version, $user));
                     }
                 }
@@ -578,5 +627,375 @@ class AdminCourseService
         $usd = $priceCents / 100;
         $iqd = round($usd * 1300);
         return number_format($iqd) . ' IQD';
+    }
+
+    /**
+     * Normalize `categories` array and `category_ar` / `category_en` fields for course creation or update.
+     *
+     * @return array{0: array<int, array{name_ar: string, name_en: string}>, 1: ?string, 2: ?string}
+     */
+    protected function resolveCategoriesForWrite(array $data, ?Course $existingCourse = null): array
+    {
+        $normalized = [];
+
+        if (array_key_exists('categories', $data) && is_array($data['categories'])) {
+            foreach ($data['categories'] as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $ar = trim((string) ($item['name_ar'] ?? $item['category_ar'] ?? ''));
+                $en = trim((string) ($item['name_en'] ?? $item['category_en'] ?? ''));
+                if ($ar === '' && $en === '') {
+                    continue;
+                }
+                $ar = $ar !== '' ? $ar : $en;
+                $en = $en !== '' ? $en : $ar;
+                $key = mb_strtolower($en) . '|' . mb_strtolower($ar);
+                $normalized[$key] = [
+                    'name_ar' => $ar,
+                    'name_en' => $en,
+                ];
+            }
+        } elseif (array_key_exists('category_ar', $data) || array_key_exists('category_en', $data)) {
+            $ar = array_key_exists('category_ar', $data)
+                ? trim((string) ($data['category_ar'] ?? ''))
+                : trim((string) ($existingCourse?->category_ar ?? ''));
+            $en = array_key_exists('category_en', $data)
+                ? trim((string) ($data['category_en'] ?? ''))
+                : trim((string) ($existingCourse?->category_en ?? ''));
+
+            if ($ar !== '' || $en !== '') {
+                $ar = $ar !== '' ? $ar : $en;
+                $en = $en !== '' ? $en : $ar;
+                $normalized[] = [
+                    'name_ar' => $ar,
+                    'name_en' => $en,
+                ];
+            }
+        } elseif ($existingCourse !== null) {
+            $normalized = $existingCourse->getNormalizedCategories();
+        }
+
+        $list = array_values($normalized);
+        $primaryAr = $list[0]['name_ar'] ?? null;
+        $primaryEn = $list[0]['name_en'] ?? null;
+
+        return [$list, $primaryAr, $primaryEn];
+    }
+
+    /**
+     * Load the `landing.courses_display` section content merged with canonical defaults.
+     */
+    protected function getCoursesDisplaySetting(): array
+    {
+        /** @var \App\Services\LandingCmsService $cmsService */
+        $cmsService = app(\App\Services\LandingCmsService::class);
+        $section = $cmsService->getSection('courses_display');
+        return is_array($section['content'] ?? null) ? $section['content'] : $cmsService->getDefaults('courses_display');
+    }
+
+    /**
+     * Persist updated `landing.courses_display` content and invalidate CMS caches.
+     */
+    protected function saveCoursesDisplaySetting(array $coursesDisplay, ?User $actor = null): void
+    {
+        \App\Models\PlatformSetting::updateOrCreate(
+            ['key' => 'landing.courses_display'],
+            [
+                'value' => $coursesDisplay,
+                'description' => 'Site-Wide CMS section: courses_display',
+                'updated_by_user_id' => $actor?->id,
+            ]
+        );
+
+        Cache::forget('cms_sections_' . md5(implode(',', \App\Services\LandingCmsService::LANDING_SECTIONS)));
+        Cache::forget('cms_sections_' . md5(implode(',', \App\Services\LandingCmsService::ALL_SECTIONS)));
+    }
+
+    /**
+     * Ensure any new category filters assigned to a course are also registered in `landing.courses_display.custom_categories`.
+     *
+     * @param array<int, array{name_ar: string, name_en: string}> $categories
+     */
+    protected function syncFiltersIntoCmsRegistry(array $categories, ?User $actor = null): void
+    {
+        if (empty($categories)) {
+            return;
+        }
+
+        $coursesDisplay = $this->getCoursesDisplaySetting();
+        $customCategories = is_array($coursesDisplay['custom_categories'] ?? null)
+            ? $coursesDisplay['custom_categories']
+            : [];
+
+        $changed = false;
+        foreach ($categories as $cat) {
+            $ar = trim((string) ($cat['name_ar'] ?? ''));
+            $en = trim((string) ($cat['name_en'] ?? ''));
+            if ($ar === '' && $en === '') {
+                continue;
+            }
+            $exists = false;
+            foreach ($customCategories as $existing) {
+                $exAr = mb_strtolower(trim((string) ($existing['name_ar'] ?? '')));
+                $exEn = mb_strtolower(trim((string) ($existing['name_en'] ?? '')));
+                if (($en !== '' && $exEn === mb_strtolower($en)) || ($ar !== '' && $exAr === mb_strtolower($ar))) {
+                    $exists = true;
+                    break;
+                }
+            }
+            if (!$exists) {
+                $customCategories[] = [
+                    'id' => 'cat-' . Str::lower(Str::random(8)),
+                    'name_ar' => $ar !== '' ? $ar : $en,
+                    'name_en' => $en !== '' ? $en : $ar,
+                ];
+                $changed = true;
+            }
+        }
+
+        if ($changed) {
+            $coursesDisplay['custom_categories'] = array_values($customCategories);
+            $this->saveCoursesDisplaySetting($coursesDisplay, $actor);
+        }
+    }
+
+    /**
+     * List all course category filter tabs with their linked course IDs and counts.
+     */
+    public function listCategoryFilters(): array
+    {
+        $coursesDisplay = $this->getCoursesDisplaySetting();
+        $customCategories = is_array($coursesDisplay['custom_categories'] ?? null)
+            ? $coursesDisplay['custom_categories']
+            : [];
+
+        $tabs = [];
+
+        $findTabIndex = function (string $ar, string $en) use (&$tabs): ?int {
+            $normAr = mb_strtolower(trim($ar));
+            $normEn = mb_strtolower(trim($en));
+            foreach ($tabs as $idx => $tab) {
+                $tabAr = mb_strtolower(trim($tab['name_ar']));
+                $tabEn = mb_strtolower(trim($tab['name_en']));
+                if (($normEn !== '' && $tabEn === $normEn) || ($normAr !== '' && $tabAr === $normAr)) {
+                    return $idx;
+                }
+            }
+            return null;
+        };
+
+        foreach ($customCategories as $idx => $item) {
+            $ar = trim((string) ($item['name_ar'] ?? $item['name_en'] ?? ''));
+            $en = trim((string) ($item['name_en'] ?? $item['name_ar'] ?? ''));
+            if ($ar === '' && $en === '') {
+                continue;
+            }
+            if ($findTabIndex($ar, $en) === null) {
+                $tabs[] = [
+                    'id' => (string) ($item['id'] ?? ('cat-' . ($idx + 1))),
+                    'key' => mb_strtolower($en !== '' ? $en : $ar),
+                    'name_ar' => $ar !== '' ? $ar : $en,
+                    'name_en' => $en !== '' ? $en : $ar,
+                    'course_ids' => [],
+                    'courses_count' => 0,
+                ];
+            }
+        }
+
+        $courses = Course::orderBy('created_at', 'desc')->get();
+        foreach ($courses as $course) {
+            foreach ($course->getNormalizedCategories() as $cat) {
+                $ar = trim((string) ($cat['name_ar'] ?? ''));
+                $en = trim((string) ($cat['name_en'] ?? ''));
+                if ($ar === '' && $en === '') {
+                    continue;
+                }
+                $existingIdx = $findTabIndex($ar, $en);
+                if ($existingIdx !== null) {
+                    if (!in_array((string) $course->id, $tabs[$existingIdx]['course_ids'], true)) {
+                        $tabs[$existingIdx]['course_ids'][] = (string) $course->id;
+                        $tabs[$existingIdx]['courses_count'] = count($tabs[$existingIdx]['course_ids']);
+                    }
+                } else {
+                    $tabs[] = [
+                        'id' => 'cat-' . substr(md5(mb_strtolower($en ?: $ar)), 0, 8),
+                        'key' => mb_strtolower($en !== '' ? $en : $ar),
+                        'name_ar' => $ar !== '' ? $ar : $en,
+                        'name_en' => $en !== '' ? $en : $ar,
+                        'course_ids' => [(string) $course->id],
+                        'courses_count' => 1,
+                    ];
+                }
+            }
+        }
+
+        return array_values($tabs);
+    }
+
+    /**
+     * Create or update a category filter tab and optionally bulk-link/unlink courses to it.
+     */
+    public function upsertCategoryFilter(array $data, User $actor, AdminAuditContext $auditContext): array
+    {
+        return DB::transaction(function () use ($data, $actor, $auditContext) {
+            $nameAr = trim((string) ($data['name_ar'] ?? $data['name_en'] ?? ''));
+            $nameEn = trim((string) ($data['name_en'] ?? $data['name_ar'] ?? ''));
+            if ($nameAr === '' && $nameEn === '') {
+                throw new \InvalidArgumentException('Filter name is required in Arabic or English.');
+            }
+            $nameAr = $nameAr !== '' ? $nameAr : $nameEn;
+            $nameEn = $nameEn !== '' ? $nameEn : $nameAr;
+
+            $oldNameAr = trim((string) ($data['old_name_ar'] ?? ''));
+            $oldNameEn = trim((string) ($data['old_name_en'] ?? ''));
+
+            $coursesDisplay = $this->getCoursesDisplaySetting();
+            $customCategories = is_array($coursesDisplay['custom_categories'] ?? null)
+                ? $coursesDisplay['custom_categories']
+                : [];
+
+            $matchedCms = false;
+            foreach ($customCategories as $idx => $item) {
+                $itemAr = mb_strtolower(trim((string) ($item['name_ar'] ?? '')));
+                $itemEn = mb_strtolower(trim((string) ($item['name_en'] ?? '')));
+                $matchesOld = ($oldNameEn !== '' && $itemEn === mb_strtolower($oldNameEn))
+                    || ($oldNameAr !== '' && $itemAr === mb_strtolower($oldNameAr));
+                $matchesNew = $itemEn === mb_strtolower($nameEn) || $itemAr === mb_strtolower($nameAr);
+
+                if ($matchesOld || $matchesNew) {
+                    $customCategories[$idx]['name_ar'] = $nameAr;
+                    $customCategories[$idx]['name_en'] = $nameEn;
+                    $matchedCms = true;
+                    break;
+                }
+            }
+
+            if (!$matchedCms) {
+                $customCategories[] = [
+                    'id' => 'cat-' . Str::lower(Str::random(8)),
+                    'name_ar' => $nameAr,
+                    'name_en' => $nameEn,
+                ];
+            }
+
+            $coursesDisplay['custom_categories'] = array_values($customCategories);
+            $this->saveCoursesDisplaySetting($coursesDisplay, $actor);
+
+            $hasCourseIdsList = array_key_exists('course_ids', $data) && is_array($data['course_ids']);
+            $selectedCourseIds = $hasCourseIdsList
+                ? array_map('strval', $data['course_ids'])
+                : null;
+
+            $courses = Course::all();
+            foreach ($courses as $course) {
+                $cats = $course->getNormalizedCategories();
+                $newCats = [];
+                $foundTarget = false;
+
+                foreach ($cats as $cat) {
+                    $cAr = mb_strtolower(trim((string) ($cat['name_ar'] ?? '')));
+                    $cEn = mb_strtolower(trim((string) ($cat['name_en'] ?? '')));
+                    $isMatch = $cEn === mb_strtolower($nameEn)
+                        || $cAr === mb_strtolower($nameAr)
+                        || ($oldNameEn !== '' && $cEn === mb_strtolower($oldNameEn))
+                        || ($oldNameAr !== '' && $cAr === mb_strtolower($oldNameAr));
+
+                    if ($isMatch) {
+                        $foundTarget = true;
+                        if ($selectedCourseIds === null || in_array((string) $course->id, $selectedCourseIds, true)) {
+                            $newCats[] = ['name_ar' => $nameAr, 'name_en' => $nameEn];
+                        }
+                    } else {
+                        $newCats[] = $cat;
+                    }
+                }
+
+                if (!$foundTarget && $selectedCourseIds !== null && in_array((string) $course->id, $selectedCourseIds, true)) {
+                    $newCats[] = ['name_ar' => $nameAr, 'name_en' => $nameEn];
+                }
+
+                if ($newCats !== $cats) {
+                    $course->update([
+                        'categories' => array_values($newCats),
+                        'category_ar' => $newCats[0]['name_ar'] ?? null,
+                        'category_en' => $newCats[0]['name_en'] ?? null,
+                    ]);
+                }
+            }
+
+            $this->clearCatalogCache();
+
+            return $this->listCategoryFilters();
+        });
+    }
+
+    /**
+     * Delete a category filter tab and automatically unlink it from all courses while keeping courses active under "All Courses" and their other filters.
+     */
+    public function deleteCategoryFilter(array $data, User $actor, AdminAuditContext $auditContext): array
+    {
+        return DB::transaction(function () use ($data, $actor, $auditContext) {
+            $targetAr = mb_strtolower(trim((string) ($data['name_ar'] ?? '')));
+            $targetEn = mb_strtolower(trim((string) ($data['name_en'] ?? '')));
+            $targetKey = mb_strtolower(trim((string) ($data['key'] ?? '')));
+
+            $coursesDisplay = $this->getCoursesDisplaySetting();
+            $customCategories = is_array($coursesDisplay['custom_categories'] ?? null)
+                ? $coursesDisplay['custom_categories']
+                : [];
+
+            $filteredCms = array_values(array_filter($customCategories, function ($item) use ($targetAr, $targetEn, $targetKey) {
+                $itemAr = mb_strtolower(trim((string) ($item['name_ar'] ?? '')));
+                $itemEn = mb_strtolower(trim((string) ($item['name_en'] ?? '')));
+                if ($targetEn !== '' && $itemEn === $targetEn) {
+                    return false;
+                }
+                if ($targetAr !== '' && $itemAr === $targetAr) {
+                    return false;
+                }
+                if ($targetKey !== '' && ($itemEn === $targetKey || $itemAr === $targetKey)) {
+                    return false;
+                }
+                return true;
+            }));
+
+            $coursesDisplay['custom_categories'] = $filteredCms;
+            $this->saveCoursesDisplaySetting($coursesDisplay, $actor);
+
+            $courses = Course::all();
+            foreach ($courses as $course) {
+                $cats = $course->getNormalizedCategories();
+                $remaining = array_values(array_filter($cats, function ($cat) use ($targetAr, $targetEn, $targetKey) {
+                    $cAr = mb_strtolower(trim((string) ($cat['name_ar'] ?? '')));
+                    $cEn = mb_strtolower(trim((string) ($cat['name_en'] ?? '')));
+                    if ($targetEn !== '' && $cEn === $targetEn) {
+                        return false;
+                    }
+                    if ($targetAr !== '' && $cAr === $targetAr) {
+                        return false;
+                    }
+                    if ($targetKey !== '' && ($cEn === $targetKey || $cAr === $targetKey)) {
+                        return false;
+                    }
+                    return true;
+                }));
+
+                if (count($remaining) !== count($cats)
+                    || ($targetEn !== '' && mb_strtolower((string) $course->category_en) === $targetEn)
+                    || ($targetAr !== '' && mb_strtolower((string) $course->category_ar) === $targetAr)
+                ) {
+                    $course->update([
+                        'categories' => $remaining,
+                        'category_ar' => $remaining[0]['name_ar'] ?? null,
+                        'category_en' => $remaining[0]['name_en'] ?? null,
+                    ]);
+                }
+            }
+
+            $this->clearCatalogCache();
+
+            return $this->listCategoryFilters();
+        });
     }
 }

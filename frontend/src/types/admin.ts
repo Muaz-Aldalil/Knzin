@@ -123,6 +123,7 @@ export interface PrizeRecord {
   title_en: string;
   category: 'cash' | 'merchandise';
   retail_value_usd_cents: number;
+  valuation_usd_cents?: number;
   display_iqd_label?: string | null;
   image_url?: string | null;
   rank_order: number;
@@ -220,11 +221,18 @@ export interface AdminCoursePart {
   part_promotional_tickets: number;
   display_price_label?: string;
   resource_types?: string[];
+  has_video?: boolean;
+  has_audio?: boolean;
+  has_pdf?: boolean;
   duration_minutes: number;
   is_free: boolean;
   is_active: boolean;
   video_url?: string | null;
   video_storage_path?: string | null;
+  audio_url?: string | null;
+  audio_storage_path?: string | null;
+  audio_title_ar?: string | null;
+  audio_title_en?: string | null;
   pdf_url?: string | null;
   pdf_storage_path?: string | null;
   pdf_title_ar?: string | null;
@@ -233,11 +241,28 @@ export interface AdminCoursePart {
   updated_at?: string;
 }
 
+export interface CourseCategoryEntry {
+  name_ar: string;
+  name_en: string;
+}
+
+export interface AdminCourseFilterTab {
+  id: string;
+  key: string;
+  name_ar: string;
+  name_en: string;
+  course_ids: string[];
+  courses_count: number;
+}
+
 export interface AdminCourse {
   id: string;
   slug: string;
   title_ar: string;
   title_en: string;
+  category_ar?: string | null;
+  category_en?: string | null;
+  categories?: CourseCategoryEntry[] | null;
   description_ar: string;
   description_en: string;
   cover_image_url?: string;
@@ -253,4 +278,3 @@ export interface AdminCourse {
   created_at?: string;
   updated_at?: string;
 }
-

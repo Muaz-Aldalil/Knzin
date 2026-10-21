@@ -75,4 +75,165 @@ class AdminDrawWinnerController extends ApiController
             'concluded_draw' => (new DrawWinnerResource($concludedDraw))->resolve($request),
         ]);
     }
+
+    /**
+     * List the Last 10 Winners (and concluded winner entries) for Admin Hall of Fame management.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $limit = min(50, max(1, (int) $request->query('limit', 15)));
+
+        $draws = Draw::with(['prize', 'winner.ticket.user'])
+            ->where('status', 'completed')
+            ->where('is_published', true)
+            ->whereHas('winner')
+            ->orderByDesc(
+                \App\Models\DrawWinner::select('drawn_at')
+                    ->whereColumn('draw_winners.draw_id', 'draws.id')
+                    ->limit(1)
+            )
+            ->orderBy('ends_at', 'desc')
+            ->limit($limit)
+            ->get();
+
+        $items = $draws->map(function (Draw $draw) use ($request) {
+            $prize = $draw->prize;
+            $winner = $draw->winner;
+            $resolved = (new DrawWinnerResource($draw))->resolve($request);
+
+            return array_merge($resolved, [
+                'id' => (string) $draw->id,
+                'draw_id' => (string) $draw->id,
+                'winner_id' => (string) ($winner?->id ?? ''),
+                'tier' => (string) $draw->tier,
+                'title_ar' => (string) $draw->title_ar,
+                'title_en' => (string) $draw->title_en,
+                'is_published' => (bool) $draw->is_published,
+                'concluded_at' => ($winner?->drawn_at ?? $draw->ends_at)?->toIso8601String(),
+                'prize_title_ar' => (string) ($prize?->title_ar ?? ''),
+                'prize_title_en' => (string) ($prize?->title_en ?? ''),
+                'valuation_usd' => (float) ($prize?->valuation_usd ?? 0),
+                'winning_ticket_serial' => (string) ($winner?->winning_ticket_serial ?? ''),
+                'selection_mode' => (string) ($winner?->selection_mode ?? 'targeted'),
+                'winner_masked_name' => (string) ($winner?->winner_masked_name ?? ''),
+                'winner_governorate' => (string) ($winner?->winner_governorate ?? 'VIP'),
+                'prize_delivered' => (bool) ($winner?->prize_delivered ?? true),
+                'stream_recording_url' => $winner?->stream_recording_url,
+            ]);
+        })->values();
+
+        return $this->successResponse([
+            'items' => $items,
+        ]);
+    }
+
+    /**
+     * Add a new winner entry directly to the Last 10 Winners list.
+     */
+    public function storeDirect(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tier' => ['nullable', 'string', 'in:hourly,daily,weekly,monthly'],
+            'title_ar' => ['nullable', 'string', 'max:255'],
+            'title_en' => ['nullable', 'string', 'max:255'],
+            'prize_title' => ['nullable', 'string', 'max:255'],
+            'prize_title_ar' => ['nullable', 'string', 'max:255'],
+            'prize_title_en' => ['nullable', 'string', 'max:255'],
+            'valuation_usd' => ['nullable', 'numeric', 'min:1'],
+            'prize_valuation_usd' => ['nullable', 'numeric', 'min:1'],
+            'winning_ticket_serial' => ['nullable', 'string', 'max:64'],
+            'selection_mode' => ['nullable', 'string', 'in:targeted,random_real,admin_reserve'],
+            'winner_masked_name' => ['nullable', 'string', 'max:120'],
+            'masked_name' => ['nullable', 'string', 'max:120'],
+            'first_name' => ['nullable', 'string', 'max:120'],
+            'winner_governorate' => ['nullable', 'string', 'max:80'],
+            'governorate' => ['nullable', 'string', 'max:80'],
+            'country_code' => ['nullable', 'string', 'max:80'],
+            'prize_delivered' => ['nullable', 'boolean'],
+            'stream_recording_url' => ['nullable', 'string', 'max:500'],
+            'drawn_at' => ['nullable', 'date'],
+        ]);
+
+        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+            AdminCapabilities::MANAGE_PLATFORM_SETTINGS
+        );
+
+        $draw = $this->drawLifecycle->createDirectWinner(
+            data: $validated,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        $resolved = (new DrawWinnerResource($draw))->resolve($request);
+
+        return $this->successResponse(array_merge($resolved, [
+            'concluded_draw' => $resolved,
+        ]), 201);
+    }
+
+    /**
+     * Edit an existing winner entry in the Last 10 Winners list.
+     */
+    public function updateDirect(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'tier' => ['nullable', 'string', 'in:hourly,daily,weekly,monthly'],
+            'title_ar' => ['nullable', 'string', 'max:255'],
+            'title_en' => ['nullable', 'string', 'max:255'],
+            'prize_title' => ['nullable', 'string', 'max:255'],
+            'prize_title_ar' => ['nullable', 'string', 'max:255'],
+            'prize_title_en' => ['nullable', 'string', 'max:255'],
+            'valuation_usd' => ['nullable', 'numeric', 'min:1'],
+            'prize_valuation_usd' => ['nullable', 'numeric', 'min:1'],
+            'winning_ticket_serial' => ['nullable', 'string', 'max:64'],
+            'winner_masked_name' => ['nullable', 'string', 'max:120'],
+            'masked_name' => ['nullable', 'string', 'max:120'],
+            'first_name' => ['nullable', 'string', 'max:120'],
+            'winner_governorate' => ['nullable', 'string', 'max:80'],
+            'governorate' => ['nullable', 'string', 'max:80'],
+            'country_code' => ['nullable', 'string', 'max:80'],
+            'prize_delivered' => ['nullable', 'boolean'],
+            'is_published' => ['nullable', 'boolean'],
+            'stream_recording_url' => ['nullable', 'string', 'max:500'],
+            'drawn_at' => ['nullable', 'date'],
+        ]);
+
+        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+            AdminCapabilities::MANAGE_PLATFORM_SETTINGS
+        );
+
+        $draw = $this->drawLifecycle->updateDirectWinner(
+            id: $id,
+            data: $validated,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        $resolved = (new DrawWinnerResource($draw))->resolve($request);
+
+        return $this->successResponse(array_merge($resolved, [
+            'concluded_draw' => $resolved,
+        ]));
+    }
+
+    /**
+     * Remove a winner entry from the Last 10 Winners list.
+     */
+    public function destroyDirect(Request $request, string $id): JsonResponse
+    {
+        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+            AdminCapabilities::MANAGE_PLATFORM_SETTINGS
+        );
+
+        $this->drawLifecycle->deleteDirectWinner(
+            id: $id,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        return $this->successResponse([
+            'deleted' => true,
+            'id' => $id,
+        ]);
+    }
 }

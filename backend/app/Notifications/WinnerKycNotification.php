@@ -29,6 +29,11 @@ class WinnerKycNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
+        $this->id = Uuid::uuid5(
+            Uuid::NAMESPACE_OID,
+            "winner_kyc:{$this->winner->id}"
+        )->toString();
+
         return ['database', 'mail'];
     }
 
@@ -62,6 +67,12 @@ class WinnerKycNotification extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
+        $prize = $this->winner->prize ?? $this->draw?->prize;
+        $draw = $this->draw ?? $this->winner->draw;
+        $prizeValuationUsd = $prize && isset($prize->valuation_usd_cents)
+            ? (int) round($prize->valuation_usd_cents / 100)
+            : null;
+
         return [
             'category' => 'transactional',
             'title_ar' => "تهانينا! لقد فزت في سحب كنزين",
@@ -74,7 +85,11 @@ class WinnerKycNotification extends Notification implements ShouldQueue
             'entity_id' => (string) $this->winner->id,
             'metadata' => [
                 'draw_id' => $this->winner->draw_id,
+                'draw_tier' => $draw?->tier,
                 'prize_id' => $this->winner->prize_id,
+                'prize_title_ar' => $prize?->title_ar,
+                'prize_title_en' => $prize?->title_en,
+                'prize_valuation_usd' => $prizeValuationUsd,
                 'winning_ticket_serial' => $this->winner->winning_ticket_serial,
             ],
         ];

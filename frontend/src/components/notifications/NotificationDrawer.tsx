@@ -8,208 +8,242 @@ import {
   X,
   CheckCheck,
   Settings,
-  Bell,
   BellOff,
-  Inbox,
-  LogIn,
   Loader2,
+  ArrowRight,
+  ArrowLeft,
+  ShieldCheck,
   GraduationCap,
-  TrendingUp,
 } from 'lucide-react';
+import { useNotifications } from '@/hooks/useNotifications';
 import { NotificationItem } from './NotificationItem';
 import { NotificationPreferencesModal } from './NotificationPreferencesModal';
-import { useNotifications } from '@/hooks/useNotifications';
-import { useAuth } from '@/hooks/useAuth';
-import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
-import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import type { NotificationScope } from '@/types/notification';
 
 interface NotificationDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   isAdmin?: boolean;
+  defaultScope?: 'learner' | 'admin';
 }
 
 export function NotificationDrawer({
   isOpen,
   onClose,
-  isAdmin: isAdminProp,
+  isAdmin = false,
+  defaultScope = 'learner',
 }: NotificationDrawerProps) {
   const locale = useLocale();
   const isRtl = locale === 'ar';
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
-  const [activeScope, setActiveScope] = useState<'learner' | 'admin'>('learner');
-  const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
+  const [activeScope, setActiveScope] = useState<NotificationScope>(
+    isAdmin && defaultScope === 'admin' ? 'admin' : 'learner'
+  );
+  const [isPrefsOpen, setIsPrefsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const { shouldRender, dataState } = useAnimatedPresence(isOpen, 200);
-
-  const { token } = useAuth();
-  const { isAdmin: probeIsAdmin } = useAdminAccess(token);
-  const effectiveIsAdmin = isAdminProp !== undefined ? isAdminProp : probeIsAdmin;
-
-  const currentScope = effectiveIsAdmin ? activeScope : 'all';
+  const [shouldRender, setShouldRender] = useState(false);
+  const [isEntered, setIsEntered] = useState(false);
+  const [hasAdminUnread, setHasAdminUnread] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // Smooth two-phase enter & exit transition lifecycle (prevents abrupt unmount jump)
+  useEffect(() => {
+    if (isOpen) {
+      setShouldRender(true);
+      let raf1 = 0;
+      let raf2 = 0;
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setIsEntered(true);
+        });
+      });
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.cancelAnimationFrame(raf2);
+      };
+    } else {
+      setIsEntered(false);
+      const timer = window.setTimeout(() => {
+        setShouldRender(false);
+      }, 340);
+      return () => window.clearTimeout(timer);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isAdmin && defaultScope === 'admin') {
+      setActiveScope('admin');
+    }
+  }, [isAdmin, defaultScope]);
+
+  const effectiveIsAdmin = Boolean(isAdmin || hasAdminUnread);
+  const currentScope: NotificationScope = effectiveIsAdmin ? activeScope : 'all';
+
   const {
     notifications,
-    isLoading,
     unreadCount,
     learnerUnreadCount,
     adminUnreadCount,
+    isLoading,
     markAsRead,
     markAllAsRead,
-    isMarkingAllAsRead,
-  } = useNotifications(1, 25, filter, currentScope);
+    isMarkingAllRead,
+  } = useNotifications(1, 15, filter, true, isOpen, currentScope);
 
-  const activeScopeUnreadCount = effectiveIsAdmin
-    ? activeScope === 'admin'
-      ? adminUnreadCount
-      : learnerUnreadCount
-    : unreadCount;
-
-  // Lock body scroll when drawer is open to prevent background scrolling
   useEffect(() => {
-    if (!isOpen) return;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [isOpen]);
+    if (adminUnreadCount > 0 && !hasAdminUnread) {
+      setHasAdminUnread(true);
+    }
+  }, [adminUnreadCount, hasAdminUnread]);
 
-  // Close on Escape key
+  // Auto-switch to Admin tab when opening drawer if Admin has unread sales/ops notifications and 0 learner unread
+  useEffect(() => {
+    if (isOpen && effectiveIsAdmin && adminUnreadCount > 0 && learnerUnreadCount === 0) {
+      setActiveScope('admin');
+    }
+  }, [isOpen, effectiveIsAdmin, adminUnreadCount, learnerUnreadCount]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !isPrefsOpen) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isPrefsOpen, onClose]);
 
-  if (!shouldRender || !mounted) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
-  return createPortal(
+  if ((!isOpen && !shouldRender) || !mounted) return null;
+
+  const activeTabUnread = effectiveIsAdmin
+    ? activeScope === 'admin'
+      ? adminUnreadCount
+      : learnerUnreadCount
+    : unreadCount;
+
+  const offscreenTranslateClass = isRtl ? '-translate-x-full' : 'translate-x-full';
+
+  const drawerContent = (
     <>
-      {/* Backdrop */}
-      <div
-        data-slot="drawer-overlay"
-        data-state={dataState}
-        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Slide-over Drawer Panel */}
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
-        data-slot="drawer-content"
-        data-testid="notification-drawer"
-        data-state={dataState}
-        className="fixed inset-y-0 end-0 z-50 w-full sm:max-w-md h-full h-[100dvh] bg-surface border-s border-border-subtle shadow-2xl flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-end data-[state=closed]:slide-out-to-end data-[state=open]:duration-[240ms] data-[state=closed]:duration-[180ms]"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="notification-center-title"
+        data-state={isEntered ? 'open' : 'closed'}
+        className={`fixed inset-0 z-[100] flex justify-end bg-black/60 backdrop-blur-xs transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          isEntered ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={onClose}
       >
-        {/* Drawer Header */}
-        <div className="p-4 sm:px-6 border-b border-border-subtle flex items-center justify-between gap-3 bg-surface-secondary/40">
-          <div className="flex items-center gap-2">
-            <h3
-              id="notification-center-title"
-              className="text-base font-bold text-content-primary"
-            >
-              {isRtl ? 'مركز الإشعارات' : 'Notification Center'}
-            </h3>
-            {Boolean(token && unreadCount > 0) && (
-              <span className="text-xs font-bold text-primary tabular-nums">
-                <bdi>{unreadCount}</bdi> {isRtl ? 'جديد' : 'new'}
-              </span>
-            )}
-          </div>
+        <div
+          onClick={(e) => e.stopPropagation()}
+          data-state={isEntered ? 'open' : 'closed'}
+          className={`relative w-full max-w-md bg-background h-dvh max-h-dvh shadow-2xl border-s border-border flex flex-col overflow-hidden transform-gpu will-change-transform transition-transform duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+            isEntered ? 'translate-x-0' : offscreenTranslateClass
+          }`}
+        >
+          {/* Drawer Header */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-card/50 shrink-0">
+            <div className="flex items-center gap-2.5">
+              <h3 className="text-base font-bold text-foreground">
+                {isRtl ? 'مركز الإشعارات' : 'Notifications'}
+              </h3>
+              {unreadCount > 0 && (
+                <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-primary/15 text-primary">
+                  <bdi>{unreadCount}</bdi>
+                </span>
+              )}
+            </div>
 
-          <div className="flex items-center gap-1">
-            {/* Preferences Button */}
-            {Boolean(token) && (
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setIsPreferencesOpen(true)}
-                className="p-1.5 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-secondary transition-colors cursor-pointer"
+                onClick={() => setIsPrefsOpen(true)}
                 title={isRtl ? 'إعدادات الإشعارات' : 'Notification Preferences'}
-                aria-label={isRtl ? 'إعدادات الإشعارات' : 'Notification Preferences'}
+                className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
               >
                 <Settings className="w-4 h-4" />
               </button>
-            )}
-
-            {/* Close Button */}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-secondary transition-colors cursor-pointer"
-              title={isRtl ? 'إغلاق' : 'Close'}
-              aria-label={isRtl ? 'إغلاق' : 'Close'}
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Dual-Persona Persona Selector (Rendered ONLY for Administrators - US2, FR-009) */}
-        {effectiveIsAdmin && (
-          <div className="px-4 sm:px-6 py-2.5 border-b border-border-subtle bg-surface-secondary/30">
-            <div className="grid grid-cols-2 p-1 bg-surface-secondary rounded-xl border border-border-subtle text-xs">
               <button
                 type="button"
-                onClick={() => setActiveScope('learner')}
-                className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold transition-all cursor-pointer ${
-                  activeScope === 'learner'
-                    ? 'bg-surface text-content-primary shadow-xs'
-                    : 'text-content-muted hover:text-content-primary'
-                }`}
+                onClick={onClose}
+                aria-label={isRtl ? 'إغلاق' : 'Close'}
+                className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
               >
-                <GraduationCap className="w-4 h-4 text-primary" />
-                <span>{isRtl ? 'نشاطي كمتعلم' : 'My Activity'}</span>
-                {learnerUnreadCount > 0 && (
-                  <span className="text-[10px] font-bold text-primary">
-                    <bdi>{learnerUnreadCount}</bdi>
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveScope('admin')}
-                className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold transition-all cursor-pointer ${
-                  activeScope === 'admin'
-                    ? 'bg-surface text-content-primary shadow-xs'
-                    : 'text-content-muted hover:text-content-primary'
-                }`}
-              >
-                <TrendingUp className="w-4 h-4 text-emerald-500" />
-                <span>{isRtl ? 'الإدارة والمبيعات' : 'Admin & Sales'}</span>
-                {adminUnreadCount > 0 && (
-                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                    <bdi>{adminUnreadCount}</bdi>
-                  </span>
-                )}
+                <X className="w-5 h-5" />
               </button>
             </div>
           </div>
-        )}
 
-        {/* Filter Tabs & Mark All Read Action Bar */}
-        {Boolean(token) && (
-          <div className="px-4 sm:px-6 py-2.5 border-b border-border-subtle flex items-center justify-between gap-3 bg-surface">
-            <div className="flex items-center gap-1 p-0.5 bg-surface-secondary rounded-lg border border-border-subtle text-xs">
+          {/* Dual-Persona Segmented Tabs (Strictly visible to Administrators) */}
+          {effectiveIsAdmin && (
+            <div className="px-4 pt-3 pb-2 bg-muted/30 border-b border-border shrink-0">
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-muted/70 border border-border/60">
+                <button
+                  type="button"
+                  onClick={() => setActiveScope('learner')}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    activeScope === 'learner'
+                      ? 'bg-background text-foreground shadow-xs ring-1 ring-border'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{isRtl ? 'نشاطي كمتعلم' : 'My Activity'}</span>
+                  {learnerUnreadCount > 0 && (
+                    <span className="px-1.5 py-0.2 text-[10px] font-extrabold rounded-full bg-primary/15 text-primary">
+                      <bdi>{learnerUnreadCount}</bdi>
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveScope('admin')}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    activeScope === 'admin'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{isRtl ? 'الإدارة والمبيعات' : 'Admin & Sales'}</span>
+                  {adminUnreadCount > 0 && (
+                    <span
+                      className={`px-1.5 py-0.2 text-[10px] font-extrabold rounded-full ${
+                        activeScope === 'admin'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      <bdi>{adminUnreadCount}</bdi>
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Filter & Mark All Read Bar */}
+          <div className="flex items-center justify-between px-5 py-2.5 border-b border-border bg-muted/20 shrink-0">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setFilter('all')}
-                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   filter === 'all'
-                    ? 'bg-surface text-content-primary shadow-2xs font-semibold'
-                    : 'text-content-muted hover:text-content-primary'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-muted'
                 }`}
               >
                 {isRtl ? 'الكل' : 'All'}
@@ -217,122 +251,98 @@ export function NotificationDrawer({
               <button
                 type="button"
                 onClick={() => setFilter('unread')}
-                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   filter === 'unread'
-                    ? 'bg-surface text-content-primary shadow-2xs font-semibold'
-                    : 'text-content-muted hover:text-content-primary'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-muted'
                 }`}
               >
                 {isRtl ? 'غير المقروءة' : 'Unread'}
               </button>
             </div>
 
-            {activeScopeUnreadCount > 0 && (
+            {activeTabUnread > 0 && (
               <button
                 type="button"
                 onClick={() => markAllAsRead(currentScope)}
-                disabled={isMarkingAllAsRead}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-content-muted hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
+                disabled={isMarkingAllRead}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>{isRtl ? 'تحديد الكل كمقروء' : 'Mark all as read'}</span>
               </button>
             )}
           </div>
-        )}
 
-        {/* Scrollable Notification List */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
-          {!token ? (
-            <div className="py-16 flex flex-col items-center justify-center text-center">
-              <div className="w-12 h-12 rounded-2xl bg-surface-secondary flex items-center justify-center mb-3.5 text-content-secondary">
-                <Bell className="w-5 h-5" />
+          {/* Notification Feed */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-border">
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                <span className="text-xs">
+                  {isRtl ? 'جاري تحميل الإشعارات...' : 'Loading notifications...'}
+                </span>
               </div>
-              <h4 className="text-sm font-semibold text-content-primary mb-1.5">
-                {isRtl ? 'سجّل الدخول لتلقي الإشعارات' : 'Sign in to get notified'}
-              </h4>
-              <p className="text-xs text-content-secondary max-w-xs leading-relaxed">
-                {isRtl
-                  ? 'سجّل الدخول لمتابعة تنبيهات دوراتك المهنية، تذاكر السحب المجانية، ونتائج السحوبات المباشرة فور صدورها.'
-                  : 'Sign in to receive instant alerts about your vocational courses, bonus draw tickets, and live draw results.'}
-              </p>
-              <Link
-                href="/auth/login"
-                onClick={onClose}
-                className="mt-5 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>{isRtl ? 'تسجيل الدخول / حساب جديد' : 'Sign In / Register'}</span>
-              </Link>
-            </div>
-          ) : isLoading ? (
-            <div className="py-12 flex flex-col items-center justify-center text-center text-content-muted">
-              <Loader2 className="w-6 h-6 animate-spin text-primary mb-3" />
-              <p className="text-xs">{isRtl ? 'جارٍ تحميل الإشعارات...' : 'Loading notifications...'}</p>
-            </div>
-          ) : notifications.length === 0 ? (
-            <div className="py-16 flex flex-col items-center justify-center text-center text-content-muted">
-              <div className="w-12 h-12 rounded-2xl bg-surface-secondary flex items-center justify-center mb-3 text-content-muted">
-                {filter === 'unread' ? (
+            ) : notifications.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground mb-3">
                   <BellOff className="w-6 h-6" />
-                ) : (
-                  <Inbox className="w-6 h-6" />
-                )}
-              </div>
-              <h4 className="text-sm font-semibold text-content-primary mb-1">
-                {effectiveIsAdmin && activeScope === 'admin'
-                  ? filter === 'unread'
-                    ? isRtl
-                      ? 'لا توجد تنبيهات مبيعات غير مقروءة'
-                      : 'No unread sales alerts'
-                    : isRtl
-                      ? 'لا توجد تنبيهات إدارية حالياً'
-                      : 'No administrative alerts yet'
-                  : filter === 'unread'
+                </div>
+                <p className="text-sm font-bold text-foreground">
+                  {filter === 'unread'
                     ? isRtl
                       ? 'لا توجد إشعارات غير مقروءة'
                       : 'No unread notifications'
-                    : isRtl
-                      ? 'صندوق الإشعارات فارغ'
-                      : 'Your inbox is empty'}
-              </h4>
-              <p className="text-xs max-w-xs leading-relaxed">
-                {effectiveIsAdmin && activeScope === 'admin'
-                  ? filter === 'unread'
+                    : effectiveIsAdmin && activeScope === 'admin'
+                      ? isRtl
+                        ? 'لا توجد إشعارات مبيعات أو إدارة حالياً'
+                        : 'No admin or sales notifications yet'
+                      : isRtl
+                        ? 'صندوق الإشعارات فارغ حالياً'
+                        : 'Your notification inbox is empty'}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground max-w-xs">
+                  {effectiveIsAdmin && activeScope === 'admin'
                     ? isRtl
-                      ? 'لقد اطلعت على كافة تنبيهات مبيعات الدورات بنجاح.'
-                      : "You're all caught up with your sales alerts."
+                      ? 'ستظهر هنا إشعارات مبيعات الدورات وطلبات سحب المسوقين فور حدوثها.'
+                      : 'Course sales and affiliate payout requests will appear here in real time.'
                     : isRtl
-                      ? 'ستصلك هنا إشعارات فورية بمبيعات الدورات وتحديثات المنصة الإدارية.'
-                      : 'You will receive real-time notifications for course purchases and administrative events here.'
-                  : filter === 'unread'
-                    ? isRtl
-                      ? 'لقد اطلعت على جميع التحديثات والإشعارات بنجاح.'
-                      : "You're all caught up with your latest updates."
-                    : isRtl
-                      ? 'ستصلك هنا إشعارات دوراتك التعليمية وتذاكر السحب فور توفرها.'
-                      : 'Updates on your courses, draws, and tickets will appear here.'}
-              </p>
-            </div>
-          ) : (
-            notifications.map((notification) => (
-              <NotificationItem
-                key={notification.id}
-                notification={notification}
-                onMarkAsRead={markAsRead}
-                onCloseDrawer={onClose}
-              />
-            ))
-          )}
+                      ? 'سنقوم بإعلامك هنا فور صدور تذاكرك، طلباتك، أو السحوبات المباشرة.'
+                      : 'We will notify you here about your orders, tickets, and live draws.'}
+                </p>
+              </div>
+            ) : (
+              notifications.map((item) => (
+                <NotificationItem
+                  key={item.id}
+                  notification={item}
+                  onMarkAsRead={markAsRead}
+                  onCloseDrawer={onClose}
+                />
+              ))
+            )}
+          </div>
+
+          {/* Drawer Footer */}
+          <div className="p-3.5 border-t border-border bg-card/50 shrink-0">
+            <Link
+              href="/notifications"
+              onClick={onClose}
+              className="w-full py-2.5 px-4 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>{isRtl ? 'عرض سجل الإشعارات الكامل' : 'View Full Notification History'}</span>
+              {isRtl ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* Preferences Modal (Phase 8 - T049) */}
       <NotificationPreferencesModal
-        isOpen={isPreferencesOpen}
-        onClose={() => setIsPreferencesOpen(false)}
+        isOpen={isPrefsOpen}
+        onClose={() => setIsPrefsOpen(false)}
       />
-    </>,
-    document.body
+    </>
   );
+
+  return createPortal(drawerContent, document.body);
 }

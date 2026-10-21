@@ -93,6 +93,20 @@ export async function updateProfileName(displayName: string): Promise<UpdateProf
 }
 
 /**
+ * Persists preferred locale ('ar' | 'en') and/or preferred theme ('light' | 'dark' | 'system')
+ * for the authenticated user in the backend database.
+ */
+export async function updateUserSettings(payload: {
+  preferred_locale?: 'ar' | 'en';
+  preferred_theme?: 'light' | 'dark' | 'system';
+}): Promise<UpdateProfileResponse> {
+  return await apiClient<UpdateProfileResponse>('/user/settings', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
  * Uploads and persists a new profile avatar image for the authenticated user.
  */
 export async function uploadProfileAvatar(file: File): Promise<UploadAvatarResponse> {

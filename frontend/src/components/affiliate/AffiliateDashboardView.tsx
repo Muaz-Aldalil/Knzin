@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { Users, Loader2, AlertCircle, ShoppingBag, ShieldCheck, Sparkles, CheckCircle2, Clock } from 'lucide-react';
+import { Users, Loader2, AlertCircle, ShoppingBag, ShieldCheck, Sparkles, CheckCircle2 } from 'lucide-react';
 import { useAffiliateDashboard } from '@/hooks/useAffiliateDashboard';
 import { useAffiliateLedger, LedgerEntryType } from '@/hooks/useAffiliateLedger';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
@@ -49,7 +49,6 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
     entries: ledgerEntries,
     pagination: ledgerPagination,
     isLoading: isLedgerLoading,
-    refetch: refetchLedger,
   } = useAffiliateLedger({
     page: ledgerPage,
     type: ledgerType,
@@ -198,7 +197,10 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
         <div>
           <div className="inline-flex items-center gap-1.5 text-primary text-xs font-semibold mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{isRtl ? 'برنامج شركاء كنزيْن الرسمي' : 'Official KNZiN Partner Program'}</span>
+            <span>
+              {(isAr ? affPortal?.badge_ar : affPortal?.badge_en) ||
+                (isRtl ? 'برنامج شركاء كنزيْن الرسمي' : 'Official KNZiN Partner Program')}
+            </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-content-primary tracking-tight">
             {(isAr ? affPortal?.banner_title_ar : affPortal?.banner_title_en) || t('title')}

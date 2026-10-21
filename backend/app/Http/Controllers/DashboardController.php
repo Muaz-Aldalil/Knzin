@@ -55,17 +55,36 @@ class DashboardController extends ApiController
             // Determine owned parts
             if ($hasBundle) {
                 $entitlementType = 'bundle';
-                $ownedPartIds = $activeParts->pluck('id')->all();
+                $ownedPartIds = array_values(array_map('strval', $activeParts->pluck('id')->all()));
             } else {
                 $entitlementType = 'part';
-                $ownedPartIds = $entitlements->pluck('course_part_id')->filter()->unique()->all();
+                $ownedPartIds = array_values(array_map('strval', $entitlements->pluck('course_part_id')->filter()->unique()->all()));
             }
             $ownedPartsCount = count($ownedPartIds);
+            $ownedPartNumbers = $activeParts
+                ->whereIn('id', $ownedPartIds)
+                ->pluck('part_number')
+                ->map(fn($n) => (int) $n)
+                ->values()
+                ->all();
 
             // Fetch progress for this course and user
             $progressRecords = LessonProgress::where('user_id', $user->id)
                 ->where('course_id', $course->id)
                 ->get();
+
+            $latestCourseProgress = $progressRecords
+                ->whereIn('course_part_id', $ownedPartIds)
+                ->sortByDesc(fn($r) => $r->last_watched_at ? $r->last_watched_at->getTimestamp() : 0)
+                ->first();
+
+            $resumePartNumber = $ownedPartNumbers[0] ?? 1;
+            if ($latestCourseProgress) {
+                $matchedPart = $activeParts->firstWhere('id', $latestCourseProgress->course_part_id);
+                if ($matchedPart) {
+                    $resumePartNumber = (int) $matchedPart->part_number;
+                }
+            }
 
             // Completed parts count among owned parts
             $completedPartsCount = $progressRecords
@@ -117,6 +136,9 @@ class DashboardController extends ApiController
                 'cover_image_url' => $course->cover_image_url,
                 'entitlement_type' => $entitlementType,
                 'owned_parts_count' => $ownedPartsCount,
+                'owned_part_ids' => $ownedPartIds,
+                'owned_part_numbers' => $ownedPartNumbers,
+                'resume_part_number' => $resumePartNumber,
                 'total_active_parts' => $totalActiveParts,
                 'completed_parts_count' => $completedPartsCount,
                 'owned_scope_progress_percentage' => $ownedScopeProgressPercentage,

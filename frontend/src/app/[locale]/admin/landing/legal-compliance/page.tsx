@@ -55,13 +55,33 @@ export default function AdminLegalComplianceCmsPage() {
             : 'Configure educational purchase disclosure, Iraqi Consumer Protection Law No. (1) of 2010 citation, and KYC verification notice.'
         }
         icon={ShieldCheck}
-        targetRoute="/#legal"
+        targetRoute="/#legal-compliance-shield"
         isSaving={isUpdating}
         isSaved={isSuccess}
         errorMessage={error?.message}
         onSave={handleSave}
       >
         <div className="space-y-6">
+          {/* Visibility Toggle */}
+          <div className="p-5 rounded-2xl bg-surface border border-border-subtle flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-content-primary">
+                {isAr ? 'ظهور درع الامتثال القانوني في الصفحة الرئيسية' : 'Legal Compliance Shield Visibility'}
+              </h3>
+              <p className="text-xs text-content-secondary mt-0.5">
+                {isAr
+                  ? 'إظهار أو إخفاء قسم الضمانات القانونية وحماية المستهلك أسفل الأسئلة الشائعة في الصفحة الرئيسية.'
+                  : 'Show or hide the legal compliance shield below the FAQ section on the main page.'}
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={formData.is_visible !== false}
+              onChange={(e) => handleChange('is_visible', e.target.checked)}
+              className="w-5 h-5 rounded text-primary focus:ring-primary cursor-pointer"
+            />
+          </div>
+
           {/* Purchase Legal Disclosure */}
           <div className="p-5 rounded-2xl bg-surface border border-border-subtle space-y-4">
             <h3 className="text-sm font-bold text-content-primary">

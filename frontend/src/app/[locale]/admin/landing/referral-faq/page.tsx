@@ -88,11 +88,11 @@ export default function AdminReferralFaqCmsPage() {
   return (
     <AdminGuard requiredCapability="manage_platform_settings">
       <CmsFormLayout
-        title={isAr ? 'الأسئلة الشائعة حول المنصة والجوائز' : 'Promotional Referral FAQ'}
+        title={isAr ? '1. الصفحة الرئيسية: الأسئلة الشائعة والضمانات' : '1. Home Page: FAQ & Guarantees Accordion'}
         description={
           isAr
-            ? 'إضافة، تعديل، ترتيب، وحذف عناصر الأسئلة الشائعة المعروضة في الأكورديون باللغتين العربية والإنجليزية.'
-            : 'Add, update, reorder, or remove bilingual accordion FAQ items.'
+            ? 'تعديل الشارة والعنوان والوصف الفرعي لقسم الأسئلة الشائعة، وإضافة أو تعديل أو ترتيب أو حذف الأسئلة والأجوبة.'
+            : 'Configure FAQ section badge, heading, subtitle, and add/update/reorder/remove bilingual Q&A items.'
         }
         icon={ScrollText}
         targetRoute="/#faq"
@@ -120,11 +120,38 @@ export default function AdminReferralFaqCmsPage() {
             />
           </div>
 
-          {/* Section Titles */}
+          {/* Section Header Copy */}
           <div className="p-5 rounded-2xl bg-surface border border-border-subtle space-y-4">
             <h3 className="text-sm font-bold text-content-primary">
-              {isAr ? 'عنوان قسم الأسئلة الشائعة' : 'FAQ Section Title'}
+              {isAr ? 'ترويسة قسم الأسئلة الشائعة (Badge, Title & Subtitle)' : 'FAQ Section Header (Badge, Title & Subtitle)'}
             </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'الشارة العلوية (عربي)' : 'Top Badge (AR)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.badge_ar || ''}
+                  onChange={(e) => handleChange('badge_ar', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
+                  dir="rtl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'الشارة العلوية (إنجليزي)' : 'Top Badge (EN)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.badge_en || ''}
+                  onChange={(e) => handleChange('badge_en', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
+                  dir="ltr"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-content-secondary mb-1">
@@ -146,6 +173,33 @@ export default function AdminReferralFaqCmsPage() {
                   type="text"
                   value={formData.title_en || ''}
                   onChange={(e) => handleChange('title_en', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
+                  dir="ltr"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'الوصف الفرعي (عربي)' : 'Subtitle (AR)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.subtitle_ar || ''}
+                  onChange={(e) => handleChange('subtitle_ar', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
+                  dir="rtl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'الوصف الفرعي (إنجليزي)' : 'Subtitle (EN)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.subtitle_en || ''}
+                  onChange={(e) => handleChange('subtitle_en', e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
                   dir="ltr"
                 />

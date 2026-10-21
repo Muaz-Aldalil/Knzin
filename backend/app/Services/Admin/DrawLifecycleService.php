@@ -26,11 +26,22 @@ class DrawLifecycleService
     }
 
     /**
-     * Create a new draw in private draft state.
+     * Create a new draw in private draft state (or immediately active if activate_immediately is true).
      */
     public function createDraft(array $data, User $actor, ?AdminAuditContext $auditContext = null): Draw
     {
-        return DB::transaction(function () use ($data, $auditContext) {
+        return DB::transaction(function () use ($data, $actor, $auditContext) {
+            $activateImmediately = filter_var($data['activate_immediately'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $startsAt = Carbon::parse($data['starts_at']);
+            $endsAt = Carbon::parse($data['ends_at']);
+
+            if ($activateImmediately && $startsAt->greaterThan(now())) {
+                $startsAt = now()->subMinute();
+                if ($endsAt->lessThanOrEqualTo($startsAt)) {
+                    $endsAt = now()->addDays(7);
+                }
+            }
+
             $draw = Draw::create([
                 'tier' => $data['tier'],
                 'execution_type' => $data['execution_type'] ?? 'scheduled',
@@ -38,11 +49,48 @@ class DrawLifecycleService
                 'title_en' => $data['title_en'],
                 'status' => 'upcoming',
                 'is_published' => false,
-                'starts_at' => $data['starts_at'],
-                'ends_at' => $data['ends_at'],
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
                 'broadcast_url' => $data['broadcast_url'] ?? null,
                 'total_eligible_tickets' => 0,
             ]);
+
+            if ($activateImmediately) {
+                $commitment = $this->seedService->generateAndCommit($draw);
+                $draw->update([
+                    'status' => 'active',
+                    'server_seed_hash' => $commitment['hash'],
+                    'server_seed_encrypted' => $commitment['encrypted'],
+                    'seed_committed_at' => $commitment['committed_at'],
+                    'is_published' => true,
+                    'published_at' => now(),
+                    'published_by_user_id' => $actor->id,
+                ]);
+            }
+
+            // Optional inline prize creation for 1-step Draw + Prize creation
+            $prizeUsdCents = null;
+            if (!empty($data['prize_valuation_usd_cents'])) {
+                $prizeUsdCents = (int) $data['prize_valuation_usd_cents'];
+            } elseif (!empty($data['prize_valuation_usd'])) {
+                $prizeUsdCents = (int) round(((float) $data['prize_valuation_usd']) * 100);
+            }
+
+            if ($prizeUsdCents !== null || !empty($data['prize_title_ar']) || !empty($data['prize_title_en'])) {
+                $effectiveCents = $prizeUsdCents ?: 600000;
+                $usdFormatted = '$' . number_format((int) round($effectiveCents / 100)) . ' USD';
+                Prize::create([
+                    'draw_id' => $draw->id,
+                    'title_ar' => !empty($data['prize_title_ar']) ? $data['prize_title_ar'] : $draw->title_ar,
+                    'title_en' => !empty($data['prize_title_en']) ? $data['prize_title_en'] : $draw->title_en,
+                    'description_ar' => $data['prize_description_ar'] ?? $draw->title_ar,
+                    'description_en' => $data['prize_description_en'] ?? $draw->title_en,
+                    'category' => $data['prize_category'] ?? 'cash',
+                    'valuation_usd_cents' => $effectiveCents,
+                    'display_iqd_label' => $usdFormatted,
+                    'image_url' => !empty($data['prize_image_url']) ? $data['prize_image_url'] : '/images/prizes/iphone16.svg',
+                ]);
+            }
 
             if ($auditContext) {
                 $this->auditWriter->record(
@@ -56,10 +104,12 @@ class DrawLifecycleService
                         'title_en' => $draw->title_en,
                         'starts_at' => $draw->starts_at?->toIso8601String(),
                         'ends_at' => $draw->ends_at?->toIso8601String(),
-                        'is_published' => false,
+                        'is_published' => (bool) $draw->is_published,
                     ]
                 );
             }
+
+            Cache::forget('knzin_activity_feed');
 
             return $draw;
         });
@@ -203,7 +253,7 @@ class DrawLifecycleService
                 );
             }
 
-            // Hook NewPrizeNotification to parent draw publication
+            // Hook NewPrizeNotification to parent draw publication (batched idempotency check per chunk)
             $prizes = Prize::where('draw_id', $lockedDraw->id)->get();
             if ($prizes->isNotEmpty()) {
                 DB::afterCommit(function () use ($lockedDraw, $prizes) {
@@ -211,8 +261,24 @@ class DrawLifecycleService
                         ->with('notificationPreferences')
                         ->chunkById(250, function ($users) use ($prizes, $lockedDraw) {
                             foreach ($prizes as $prize) {
+                                $expectedIds = [];
+                                foreach ($users as $u) {
+                                    $expectedIds[$u->id] = Uuid::uuid5(
+                                        Uuid::NAMESPACE_OID,
+                                        "prize_pub:{$prize->id}:{$u->id}"
+                                    )->toString();
+                                }
+
+                                $existingIds = array_flip(
+                                    DB::table('notifications')
+                                        ->whereIn('id', array_values($expectedIds))
+                                        ->pluck('id')
+                                        ->all()
+                                );
+
                                 foreach ($users as $user) {
-                                    if ($user->allowsNotificationCategory('prize_draw_promotions')) {
+                                    $notifId = $expectedIds[$user->id];
+                                    if (!isset($existingIds[$notifId]) && $user->allowsNotificationCategory('prize_draw_promotions')) {
                                         $user->notify(new NewPrizeNotification($prize, $lockedDraw, $user));
                                     }
                                 }
@@ -273,20 +339,38 @@ class DrawLifecycleService
             // Hook Winner KYC notification dispatch strictly after transaction commits
             $winner = DrawWinner::where('draw_id', $lockedDraw->id)->first();
             if ($winner) {
-                $ticket = Ticket::where('serial_number', $winner->winning_ticket_serial)->first();
-                if ($ticket && $ticket->user && $ticket->source_type !== 'admin_reserve') {
-                    $winnerUser = $ticket->user;
-                    $notifId = Uuid::uuid5(Uuid::NAMESPACE_OID, "winner_kyc:{$winner->id}")->toString();
-                    DB::afterCommit(function () use ($winnerUser, $winner, $lockedDraw, $notifId) {
-                        if (!DB::table('notifications')->where('id', $notifId)->exists()) {
-                            $winnerUser->notify(new WinnerKycNotification($winner, $lockedDraw));
-                        }
-                    });
-                }
+                $this->dispatchWinnerKycNotificationIfEligible($winner, $lockedDraw);
             }
 
             return $lockedDraw;
         });
+    }
+
+    /**
+     * Reusable helper to dispatch WinnerKycNotification to real learner ticket holders after transaction commit.
+     */
+    protected function dispatchWinnerKycNotificationIfEligible(DrawWinner $winner, Draw $draw, ?Ticket $preloadedTicket = null, bool $serialChanged = false): void
+    {
+        $notifId = Uuid::uuid5(Uuid::NAMESPACE_OID, "winner_kyc:{$winner->id}")->toString();
+
+        if ($serialChanged) {
+            DB::table('notifications')->where('id', $notifId)->delete();
+        }
+
+        $rawSerial = (string) $winner->winning_ticket_serial;
+        $cleanSerial = ltrim($rawSerial, '#');
+        $ticket = $preloadedTicket ?: Ticket::with('user')
+            ->whereIn('serial_number', array_values(array_unique([$rawSerial, $cleanSerial, '#' . $cleanSerial])))
+            ->first();
+        if ($ticket && $ticket->user && $ticket->source_type !== 'admin_reserve') {
+            $winnerUser = $ticket->user;
+            $winnerWithPrize = $winner->loadMissing('prize');
+            DB::afterCommit(function () use ($winnerUser, $winnerWithPrize, $draw, $notifId) {
+                if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                    $winnerUser->notify(new WinnerKycNotification($winnerWithPrize, $draw));
+                }
+            });
+        }
     }
 
     /**
@@ -470,21 +554,7 @@ class DrawLifecycleService
             }
 
             $serialChanged = $before['winning_ticket_serial'] !== $winner->winning_ticket_serial;
-            $notifId = Uuid::uuid5(Uuid::NAMESPACE_OID, "winner_kyc:{$winner->id}")->toString();
-
-            if ($serialChanged) {
-                DB::table('notifications')->where('id', $notifId)->delete();
-            }
-
-            $winningTicket = $matchedTicket ?: Ticket::with('user')->where('serial_number', $winner->winning_ticket_serial)->first();
-            if ($winningTicket && $winningTicket->user && $winningTicket->source_type !== 'admin_reserve') {
-                $winnerUser = $winningTicket->user;
-                DB::afterCommit(function () use ($winnerUser, $winner, $draw, $notifId) {
-                    if (!DB::table('notifications')->where('id', $notifId)->exists()) {
-                        $winnerUser->notify(new WinnerKycNotification($winner, $draw));
-                    }
-                });
-            }
+            $this->dispatchWinnerKycNotificationIfEligible($winner, $draw, $matchedTicket, $serialChanged);
 
             Cache::forget('knzin_activity_feed');
 
@@ -756,7 +826,7 @@ class DrawLifecycleService
             $spinSeconds = max(3, min(120, (int) ($winner->belt_spin_seconds ?? 12)));
 
             if (!$snapshotWinner) {
-                DrawWinner::create([
+                $snapshotWinner = DrawWinner::create([
                     'draw_id' => $snapshotDraw->id,
                     'prize_id' => $snapshotPrize?->id,
                     'winning_ticket_serial' => $cleanSerial,
@@ -796,9 +866,453 @@ class DrawLifecycleService
                 );
             }
 
+            // Dispatch Winner KYC notification to winning learner for live moving-belt draw execution
+            if ($snapshotWinner) {
+                $this->dispatchWinnerKycNotificationIfEligible($snapshotWinner, $snapshotDraw);
+            }
+
             Cache::forget('knzin_activity_feed');
 
             return $snapshotDraw->fresh(['prize', 'winner.ticket.user']);
+        });
+    }
+
+    /**
+     * Enable or disable a draw from the active live countdown and public draws arena.
+     */
+    public function toggleActive(Draw $draw, ?bool $forceActive, User $actor, ?AdminAuditContext $auditContext = null): Draw
+    {
+        return DB::transaction(function () use ($draw, $forceActive, $actor, $auditContext) {
+            /** @var Draw $lockedDraw */
+            $lockedDraw = Draw::where('id', $draw->id)->lockForUpdate()->firstOrFail();
+
+            $before = [
+                'is_published' => (bool) $lockedDraw->is_published,
+                'status' => $lockedDraw->status,
+            ];
+
+            $targetPublished = $forceActive !== null ? $forceActive : !$lockedDraw->is_published;
+
+            if ($targetPublished) {
+                $updates = [
+                    'is_published' => true,
+                    'published_at' => $lockedDraw->published_at ?? now(),
+                    'published_by_user_id' => $lockedDraw->published_by_user_id ?? $actor->id,
+                ];
+
+                if ($lockedDraw->server_seed_hash === null) {
+                    $commitment = $this->seedService->generateAndCommit($lockedDraw);
+                    $updates['server_seed_hash'] = $commitment['hash'];
+                    $updates['server_seed_encrypted'] = $commitment['encrypted'];
+                    $updates['seed_committed_at'] = $commitment['committed_at'];
+                }
+
+                if ($lockedDraw->status !== 'completed') {
+                    $updates['status'] = 'active';
+                    $now = Carbon::now();
+                    if (!$lockedDraw->starts_at || $lockedDraw->starts_at->greaterThan($now)) {
+                        $updates['starts_at'] = $now->copy()->subMinute();
+                    }
+                    if (!$lockedDraw->ends_at || $lockedDraw->ends_at->lessThanOrEqualTo($now)) {
+                        $updates['ends_at'] = match ($lockedDraw->tier) {
+                            'hourly' => $now->copy()->addHour(),
+                            'daily' => $now->copy()->addHours(24),
+                            'weekly' => $now->copy()->addDays(7),
+                            default => $now->copy()->addDays(30),
+                        };
+                    }
+                }
+
+                $lockedDraw->update($updates);
+            } else {
+                $lockedDraw->update([
+                    'is_published' => false,
+                    'status' => 'upcoming',
+                ]);
+            }
+
+            if ($auditContext) {
+                $this->auditWriter->record(
+                    context: $auditContext,
+                    action: 'draw.toggled_active',
+                    targetType: 'draw',
+                    targetId: $lockedDraw->id,
+                    beforeState: $before,
+                    afterState: [
+                        'is_published' => (bool) $lockedDraw->is_published,
+                        'status' => $lockedDraw->status,
+                    ]
+                );
+            }
+
+            Cache::forget('knzin_activity_feed');
+
+            return $lockedDraw->fresh(['prizes', 'winner']);
+        });
+    }
+
+    /**
+     * Alternate / switch an active draw into the live countdown slot (enabling this draw and disabling
+     * either a specified draw or other active draws in the same tier).
+     */
+    public function alternateDraw(Draw $draw, ?string $replaceDrawId, User $actor, ?AdminAuditContext $auditContext = null): Draw
+    {
+        return DB::transaction(function () use ($draw, $replaceDrawId, $actor, $auditContext) {
+            /** @var Draw $lockedDraw */
+            $lockedDraw = Draw::where('id', $draw->id)->lockForUpdate()->firstOrFail();
+
+            if ($replaceDrawId) {
+                Draw::where('id', $replaceDrawId)
+                    ->where('id', '!=', $lockedDraw->id)
+                    ->update([
+                        'is_published' => false,
+                        'status' => 'upcoming',
+                    ]);
+            } else {
+                Draw::where('tier', $lockedDraw->tier)
+                    ->where('id', '!=', $lockedDraw->id)
+                    ->where('status', '!=', 'completed')
+                    ->update([
+                        'is_published' => false,
+                        'status' => 'upcoming',
+                    ]);
+            }
+
+            $activated = $this->toggleActive($lockedDraw, true, $actor, $auditContext);
+
+            return $activated;
+        });
+    }
+
+    /**
+     * Delete/remove a draw and its associated prizes/winner records.
+     */
+    public function deleteDraw(Draw $draw, User $actor, ?AdminAuditContext $auditContext = null): void
+    {
+        DB::transaction(function () use ($draw, $auditContext) {
+            /** @var Draw $lockedDraw */
+            $lockedDraw = Draw::where('id', $draw->id)->lockForUpdate()->firstOrFail();
+            $drawId = $lockedDraw->id;
+            $before = [
+                'id' => $drawId,
+                'tier' => $lockedDraw->tier,
+                'title_en' => $lockedDraw->title_en,
+            ];
+
+            DrawWinner::where('draw_id', $drawId)->delete();
+            Prize::where('draw_id', $drawId)->delete();
+            $lockedDraw->delete();
+
+            if ($auditContext) {
+                $this->auditWriter->record(
+                    context: $auditContext,
+                    action: 'draw.deleted',
+                    targetType: 'draw',
+                    targetId: $drawId,
+                    beforeState: $before,
+                    afterState: null
+                );
+            }
+
+            Cache::forget('knzin_activity_feed');
+        });
+    }
+
+    /**
+     * Directly create a winner entry in the Last 10 Winners (concluded draws) list,
+     * supporting both custom admin input and automated ticket selection.
+     */
+    public function createDirectWinner(array $data, User $actor, ?AdminAuditContext $auditContext = null): Draw
+    {
+        return DB::transaction(function () use ($data, $actor, $auditContext) {
+            $now = Carbon::now();
+            $tier = in_array($data['tier'] ?? 'daily', ['hourly', 'daily', 'weekly', 'monthly'], true)
+                ? $data['tier']
+                : 'daily';
+
+            $defaultUsd = match ($tier) {
+                'monthly' => 100000,
+                'weekly' => 30000,
+                'hourly' => 100,
+                default => 6000,
+            };
+
+            $rawUsd = $data['valuation_usd'] ?? $data['prize_valuation_usd'] ?? null;
+            $valuationUsd = $rawUsd !== null && (float) $rawUsd > 0
+                ? (float) $rawUsd
+                : $defaultUsd;
+            $valuationCents = (int) round($valuationUsd * 100);
+            $usdFormatted = '$' . number_format((int) round($valuationUsd));
+
+            $prizeTitleAr = !empty($data['prize_title_ar'])
+                ? trim((string) $data['prize_title_ar'])
+                : (!empty($data['prize_title']) ? trim((string) $data['prize_title']) : "{$usdFormatted} كاش");
+            $prizeTitleEn = !empty($data['prize_title_en'])
+                ? trim((string) $data['prize_title_en'])
+                : (!empty($data['prize_title']) ? trim((string) $data['prize_title']) : "{$usdFormatted} Cash");
+
+            $tierLabelAr = match ($tier) {
+                'monthly' => 'السحب الشهري الكبير',
+                'weekly' => 'السحب الأسبوعي',
+                'hourly' => 'السحب الساعي',
+                default => 'السحب اليومي',
+            };
+            $tierLabelEn = match ($tier) {
+                'monthly' => 'Monthly Grand Draw',
+                'weekly' => 'Weekly Draw',
+                'hourly' => 'Hourly Draw',
+                default => 'Daily Draw',
+            };
+
+            $titleAr = !empty($data['title_ar'])
+                ? trim((string) $data['title_ar'])
+                : "{$tierLabelAr} ({$prizeTitleAr})";
+            $titleEn = !empty($data['title_en'])
+                ? trim((string) $data['title_en'])
+                : "{$tierLabelEn} ({$prizeTitleEn})";
+
+            $drawnAt = !empty($data['drawn_at']) ? Carbon::parse($data['drawn_at']) : $now;
+
+            $draw = Draw::create([
+                'tier' => $tier,
+                'execution_type' => $data['execution_type'] ?? 'live_broadcast',
+                'title_ar' => $titleAr,
+                'title_en' => $titleEn,
+                'status' => 'completed',
+                'is_published' => true,
+                'published_at' => $drawnAt,
+                'published_by_user_id' => $actor->id,
+                'starts_at' => $drawnAt->copy()->subDay(),
+                'ends_at' => $drawnAt,
+                'broadcast_url' => $data['stream_recording_url'] ?? null,
+                'total_eligible_tickets' => (int) ($data['total_eligible_tickets'] ?? 2500),
+            ]);
+
+            $prize = Prize::create([
+                'draw_id' => $draw->id,
+                'title_ar' => $prizeTitleAr,
+                'title_en' => $prizeTitleEn,
+                'description_ar' => 'تم توثيق السحب وتحويل الجائزة النقدية بالدولار.',
+                'description_en' => 'Verified draw and cash award transferred in USD.',
+                'category' => 'cash',
+                'valuation_usd_cents' => $valuationCents,
+                'display_iqd_label' => "{$usdFormatted} USD",
+                'image_url' => !empty($data['image_url']) ? $data['image_url'] : '/images/prizes/iphone16.svg',
+            ]);
+
+            $rawMode = $data['selection_mode'] ?? 'targeted';
+            $selectionMode = $rawMode === 'random_real' ? 'random_real' : 'targeted';
+            $rawSerial = trim((string) ($data['winning_ticket_serial'] ?? ''));
+
+            if ($selectionMode === 'random_real' || $rawMode === 'admin_reserve' || $rawSerial === '') {
+                $matchedTicket = Ticket::with('user')
+                    ->where('status', 'active')
+                    ->when($selectionMode === 'random_real', function ($q) {
+                        $q->where(function ($sub) {
+                            $sub->whereNull('source_type')->orWhere('source_type', '!=', 'admin_reserve');
+                        });
+                    })
+                    ->when($rawMode === 'admin_reserve', function ($q) {
+                        $q->where('source_type', 'admin_reserve');
+                    })
+                    ->inRandomOrder()
+                    ->first();
+
+                $serial = $matchedTicket
+                    ? $matchedTicket->serial_number
+                    : ('#KNZ-ADM-' . str_pad((string) random_int(1, 5000), 4, '0', STR_PAD_LEFT));
+                $defaultName = $matchedTicket?->user?->name
+                    ? (mb_substr($matchedTicket->user->name, 0, 2) . '***')
+                    : 'فائز #KNZ •••';
+            } else {
+                $serial = str_starts_with($rawSerial, '#') ? $rawSerial : ('#' . $rawSerial);
+                $defaultName = 'فائز #KNZ •••';
+            }
+
+            $rawMaskedName = $data['winner_masked_name'] ?? $data['masked_name'] ?? $data['first_name'] ?? null;
+            $maskedName = !empty($rawMaskedName)
+                ? trim((string) $rawMaskedName)
+                : $defaultName;
+
+            $rawGov = $data['winner_governorate'] ?? $data['governorate'] ?? $data['country_code'] ?? null;
+
+            DrawWinner::create([
+                'draw_id' => $draw->id,
+                'prize_id' => $prize->id,
+                'winning_ticket_serial' => $serial,
+                'selection_mode' => $selectionMode,
+                'winner_masked_name' => $maskedName,
+                'winner_governorate' => !empty($rawGov) ? trim((string) $rawGov) : 'VIP',
+                'prize_delivered' => array_key_exists('prize_delivered', $data) ? (bool) $data['prize_delivered'] : true,
+                'stream_recording_url' => $data['stream_recording_url'] ?? null,
+                'belt_spin_seconds' => 12,
+                'drawn_at' => $drawnAt,
+            ]);
+
+            if ($auditContext) {
+                $this->auditWriter->record(
+                    context: $auditContext,
+                    action: 'winner.direct_created',
+                    targetType: 'draw',
+                    targetId: $draw->id,
+                    beforeState: null,
+                    afterState: [
+                        'tier' => $tier,
+                        'winning_ticket_serial' => $serial,
+                        'winner_masked_name' => $maskedName,
+                        'valuation_usd' => $valuationUsd,
+                    ]
+                );
+            }
+
+            Cache::forget('knzin_activity_feed');
+
+            return $draw->fresh(['prize', 'winner.ticket.user']);
+        });
+    }
+
+    /**
+     * Edit any winner entry in the Last 10 Winners list by draw ID or winner ID.
+     */
+    public function updateDirectWinner(string $id, array $data, User $actor, ?AdminAuditContext $auditContext = null): Draw
+    {
+        return DB::transaction(function () use ($id, $data, $auditContext) {
+            $draw = Draw::with(['prize', 'winner'])->find($id);
+            if (!$draw) {
+                $winnerRecord = DrawWinner::findOrFail($id);
+                $draw = Draw::with(['prize', 'winner'])->findOrFail($winnerRecord->draw_id);
+            }
+
+            $winner = $draw->winner;
+            if (!$winner) {
+                $winner = DrawWinner::create([
+                    'draw_id' => $draw->id,
+                    'prize_id' => $draw->prize?->id,
+                    'winning_ticket_serial' => '#KNZ-ADM-0001',
+                    'selection_mode' => 'targeted',
+                    'winner_masked_name' => 'فائز #KNZ •••',
+                    'winner_governorate' => 'VIP',
+                    'prize_delivered' => true,
+                    'drawn_at' => now(),
+                ]);
+            }
+
+            if (isset($data['tier']) && in_array($data['tier'], ['hourly', 'daily', 'weekly', 'monthly'], true)) {
+                $draw->tier = $data['tier'];
+            }
+            if (!empty($data['title_ar'])) {
+                $draw->title_ar = trim((string) $data['title_ar']);
+            }
+            if (!empty($data['title_en'])) {
+                $draw->title_en = trim((string) $data['title_en']);
+            }
+            if (array_key_exists('is_published', $data)) {
+                $draw->is_published = (bool) $data['is_published'];
+                $draw->status = $draw->is_published ? 'completed' : 'upcoming';
+            }
+            if (!empty($data['drawn_at'])) {
+                $parsedDate = Carbon::parse($data['drawn_at']);
+                $draw->ends_at = $parsedDate;
+                $winner->drawn_at = $parsedDate;
+            }
+            $draw->save();
+
+            if ($draw->prize) {
+                $rawUpdateUsd = $data['valuation_usd'] ?? $data['prize_valuation_usd'] ?? null;
+                if ($rawUpdateUsd !== null && (float) $rawUpdateUsd > 0) {
+                    $usd = (float) $rawUpdateUsd;
+                    $draw->prize->valuation_usd_cents = (int) round($usd * 100);
+                    $draw->prize->display_iqd_label = '$' . number_format((int) round($usd)) . ' USD';
+                }
+                if (!empty($data['prize_title_ar'])) {
+                    $draw->prize->title_ar = trim((string) $data['prize_title_ar']);
+                } elseif (!empty($data['prize_title'])) {
+                    $draw->prize->title_ar = trim((string) $data['prize_title']);
+                }
+                if (!empty($data['prize_title_en'])) {
+                    $draw->prize->title_en = trim((string) $data['prize_title_en']);
+                } elseif (!empty($data['prize_title'])) {
+                    $draw->prize->title_en = trim((string) $data['prize_title']);
+                }
+                $draw->prize->save();
+            }
+
+            if (!empty($data['winning_ticket_serial'])) {
+                $rawSerial = trim((string) $data['winning_ticket_serial']);
+                $winner->winning_ticket_serial = str_starts_with($rawSerial, '#') ? $rawSerial : ('#' . $rawSerial);
+            }
+            $rawUpdateName = $data['winner_masked_name'] ?? $data['masked_name'] ?? $data['first_name'] ?? null;
+            if (!empty($rawUpdateName)) {
+                $winner->winner_masked_name = trim((string) $rawUpdateName);
+            }
+            if (array_key_exists('winner_governorate', $data) || array_key_exists('governorate', $data) || array_key_exists('country_code', $data)) {
+                $govVal = $data['winner_governorate'] ?? $data['governorate'] ?? $data['country_code'] ?? 'VIP';
+                $winner->winner_governorate = trim((string) $govVal);
+            }
+            if (array_key_exists('prize_delivered', $data)) {
+                $winner->prize_delivered = (bool) $data['prize_delivered'];
+            }
+            if (array_key_exists('stream_recording_url', $data)) {
+                $winner->stream_recording_url = $data['stream_recording_url'];
+            }
+            $winner->save();
+
+            if ($auditContext) {
+                $this->auditWriter->record(
+                    context: $auditContext,
+                    action: 'winner.direct_updated',
+                    targetType: 'draw_winner',
+                    targetId: $winner->id,
+                    beforeState: null,
+                    afterState: [
+                        'winning_ticket_serial' => $winner->winning_ticket_serial,
+                        'winner_masked_name' => $winner->winner_masked_name,
+                        'prize_delivered' => (bool) $winner->prize_delivered,
+                    ]
+                );
+            }
+
+            Cache::forget('knzin_activity_feed');
+
+            return $draw->fresh(['prize', 'winner.ticket.user']);
+        });
+    }
+
+    /**
+     * Remove a winner from the Last 10 Winners list by draw ID or winner ID.
+     */
+    public function deleteDirectWinner(string $id, User $actor, ?AdminAuditContext $auditContext = null): void
+    {
+        DB::transaction(function () use ($id, $auditContext) {
+            $draw = Draw::with('winner')->find($id);
+            if (!$draw) {
+                $winnerRecord = DrawWinner::findOrFail($id);
+                $draw = Draw::with('winner')->find($winnerRecord->draw_id);
+                $winnerId = $winnerRecord->id;
+                $winnerRecord->delete();
+                if ($draw && $draw->status === 'completed') {
+                    $draw->update(['is_published' => false, 'status' => 'upcoming']);
+                }
+            } else {
+                $winnerId = $draw->winner?->id ?? $draw->id;
+                DrawWinner::where('draw_id', $draw->id)->delete();
+                if ($draw->status === 'completed') {
+                    $draw->update(['is_published' => false, 'status' => 'upcoming']);
+                }
+            }
+
+            if ($auditContext) {
+                $this->auditWriter->record(
+                    context: $auditContext,
+                    action: 'winner.direct_deleted',
+                    targetType: 'draw_winner',
+                    targetId: (string) $winnerId,
+                    beforeState: ['id' => $id],
+                    afterState: null
+                );
+            }
+
+            Cache::forget('knzin_activity_feed');
         });
     }
 }

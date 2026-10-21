@@ -6,8 +6,12 @@ import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useAdminCourses } from '@/hooks/admin/useAdminCourses';
 import { AdminGuard } from '@/components/admin/AdminGuard';
-import { OutcomeItem } from '@/types/admin';
+import { CourseCategoryEntry, OutcomeItem } from '@/types/admin';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
+import {
+  CourseFiltersSelector,
+  mergePendingCourseFilters,
+} from '@/components/admin/courses/CourseFiltersSelector';
 import {
   BookOpen,
   ArrowRight,
@@ -40,6 +44,9 @@ export default function CreateCoursePage() {
   // General info
   const [titleAr, setTitleAr] = useState('');
   const [titleEn, setTitleEn] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<CourseCategoryEntry[]>([]);
+  const [categoryAr, setCategoryAr] = useState('');
+  const [categoryEn, setCategoryEn] = useState('');
   const [slug, setSlug] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [coverImageError, setCoverImageError] = useState<string | null>(null);
@@ -151,11 +158,15 @@ export default function CreateCoursePage() {
     const priceCents = Math.round(parseFloat(priceDollars || '0') * 100);
 
     const validOutcomes = outcomes.filter((o) => o.title_ar.trim() || o.title_en.trim());
+    const finalCategories = mergePendingCourseFilters(selectedCategories, categoryAr, categoryEn);
 
     try {
       const created = await createCourse({
         title_ar: titleAr.trim(),
         title_en: titleEn.trim(),
+        category_ar: finalCategories[0]?.name_ar || null,
+        category_en: finalCategories[0]?.name_en || null,
+        categories: finalCategories,
         slug: slug.trim() || undefined,
         description_ar: descAr.trim() || titleAr.trim(),
         description_en: descEn.trim() || titleEn.trim(),
@@ -254,6 +265,17 @@ export default function CreateCoursePage() {
                 />
               </div>
             </div>
+
+            {/* Category / Filtration Assignment (Multi-Select & Inline New Filter Creator) */}
+            <CourseFiltersSelector
+              isAr={isAr}
+              selectedCategories={selectedCategories}
+              onChangeSelectedCategories={setSelectedCategories}
+              newFilterAr={categoryAr}
+              onChangeNewFilterAr={setCategoryAr}
+              newFilterEn={categoryEn}
+              onChangeNewFilterEn={setCategoryEn}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Models\CourseEntitlement;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -95,6 +96,29 @@ class PaymentInitiationTest extends TestCase
             ->assertJsonPath('error.code', 'ERR_ORDER_EXPIRED');
     }
 
+    public function test_checkout_pay_rejects_order_if_user_already_entitled(): void
+    {
+        $order = $this->createPendingOrder('bundle');
+        $order->load('items');
+        $courseId = $order->items->first()->course_id;
+
+        CourseEntitlement::create([
+            'user_id' => $order->user_id,
+            'course_id' => $courseId,
+            'course_part_id' => null,
+            'order_id' => $order->id,
+            'status' => 'active',
+        ]);
+
+        $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
+            'gateway' => 'simulator',
+        ]);
+
+        $response->assertStatus(409)
+            ->assertJsonPath('code', 'ERR_ALREADY_ENTITLED')
+            ->assertJsonPath('error.code', 'ERR_ALREADY_ENTITLED');
+    }
+
     public function test_checkout_pay_initiates_zaincash_session_and_returns_checkout_url(): void
     {
         $initUrl = config('payments.gateways.zaincash.init_url');
@@ -154,13 +178,27 @@ class PaymentInitiationTest extends TestCase
         $resp1 = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
         ]);
-        $resp1->assertStatus(200);
+        $resp1->assertStatus(200)
+            ->assertJsonPath('data.is_duplicate', false);
 
-        // Second attempt via simulator (switching or retry)
+        // Rapid double-click on the same active initiated transaction reuses attempt 1 idempotently
+        $respDuplicate = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
+            'gateway' => 'simulator',
+        ]);
+        $respDuplicate->assertStatus(200)
+            ->assertJsonPath('data.is_duplicate', true)
+            ->assertJsonPath('data.transaction_id', $resp1->json('data.transaction_id'));
+
+        $this->assertEquals(1, PaymentTransaction::where('order_id', $order->id)->count());
+
+        // When first attempt fails/expires, a retry creates attempt_number = 2
+        PaymentTransaction::where('order_id', $order->id)->update(['status' => 'failed']);
+
         $resp2 = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
         ]);
-        $resp2->assertStatus(200);
+        $resp2->assertStatus(200)
+            ->assertJsonPath('data.is_duplicate', false);
 
         $this->assertEquals(2, PaymentTransaction::where('order_id', $order->id)->count());
 

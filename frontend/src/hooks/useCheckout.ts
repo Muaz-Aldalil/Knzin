@@ -41,7 +41,7 @@ export interface OrderItem {
 export interface CreatedOrder {
   id: string;
   order_number: string;
-  user_id: string;
+  user_id?: string;
   total_amount_cents: number;
   currency: string;
   exchange_rate: string;
@@ -49,6 +49,7 @@ export interface CreatedOrder {
   display_price_label: string;
   promotional_tickets_granted: number;
   status: 'pending' | 'completed' | 'failed' | 'refunded';
+  tickets_status?: 'pending' | 'completed' | 'minted';
   idempotency_key: string;
   legal_terms_agreed: boolean;
   terms_agreed_ip: string;
@@ -57,6 +58,31 @@ export interface CreatedOrder {
   expires_at: string;
   created_at: string;
   items?: OrderItem[];
+  buyer?: {
+    id: string;
+    display_name: string;
+    email: string;
+    learner_code?: string | null;
+    phone?: string | null;
+  } | null;
+  tickets?: Array<{
+    id: string;
+    serial_number: string;
+    status: string;
+    issued_at: string;
+  }>;
+  latest_transaction?: {
+    gateway: string;
+    gateway_transaction_id?: string | null;
+    status: string;
+    paid_at?: string | null;
+  } | null;
+  referral_summary?: {
+    referral_code?: string | null;
+    referrer_name?: string | null;
+    referrer_email?: string | null;
+    commission_cents?: number | null;
+  } | null;
 }
 
 export function useCheckout() {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CourseEntitlement;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Services\Payments\PaymentGatewayManager;
@@ -59,7 +60,7 @@ class PaymentController extends ApiController
 
         return DB::transaction(function () use ($request, $orderNumber, $gateway, $locale) {
             /** @var Order|null $order */
-            $order = Order::with('user')->where('order_number', $orderNumber)->lockForUpdate()->first();
+            $order = Order::with(['user', 'items'])->where('order_number', $orderNumber)->lockForUpdate()->first();
 
             if (!$order) {
                 return response()->json([
@@ -99,6 +100,59 @@ class PaymentController extends ApiController
                         'message_en' => 'This order has expired',
                     ],
                 ], Response::HTTP_CONFLICT);
+            }
+
+            // Pre-payment Entitlement Guard: prevent charging if user already became entitled via another order
+            foreach ($order->items as $item) {
+                $partId = $item->item_type === 'part' ? $item->course_part_id : null;
+                if (CourseEntitlement::effective($order->user_id, $item->course_id, $partId)->exists()) {
+                    $msgAr = 'أنت تمتلك هذه الدورة أو هذا الجزء بالفعل ولا داعي لإعادة الدفع.';
+                    $msgEn = 'You already own this course or lesson part.';
+
+                    return response()->json([
+                        'success' => false,
+                        'status' => 'fail',
+                        'code' => 'ERR_ALREADY_ENTITLED',
+                        'message' => $msgAr,
+                        'message_en' => $msgEn,
+                        'error' => [
+                            'code' => 'ERR_ALREADY_ENTITLED',
+                            'message' => $msgAr,
+                            'message_en' => $msgEn,
+                        ],
+                    ], Response::HTTP_CONFLICT);
+                }
+            }
+
+            // Idempotency Guard: reuse active unexpired initiated transaction for same (order_id, gateway)
+            $existingTransaction = PaymentTransaction::where('order_id', $order->id)
+                ->where('gateway', $gateway)
+                ->where('status', 'initiated')
+                ->whereNotNull('checkout_url')
+                ->where('checkout_url', '!=', '')
+                ->where(function ($q) {
+                    $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                })
+                ->lockForUpdate()
+                ->latest()
+                ->first();
+
+            if ($existingTransaction) {
+                return response()->json([
+                    'success' => true,
+                    'status' => 'success',
+                    'data' => [
+                        'transaction_id' => $existingTransaction->id,
+                        'gateway' => $existingTransaction->gateway,
+                        'gateway_transaction_id' => $existingTransaction->gateway_transaction_id,
+                        'checkout_url' => $existingTransaction->checkout_url,
+                        'amount_iqd' => (int) $existingTransaction->amount_iqd,
+                        'amount_cents' => $existingTransaction->amount_cents ? (int) $existingTransaction->amount_cents : null,
+                        'currency' => $existingTransaction->currency,
+                        'expires_at' => $existingTransaction->expires_at?->toIso8601String(),
+                        'is_duplicate' => true,
+                    ],
+                ], Response::HTTP_OK);
             }
 
             $lastAttempt = PaymentTransaction::where('order_id', $order->id)->max('attempt_number') ?? 0;
@@ -141,6 +195,7 @@ class PaymentController extends ApiController
                         'amount_cents' => $transaction->amount_cents ? (int) $transaction->amount_cents : null,
                         'currency' => $transaction->currency,
                         'expires_at' => $transaction->expires_at->toIso8601String(),
+                        'is_duplicate' => false,
                     ],
                 ], Response::HTTP_OK);
             } catch (\Throwable $e) {

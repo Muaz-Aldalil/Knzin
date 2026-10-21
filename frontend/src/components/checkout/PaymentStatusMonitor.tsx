@@ -22,6 +22,8 @@ interface PaymentStatusMonitorProps {
   orderNumber: string;
   courseSlug?: string;
   initialGateway?: string;
+  initialStatus?: 'pending' | 'completed' | 'failed' | 'refunded';
+  initialPromotionalTickets?: number;
   onGatewayChange?: () => void;
 }
 
@@ -29,6 +31,8 @@ export default function PaymentStatusMonitor({
   orderNumber,
   courseSlug,
   initialGateway = 'zaincash',
+  initialStatus,
+  initialPromotionalTickets,
   onGatewayChange,
 }: PaymentStatusMonitorProps) {
   const t = useTranslations('payment');
@@ -61,6 +65,7 @@ export default function PaymentStatusMonitor({
       });
       queryClient.invalidateQueries({ queryKey: ['learner'] });
       queryClient.invalidateQueries({ queryKey: ['tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['order'] });
       await refetch();
     } catch (err: any) {
       setSimulateError(err?.message || (isRtl ? 'فشلت محاكاة الدفع' : 'Payment simulation failed'));
@@ -72,12 +77,14 @@ export default function PaymentStatusMonitor({
   const {
     data,
     isLoading,
-    isCompleted,
+    isCompleted: polledIsCompleted,
     isFailed,
     isPending,
     isTimedOut,
     refetch,
-  } = usePaymentStatus(orderNumber);
+  } = usePaymentStatus(orderNumber, initialStatus !== 'completed');
+
+  const isCompleted = polledIsCompleted || initialStatus === 'completed';
 
   // Invalidate learner dashboard and tickets cache immediately when payment completes
   React.useEffect(() => {
@@ -124,7 +131,7 @@ export default function PaymentStatusMonitor({
 
   // 1. Success State: Celebration, Tickets, Course Unlock CTA
   if (isCompleted) {
-    const promotionalTickets = data?.promotional_tickets_granted ?? 1;
+    const promotionalTickets = data?.promotional_tickets_granted ?? initialPromotionalTickets ?? 1;
 
     return (
       <div className="relative overflow-hidden p-6 sm:p-8 rounded-2xl bg-surface-secondary text-center animate-in zoom-in-95 duration-300">
@@ -162,7 +169,7 @@ export default function PaymentStatusMonitor({
             onClick={async () => {
               await queryClient.invalidateQueries({ queryKey: ['learner'] });
               if (courseSlug) {
-                router.push(`/lessons/${courseSlug}` as any);
+                router.push(`/courses/${courseSlug}/learn` as any);
               } else {
                 router.push('/dashboard' as any);
               }
@@ -177,13 +184,13 @@ export default function PaymentStatusMonitor({
           <button
             type="button"
             onClick={async () => {
-              await queryClient.invalidateQueries({ queryKey: ['learner'] });
-              router.push('/dashboard' as any);
+              await queryClient.invalidateQueries({ queryKey: ['tickets'] });
+              router.push('/tickets' as any);
             }}
             className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-surface hover:bg-surface-elevated text-content-primary font-bold text-sm transition-all cursor-pointer"
           >
             <Ticket className="w-4 h-4 text-accent" />
-            <span>{isRtl ? 'لوحة تدريبي وتذاكري' : 'My Hub & Tickets'}</span>
+            <span>{isRtl ? 'عرض تذاكر السحب' : 'View My Tickets'}</span>
           </button>
         </div>
       </div>

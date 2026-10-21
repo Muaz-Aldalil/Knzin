@@ -51,7 +51,10 @@
     "bundleValueNote": "$10 instead of $12 • 12 tickets instead of 6",
     "partsCountNote": "6 standalone parts • $2 each",
     "bundleIqdLabel": "(Instead of $12.00)",
-    "purchasedCount": "Purchased {count}+ times"
+    "purchasedCount": "Purchased {count}+ times",
+    "allCategories": "All Courses",
+    "noCoursesInCategory": "No courses are currently listed under this category.",
+    "resetCategoryFilter": "Show All Courses"
   },
   "checkout": {
     "title": "Complete Your Order",

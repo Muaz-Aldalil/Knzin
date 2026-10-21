@@ -17,9 +17,12 @@ class CatalogController extends ApiController
     {
         $sort = $request->query('sort', 'bestselling');
         $limit = min(max((int) $request->query('limit', 20), 1), 50);
-        $cacheKey = "catalog_courses_index_{$sort}_{$limit}";
+        $category = trim((string) $request->query('category', ''));
+        $cacheKey = $category !== ''
+            ? "catalog_courses_index_{$sort}_{$limit}_" . md5(mb_strtolower($category))
+            : "catalog_courses_index_{$sort}_{$limit}";
 
-        $courses = Cache::remember($cacheKey, 300, function () use ($sort, $limit) {
+        $courses = Cache::remember($cacheKey, 300, function () use ($sort, $limit, $category) {
             $query = Course::where('is_active', true)
                 ->withCount('parts');
 
@@ -29,7 +32,24 @@ class CatalogController extends ApiController
                 $query->orderBy('sales_base_count', 'desc')->orderBy('created_at', 'asc');
             }
 
-            return $query->limit($limit)->get();
+            $allActive = $query->get();
+
+            if ($category !== '' && strtolower($category) !== 'all') {
+                $needle = mb_strtolower($category);
+                $allActive = $allActive->filter(function (Course $course) use ($needle) {
+                    if (mb_strtolower((string) $course->category_en) === $needle || mb_strtolower((string) $course->category_ar) === $needle) {
+                        return true;
+                    }
+                    foreach ($course->getNormalizedCategories() as $cat) {
+                        if (mb_strtolower((string) ($cat['name_en'] ?? '')) === $needle || mb_strtolower((string) ($cat['name_ar'] ?? '')) === $needle) {
+                            return true;
+                        }
+                    }
+                    return false;
+                })->values();
+            }
+
+            return $allActive->take($limit);
         });
 
         return $this->successResponse(

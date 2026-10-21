@@ -139,4 +139,69 @@ class AdminDrawController extends ApiController
 
         return $this->successResponse(new AdminDrawResource($completed->load(['prizes', 'winner'])));
     }
+
+    /**
+     * Enable or disable a draw from the active live countdown and public draws arena.
+     */
+    public function toggleActive(Request $request, string $id): JsonResponse
+    {
+        $draw = Draw::findOrFailByIdOrAlias($id);
+        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+            AdminCapabilities::MANAGE_PLATFORM_SETTINGS
+        );
+
+        $forceActive = $request->has('active')
+            ? filter_var($request->input('active'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+            : null;
+
+        $toggled = $this->drawLifecycle->toggleActive(
+            draw: $draw,
+            forceActive: $forceActive,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        return $this->successResponse(new AdminDrawResource($toggled));
+    }
+
+    /**
+     * Alternate / switch an active draw into the live countdown slot.
+     */
+    public function alternate(Request $request, string $id): JsonResponse
+    {
+        $draw = Draw::findOrFailByIdOrAlias($id);
+        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+            AdminCapabilities::MANAGE_PLATFORM_SETTINGS
+        );
+
+        $replaceDrawId = $request->input('replace_draw_id');
+
+        $alternated = $this->drawLifecycle->alternateDraw(
+            draw: $draw,
+            replaceDrawId: is_string($replaceDrawId) && $replaceDrawId !== '' ? $replaceDrawId : null,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        return $this->successResponse(new AdminDrawResource($alternated));
+    }
+
+    /**
+     * Delete/remove a draw record.
+     */
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $draw = Draw::findOrFailByIdOrAlias($id);
+        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+            AdminCapabilities::MANAGE_PLATFORM_SETTINGS
+        );
+
+        $this->drawLifecycle->deleteDraw(
+            draw: $draw,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        return $this->successResponse(['deleted' => true, 'id' => $draw->id]);
+    }
 }

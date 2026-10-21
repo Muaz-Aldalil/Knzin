@@ -90,6 +90,10 @@ class AuthController extends ApiController
             'is_verified' => $user->isVerified(),
             'isVerified' => $user->isVerified(),
             'country_code' => $user->country_code,
+            'preferred_locale' => $user->preferred_locale ?? 'ar',
+            'preferredLocale' => $user->preferred_locale ?? 'ar',
+            'preferred_theme' => $user->preferred_theme ?? 'dark',
+            'preferredTheme' => $user->preferred_theme ?? 'dark',
             'has_completed_interest_quiz' => $user->interest_quiz_completed_at !== null,
         ];
     }

@@ -104,6 +104,7 @@ Route::prefix('v1')->group(function () {
     // Learner Hub, Profile Management & Ticket Ledger (Feature 005 & Feature 017)
     Route::get('/user/dashboard', [DashboardController::class, 'index'])->middleware('auth:sanctum');
     Route::patch('/user/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->middleware(['auth:sanctum', 'throttle:30,1']);
+    Route::patch('/user/settings', [\App\Http\Controllers\ProfileController::class, 'updateSettings'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::post('/user/profile/avatar', [\App\Http\Controllers\ProfileController::class, 'uploadAvatar'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::post('/user/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
     Route::post('/learner/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
@@ -143,59 +144,168 @@ Route::prefix('v1')->group(function () {
         ->name('api.v1.notifications.unsubscribe');
 
     // Media Protection Streaming & Downloads (US2 - Feature 005)
-    Route::get('/media/stream/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) {
+    $authorizeProtectedMedia = function ($courseSlug, $partNumber, string $modality, Request $request) {
         $course = \App\Models\Course::where('slug', $courseSlug)->first();
-        $part = $course ? \App\Models\CoursePart::where('course_id', $course->id)->where('part_number', (int) $partNumber)->first() : null;
-        $isFree = $part ? (bool) ($part->is_free ?? ((int) $partNumber === 1)) : false;
+        $part = $course
+            ? \App\Models\CoursePart::where('course_id', $course->id)->where('part_number', (int) $partNumber)->first()
+            : null;
 
-        if (!$isFree && !$request->hasValidSignature()) {
-            abort(403, 'Invalid or expired media signature.');
+        if ($part) {
+            $types = is_array($part->resource_types) ? $part->resource_types : ['video', 'pdf'];
+            if (!in_array($modality, $types, true)) {
+                abort(403, 'Requested media modality is disabled for this lesson part.');
+            }
         }
+
+        $isFree = $part ? (bool) ($part->is_free ?? ((int) $partNumber === 1)) : ((int) $partNumber === 1);
+
+        if (!$isFree) {
+            if (!$request->hasValidSignature()) {
+                abort(403, 'Invalid or expired media signature.');
+            }
+
+            // Block direct address-bar / Incognito tab navigation
+            $fetchMode = strtolower((string) $request->header('Sec-Fetch-Mode', ''));
+            $fetchDest = strtolower((string) $request->header('Sec-Fetch-Dest', ''));
+            if ($fetchMode === 'navigate' || $fetchDest === 'document') {
+                abort(403, 'Direct browser navigation to protected media is forbidden.');
+            }
+
+            $authUser = $request->user('sanctum') ?? auth('sanctum')->user();
+            $signedUid = $request->query('uid');
+
+            if ($authUser && $signedUid && (string) $authUser->id !== (string) $signedUid) {
+                abort(403, 'Cross-account media token replay is forbidden.');
+            }
+
+            // Require either an authenticated Sanctum session or an in-page <video>/<audio> tag with a signed uid
+            if (!$authUser && !in_array($fetchDest, ['video', 'audio'], true)) {
+                abort(403, 'Unauthenticated or private-tab media access is forbidden.');
+            }
+
+            $targetUser = $authUser ?: ($signedUid ? \App\Models\User::find($signedUid) : null);
+            if (!$targetUser || ($course && $part && !app(\App\Services\EntitlementService::class)->hasAccess($targetUser, $course, $part))) {
+                abort(403, 'Active course entitlement is required to stream this resource.');
+            }
+        }
+
+        return [$course, $part, $isFree];
+    };
+
+    Route::get('/media/stream/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia) {
+        [$course, $part] = $authorizeProtectedMedia($courseSlug, $partNumber, 'video', $request);
+
+        $headers = [
+            'Content-Type' => 'video/mp4',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition' => 'inline',
+        ];
 
         $disk = Storage::disk('protected-media');
         $filePath = "videos/{$courseSlug}/part_{$partNumber}.mp4";
 
         if ($disk->exists($filePath)) {
-            return $disk->response($filePath);
+            return $disk->response($filePath, null, $headers);
         }
 
         if (!app()->environment('local', 'testing')) {
             abort(404, 'Protected video stream not found.');
         }
 
-        return response('SIMULATED_STREAM_CHUNKS_FOR_' . strtoupper($courseSlug) . '_PART_' . $partNumber, 200, [
-            'Content-Type' => 'video/mp4',
-            'Cache-Control' => 'no-cache, private',
-        ]);
+        return response('SIMULATED_STREAM_CHUNKS_FOR_' . strtoupper($courseSlug) . '_PART_' . $partNumber, 200, $headers);
     })->name('api.media.stream');
 
-    Route::get('/media/download/{courseSlug}/{partNumber}/{resourceId}', function ($courseSlug, $partNumber, $resourceId, Request $request) {
+    Route::get('/media/audio/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia) {
+        [$course, $part] = $authorizeProtectedMedia($courseSlug, $partNumber, 'audio', $request);
+
+        $headers = [
+            'Content-Type' => 'audio/mpeg',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition' => 'inline',
+        ];
+
+        if ($part && !empty($part->audio_url) && str_starts_with($part->audio_url, '/storage/')) {
+            $relPath = ltrim(substr($part->audio_url, strlen('/storage/')), '/');
+            if (Storage::disk('public')->exists($relPath)) {
+                return Storage::disk('public')->response($relPath, null, $headers);
+            }
+        }
+
+        $disk = Storage::disk('protected-media');
+        $filePath = "audio/{$courseSlug}/part_{$partNumber}.mp3";
+        if ($disk->exists($filePath)) {
+            return $disk->response($filePath, null, $headers);
+        }
+
+        if (!app()->environment('local', 'testing')) {
+            abort(404, 'Protected audio stream not found.');
+        }
+
+        return response('SIMULATED_AUDIO_STREAM_FOR_' . strtoupper($courseSlug) . '_PART_' . $partNumber, 200, $headers);
+    })->name('api.media.audio');
+
+    Route::get('/media/pdf/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia) {
+        [$course, $part] = $authorizeProtectedMedia($courseSlug, $partNumber, 'pdf', $request);
+
+        $headers = [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition' => 'inline; filename="lesson.pdf"',
+        ];
+
+        if ($part && !empty($part->pdf_url) && str_starts_with($part->pdf_url, '/storage/')) {
+            $relPath = ltrim(substr($part->pdf_url, strlen('/storage/')), '/');
+            if (Storage::disk('public')->exists($relPath)) {
+                return Storage::disk('public')->response($relPath, 'lesson.pdf', $headers);
+            }
+        }
+
+        $disk = Storage::disk('protected-media');
+        $filePath = "pdfs/{$courseSlug}/part_{$partNumber}.pdf";
+        if ($disk->exists($filePath)) {
+            return $disk->response($filePath, 'lesson.pdf', $headers);
+        }
+
+        if (!app()->environment('local', 'testing')) {
+            abort(404, 'Protected PDF document not found.');
+        }
+
+        return response('SIMULATED_PDF_INLINE_FOR_' . strtoupper($courseSlug) . '_PART_' . $partNumber, 200, $headers);
+    })->name('api.media.pdf');
+
+    Route::get('/media/download/{courseSlug}/{partNumber}/{resourceId}', function ($courseSlug, $partNumber, $resourceId, Request $request) use ($authorizeProtectedMedia) {
         if (!$request->hasValidSignature()) {
             abort(403, 'Invalid or expired download signature.');
         }
+
+        [$course, $part] = $authorizeProtectedMedia($courseSlug, $partNumber, 'pdf', $request);
+
+        $disposition = $request->boolean('inline')
+            ? 'inline; filename="lesson.pdf"'
+            : "attachment; filename=\"{$resourceId}.pdf\"";
+
+        $headers = [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $disposition,
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
 
         $disk = Storage::disk('protected-media');
         $filePath = "downloads/{$courseSlug}/part_{$partNumber}/{$resourceId}.pdf";
 
         if ($disk->exists($filePath)) {
-            return $disk->response($filePath, 'lesson.pdf', [
-                'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'inline; filename="lesson.pdf"',
-                'Cache-Control' => 'private, no-store, max-age=0',
-                'X-Content-Type-Options' => 'nosniff',
-            ]);
+            return $disk->response($filePath, "{$resourceId}.pdf", $headers);
         }
 
         if (!app()->environment('local', 'testing')) {
             abort(404, 'Protected resource file not found.');
         }
 
-        return response('SIMULATED_PDF_DOWNLOAD_PAYLOAD_FOR_' . strtoupper($resourceId), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="lesson.pdf"',
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return response('SIMULATED_PDF_DOWNLOAD_PAYLOAD_FOR_' . strtoupper($resourceId), 200, $headers);
     })->name('api.media.download');
 
     // Administrative Operations (Feature 008 — 30 Admin Routes)
@@ -260,12 +370,20 @@ Route::prefix('v1')->group(function () {
 
         // Draws, prizes, winner metadata, and promotional awards (manage_platform_settings)
         Route::middleware('admin.capability:manage_platform_settings')->group(function () {
+            Route::get('/draws/winners', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'index']);
+            Route::post('/draws/winners', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'storeDirect']);
+            Route::patch('/draws/winners/{id}', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'updateDirect']);
+            Route::delete('/draws/winners/{id}', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'destroyDirect']);
+
             Route::get('/draws', [\App\Http\Controllers\Admin\AdminDrawController::class, 'index']);
             Route::post('/draws', [\App\Http\Controllers\Admin\AdminDrawController::class, 'store']);
             Route::get('/draws/{id}', [\App\Http\Controllers\Admin\AdminDrawController::class, 'show']);
             Route::patch('/draws/{id}', [\App\Http\Controllers\Admin\AdminDrawController::class, 'update']);
+            Route::delete('/draws/{id}', [\App\Http\Controllers\Admin\AdminDrawController::class, 'destroy']);
             Route::post('/draws/{id}/publish', [\App\Http\Controllers\Admin\AdminDrawController::class, 'publish']);
             Route::post('/draws/{id}/complete', [\App\Http\Controllers\Admin\AdminDrawController::class, 'complete']);
+            Route::post('/draws/{id}/toggle-active', [\App\Http\Controllers\Admin\AdminDrawController::class, 'toggleActive']);
+            Route::post('/draws/{id}/alternate', [\App\Http\Controllers\Admin\AdminDrawController::class, 'alternate']);
 
             Route::post('/draws/{drawId}/prizes', [\App\Http\Controllers\Admin\AdminPrizeController::class, 'store']);
             Route::patch('/prizes/{id}', [\App\Http\Controllers\Admin\AdminPrizeController::class, 'update']);
@@ -278,6 +396,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/awards', [\App\Http\Controllers\Admin\AdminPromotionalAwardController::class, 'store']);
 
             // Courses & Curriculum management
+            Route::get('/courses/filters', [\App\Http\Controllers\Admin\AdminCourseController::class, 'filters']);
+            Route::post('/courses/filters', [\App\Http\Controllers\Admin\AdminCourseController::class, 'upsertFilter']);
+            Route::delete('/courses/filters', [\App\Http\Controllers\Admin\AdminCourseController::class, 'destroyFilter']);
             Route::get('/courses', [\App\Http\Controllers\Admin\AdminCourseController::class, 'index']);
             Route::post('/courses', [\App\Http\Controllers\Admin\AdminCourseController::class, 'store']);
             Route::get('/courses/{id}', [\App\Http\Controllers\Admin\AdminCourseController::class, 'show']);
@@ -294,6 +415,7 @@ Route::prefix('v1')->group(function () {
             // Media & Asset Uploads
             Route::post('/media/upload-image', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadImage']);
             Route::post('/media/upload-pdf', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadPdf']);
+            Route::post('/media/upload-audio', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadAudio']);
         });
 
         // Users & Capabilities, and Centralized Audit Logs (manage_admin_capabilities)

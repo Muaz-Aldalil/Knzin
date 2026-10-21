@@ -80,11 +80,11 @@ export default function AdminAffiliatePortalCmsPage() {
   return (
     <AdminGuard requiredCapability="manage_platform_settings">
       <CmsFormLayout
-        title={isAr ? 'بوابة الشركاء والمسوقين (Affiliate Portal Presentation)' : 'Affiliate Portal Presentation'}
+        title={isAr ? '3. صفحة الشركاء والمسوقين 40% (/affiliate)' : '3. 40% Affiliate & Partners Page CMS'}
         description={
           isAr
-            ? 'تعديل نصوص واجهة تسجيل الدخول للشركاء، رسائل سياسة السحب والحد الأدنى، وقالب رسالة المشاركة الجاهزة للعملاء (40%).'
-            : 'Configure onboarding hero, withdrawal policy notifications, and the pre-written 40% referral share template.'
+            ? 'تحكم كامل في جميع العناوين، الفقرات، الأوصاف، بطاقة رابط الإحالة، شريط التقدم، سياسة السحب، وقالب رسالة المشاركة الجاهزة (40%).'
+            : 'Complete control over all titles, subtitles, referral link card copy, signup bonus tracker, withdrawal policy, and 40% share templates.'
         }
         icon={Users}
         targetRoute="/affiliate"
@@ -94,6 +94,182 @@ export default function AdminAffiliatePortalCmsPage() {
         updatedAt={sectionData?.updated_at}
         onSave={handleSave}
       >
+        {/* Authenticated Partner Dashboard Header */}
+        <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-4">
+          <h2 className="text-base font-bold text-content-primary border-b border-border-subtle pb-3">
+            {isAr ? 'ترويسة صفحة الشركاء 40% (Main Partner Page Header)' : 'Main Partner Page Header'}
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'الشارة العلوية (عربي)' : 'Top Badge (AR)'}
+              </label>
+              <input
+                type="text"
+                value={formData.badge_ar || ''}
+                onChange={(e) => handleChange('badge_ar', e.target.value)}
+                dir="rtl"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'الشارة العلوية (إنجليزي)' : 'Top Badge (EN)'}
+              </label>
+              <input
+                type="text"
+                value={formData.badge_en || ''}
+                onChange={(e) => handleChange('badge_en', e.target.value)}
+                dir="ltr"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'العنوان الرئيسي لصفحة الشركاء (عربي)' : 'Partner Page Main Title (AR)'}
+              </label>
+              <input
+                type="text"
+                value={formData.banner_title_ar || ''}
+                onChange={(e) => handleChange('banner_title_ar', e.target.value)}
+                dir="rtl"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'العنوان الرئيسي لصفحة الشركاء (إنجليزي)' : 'Partner Page Main Title (EN)'}
+              </label>
+              <input
+                type="text"
+                value={formData.banner_title_en || ''}
+                onChange={(e) => handleChange('banner_title_en', e.target.value)}
+                dir="ltr"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary font-bold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'الوصف الفرعي لصفحة الشركاء (عربي)' : 'Partner Page Subtitle (AR)'}
+              </label>
+              <textarea
+                rows={2}
+                value={formData.banner_subtitle_ar || ''}
+                onChange={(e) => handleChange('banner_subtitle_ar', e.target.value)}
+                dir="rtl"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'الوصف الفرعي لصفحة الشركاء (إنجليزي)' : 'Partner Page Subtitle (EN)'}
+              </label>
+              <textarea
+                rows={2}
+                value={formData.banner_subtitle_en || ''}
+                onChange={(e) => handleChange('banner_subtitle_en', e.target.value)}
+                dir="ltr"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Referral Link Card & Bonus Progress Copy */}
+        <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-4">
+          <h2 className="text-base font-bold text-content-primary border-b border-border-subtle pb-3">
+            {isAr ? 'بطاقة رابط الإحالة وشريط مكافأة التسجيل (Referral Card & Bonus Progress)' : 'Referral Link Card & Bonus Progress Copy'}
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'عنوان بطاقة رابط الإحالة (عربي)' : 'Referral Card Title (AR)'}
+              </label>
+              <input
+                type="text"
+                value={formData.referral_card_title_ar || ''}
+                onChange={(e) => handleChange('referral_card_title_ar', e.target.value)}
+                dir="rtl"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'عنوان بطاقة رابط الإحالة (إنجليزي)' : 'Referral Card Title (EN)'}
+              </label>
+              <input
+                type="text"
+                value={formData.referral_card_title_en || ''}
+                onChange={(e) => handleChange('referral_card_title_en', e.target.value)}
+                dir="ltr"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'وصف بطاقة رابط الإحالة (عربي)' : 'Referral Card Subtitle (AR)'}
+              </label>
+              <input
+                type="text"
+                value={formData.referral_card_subtitle_ar || ''}
+                onChange={(e) => handleChange('referral_card_subtitle_ar', e.target.value)}
+                dir="rtl"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'وصف بطاقة رابط الإحالة (إنجليزي)' : 'Referral Card Subtitle (EN)'}
+              </label>
+              <input
+                type="text"
+                value={formData.referral_card_subtitle_en || ''}
+                onChange={(e) => handleChange('referral_card_subtitle_en', e.target.value)}
+                dir="ltr"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'شرح مكافأة التذكرة المجانية (عربي)' : 'Signup Bonus Ticket Hint (AR)'}
+              </label>
+              <input
+                type="text"
+                value={formData.bonus_progress_hint_ar || ''}
+                onChange={(e) => handleChange('bonus_progress_hint_ar', e.target.value)}
+                dir="rtl"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'شرح مكافأة التذكرة المجانية (إنجليزي)' : 'Signup Bonus Ticket Hint (EN)'}
+              </label>
+              <input
+                type="text"
+                value={formData.bonus_progress_hint_en || ''}
+                onChange={(e) => handleChange('bonus_progress_hint_en', e.target.value)}
+                dir="ltr"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary"
+              />
+            </div>
+          </div>
+        </div>
+
         {/* Onboarding Hero */}
         <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-4">
           <h2 className="text-base font-bold text-content-primary border-b border-border-subtle pb-3">
@@ -210,9 +386,17 @@ export default function AdminAffiliatePortalCmsPage() {
 
         {/* Co-Prize Rules Explanation */}
         <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-4">
-          <h2 className="text-base font-bold text-content-primary border-b border-border-subtle pb-3">
-            {isAr ? 'توضيح مشاركة الجائزة الكبرى 40% (Co-Prize Explanation)' : 'Co-Prize (40%) Explanation'}
-          </h2>
+          <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+            <h2 className="text-base font-bold text-content-primary">
+              {isAr ? 'توضيح مشاركة الجائزة الكبرى 40% (Co-Prize Explanation)' : 'Co-Prize (40%) Explanation'}
+            </h2>
+            <input
+              type="checkbox"
+              checked={formData.is_visible !== false}
+              onChange={(e) => handleChange('is_visible', e.target.checked)}
+              className="w-5 h-5 rounded text-primary focus:ring-primary cursor-pointer"
+            />
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>

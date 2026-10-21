@@ -40,7 +40,19 @@ class AdminCourseController extends ApiController
             $query->where(function ($q) use ($search) {
                 $q->where('title_ar', 'like', "%{$search}%")
                   ->orWhere('title_en', 'like', "%{$search}%")
-                  ->orWhere('slug', 'like', "%{$search}%");
+                  ->orWhere('slug', 'like', "%{$search}%")
+                  ->orWhere('category_ar', 'like', "%{$search}%")
+                  ->orWhere('category_en', 'like', "%{$search}%")
+                  ->orWhere('categories', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('category') && $request->input('category') !== 'all') {
+            $cat = trim((string) $request->input('category'));
+            $query->where(function ($q) use ($cat) {
+                $q->where('category_en', $cat)
+                  ->orWhere('category_ar', $cat)
+                  ->orWhere('categories', 'like', '%' . $cat . '%');
             });
         }
 
@@ -68,6 +80,67 @@ class AdminCourseController extends ApiController
                 'active_courses' => $activeCourses,
                 'total_parts' => $totalParts,
             ],
+        ]);
+    }
+
+    /**
+     * List all course category filter tabs with linked course IDs and counts.
+     */
+    public function filters(): JsonResponse
+    {
+        return $this->successResponse([
+            'filters' => $this->adminCourseService->listCategoryFilters(),
+        ]);
+    }
+
+    /**
+     * Create or update a category filter tab and optionally bulk-link/unlink courses.
+     */
+    public function upsertFilter(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name_ar' => ['nullable', 'string', 'max:120'],
+            'name_en' => ['nullable', 'string', 'max:120'],
+            'old_name_ar' => ['nullable', 'string', 'max:120'],
+            'old_name_en' => ['nullable', 'string', 'max:120'],
+            'course_ids' => ['nullable', 'array'],
+            'course_ids.*' => ['string'],
+        ]);
+
+        $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
+
+        $filters = $this->adminCourseService->upsertCategoryFilter(
+            data: $validated,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        return $this->successResponse([
+            'filters' => $filters,
+        ]);
+    }
+
+    /**
+     * Delete a category filter tab and automatically unlink it from all courses.
+     */
+    public function destroyFilter(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name_ar' => ['nullable', 'string', 'max:120'],
+            'name_en' => ['nullable', 'string', 'max:120'],
+            'key' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
+
+        $filters = $this->adminCourseService->deleteCategoryFilter(
+            data: $validated,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        return $this->successResponse([
+            'filters' => $filters,
         ]);
     }
 

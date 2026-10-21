@@ -71,3 +71,37 @@ export async function uploadAdminPdf(file: File): Promise<UploadPdfResponse> {
   };
 }
 
+export interface UploadAudioResponse {
+  url: string;
+  relative_url: string;
+  filename: string;
+  original_name: string;
+  size_bytes: number;
+}
+
+/**
+ * Uploads an Audio lesson file from the admin device to backend storage.
+ */
+export async function uploadAdminAudio(file: File): Promise<UploadAudioResponse> {
+  const formData = new FormData();
+  formData.append('audio', file);
+
+  const res = await apiClient<any>('/admin/media/upload-audio', {
+    method: 'POST',
+    body: formData,
+  });
+
+  const resolved = res?.data?.url ? res.data : (res?.url ? res : res?.data);
+
+  if (!resolved || !resolved.url) {
+    throw new Error('Audio uploaded successfully but server returned an invalid URL format.');
+  }
+
+  return {
+    url: resolved.url,
+    relative_url: resolved.relative_url || resolved.url,
+    filename: resolved.filename || '',
+    original_name: resolved.original_name || file.name,
+    size_bytes: resolved.size_bytes || file.size,
+  };
+}

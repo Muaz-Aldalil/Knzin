@@ -82,13 +82,13 @@ describe('Feature 021 — UI Navigation, Interactive Hit-Testing & Landing Page 
     assert.ok(footer.includes('<DeveloperAttribution'), '4. Company section must render DeveloperAttribution');
   });
 
-  it('Req 7 (FR-007): elevates mobile bottom bar to z-[45] with touch-manipulation on notification trigger and drawer slots', () => {
+  it('Req 7 (FR-007): elevates mobile bottom bar to z-[45] with touch-manipulation on More trigger and drawer slots', () => {
     const header = readSrc('components/layout/HeaderHUD.tsx');
     const drawer = readSrc('components/notifications/NotificationDrawer.tsx');
 
     assert.ok(header.includes('z-[45]'), 'Mobile bottom navigation bar must use z-[45]');
-    assert.ok(header.includes('data-testid="mobile-bottom-nav-notifications"'), 'Mobile bottom notification button must have data-testid');
-    assert.ok(header.includes('touch-manipulation'), 'Mobile bottom notification button must include touch-manipulation');
+    assert.ok(header.includes('data-testid="mobile-bottom-nav-more"'), 'Mobile bottom More button must have data-testid');
+    assert.ok(header.includes('touch-manipulation'), 'Mobile bottom More button must include touch-manipulation');
     assert.ok(drawer.includes('data-slot="drawer-overlay"') && drawer.includes('data-slot="drawer-content"'), 'NotificationDrawer must mark overlay and content slots');
   });
 

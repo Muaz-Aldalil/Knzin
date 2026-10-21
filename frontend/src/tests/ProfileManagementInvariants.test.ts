@@ -109,6 +109,30 @@ describe('Profile Management & Profile Page Cleanup Invariants', () => {
     assert.ok(profileSrc.includes('toggleTheme'));
     assert.ok(profileSrc.includes('toggleLanguage'));
     assert.ok(profileSrc.includes('handleLogout'));
+
+    // Mobile (< 1024px) hides Tickets/40% Partners quick cards and Theme/Language rows on /profile (since they live in "More" on mobile), while keeping Sign Out visible on all screens
+    assert.ok(profileSrc.includes('hidden lg:grid lg:grid-cols-2'));
+    assert.match(profileSrc, /data-testid="profile-theme-toggle-btn"[\s\S]*?className="hidden lg:flex/);
+    assert.match(profileSrc, /data-testid="profile-language-toggle-btn"[\s\S]*?className="hidden lg:flex/);
+    assert.match(profileSrc, /data-testid="profile-logout-btn"[\s\S]*?className="w-full flex/);
+  });
+
+  it('6. Backend & Database persist preferred_locale and preferred_theme via PATCH /api/v1/user/settings', () => {
+    const migrationSrc = readRepoFile(
+      'backend/database/migrations/2026_10_20_000001_add_preferred_locale_and_theme_to_users_table.php'
+    );
+    const userModelSrc = readRepoFile('backend/app/Models/User.php');
+    const authControllerSrc = readRepoFile('backend/app/Http/Controllers/AuthController.php');
+    const profileControllerSrc = readRepoFile('backend/app/Http/Controllers/ProfileController.php');
+    const updateRequestSrc = readRepoFile('backend/app/Http/Requests/UpdateProfileRequest.php');
+    const apiRoutesSrc = readRepoFile('backend/routes/api.php');
+
+    assert.ok(migrationSrc.includes('preferred_locale') && migrationSrc.includes('preferred_theme'));
+    assert.ok(userModelSrc.includes("'preferred_locale'") && userModelSrc.includes("'preferred_theme'"));
+    assert.ok(authControllerSrc.includes("'preferred_locale'") && authControllerSrc.includes("'preferred_theme'"));
+    assert.ok(updateRequestSrc.includes("'in:ar,en'") && updateRequestSrc.includes("'in:light,dark,system'"));
+    assert.ok(profileControllerSrc.includes('public function updateSettings'));
+    assert.ok(apiRoutesSrc.includes("Route::patch('/user/settings'"));
   });
 
   it('5. Navigation dropdowns and drawers display uploaded user avatar with fallback while preserving normal navigation & settings controls', () => {

@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Exceptions\AlreadyEntitledException;
 use App\Exceptions\IdempotencyConflictException;
 use App\Jobs\GenerateTicketsJob;
 use App\Models\Course;
+use App\Models\CourseEntitlement;
 use App\Models\CoursePart;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -64,6 +66,8 @@ class OrderService
                 ]);
             }
 
+            User::where('id', $user->id)->lockForUpdate()->first();
+
             // 3. Resolve Course and Pricing
             $course = Course::findOrFail($data['course_id']);
             $itemType = $data['item_type'];
@@ -81,6 +85,77 @@ class OrderService
                 $totalAmountCents = $course->bundle_price_cents;
                 $promotionalTickets = $course->bundle_promotional_tickets;
                 $displayPriceLabel = $course->display_price_label;
+            }
+
+            // 3b. Pre-Purchase Entitlement Guard (Block buying owned course bundle or part)
+            if ($itemType === 'bundle') {
+                $alreadyOwnsBundle = CourseEntitlement::effective($user->id, $course->id, null)->exists();
+                if ($alreadyOwnsBundle) {
+                    throw new AlreadyEntitledException(
+                        'أنت تمتلك هذه الدورة الكاملة بالفعل ولا داعي لإعادة الشراء.',
+                        'You already own this full course bundle.'
+                    );
+                }
+            } elseif ($itemType === 'part' && $coursePart) {
+                $alreadyOwnsPart = CourseEntitlement::effective($user->id, $course->id, $coursePart->id)->exists();
+                if ($alreadyOwnsPart) {
+                    throw new AlreadyEntitledException(
+                        'أنت تمتلك هذا الجزء أو الدورة الكاملة بالفعل ولا داعي لإعادة الشراء.',
+                        'You already own this lesson part or the full course bundle.'
+                    );
+                }
+            }
+
+            // 3c. Deduplicate active non-expired pending Order for same (user_id, course_id, item_type, course_part_id)
+            $requestedRefCode = !empty($data['referral_code']) && is_string($data['referral_code'])
+                ? strtoupper(trim($data['referral_code']))
+                : null;
+
+            $existingPendingOrder = Order::with(['items', 'user', 'referralAttribution'])
+                ->where('user_id', $user->id)
+                ->where('status', 'pending')
+                ->where(function ($q) {
+                    $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                })
+                ->whereHas('items', function ($q) use ($course, $itemType, $coursePart) {
+                    $q->where('course_id', $course->id)
+                        ->where('item_type', $itemType);
+                    if ($coursePart) {
+                        $q->where('course_part_id', $coursePart->id);
+                    } else {
+                        $q->whereNull('course_part_id');
+                    }
+                })
+                ->whereDoesntHave('paymentTransactions', function ($q) {
+                    $q->where('status', 'completed');
+                })
+                ->lockForUpdate()
+                ->latest()
+                ->first();
+
+            if ($existingPendingOrder) {
+                $existingRefCode = $existingPendingOrder->referralAttribution?->referral_code
+                    ? strtoupper(trim($existingPendingOrder->referralAttribution->referral_code))
+                    : null;
+
+                if ($requestedRefCode === $existingRefCode) {
+                    $updates = [];
+                    if (!empty($data['idempotency_key'])) {
+                        $updates['idempotency_key'] = $data['idempotency_key'];
+                    }
+                    if (!empty($data['quiz_answers'])) {
+                        $updates['quiz_answers'] = $data['quiz_answers'];
+                        $updates['quiz_completed_at'] = $existingPendingOrder->quiz_completed_at ?? now();
+                    }
+                    if (!empty($updates)) {
+                        $existingPendingOrder->update($updates);
+                    }
+
+                    return [
+                        'order' => $existingPendingOrder->fresh(['items', 'user']),
+                        'is_duplicate' => true,
+                    ];
+                }
             }
 
             // Standard commercial market Iraqi Dinar rounding (Decision D-2) or dynamic rate for custom pricing
@@ -241,11 +316,19 @@ class OrderService
     }
 
     /**
-     * Find order by public order number.
+     * Find order by public order number or UUID with full relations for verification and receipt rendering.
      */
     public function getOrderByNumber(string $orderNumber): ?Order
     {
-        return Order::with(['items.course', 'items.part', 'user'])
+        return Order::with([
+            'items.course',
+            'items.part',
+            'user',
+            'tickets',
+            'latestPaymentTransaction',
+            'referralAttribution.referrer',
+            'affiliateLedgerEntries',
+        ])
             ->where('order_number', $orderNumber)
             ->orWhere('id', $orderNumber)
             ->first();

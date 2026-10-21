@@ -11,7 +11,6 @@ import {
   AccordionTrigger,
   AccordionContent,
 } from '@/components/ui/accordion';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 export interface CoursePartData {
@@ -46,6 +45,9 @@ interface CoursePartListProps {
   parts: CoursePartData[];
   onSelectPart: (item: CheckoutItemData) => void;
   isCourseEnrolled?: boolean;
+  ownedPartIds?: string[];
+  ownedPartNumbers?: number[];
+  resumePartNumber?: number;
 }
 
 export default function CoursePartList({
@@ -55,6 +57,9 @@ export default function CoursePartList({
   parts,
   onSelectPart,
   isCourseEnrolled = false,
+  ownedPartIds = [],
+  ownedPartNumbers = [],
+  resumePartNumber,
 }: CoursePartListProps) {
   const locale = useLocale();
   const isRtl = locale === 'ar';
@@ -86,8 +91,13 @@ export default function CoursePartList({
             const partTitle = isRtl ? part.title_ar : part.title_en;
             const syllabus = isRtl ? part.syllabus_ar : part.syllabus_en;
             const isFirstFree = part.is_free !== undefined ? part.is_free : (part.part_number === 1);
-            const isPartAccessible = isCourseEnrolled || isFirstFree;
-            const lessonHref = `/lessons/${courseSlug || 'course'}?part=${part.part_number}`;
+            const isOwnedPart =
+              isCourseEnrolled ||
+              ownedPartIds.includes(part.id) ||
+              ownedPartNumbers.includes(part.part_number);
+            const isPartAccessible = isOwnedPart || isFirstFree;
+            const isResumedPart = resumePartNumber !== undefined && resumePartNumber === part.part_number;
+            const lessonHref = `/courses/${courseSlug || 'course'}/learn?part=${part.part_number}`;
 
             return (
               <AccordionItem
@@ -116,7 +126,11 @@ export default function CoursePartList({
                         {isPartAccessible ? (
                           <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-emerald-400 font-semibold text-[11px]">
                             <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
-                            <span>{isCourseEnrolled ? (isRtl ? 'متاح للدراسة' : 'Unlocked') : (isRtl ? 'معاينة مفتوحة' : 'Free Preview')}</span>
+                            <span>
+                              {isOwnedPart
+                                ? (isRtl ? 'متاح للدراسة' : 'Unlocked')
+                                : (isRtl ? 'معاينة مفتوحة' : 'Free Preview')}
+                            </span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-medium text-content-muted">
@@ -148,11 +162,16 @@ export default function CoursePartList({
                   <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border-subtle">
                     {isPartAccessible ? (
                       <Link
-                        href={lessonHref}
+                        href={lessonHref as any}
+                        data-testid={`start-part-btn-${part.part_number}`}
                         className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5"
                       >
                         <PlayCircle className="w-4 h-4" />
-                        <span>{isRtl ? 'فتح المحتوى' : 'Open Content'}</span>
+                        <span>
+                          {isResumedPart
+                            ? (isRtl ? 'متابعة الدرس' : 'Continue Lesson')
+                            : (isRtl ? 'بدء الدرس' : 'Start Lesson')}
+                        </span>
                       </Link>
                     ) : (
                       <div className="flex items-center gap-3">

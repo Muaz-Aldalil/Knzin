@@ -614,4 +614,80 @@ class AdminCourseManagementTest extends TestCase
         $this->assertTrue($restoreRes->json('data.is_active'));
         $this->assertDatabaseHas('course_parts', ['id' => $part2->id, 'is_active' => true]);
     }
+
+    public function test_admin_can_assign_and_filter_courses_by_custom_category_names(): void
+    {
+        $createRes = $this->withHeaders($this->adminHeaders)
+            ->postJson('/api/v1/admin/courses', [
+                'title_ar' => 'دورة التجارة الرقمية الذكية',
+                'title_en' => 'Smart Digital Commerce Course',
+                'slug' => 'smart-digital-commerce',
+                'category_ar' => 'الأعمال الحرة والتجارة',
+                'category_en' => 'Freelancing & Business',
+                'description_ar' => 'وصف تفصيلي للدورة المهنية المعتمدة في التجارة الرقمية.',
+                'description_en' => 'Detailed description for the certified digital commerce course.',
+                'bundle_price_cents' => 1000,
+                'bundle_promotional_tickets' => 12,
+                'display_price_label' => '$10.00',
+            ]);
+
+        $createRes->assertStatus(201);
+        $courseId = $createRes->json('data.id');
+        $this->assertEquals('الأعمال الحرة والتجارة', $createRes->json('data.category_ar'));
+        $this->assertEquals('Freelancing & Business', $createRes->json('data.category_en'));
+
+        // Update course with multiple filters simultaneously
+        $updateRes = $this->withHeaders($this->adminHeaders)
+            ->patchJson("/api/v1/admin/courses/{$courseId}", [
+                'categories' => [
+                    ['name_ar' => 'أكاديمية الرواد المخصصة', 'name_en' => 'Custom Pioneers Academy'],
+                    ['name_ar' => 'الأعمال الحرة والتجارة', 'name_en' => 'Freelancing & Business'],
+                ],
+            ]);
+
+        $updateRes->assertStatus(200);
+        $this->assertCount(2, $updateRes->json('data.categories'));
+        $this->assertEquals('أكاديمية الرواد المخصصة', $updateRes->json('data.category_ar'));
+        $this->assertEquals('Custom Pioneers Academy', $updateRes->json('data.category_en'));
+
+        // Filter admin courses by either of the linked categories
+        $filterRes1 = $this->withHeaders($this->adminHeaders)
+            ->getJson('/api/v1/admin/courses?category=' . urlencode('Custom Pioneers Academy'));
+        $filterRes1->assertStatus(200);
+        $this->assertCount(1, $filterRes1->json('data.items'));
+        $this->assertEquals($courseId, $filterRes1->json('data.items.0.id'));
+
+        $filterRes2 = $this->withHeaders($this->adminHeaders)
+            ->getJson('/api/v1/admin/courses?category=' . urlencode('Freelancing & Business'));
+        $filterRes2->assertStatus(200);
+        $this->assertCount(1, $filterRes2->json('data.items'));
+        $this->assertEquals($courseId, $filterRes2->json('data.items.0.id'));
+
+        // Manage filter tabs via /api/v1/admin/courses/filters (create new filter and bulk-link existing course)
+        $upsertFilterRes = $this->withHeaders($this->adminHeaders)
+            ->postJson('/api/v1/admin/courses/filters', [
+                'name_ar' => 'مسار النخبة السريع',
+                'name_en' => 'Fast Track Elite',
+                'course_ids' => [$courseId],
+            ]);
+        $upsertFilterRes->assertStatus(200);
+
+        $courseFresh = Course::findOrFail($courseId);
+        $this->assertCount(3, $courseFresh->getNormalizedCategories());
+
+        // Delete one filter tab -> automatically unlinks it from the course while keeping the course active under its other filters
+        $deleteFilterRes = $this->withHeaders($this->adminHeaders)
+            ->deleteJson('/api/v1/admin/courses/filters', [
+                'name_ar' => 'أكاديمية الرواد المخصصة',
+                'name_en' => 'Custom Pioneers Academy',
+            ]);
+        $deleteFilterRes->assertStatus(200);
+
+        $courseAfterDelete = Course::findOrFail($courseId);
+        $this->assertTrue($courseAfterDelete->is_active);
+        $remainingNamesEn = array_column($courseAfterDelete->getNormalizedCategories(), 'name_en');
+        $this->assertNotContains('Custom Pioneers Academy', $remainingNamesEn);
+        $this->assertContains('Freelancing & Business', $remainingNamesEn);
+        $this->assertContains('Fast Track Elite', $remainingNamesEn);
+    }
 }

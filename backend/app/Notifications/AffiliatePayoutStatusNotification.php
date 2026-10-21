@@ -16,12 +16,14 @@ class AffiliatePayoutStatusNotification extends Notification implements ShouldQu
     public function __construct(
         public AffiliatePayout $payout,
         public string $eventType = 'settled',
-        public ?int $overrideAmountCents = null
+        public ?int $overrideAmountCents = null,
+        public ?string $recipientId = null
     ) {
-        $this->id = Uuid::uuid5(
-            Uuid::NAMESPACE_OID,
-            "affiliate_payout:{$payout->id}:{$eventType}"
-        )->toString();
+        $key = $this->eventType === 'requested_admin' && $this->recipientId
+            ? "affiliate_payout:{$payout->id}:{$eventType}:{$this->recipientId}"
+            : "affiliate_payout:{$payout->id}:{$eventType}";
+
+        $this->id = Uuid::uuid5(Uuid::NAMESPACE_OID, $key)->toString();
     }
 
     /**
@@ -31,10 +33,11 @@ class AffiliatePayoutStatusNotification extends Notification implements ShouldQu
      */
     public function via(object $notifiable): array
     {
-        $this->id = Uuid::uuid5(
-            Uuid::NAMESPACE_OID,
-            "affiliate_payout:{$this->payout->id}:{$this->eventType}"
-        )->toString();
+        $key = $this->eventType === 'requested_admin'
+            ? "affiliate_payout:{$this->payout->id}:{$this->eventType}:{$notifiable->id}"
+            : "affiliate_payout:{$this->payout->id}:{$this->eventType}";
+
+        $this->id = Uuid::uuid5(Uuid::NAMESPACE_OID, $key)->toString();
 
         return ['database', 'mail'];
     }
@@ -48,6 +51,17 @@ class AffiliatePayoutStatusNotification extends Notification implements ShouldQu
         $amountFormatted = '$' . number_format($effectiveCents / 100, 2) . ' USD';
         $payoutNumber = $this->payout->payout_number;
         $affiliateUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/') . '/affiliate';
+
+        if ($this->eventType === 'requested_admin') {
+            $affiliateName = $this->payout->user?->display_name ?? 'شريك كنزين';
+            $adminUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/') . '/admin';
+
+            return (new MailMessage)
+                ->subject("💸 طلب سحب أرباح عمولة جديد #{$payoutNumber} ({$amountFormatted}) | New Affiliate Payout Request")
+                ->greeting("مرحباً {$notifiable->display_name}")
+                ->line("قدّم الشريك {$affiliateName} طلب سحب أرباح تسويق بالعمولة رقم #{$payoutNumber} بقيمة {$amountFormatted}.")
+                ->action('مراجعة وتسوية الطلب في لوحة الإدارة / Review Payout Request', $adminUrl);
+        }
 
         if ($this->eventType === 'rejected') {
             $reason = $this->payout->rejection_reason ?: ($this->payout->admin_notes ?: 'يرجى مراجعة بيانات الاستلام والمحاولة مجدداً.');
@@ -100,6 +114,31 @@ class AffiliatePayoutStatusNotification extends Notification implements ShouldQu
         $amountDisplay = '$' . $amountNumber . ' USD';
         $payoutNumber = $this->payout->payout_number;
         $ref = $this->payout->admin_reference_number;
+
+        if ($this->eventType === 'requested_admin') {
+            $affiliateName = $this->payout->user?->display_name ?? 'شريك كنزين';
+
+            return [
+                'category' => 'admin_ops',
+                'title_ar' => "💸 طلب سحب أرباح شريك جديد (#{$payoutNumber})",
+                'title_en' => "💸 New Affiliate Payout Request (#{$payoutNumber})",
+                'body_ar' => "قدّم الشريك {$affiliateName} طلب سحب أرباح عمولة بقيمة {$amountDisplay}. انقر لمراجعة وتسوية الطلب.",
+                'body_en' => "Partner {$affiliateName} submitted an affiliate payout request of {$amountDisplay}. Click to review and settle.",
+                'action_type' => 'navigate',
+                'action_url' => '/admin',
+                'entity_type' => 'payout',
+                'entity_id' => (string) $this->payout->id,
+                'metadata' => [
+                    'payout_id' => $this->payout->id,
+                    'payout_number' => $payoutNumber,
+                    'event_type' => $this->eventType,
+                    'amount_cents' => $effectiveCents,
+                    'amount_usd' => $amountNumber,
+                    'currency' => 'USD',
+                    'affiliate_name' => $affiliateName,
+                ],
+            ];
+        }
 
         if ($this->eventType === 'rejected') {
             $reason = $this->payout->rejection_reason ?: $this->payout->admin_notes;

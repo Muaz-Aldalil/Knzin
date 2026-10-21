@@ -16,6 +16,11 @@ class CoursePartResource extends JsonResource
     {
         $isAdmin = (bool) ($request->is('api/v1/admin/*') || $request->user('sanctum')?->isAdmin());
         $isFree = (bool) ($this->is_free ?? ($this->part_number === 1));
+        $types = is_array($this->resource_types) ? $this->resource_types : ['video', 'pdf'];
+
+        $hasVideo = in_array('video', $types, true);
+        $hasAudio = in_array('audio', $types, true);
+        $hasPdf = in_array('pdf', $types, true);
 
         return [
             'id' => $this->id,
@@ -30,18 +35,18 @@ class CoursePartResource extends JsonResource
             'part_price_cents' => (int) $this->part_price_cents,
             'part_promotional_tickets' => (int) $this->part_promotional_tickets,
             'display_price_label' => $this->display_price_label,
-            'resource_types' => $this->resource_types ?? ['video', 'pdf'],
-            'has_video' => in_array('video', $this->resource_types ?? ['video', 'pdf'], true),
-            'has_audio' => in_array('audio', $this->resource_types ?? [], true) || !empty($this->audio_url),
-            'has_pdf' => in_array('pdf', $this->resource_types ?? ['video', 'pdf'], true) && !empty($this->pdf_url),
+            'resource_types' => $types,
+            'has_video' => $hasVideo,
+            'has_audio' => $hasAudio,
+            'has_pdf' => $hasPdf,
             'duration_minutes' => (int) $this->duration_minutes,
             'is_free' => $isFree,
             'is_active' => (bool) $this->is_active,
-            'video_url' => ($isAdmin || $isFree) ? $this->video_url : null,
-            'audio_url' => ($isAdmin || $isFree) ? $this->audio_url : null,
+            'video_url' => $isAdmin ? $this->video_url : null,
+            'audio_url' => $isAdmin ? $this->audio_url : null,
             'audio_title_ar' => $this->audio_title_ar ?? $this->title_ar,
             'audio_title_en' => $this->audio_title_en ?? $this->title_en,
-            'pdf_url' => ($isAdmin || $isFree) ? $this->pdf_url : null,
+            'pdf_url' => $isAdmin ? $this->pdf_url : null,
             'pdf_title_ar' => $this->pdf_title_ar,
             'pdf_title_en' => $this->pdf_title_en,
             'created_at' => $this->created_at?->toIso8601String(),

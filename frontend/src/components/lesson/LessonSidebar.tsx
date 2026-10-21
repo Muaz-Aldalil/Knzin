@@ -1,17 +1,14 @@
 'use client';
 
 import React from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import {
   ArrowRight,
-  Play,
   Lock,
-  CheckCircle,
   Ticket,
   Sparkles,
   Layers,
-  ChevronDown
 } from 'lucide-react';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { StatusIndicator } from '@/components/ui/status-indicator';
@@ -33,6 +30,7 @@ interface LessonSidebarProps {
   bundlePriceCents: number;
   bundlePromotionalTickets: number;
   onBuyBundle: () => void;
+  isBundleEnrolled?: boolean;
 }
 
 export function LessonSidebar({
@@ -43,10 +41,9 @@ export function LessonSidebar({
   bundlePriceCents,
   bundlePromotionalTickets,
   onBuyBundle,
+  isBundleEnrolled = false,
 }: LessonSidebarProps) {
   const locale = useLocale();
-  const t = useTranslations('catalog');
-  const isRtl = locale === 'ar';
 
   const completedCount = parts.filter((p) => p.isCompleted).length;
   const percentComplete = Math.round((completedCount / (parts.length || 1)) * 100);
@@ -75,7 +72,7 @@ export function LessonSidebar({
               {courseTitle}
             </h3>
             <span className="text-[11px] text-content-muted">
-              6 {locale === 'ar' ? 'أجزاء مهنية' : 'Parts'}
+              {parts.length || 6} {locale === 'ar' ? 'أجزاء مهنية' : 'Parts'}
             </span>
           </div>
         </div>
@@ -116,7 +113,8 @@ export function LessonSidebar({
             return (
               <Link
                 key={part.id}
-                href={`/lessons/${courseSlug}?part=${part.part_number}`}
+                href={`/courses/${courseSlug}/learn?part=${part.part_number}` as any}
+                data-testid={`sidebar-part-link-${part.part_number}`}
                 className={`flex items-center justify-between p-3 rounded-xl transition-all text-start group ${
                   isActive
                     ? 'bg-surface-secondary'
@@ -168,43 +166,49 @@ export function LessonSidebar({
         </div>
       </div>
 
-      {/* Bundle Upsell Card in Sidebar */}
-      <div className="p-4 rounded-2xl bg-gradient-to-br from-secondary to-secondary-surface text-white shadow-sm border border-secondary-surface space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-black text-primary-light uppercase tracking-wide">
-            {locale === 'ar' ? 'باقة الدورة كاملة' : 'Full Course Bundle'}
-          </span>
-          <span className="text-accent text-[10px] font-black flex items-center gap-1 tabular-nums">
-            <Ticket className="w-3 h-3" />
-            <span>{bundlePromotionalTickets} {locale === 'ar' ? 'تذاكر' : 'tickets'}</span>
-          </span>
-        </div>
-
-        <div>
-          <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-xl font-black text-white">
-              ${(bundlePriceCents / 100).toFixed(2)}
+      {/* Bundle Upsell Card in Sidebar — Hidden when Full Bundle is already owned */}
+      {!isBundleEnrolled && (
+        <div
+          data-testid="lesson-sidebar-bundle-upsell"
+          className="p-4 rounded-2xl bg-surface border border-border-subtle text-content-primary shadow-sm space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-black text-primary uppercase tracking-wide">
+              {locale === 'ar' ? 'باقة الدورة كاملة' : 'Full Course Bundle'}
             </span>
-            <span className="text-[11px] text-slate-300">
-              {t('bundleIqdLabel')}
+            <span className="text-brand-gold text-[10px] font-black flex items-center gap-1 tabular-nums">
+              <Ticket className="w-3 h-3" />
+              <span>{bundlePromotionalTickets} {locale === 'ar' ? 'تذاكر' : 'tickets'}</span>
             </span>
           </div>
-          <p className="text-[11px] text-slate-300 mt-1 leading-snug">
-            {locale === 'ar'
-              ? 'افتح جميع أجزاء الدورة واحصل على 12 تذكرة سحب مرفقة'
-              : 'Unlock all course parts and receive 12 included promotional raffle tickets'}
-          </p>
-        </div>
 
-        <button
-          type="button"
-          onClick={onBuyBundle}
-          className="w-full py-2.5 px-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-2xs transition-all flex items-center justify-center gap-1.5 active:scale-95"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-accent" />
-          <span>{locale === 'ar' ? 'شراء الباقة بـ 10$' : 'Get Bundle for $10'}</span>
-        </button>
-      </div>
+          <div>
+            <div className="flex items-baseline gap-1.5 tabular-nums">
+              <bdi dir="ltr" className="text-xl font-black text-content-primary font-mono">
+                ${(bundlePriceCents / 100).toFixed(2)} USD
+              </bdi>
+            </div>
+            <p className="text-[11px] text-content-secondary mt-1 leading-snug">
+              {locale === 'ar'
+                ? `افتح جميع أجزاء الدورة واحصل على ${bundlePromotionalTickets} تذاكر سحب مرفقة`
+                : `Unlock all course parts and receive ${bundlePromotionalTickets} included promotional raffle tickets`}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onBuyBundle}
+            className="w-full py-2.5 px-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-2xs transition-all flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-accent" />
+            <span>
+              {locale === 'ar'
+                ? `شراء الباقة بـ $${(bundlePriceCents / 100).toFixed(0)}`
+                : `Get Bundle for $${(bundlePriceCents / 100).toFixed(0)}`}
+            </span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

@@ -67,6 +67,17 @@ export default function AdminSiteShellCmsPage() {
     handleChange('ticker_announcements', next);
   };
 
+  const handleUpdateStepItem = (
+    idx: number,
+    field: keyof HowItWorksStepItem,
+    val: string | number
+  ) => {
+    if (!formData) return;
+    const next = [...(formData.how_it_works_steps || [])];
+    next[idx] = { ...next[idx], [field]: val };
+    handleChange('how_it_works_steps', next);
+  };
+
   if (isLoading || !formData) {
     return (
       <AdminGuard requiredCapability="manage_platform_settings">
@@ -329,6 +340,175 @@ export default function AdminSiteShellCmsPage() {
                 className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
               />
             </div>
+          </div>
+        </div>
+
+        {/* 4. How It Works 4-Step Guide Modal */}
+        <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-5">
+          <div className="border-b border-border-subtle pb-3">
+            <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-primary" />
+              <span>
+                {isAr
+                  ? 'نافذة كيف تعمل منصة كَنزين؟ (How It Works 4-Step Modal)'
+                  : 'How It Works 4-Step Guide Modal'}
+              </span>
+            </h2>
+            <p className="text-xs text-content-secondary mt-0.5">
+              {isAr
+                ? 'تعديل عنوان ووصف وخطوات نافذة "كيف يعمل كَنزين؟" التي تفتح من البانر الرئيسي أو التذييل.'
+                : 'Edit the title, subtitle, and 4 steps of the How It Works guide modal opened from the Hero secondary CTA or Footer.'}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'عنوان النافذة (عربي)' : 'Modal Title (AR)'}
+              </label>
+              <input
+                type="text"
+                value={formData.how_it_works_title_ar || ''}
+                onChange={(e) => handleChange('how_it_works_title_ar', e.target.value)}
+                dir="rtl"
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'عنوان النافذة (إنجليزي)' : 'Modal Title (EN)'}
+              </label>
+              <input
+                type="text"
+                value={formData.how_it_works_title_en || ''}
+                onChange={(e) => handleChange('how_it_works_title_en', e.target.value)}
+                dir="ltr"
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-bold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'الوصف الفرعي للنافذة (عربي)' : 'Modal Subtitle (AR)'}
+              </label>
+              <input
+                type="text"
+                value={formData.how_it_works_subtitle_ar || ''}
+                onChange={(e) => handleChange('how_it_works_subtitle_ar', e.target.value)}
+                dir="rtl"
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-content-secondary mb-1">
+                {isAr ? 'الوصف الفرعي للنافذة (إنجليزي)' : 'Modal Subtitle (EN)'}
+              </label>
+              <input
+                type="text"
+                value={formData.how_it_works_subtitle_en || ''}
+                onChange={(e) => handleChange('how_it_works_subtitle_en', e.target.value)}
+                dir="ltr"
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {(formData.how_it_works_steps || []).map((stepItem, idx) => (
+              <div
+                key={stepItem.step || idx}
+                className="p-4 rounded-xl bg-surface-secondary/50 border border-border-subtle space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-primary">
+                    {isAr ? `الخطوة ${idx + 1}` : `Step ${idx + 1}`}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-content-secondary mb-1">
+                      {isAr ? 'عنوان الخطوة (عربي)' : 'Step Title (AR)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={stepItem.title_ar || ''}
+                      onChange={(e) => handleUpdateStepItem(idx, 'title_ar', e.target.value)}
+                      dir="rtl"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-content-secondary mb-1">
+                      {isAr ? 'عنوان الخطوة (إنجليزي)' : 'Step Title (EN)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={stepItem.title_en || ''}
+                      onChange={(e) => handleUpdateStepItem(idx, 'title_en', e.target.value)}
+                      dir="ltr"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-content-secondary mb-1">
+                      {isAr ? 'وصف الخطوة (عربي)' : 'Step Description (AR)'}
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={stepItem.desc_ar || ''}
+                      onChange={(e) => handleUpdateStepItem(idx, 'desc_ar', e.target.value)}
+                      dir="rtl"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-content-secondary mb-1">
+                      {isAr ? 'وصف الخطوة (إنجليزي)' : 'Step Description (EN)'}
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={stepItem.desc_en || ''}
+                      onChange={(e) => handleUpdateStepItem(idx, 'desc_en', e.target.value)}
+                      dir="ltr"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-content-secondary mb-1">
+                      {isAr ? 'شارة الخطوة المميزة (عربي)' : 'Step Highlight Badge (AR)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={stepItem.badge_ar || ''}
+                      onChange={(e) => handleUpdateStepItem(idx, 'badge_ar', e.target.value)}
+                      dir="rtl"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-content-secondary mb-1">
+                      {isAr ? 'شارة الخطوة المميزة (إنجليزي)' : 'Step Highlight Badge (EN)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={stepItem.badge_en || ''}
+                      onChange={(e) => handleUpdateStepItem(idx, 'badge_en', e.target.value)}
+                      dir="ltr"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </CmsFormLayout>

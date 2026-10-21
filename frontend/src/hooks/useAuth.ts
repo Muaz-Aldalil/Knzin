@@ -18,7 +18,13 @@ export interface AuthUser {
   isVerified?: boolean;
   is_verified?: boolean;
   country_code?: string | null;
+  preferred_locale?: 'ar' | 'en' | null;
+  preferredLocale?: 'ar' | 'en' | null;
+  preferred_theme?: 'light' | 'dark' | 'system' | null;
+  preferredTheme?: 'light' | 'dark' | 'system' | null;
   has_completed_interest_quiz?: boolean;
+  is_admin?: boolean;
+  isAdmin?: boolean;
 }
 
 export interface SendOtpResult {
@@ -46,6 +52,8 @@ function normalizeAuthUser(raw: AuthUser): AuthUser {
   const learnerCode = raw.learnerCode ?? raw.learner_code ?? null;
   const authProvider = raw.authProvider ?? raw.auth_provider;
   const isVerified = raw.isVerified ?? raw.is_verified;
+  const preferredLocale = raw.preferredLocale ?? raw.preferred_locale ?? null;
+  const preferredTheme = raw.preferredTheme ?? raw.preferred_theme ?? null;
 
   return {
     ...raw,
@@ -55,6 +63,8 @@ function normalizeAuthUser(raw: AuthUser): AuthUser {
     avatar_url: avatarUrl,
     learnerCode,
     learner_code: learnerCode,
+    ...(preferredLocale !== null ? { preferredLocale, preferred_locale: preferredLocale } : {}),
+    ...(preferredTheme !== null ? { preferredTheme, preferred_theme: preferredTheme } : {}),
     ...(authProvider !== undefined ? { authProvider, auth_provider: authProvider } : {}),
     ...(isVerified !== undefined ? { isVerified, is_verified: isVerified } : {}),
   };
@@ -245,4 +255,3 @@ export function useAuth() {
     verifyGoogleCredential,
   };
 }
-

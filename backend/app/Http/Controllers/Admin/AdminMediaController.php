@@ -45,7 +45,7 @@ class AdminMediaController extends ApiController
     }
 
     /**
-     * Upload a PDF course document from local device and return its public URL.
+     * Upload a PDF course document from local device and return its protected/storage URL.
      */
     public function uploadPdf(Request $request): JsonResponse
     {
@@ -76,6 +76,43 @@ class AdminMediaController extends ApiController
 
         $folder = 'course-materials';
         $filename = Str::uuid()->toString() . '.pdf';
+        $path = "{$folder}/{$filename}";
+
+        Storage::disk('public')->putFileAs($folder, $file, $filename);
+
+        $url = url("storage/{$path}");
+
+        return $this->successResponse([
+            'url' => $url,
+            'relative_url' => "/storage/{$path}",
+            'filename' => $filename,
+            'original_name' => $file->getClientOriginalName(),
+            'size_bytes' => $file->getSize(),
+        ]);
+    }
+
+    /**
+     * Upload an Audio lesson file from local device and return its protected/storage URL.
+     */
+    public function uploadAudio(Request $request): JsonResponse
+    {
+        $request->validate([
+            'audio' => [
+                'required',
+                'file',
+                'mimes:mp3,wav,ogg,m4a,aac,webm,mpga',
+                'max:51200', // 50MB
+            ],
+        ]);
+
+        $file = $request->file('audio');
+        $extension = strtolower($file->getClientOriginalExtension() ?: 'mp3');
+        if (!in_array($extension, ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'webm'], true)) {
+            $extension = 'mp3';
+        }
+
+        $folder = 'course-audio';
+        $filename = Str::uuid()->toString() . '.' . $extension;
         $path = "{$folder}/{$filename}";
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);

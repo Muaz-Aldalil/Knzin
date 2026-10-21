@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import CourseCard, { CourseData } from '@/components/catalog/CourseCard';
 import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
@@ -10,6 +10,7 @@ import { LatestThreeWinnersRow } from '@/components/draws/LatestThreeWinnersRow'
 import { FaqAccordion } from '@/components/faq/FaqAccordion';
 import { ActivityTicker } from '@/components/layout/ActivityTicker';
 import { useCatalog } from '@/hooks/useCatalog';
+import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { ContentUpdateNotification } from '@/components/common/ContentUpdateNotification';
 import { sanitizeCtaUrl } from '@/lib/safe-url';
@@ -32,9 +33,11 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
   const Arrow = isAr ? ArrowLeft : ArrowRight;
 
   const tCommon = useTranslations('common');
+  const tCatalog = useTranslations('catalog');
 
   const [checkoutItem, setCheckoutItem] = useState<CheckoutItemData | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   // 1. Course Catalog Data
   const {
@@ -45,12 +48,150 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
     refetch,
   } = useCatalog(initialCourses);
 
+  const { enrolledCourses } = useLearnerDashboard();
+  const enrolledMap = useMemo(() => {
+    const map = new Map<string, (typeof enrolledCourses)[number]>();
+    for (const ec of enrolledCourses ?? []) {
+      if (ec.course_id) map.set(ec.course_id, ec);
+      if (ec.slug) map.set(ec.slug, ec);
+    }
+    return map;
+  }, [enrolledCourses]);
+
   // 2. Authoritative Published CMS Content (with instantaneous fallback and Strategy 1 live notifications)
   const { data: cmsData, hasUpdate, applyUpdate, dismissUpdate } = usePublicLandingCms();
   const heroCms = cmsData?.sections?.hero;
   const coursesCms = cmsData?.sections?.courses_display;
+  const promoBannerCms = cmsData?.sections?.promotional_banner;
+  const legalCms = cmsData?.sections?.legal_compliance;
+
+  // 3. Dynamic Course Category Filtration Tabs (merges CMS custom categories + course-assigned categories)
+  const categoryTabs = useMemo(() => {
+    const tabs: Array<{
+      key: string;
+      label_ar: string;
+      label_en: string;
+      count: number;
+    }> = [];
+
+    const findExistingTab = (nameAr: string, nameEn: string) => {
+      const normAr = nameAr.trim().toLowerCase();
+      const normEn = nameEn.trim().toLowerCase();
+      return tabs.find(
+        (tab) =>
+          (normEn && tab.label_en.trim().toLowerCase() === normEn) ||
+          (normAr && tab.label_ar.trim().toLowerCase() === normAr) ||
+          (normEn && tab.key === normEn) ||
+          (normAr && tab.key === normAr)
+      );
+    };
+
+    if (Array.isArray(coursesCms?.custom_categories)) {
+      for (const customCat of coursesCms.custom_categories) {
+        const nameAr = (customCat?.name_ar || customCat?.name_en || '').trim();
+        const nameEn = (customCat?.name_en || customCat?.name_ar || '').trim();
+        if (!nameAr && !nameEn) continue;
+        if (!findExistingTab(nameAr, nameEn)) {
+          tabs.push({
+            key: (nameEn || nameAr).toLowerCase(),
+            label_ar: nameAr || nameEn,
+            label_en: nameEn || nameAr,
+            count: 0,
+          });
+        }
+      }
+    }
+
+    const getCourseCategories = (course: CourseData): Array<{ name_ar: string; name_en: string }> => {
+      if (Array.isArray(course.categories) && course.categories.length > 0) {
+        return course.categories
+          .map((c) => ({
+            name_ar: (c?.name_ar || c?.name_en || '').trim(),
+            name_en: (c?.name_en || c?.name_ar || '').trim(),
+          }))
+          .filter((c) => c.name_ar || c.name_en);
+      }
+      const catAr = (course.category_ar || course.category_en || '').trim();
+      const catEn = (course.category_en || course.category_ar || '').trim();
+      return catAr || catEn ? [{ name_ar: catAr || catEn, name_en: catEn || catAr }] : [];
+    };
+
+    for (const course of courses ?? []) {
+      const courseCategories = getCourseCategories(course);
+      const countedTabKeys = new Set<string>();
+
+      for (const cat of courseCategories) {
+        const catAr = cat.name_ar;
+        const catEn = cat.name_en;
+        if (!catAr && !catEn) continue;
+
+        const existing = findExistingTab(catAr, catEn);
+        if (existing) {
+          if (!countedTabKeys.has(existing.key)) {
+            existing.count += 1;
+            countedTabKeys.add(existing.key);
+          }
+        } else {
+          const newKey = (catEn || catAr).toLowerCase();
+          tabs.push({
+            key: newKey,
+            label_ar: catAr || catEn,
+            label_en: catEn || catAr,
+            count: 1,
+          });
+          countedTabKeys.add(newKey);
+        }
+      }
+    }
+
+    return tabs;
+  }, [courses, coursesCms?.custom_categories]);
+
+  const effectiveCategory = useMemo(() => {
+    if (selectedCategory === 'all') return 'all';
+    const exists = categoryTabs.some((tab) => tab.key === selectedCategory);
+    return exists ? selectedCategory : 'all';
+  }, [selectedCategory, categoryTabs]);
+
+  const filteredCourses = useMemo(() => {
+    if (!courses) return [];
+    if (effectiveCategory === 'all') return courses;
+
+    const activeTab = categoryTabs.find((tab) => tab.key === effectiveCategory);
+    if (!activeTab) return courses;
+
+    const targetAr = activeTab.label_ar.trim().toLowerCase();
+    const targetEn = activeTab.label_en.trim().toLowerCase();
+
+    return courses.filter((course) => {
+      const entries: Array<{ name_ar: string; name_en: string }> =
+        Array.isArray(course.categories) && course.categories.length > 0
+          ? course.categories
+          : course.category_ar || course.category_en
+          ? [
+              {
+                name_ar: course.category_ar || course.category_en || '',
+                name_en: course.category_en || course.category_ar || '',
+              },
+            ]
+          : [];
+
+      return entries.some((entry) => {
+        const catAr = (entry?.name_ar || entry?.name_en || '').trim().toLowerCase();
+        const catEn = (entry?.name_en || entry?.name_ar || '').trim().toLowerCase();
+        return (
+          (catEn && (catEn === targetEn || catEn === activeTab.key)) ||
+          (catAr && (catAr === targetAr || catAr === activeTab.key))
+        );
+      });
+    });
+  }, [courses, effectiveCategory, categoryTabs]);
 
   const handleQuickCheckout = (item: CheckoutItemData) => {
+    const existingEnrollment = enrolledMap.get(item.courseId);
+    if (existingEnrollment?.entitlement_type === 'bundle') {
+      return;
+    }
     setCheckoutItem(item);
     setIsCheckoutOpen(true);
   };
@@ -121,39 +262,87 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         </div>
 
         {/* Centered Full-Container Hero Stage Content */}
-        <div className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 flex flex-col justify-center items-center">
-          <div className="w-full max-w-3xl mx-auto flex flex-col justify-center items-center space-y-4 sm:space-y-5">
-            {sanitizedHeroBadge && (
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-amber-400 tracking-wide mb-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-                {sanitizedHeroBadge}
-              </span>
-            )}
-
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.25] sm:leading-[1.2] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-              {heroHeading}
-            </h1>
-
-            <p className="text-sm sm:text-base text-slate-100 max-w-2xl mx-auto leading-relaxed text-balance drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
-              {heroSubheading}
-            </p>
-
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-              <a
-                href={sanitizeCtaUrl(heroCms?.primary_cta_url, '#catalog')}
-                data-testid="hero-primary-cta"
-                className="inline-flex items-center justify-center gap-2 min-h-11 px-7 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-lg shadow-primary/30 transition-all cursor-pointer"
-              >
-                <span>
-                  {isAr
-                    ? (heroCms?.primary_cta_label_ar || 'استكشف الدورات المتاحة')
-                    : (heroCms?.primary_cta_label_en || 'Explore Available Courses')}
+        {heroCms?.is_visible !== false && (
+          <div className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 flex flex-col justify-center items-center">
+            <div className="w-full max-w-3xl mx-auto flex flex-col justify-center items-center space-y-4 sm:space-y-5">
+              {sanitizedHeroBadge && (
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-amber-400 tracking-wide mb-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+                  {sanitizedHeroBadge}
                 </span>
-                <Arrow className="w-4 h-4 rtl:rotate-0" />
-              </a>
+              )}
+
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.25] sm:leading-[1.2] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+                {heroHeading}
+              </h1>
+
+              <p className="text-sm sm:text-base text-slate-100 max-w-2xl mx-auto leading-relaxed text-balance drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+                {heroSubheading}
+              </p>
+
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                <a
+                  href={sanitizeCtaUrl(heroCms?.primary_cta_url, '#catalog')}
+                  data-testid="hero-primary-cta"
+                  className="inline-flex items-center justify-center gap-2 min-h-11 px-7 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-lg shadow-primary/30 transition-all cursor-pointer"
+                >
+                  <span>
+                    {isAr
+                      ? (heroCms?.primary_cta_label_ar || 'استكشف الدورات المتاحة')
+                      : (heroCms?.primary_cta_label_en || 'Explore Available Courses')}
+                  </span>
+                  <Arrow className="w-4 h-4 rtl:rotate-0" />
+                </a>
+
+                {(isAr ? heroCms?.secondary_cta_label_ar : heroCms?.secondary_cta_label_en) && (
+                  <a
+                    href={sanitizeCtaUrl(heroCms?.secondary_cta_url, '/draws')}
+                    data-testid="hero-secondary-cta"
+                    className="inline-flex items-center justify-center gap-2 min-h-11 px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white font-bold text-sm transition-all cursor-pointer"
+                  >
+                    <span>
+                      {isAr ? heroCms?.secondary_cta_label_ar : heroCms?.secondary_cta_label_en}
+                    </span>
+                  </a>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </section>
+
+      {/* Optional Admin-Controlled Promotional Banner */}
+      {promoBannerCms?.is_visible && (
+        <section
+          id="promotional-banner"
+          data-testid="promotional-banner-section"
+          className="rounded-2xl bg-surface border border-brand-gold/30 p-5 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs"
+        >
+          <div className="space-y-1.5 text-start">
+            {(isAr ? promoBannerCms.badge_ar : promoBannerCms.badge_en) && (
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
+                {isAr ? promoBannerCms.badge_ar : promoBannerCms.badge_en}
+              </span>
+            )}
+            <h2 className="text-lg sm:text-xl font-black text-content-primary">
+              {isAr ? promoBannerCms.headline_ar : promoBannerCms.headline_en}
+            </h2>
+            {(isAr ? promoBannerCms.subheadline_ar : promoBannerCms.subheadline_en) && (
+              <p className="text-xs sm:text-sm text-content-secondary max-w-2xl">
+                {isAr ? promoBannerCms.subheadline_ar : promoBannerCms.subheadline_en}
+              </p>
+            )}
+          </div>
+          {(isAr ? promoBannerCms.cta_label_ar : promoBannerCms.cta_label_en) && (
+            <a
+              href={sanitizeCtaUrl(promoBannerCms.cta_url, '/draws')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-gold hover:bg-brand-gold-hover text-brand-navy-dark text-xs sm:text-sm font-bold transition-colors shrink-0"
+            >
+              <span>{isAr ? promoBannerCms.cta_label_ar : promoBannerCms.cta_label_en}</span>
+              <Arrow className="w-4 h-4 rtl:rotate-0" />
+            </a>
+          )}
+        </section>
+      )}
 
       {/* 2. Polymarket-Style Split Showcase:
            - Desktop (lg+): Interactive Draw Card on the Left (lg:order-1 lg:col-span-8) + Last 3 Winners on the Right (lg:order-2 lg:col-span-4)
@@ -193,20 +382,26 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         {/* Courses Display Title Header (CMS-customizable) */}
         {coursesCms?.is_visible !== false && (
           <div className="text-center max-w-2xl mx-auto pt-2 space-y-2">
-            {coursesCms?.section_title_ar && (
+            {(isAr ? coursesCms?.section_badge_ar : coursesCms?.section_badge_en) && (
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
+                {isAr ? coursesCms?.section_badge_ar : coursesCms?.section_badge_en}
+              </span>
+            )}
+            {(isAr ? coursesCms?.section_title_ar : coursesCms?.section_title_en) && (
               <h2 className="text-2xl font-bold text-content-primary">
-                {isAr ? coursesCms.section_title_ar : coursesCms.section_title_en}
+                {isAr ? coursesCms?.section_title_ar : coursesCms?.section_title_en}
               </h2>
             )}
-            {coursesCms?.section_subtitle_ar && (
+            {(isAr ? coursesCms?.section_subtitle_ar : coursesCms?.section_subtitle_en) && (
               <p className="text-xs sm:text-sm text-content-secondary">
-                {isAr ? coursesCms.section_subtitle_ar : coursesCms.section_subtitle_en}
+                {isAr ? coursesCms?.section_subtitle_ar : coursesCms?.section_subtitle_en}
               </p>
             )}
-            {coursesCms?.show_bundle_discount_badge && coursesCms?.bundle_badge_text_ar && (
+            {coursesCms?.show_bundle_discount_badge &&
+              (isAr ? coursesCms?.bundle_badge_text_ar : coursesCms?.bundle_badge_text_en) && (
               <div className="inline-block mt-1">
                 <span className="text-xs font-bold text-brand-gold">
-                  {isAr ? coursesCms.bundle_badge_text_ar : coursesCms.bundle_badge_text_en}
+                  {isAr ? coursesCms?.bundle_badge_text_ar : coursesCms?.bundle_badge_text_en}
                 </span>
               </div>
             )}
@@ -289,22 +484,139 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
           </div>
         )}
 
-        {/* State 4: Courses Grid */}
+        {/* State 4: Courses Filtration Bar + Courses Grid */}
         {!isLoading && !isError && courses && courses.length > 0 && (
-          <div id="catalog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {courses.map((course) => (
-              <CourseCard
-                key={course.id}
-                course={course}
-                onQuickCheckout={handleQuickCheckout}
-              />
-            ))}
+          <div className="space-y-6">
+            {coursesCms?.show_category_filter !== false && categoryTabs.length > 0 && (
+              <div
+                data-testid="catalog-category-filter-bar"
+                role="tablist"
+                aria-label={isAr ? 'تصفية الدورات حسب التصنيف' : 'Filter courses by category'}
+                className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveCategory === 'all'}
+                  data-testid="catalog-filter-tab-all"
+                  onClick={() => setSelectedCategory('all')}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer min-h-[40px] ${
+                    effectiveCategory === 'all'
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'bg-surface hover:bg-surface-secondary text-content-secondary hover:text-content-primary border border-border-subtle'
+                  }`}
+                >
+                  <span>
+                    {isAr
+                      ? (coursesCms?.all_filter_label_ar || tCatalog('allCategories'))
+                      : (coursesCms?.all_filter_label_en || tCatalog('allCategories'))}
+                  </span>
+                  <span
+                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums ${
+                      effectiveCategory === 'all'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-surface-secondary text-content-muted'
+                    }`}
+                  >
+                    {courses.length}
+                  </span>
+                </button>
+
+                {categoryTabs.map((tab) => {
+                  const isSelected = effectiveCategory === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      data-testid={`catalog-filter-tab-${tab.key}`}
+                      onClick={() => setSelectedCategory(tab.key)}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer min-h-[40px] ${
+                        isSelected
+                          ? 'bg-primary text-white shadow-xs'
+                          : 'bg-surface hover:bg-surface-secondary text-content-secondary hover:text-content-primary border border-border-subtle'
+                      }`}
+                    >
+                      <span>{isAr ? tab.label_ar : tab.label_en}</span>
+                      <span
+                        className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums ${
+                          isSelected
+                            ? 'bg-white/20 text-white'
+                            : 'bg-surface-secondary text-content-muted'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {filteredCourses.length > 0 ? (
+              <div id="catalog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredCourses.map((course) => (
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    onQuickCheckout={handleQuickCheckout}
+                    enrolledCourse={enrolledMap.get(course.id) ?? enrolledMap.get(course.slug) ?? null}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div
+                data-testid="catalog-category-empty-state"
+                className="max-w-md mx-auto py-12 px-6 text-center rounded-2xl bg-surface border border-border-subtle space-y-3"
+              >
+                <p className="text-sm font-semibold text-content-secondary">
+                  {tCatalog('noCoursesInCategory')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('all')}
+                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer min-h-[40px]"
+                >
+                  {tCatalog('resetCategoryFilter')}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </section>
 
       {/* Public FAQ & Objection Handling Accordion */}
       <FaqAccordion />
+
+      {/* Legal & Consumer Protection Shield (CMS Controlled) */}
+      {legalCms && legalCms.is_visible !== false && (
+        (isAr ? legalCms.legal_statement_ar : legalCms.legal_statement_en) ||
+        (isAr ? legalCms.consumer_protection_law_ar : legalCms.consumer_protection_law_en) ||
+        (isAr ? legalCms.kyc_notice_ar : legalCms.kyc_notice_en)
+      ) && (
+        <section
+          id="legal-compliance-shield"
+          data-testid="legal-compliance-shield"
+          className="rounded-2xl bg-surface border border-border-subtle p-4 sm:p-5 space-y-2 text-start"
+        >
+          {(isAr ? legalCms.legal_statement_ar : legalCms.legal_statement_en) && (
+            <p className="text-xs sm:text-sm font-semibold text-content-primary leading-relaxed">
+              {isAr ? legalCms.legal_statement_ar : legalCms.legal_statement_en}
+            </p>
+          )}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 text-[11px] sm:text-xs text-content-secondary">
+            {(isAr ? legalCms.consumer_protection_law_ar : legalCms.consumer_protection_law_en) && (
+              <span>
+                {isAr ? legalCms.consumer_protection_law_ar : legalCms.consumer_protection_law_en}
+              </span>
+            )}
+            {(isAr ? legalCms.kyc_notice_ar : legalCms.kyc_notice_en) && (
+              <span>{isAr ? legalCms.kyc_notice_ar : legalCms.kyc_notice_en}</span>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Checkout Bottom Sheet */}
       {checkoutItem && (

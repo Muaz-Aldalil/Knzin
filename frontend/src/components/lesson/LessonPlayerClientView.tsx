@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { DetailedCourse, useCourseDetail } from '@/hooks/useCatalog';
 import { getLessonContent } from '@/lib/course-content';
 import { LessonHeader } from '@/components/lesson/LessonHeader';
 import { LessonVideoPlayer } from '@/components/lesson/LessonVideoPlayer';
-import { LessonPdfStage } from '@/components/lesson/LessonPdfStage';
 import { LessonAudioPdfStage } from '@/components/lesson/LessonAudioPdfStage';
 import { LessonUnavailableStage } from '@/components/lesson/LessonUnavailableStage';
 import { LessonTabs } from '@/components/lesson/LessonTabs';
@@ -117,21 +116,39 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
     : `الجزء ${partNumber}`;
 
   const isAr = locale === 'ar';
-  const rawResourceTypes = currentPartData?.resource_types ?? ['pdf', 'audio'];
-  const resolvedAudioUrl = authData?.audio_url ?? currentPartData?.audio_url ?? null;
-  const resolvedPdfUrl = authData?.pdf_url ?? currentPartData?.pdf_url ?? '';
-  const hasAudio =
-    authData?.has_audio ??
-    currentPartData?.has_audio ??
-    (rawResourceTypes.includes('audio') || !!resolvedAudioUrl);
-  const hasVideo =
+  const rawResourceTypes = Array.isArray(currentPartData?.resource_types)
+    ? currentPartData.resource_types
+    : ['video', 'pdf'];
+
+  const videoModalityEnabled = Boolean(
     authData?.has_video ??
-    currentPartData?.has_video ??
-    (rawResourceTypes.includes('video') && !!currentPartData?.video_url);
-  const hasPdf =
+      currentPartData?.has_video ??
+      rawResourceTypes.includes('video')
+  );
+  const audioModalityEnabled = Boolean(
+    authData?.has_audio ??
+      currentPartData?.has_audio ??
+      rawResourceTypes.includes('audio')
+  );
+  const pdfModalityEnabled = Boolean(
     authData?.has_pdf ??
-    currentPartData?.has_pdf ??
-    (rawResourceTypes.includes('pdf') || !!resolvedPdfUrl);
+      currentPartData?.has_pdf ??
+      rawResourceTypes.includes('pdf')
+  );
+
+  const resolvedAudioUrl = audioModalityEnabled
+    ? (authData?.audio_url ?? currentPartData?.audio_url ?? null)
+    : null;
+  const resolvedPdfUrl = pdfModalityEnabled
+    ? (authData?.pdf_url ?? currentPartData?.pdf_url ?? null)
+    : null;
+  const resolvedVideoUrl = videoModalityEnabled
+    ? (streamUrl || authData?.stream?.stream_url || currentPartData?.video_url || '')
+    : '';
+
+  const hasVideo = videoModalityEnabled;
+  const hasAudio = audioModalityEnabled && Boolean(resolvedAudioUrl);
+  const hasPdf = pdfModalityEnabled && Boolean(resolvedPdfUrl);
   const pdfUrl = resolvedPdfUrl;
   const pdfTitle =
     (locale === 'ar'
@@ -172,9 +189,19 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
         content: 'استمع إلى الملخص الصوتي أولاً ثم طبق الخطوات مباشرة من ملف الـ PDF المرفق.',
       };
 
-  const isUnlocked =
+  const isBundleEnrolled = currentEnrolled?.entitlement_type === 'bundle';
+  const ownedPartIds = currentEnrolled?.owned_part_ids || [];
+  const ownedPartNumbers = currentEnrolled?.owned_part_numbers || [];
+
+  const isCurrentPartOwned =
     partNumber === 1 ||
-    currentEnrolled?.entitlement_type === 'bundle' ||
+    !!currentPartData?.is_free ||
+    isBundleEnrolled ||
+    (!!currentPartData && ownedPartIds.includes(currentPartData.id)) ||
+    ownedPartNumbers.includes(partNumber);
+
+  const isUnlocked =
+    isCurrentPartOwned ||
     (!isLocked && !isPlaybackLoading && (!!authData || !!streamUrl));
 
   // Checkout Handlers
@@ -210,7 +237,10 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
   const sidebarParts: SidebarPartItem[] = (course.parts || []).map((p) => {
     const isThisPartUnlocked =
       p.part_number === 1 ||
-      currentEnrolled?.entitlement_type === 'bundle' ||
+      !!p.is_free ||
+      isBundleEnrolled ||
+      ownedPartIds.includes(p.id) ||
+      ownedPartNumbers.includes(p.part_number) ||
       (p.part_number === partNumber && isUnlocked);
 
     return {
@@ -290,48 +320,98 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
 
       {/* Main Two-Column Layout */}
       <div className="flex flex-col lg:flex-row items-start gap-8">
-        {/* Left Column (Main Stage: Audio + PDF or Video + Tabs) */}
+        {/* Left Column (Main Stage: All Enabled Modalities + Tabs) */}
         <div className="flex-1 w-full space-y-6">
-          {hasAudio || hasPdf ? (
-            <LessonAudioPdfStage
-              audioUrl={resolvedAudioUrl}
-              audioDurationSeconds={currentPartData?.audio_duration_seconds}
-              pdfUrl={pdfUrl}
-              pdfPageCount={currentPartData?.pdf_page_count}
-              pdfTitle={pdfTitle}
-              partNumber={partNumber}
-              partTitle={partTitle}
-              courseTitle={courseTitle}
-              courseSlug={slug}
-              isUnlocked={isUnlocked}
-              onBuyPart={handleBuyPart}
-              onBuyBundle={handleBuyBundle}
-            />
-          ) : hasVideo ? (
-            <LessonVideoPlayer
-              videoUrl={isUnlocked ? (streamUrl || currentPartData?.video_url || '') : ''}
-              durationSeconds={extendedContent?.duration_seconds || (currentPartData?.duration_minutes || 45) * 60}
-              partNumber={partNumber}
-              partTitle={partTitle}
-              courseTitle={courseTitle}
-              courseSlug={slug}
-              isUnlocked={isUnlocked}
-              startSeconds={startSeconds}
-              watermarkData={watermark}
-              pricing={pricing}
-              nextPart={nextPart}
-              onBuyPart={handleBuyPart}
-              onBuyBundle={handleBuyBundle}
-            />
+          {!isUnlocked ? (
+            hasVideo ? (
+              <LessonVideoPlayer
+                videoUrl=""
+                durationSeconds={extendedContent?.duration_seconds || (currentPartData?.duration_minutes || 45) * 60}
+                partNumber={partNumber}
+                partTitle={partTitle}
+                courseTitle={courseTitle}
+                courseSlug={slug}
+                isUnlocked={false}
+                startSeconds={startSeconds}
+                watermarkData={watermark}
+                pricing={pricing}
+                nextPart={nextPart}
+                onBuyPart={handleBuyPart}
+                onBuyBundle={handleBuyBundle}
+              />
+            ) : (audioModalityEnabled || pdfModalityEnabled) ? (
+              <LessonAudioPdfStage
+                audioUrl={resolvedAudioUrl}
+                audioDurationSeconds={currentPartData?.audio_duration_seconds}
+                pdfUrl={pdfUrl}
+                pdfPageCount={currentPartData?.pdf_page_count}
+                pdfTitle={pdfTitle}
+                partNumber={partNumber}
+                partTitle={partTitle}
+                courseTitle={courseTitle}
+                courseSlug={slug}
+                isUnlocked={false}
+                onBuyPart={handleBuyPart}
+                onBuyBundle={handleBuyBundle}
+              />
+            ) : (
+              <LessonUnavailableStage
+                partNumber={partNumber}
+                partTitle={partTitle}
+                courseTitle={courseTitle}
+                courseSlug={slug}
+                nextPart={nextPart}
+                previousPart={previousPart}
+              />
+            )
           ) : (
-            <LessonUnavailableStage
-              partNumber={partNumber}
-              partTitle={partTitle}
-              courseTitle={courseTitle}
-              courseSlug={slug}
-              nextPart={nextPart}
-              previousPart={previousPart}
-            />
+            <>
+              {hasVideo && (
+                <LessonVideoPlayer
+                  videoUrl={resolvedVideoUrl}
+                  durationSeconds={extendedContent?.duration_seconds || (currentPartData?.duration_minutes || 45) * 60}
+                  partNumber={partNumber}
+                  partTitle={partTitle}
+                  courseTitle={courseTitle}
+                  courseSlug={slug}
+                  isUnlocked={true}
+                  startSeconds={startSeconds}
+                  watermarkData={watermark}
+                  pricing={pricing}
+                  nextPart={nextPart}
+                  onBuyPart={handleBuyPart}
+                  onBuyBundle={handleBuyBundle}
+                />
+              )}
+
+              {(hasAudio || hasPdf) && (
+                <LessonAudioPdfStage
+                  audioUrl={resolvedAudioUrl}
+                  audioDurationSeconds={currentPartData?.audio_duration_seconds}
+                  pdfUrl={pdfUrl}
+                  pdfPageCount={currentPartData?.pdf_page_count}
+                  pdfTitle={pdfTitle}
+                  partNumber={partNumber}
+                  partTitle={partTitle}
+                  courseTitle={courseTitle}
+                  courseSlug={slug}
+                  isUnlocked={true}
+                  onBuyPart={handleBuyPart}
+                  onBuyBundle={handleBuyBundle}
+                />
+              )}
+
+              {!hasVideo && !hasAudio && !hasPdf && (
+                <LessonUnavailableStage
+                  partNumber={partNumber}
+                  partTitle={partTitle}
+                  courseTitle={courseTitle}
+                  courseSlug={slug}
+                  nextPart={nextPart}
+                  previousPart={previousPart}
+                />
+              )}
+            </>
           )}
 
           <LessonTabs
@@ -359,6 +439,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
           activePartNumber={partNumber}
           bundlePriceCents={course.bundle_price_cents}
           bundlePromotionalTickets={course.bundle_promotional_tickets}
+          isBundleEnrolled={isBundleEnrolled}
           onBuyBundle={handleBuyBundle}
         />
       </div>

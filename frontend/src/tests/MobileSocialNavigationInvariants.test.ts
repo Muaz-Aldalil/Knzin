@@ -12,6 +12,8 @@ function readSrc(relPath: string): string {
 describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () => {
   const headerHud = readSrc('components/layout/HeaderHUD.tsx');
   const mobileNavSheet = readSrc('components/layout/MobileNavSheet.tsx');
+  const mobileMoreDrawer = readSrc('components/layout/MobileMoreDrawer.tsx');
+  const mobileSettingsDrawer = readSrc('components/layout/MobileSettingsDrawer.tsx');
   const notificationDrawer = readSrc('components/notifications/NotificationDrawer.tsx');
   const siteFrame = readSrc('components/layout/SiteFrame.tsx');
   const whatsappBtn = readSrc('components/layout/FloatingWhatsAppButton.tsx');
@@ -19,7 +21,7 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
   const tourProvider = readSrc('components/tour/TourProvider.tsx');
   const tourOverlay = readSrc('components/tour/TourSpotlightOverlay.tsx');
 
-  it('1. HeaderHUD renders full-width sticky solid top bar (Logo + KNZiN + inline Search Input + Wallet chip) and 5-tab sticky solid capsule bottom nav without transparency', () => {
+  it('1. HeaderHUD renders full-width sticky solid top bar (Logo + KNZiN + inline Search Input + Wallet chip) and 5-tab sticky solid capsule bottom nav with "Profile" (Tab 4) and "More" (Tab 5)', () => {
     // Hamburger Menu icon removed from HeaderHUD
     assert.equal(headerHud.includes('<Menu '), false);
     assert.equal(headerHud.includes('setIsMobileMenuOpen(true)'), false);
@@ -44,11 +46,30 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
     assert.equal(headerHud.includes('h-0.5 w-6 rounded-full bg-primary'), false);
     assert.equal(headerHud.includes("'text-primary font-semibold'"), true);
 
-    // Mutual exclusion & responsive auto-close handlers
-    assert.equal(headerHud.includes('handleToggleMobileNotifications'), true);
+    // Tab 4 is Profile (/profile); Tab 5 is "More" (المزيد) opening MobileMoreDrawer
+    assert.equal(headerHud.includes('data-testid="mobile-bottom-nav-more"'), true);
+    assert.equal(headerHud.includes('handleToggleMobileMore'), true);
+    assert.equal(headerHud.includes('<MobileMoreDrawer'), true);
+    assert.equal(headerHud.includes('<MobileSettingsDrawer'), true);
     assert.equal(headerHud.includes('handleToggleMobileProfile'), true);
     assert.equal(headerHud.includes("window.matchMedia('(min-width: 1024px)')"), true);
     assert.equal(headerHud.includes('knzin:open-tickets-drawer'), true);
+    const profileTabIdx = headerHud.indexOf('onClick={handleToggleMobileProfile}');
+    const moreTabIdx = headerHud.indexOf('data-testid="mobile-bottom-nav-more"');
+    assert.equal(profileTabIdx !== -1 && moreTabIdx !== -1 && profileTabIdx < moreTabIdx, true);
+
+    // MobileMoreDrawer contains Notifications, Settings, Tickets, and 40% Partner
+    assert.equal(mobileMoreDrawer.includes('data-testid="mobile-more-item-notifications"'), true);
+    assert.equal(mobileMoreDrawer.includes('data-testid="mobile-more-item-settings"'), true);
+    assert.equal(mobileMoreDrawer.includes('data-testid="mobile-more-item-tickets"'), true);
+    assert.equal(mobileMoreDrawer.includes('data-testid="mobile-more-item-affiliate"'), true);
+
+    // MobileSettingsDrawer contains Theme, Language, Notification Preferences, and Sign Out
+    assert.equal(mobileSettingsDrawer.includes('data-testid="settings-drawer-theme-btn"'), true);
+    assert.equal(mobileSettingsDrawer.includes('data-testid="settings-drawer-language-btn"'), true);
+    assert.equal(mobileSettingsDrawer.includes('data-testid="settings-pref-toggle-course_announcements"'), true);
+    assert.equal(mobileSettingsDrawer.includes('data-testid="settings-drawer-logout-btn"'), true);
+    assert.equal(mobileSettingsDrawer.includes('updateUserSettings'), true);
   });
 
   it('2. SiteFrame and FloatingWhatsAppButton reserve bottom bar + safe-area clearance on mobile', () => {
@@ -106,6 +127,8 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
     const targets = [
       { name: 'HeaderHUD.tsx', content: headerHud },
       { name: 'MobileNavSheet.tsx', content: mobileNavSheet },
+      { name: 'MobileMoreDrawer.tsx', content: mobileMoreDrawer },
+      { name: 'MobileSettingsDrawer.tsx', content: mobileSettingsDrawer },
       { name: 'NotificationDrawer.tsx', content: notificationDrawer },
       { name: 'SiteFrame.tsx', content: siteFrame },
       { name: 'FloatingWhatsAppButton.tsx', content: whatsappBtn },

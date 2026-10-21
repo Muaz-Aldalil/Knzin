@@ -11,6 +11,7 @@ import { useLearnerTickets } from '@/hooks/useLearnerTickets';
 import {
   resolveAvatarUrl,
   updateProfileName,
+  updateUserSettings,
   uploadProfileAvatar,
   validateAvatarFile,
 } from '@/lib/api/profile';
@@ -238,8 +239,27 @@ export default function ProfilePage() {
     }
   };
 
+  const handleToggleTheme = () => {
+    const nextTheme = isDark ? 'light' : 'dark';
+    toggleTheme();
+    if (token && user) {
+      void updateUserSettings({ preferred_theme: nextTheme })
+        .then((res) => {
+          if (res?.user) updateUser(res.user);
+        })
+        .catch(() => {});
+    }
+  };
+
   const toggleLanguage = () => {
     const nextLocale = locale === 'ar' ? 'en' : 'ar';
+    if (token && user) {
+      void updateUserSettings({ preferred_locale: nextLocale })
+        .then((res) => {
+          if (res?.user) updateUser(res.user);
+        })
+        .catch(() => {});
+    }
     router.replace(pathname, { locale: nextLocale });
   };
 
@@ -584,12 +604,12 @@ export default function ProfilePage() {
           )}
         </section>
 
-        {/* Authenticated-Only Compact 2-Card Row: My Tickets (TicketLedgerDrawer) & 40% Partners (/affiliate) */}
+        {/* Authenticated-Only Compact 2-Card Row: My Tickets (TicketLedgerDrawer) & 40% Partners (/affiliate) — Desktop only (>= 1024px); on mobile these live in "More" */}
         {user && (
           <section
             data-testid="profile-authenticated-quick-cards"
             aria-label={isRtl ? 'التذاكر وبوابة الشركاء' : 'Tickets and Partner Portal'}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5"
+            className="hidden lg:grid lg:grid-cols-2 gap-3.5"
           >
             {/* Card 1: Promotional Draw Tickets — opens TicketLedgerDrawer bottom sheet */}
             <button
@@ -703,13 +723,17 @@ export default function ProfilePage() {
           </section>
         )}
 
-        {/* Preferences (Theme & Language) + Logout */}
-        <section className="rounded-2xl bg-surface border border-border-subtle space-y-1 p-1.5 overflow-hidden shadow-xs">
+        {/* Preferences (Theme & Language on Desktop >= 1024px) + Logout (Mobile & Desktop) */}
+        <section
+          className={`rounded-2xl bg-surface border border-border-subtle space-y-1 p-1.5 overflow-hidden shadow-xs ${
+            user ? 'block' : 'hidden lg:block'
+          }`}
+        >
           <button
             type="button"
-            onClick={toggleTheme}
+            onClick={handleToggleTheme}
             data-testid="profile-theme-toggle-btn"
-            className="w-full flex items-center justify-between px-5 py-4 hover:bg-surface-secondary/70 rounded-xl transition-colors cursor-pointer text-start"
+            className="hidden lg:flex w-full items-center justify-between px-5 py-4 hover:bg-surface-secondary/70 rounded-xl transition-colors cursor-pointer text-start"
           >
             <div className="flex items-center gap-3">
               {isDark ? (
@@ -733,7 +757,7 @@ export default function ProfilePage() {
             type="button"
             onClick={toggleLanguage}
             data-testid="profile-language-toggle-btn"
-            className="w-full flex items-center justify-between px-5 py-4 hover:bg-surface-secondary/70 rounded-xl transition-colors cursor-pointer text-start"
+            className="hidden lg:flex w-full items-center justify-between px-5 py-4 hover:bg-surface-secondary/70 rounded-xl transition-colors cursor-pointer text-start"
           >
             <div className="flex items-center gap-3">
               <Globe className="w-5 h-5 text-primary" />

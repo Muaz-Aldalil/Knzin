@@ -28,6 +28,8 @@ class User extends Authenticatable
         'provider_id',
         'avatar_url',
         'country_code',
+        'preferred_locale',
+        'preferred_theme',
         'referred_by_user_id',
         'status',
         'merged_into_user_id',

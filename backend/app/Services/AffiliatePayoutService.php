@@ -139,6 +139,36 @@ class AffiliatePayoutService
                 'idempotency_key' => "payout_debit_{$payout->payout_number}",
             ]);
 
+            // 10. Notify authorized finance/platform admins in Admin Notification Center (scope=admin, category=admin_ops)
+            DB::afterCommit(function () use ($payout) {
+                $payoutWithUser = $payout->loadMissing('user');
+                $adminRecipients = User::query()
+                    ->where('status', 'active')
+                    ->whereHas('capabilities', function ($query) {
+                        $query->whereIn('capability', [
+                            \App\Support\AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
+                            \App\Support\AdminCapabilities::SETTLE_AFFILIATE_PAYOUT,
+                        ]);
+                    })
+                    ->get();
+
+                foreach ($adminRecipients as $admin) {
+                    $notifId = Uuid::uuid5(
+                        Uuid::NAMESPACE_OID,
+                        "affiliate_payout:{$payoutWithUser->id}:requested_admin:{$admin->id}"
+                    )->toString();
+
+                    if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                        $admin->notify(new AffiliatePayoutStatusNotification(
+                            $payoutWithUser,
+                            'requested_admin',
+                            null,
+                            (string) $admin->id
+                        ));
+                    }
+                }
+            });
+
             return $payout;
         });
     }

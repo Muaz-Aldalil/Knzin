@@ -20,6 +20,14 @@ class CourseFactory extends Factory
             'slug' => 'course-' . Str::random(8),
             'title_ar' => 'دورة تدريبية تجريبية',
             'title_en' => 'Test Course Title',
+            'category_ar' => 'المهارات المهنية',
+            'category_en' => 'Vocational Skills',
+            'categories' => [
+                [
+                    'name_ar' => 'المهارات المهنية',
+                    'name_en' => 'Vocational Skills',
+                ],
+            ],
             'description_ar' => 'وصف الدورة التدريبية',
             'description_en' => 'Test course description',
             'cover_image_url' => 'https://knzin.com/assets/course-cover.png',

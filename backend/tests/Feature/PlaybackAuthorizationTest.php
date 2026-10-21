@@ -6,7 +6,6 @@ use App\Models\Course;
 use App\Models\CourseEntitlement;
 use App\Models\CoursePart;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -198,6 +197,81 @@ class PlaybackAuthorizationTest extends TestCase
             'status' => 'fail',
             'code' => 'ERR_PART_LOCKED',
         ]);
+    }
+
+    public function test_disabled_modalities_strip_urls_and_block_media_proxy_with_403(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+        $this->createEntitlement($user, $this->course, $this->part2);
+
+        // Configure Part 2 with saved URLs for all 3 modalities, then disable video and audio (keep only pdf)
+        $this->part2->update([
+            'video_url' => 'https://cdn.example.com/secret-video.mp4',
+            'audio_url' => '/storage/courses/audio/secret-audio.mp3',
+            'pdf_url' => '/storage/courses/pdfs/secret-guide.pdf',
+            'resource_types' => ['pdf'],
+        ]);
+
+        // Public catalog response must strip all raw URLs and report has_video=false, has_audio=false, has_pdf=true
+        $catalogResp = $this->getJson("/api/v1/catalog/courses/{$this->course->slug}");
+        $catalogResp->assertStatus(200);
+        $part2Json = collect($catalogResp->json('data.parts'))->firstWhere('part_number', 2);
+        $this->assertFalse($part2Json['has_video']);
+        $this->assertFalse($part2Json['has_audio']);
+        $this->assertTrue($part2Json['has_pdf']);
+        $this->assertNull($part2Json['video_url']);
+        $this->assertNull($part2Json['audio_url']);
+        $this->assertNull($part2Json['pdf_url']);
+
+        // Playback-auth must return null for disabled video and audio, and signed proxy URL for enabled pdf
+        $authResp = $this->postJson("/api/v1/lessons/{$this->course->slug}/parts/2/playback-auth");
+        $authResp->assertStatus(200)
+            ->assertJsonPath('data.has_video', false)
+            ->assertJsonPath('data.has_audio', false)
+            ->assertJsonPath('data.has_pdf', true)
+            ->assertJsonPath('data.stream.stream_url', null)
+            ->assertJsonPath('data.audio_url', null);
+
+        $this->assertNotNull($authResp->json('data.pdf_url'));
+        $this->assertStringContainsString('signature=', $authResp->json('data.pdf_url'));
+    }
+
+    public function test_admin_can_toggle_modalities_independently_while_preserving_saved_urls_in_database(): void
+    {
+        $admin = User::factory()->create();
+        $context = new \App\Services\Admin\AdminAuditContext(
+            actorUserId: (string) $admin->id,
+            capabilityUsed: 'manage_platform_settings',
+            requestId: (string) Str::uuid(),
+        );
+        $adminService = app(\App\Services\Admin\AdminCourseService::class);
+
+        // 1. Save all 3 modalities enabled with URLs
+        $updatedPart = $adminService->updatePart($this->part2, [
+            'resource_types' => ['video', 'audio', 'pdf'],
+            'video_url' => 'https://cdn.example.com/lesson2.mp4',
+            'audio_url' => '/storage/courses/audio/lesson2.mp3',
+            'audio_title_ar' => 'ملخص صوتي',
+            'audio_title_en' => 'Audio Summary',
+            'pdf_url' => '/storage/courses/pdfs/lesson2.pdf',
+            'pdf_title_ar' => 'ملف الدرس',
+            'pdf_title_en' => 'Lesson PDF',
+        ], $admin, $context);
+
+        $this->assertEquals(['video', 'audio', 'pdf'], $updatedPart->resource_types);
+        $this->assertEquals('/storage/courses/audio/lesson2.mp3', $updatedPart->audio_url);
+
+        // 2. Disable video & audio (keep only pdf) without clearing the URLs
+        $updatedPart2 = $adminService->updatePart($updatedPart, [
+            'resource_types' => ['pdf'],
+        ], $admin, $context);
+
+        $this->assertEquals(['pdf'], $updatedPart2->resource_types);
+        // Saved URLs remain intact in database for future re-enabling
+        $this->assertEquals('https://cdn.example.com/lesson2.mp4', $updatedPart2->video_url);
+        $this->assertEquals('/storage/courses/audio/lesson2.mp3', $updatedPart2->audio_url);
+        $this->assertEquals('/storage/courses/pdfs/lesson2.pdf', $updatedPart2->pdf_url);
     }
 
     public function test_parameter_tampering_mismatched_course_slug_rejected(): void

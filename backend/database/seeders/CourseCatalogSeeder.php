@@ -700,6 +700,41 @@ class CourseCatalogSeeder extends Seeder
             'in USD',
         ];
 
+        $defaultCategoriesBySlug = [
+            'auto-detailing' => [
+                'category_ar' => 'الطاقة والتبريد والسيارات',
+                'category_en' => 'Energy, HVAC & Auto',
+            ],
+            'solar-installation' => [
+                'category_ar' => 'الطاقة والتبريد والسيارات',
+                'category_en' => 'Energy, HVAC & Auto',
+            ],
+            'hvac-refrigeration' => [
+                'category_ar' => 'الطاقة والتبريد والسيارات',
+                'category_en' => 'Energy, HVAC & Auto',
+            ],
+            'phone-repair' => [
+                'category_ar' => 'الإلكترونيات والأنظمة الذكية',
+                'category_en' => 'Electronics & Smart Systems',
+            ],
+            'cctv-smart-security' => [
+                'category_ar' => 'الإلكترونيات والأنظمة الذكية',
+                'category_en' => 'Electronics & Smart Systems',
+            ],
+            'freelance-design' => [
+                'category_ar' => 'التصميم والعمل الحر',
+                'category_en' => 'Design & Freelancing',
+            ],
+            'barber-styling' => [
+                'category_ar' => 'المشاريع الخدمية والضيافة',
+                'category_en' => 'Service & Hospitality',
+            ],
+            'specialty-coffee-barista' => [
+                'category_ar' => 'المشاريع الخدمية والضيافة',
+                'category_en' => 'Service & Hospitality',
+            ],
+        ];
+
         foreach ($courses as $idx => $cData) {
             $parts = array_slice($cData['parts'], 0, 6);
             while (count($parts) < 6) {
@@ -718,6 +753,17 @@ class CourseCatalogSeeder extends Seeder
                 ];
             }
             unset($cData['parts']);
+
+            if (isset($defaultCategoriesBySlug[$cData['slug']])) {
+                $cData['category_ar'] = $cData['category_ar'] ?? $defaultCategoriesBySlug[$cData['slug']]['category_ar'];
+                $cData['category_en'] = $cData['category_en'] ?? $defaultCategoriesBySlug[$cData['slug']]['category_en'];
+                $cData['categories'] = $cData['categories'] ?? [
+                    [
+                        'name_ar' => $cData['category_ar'],
+                        'name_en' => $cData['category_en'],
+                    ],
+                ];
+            }
 
             // Universal USD-only pricing, 12 Included Draw Tickets on $10 6-Part Bundle (vs 6 tickets when bought individually)
             $cData['bundle_price_cents'] = 1000;

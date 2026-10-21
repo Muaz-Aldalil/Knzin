@@ -51,8 +51,8 @@ export default function AdminPromotionalBannerCmsPage() {
         title={isAr ? 'البانر الترويجي للجائزة الكبرى' : 'Promotional Grand Prize Banner'}
         description={
           isAr
-            ? 'تعديل عنوان وتفاصيل البانر الترويجي المخصص للجائزة الكبرى والسيارة وروابط التسجيل.'
-            : 'Configure grand prize banner headline, subheadline, promotional details, and action URLs.'
+            ? 'تعديل الشارة العلوية وعنوان وتفاصيل البانر الترويجي المخصص للجائزة الكبرى وروابط التسجيل.'
+            : 'Configure grand prize banner badge, headline, subheadline, promotional details, and action URLs.'
         }
         icon={Gift}
         targetRoute="/#promotional-banner"
@@ -80,11 +80,37 @@ export default function AdminPromotionalBannerCmsPage() {
             />
           </div>
 
-          {/* Headlines */}
+          {/* Badges & Headlines */}
           <div className="p-5 rounded-2xl bg-surface border border-border-subtle space-y-4">
             <h3 className="text-sm font-bold text-content-primary">
-              {isAr ? 'عنوان البانر الرئيسي' : 'Banner Headline'}
+              {isAr ? 'الشارة العلوية وعنوان البانر الرئيسي' : 'Banner Badge & Headline'}
             </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'الشارة العلوية بالعربية' : 'Top Badge (AR)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.badge_ar || ''}
+                  onChange={(e) => handleChange('badge_ar', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
+                  dir="rtl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'الشارة العلوية بالإنجليزية' : 'Top Badge (EN)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.badge_en || ''}
+                  onChange={(e) => handleChange('badge_en', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
+                  dir="ltr"
+                />
+              </div>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-content-secondary mb-1">

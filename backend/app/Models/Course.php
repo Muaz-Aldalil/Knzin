@@ -20,6 +20,9 @@ class Course extends Model
         'slug',
         'title_ar',
         'title_en',
+        'category_ar',
+        'category_en',
+        'categories',
         'description_ar',
         'description_en',
         'short_description_ar',
@@ -52,9 +55,57 @@ class Course extends Model
             'compare_at_price_cents' => 'integer',
             'compare_at_tickets' => 'integer',
             'is_active' => 'boolean',
+            'categories' => 'array',
             'outcomes' => 'array',
             'content_version' => 'integer',
         ];
+    }
+
+    /**
+     * Return normalized multi-filter categories array (`[['name_ar' => string, 'name_en' => string], ...]`),
+     * falling back to `category_ar` / `category_en` when `categories` is empty or null.
+     *
+     * @return array<int, array{name_ar: string, name_en: string}>
+     */
+    public function getNormalizedCategories(): array
+    {
+        $raw = $this->categories;
+        $normalized = [];
+
+        if (is_array($raw)) {
+            foreach ($raw as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $ar = trim((string) ($item['name_ar'] ?? $item['category_ar'] ?? ''));
+                $en = trim((string) ($item['name_en'] ?? $item['category_en'] ?? ''));
+                if ($ar === '' && $en === '') {
+                    continue;
+                }
+                $ar = $ar !== '' ? $ar : $en;
+                $en = $en !== '' ? $en : $ar;
+                $key = mb_strtolower($en) . '|' . mb_strtolower($ar);
+                $normalized[$key] = [
+                    'name_ar' => $ar,
+                    'name_en' => $en,
+                ];
+            }
+        }
+
+        if (empty($normalized)) {
+            $ar = trim((string) ($this->category_ar ?? ''));
+            $en = trim((string) ($this->category_en ?? ''));
+            if ($ar !== '' || $en !== '') {
+                $ar = $ar !== '' ? $ar : $en;
+                $en = $en !== '' ? $en : $ar;
+                $normalized[] = [
+                    'name_ar' => $ar,
+                    'name_en' => $en,
+                ];
+            }
+        }
+
+        return array_values($normalized);
     }
 
     /**

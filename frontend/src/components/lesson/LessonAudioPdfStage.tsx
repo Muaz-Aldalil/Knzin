@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import {
   Headphones,
@@ -22,7 +22,10 @@ import {
 } from '@/lib/referral-share';
 
 interface LessonAudioPdfStageProps {
+  hasAudio?: boolean;
+  hasPdf?: boolean;
   audioUrl?: string | null;
+  audioTitle?: string | null;
   audioDurationSeconds?: number | null;
   pdfUrl?: string | null;
   pdfPageCount?: number | null;
@@ -39,7 +42,10 @@ interface LessonAudioPdfStageProps {
 const PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const;
 
 export function LessonAudioPdfStage({
+  hasAudio,
+  hasPdf,
   audioUrl,
+  audioTitle,
   audioDurationSeconds,
   pdfUrl,
   pdfPageCount,
@@ -60,6 +66,7 @@ export function LessonAudioPdfStage({
   const [showSharePreview, setShowSharePreview] = useState(false);
   const [pdfViewerKey, setPdfViewerKey] = useState<number>(0);
   const [pdfLoadError, setPdfLoadError] = useState<boolean>(false);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
 
   const { user } = useAuth();
   const { data: cmsData } = useSiteWideCms();
@@ -70,20 +77,10 @@ export function LessonAudioPdfStage({
     (user as unknown as { learner_code?: string; learnerCode?: string } | null)?.learnerCode ??
     null;
 
-  const handleRateChange = (rate: number) => {
-    setPlaybackRate(rate);
-    if (audioRef.current) {
-      audioRef.current.playbackRate = rate;
-    }
-  };
-
-  const formattedDuration = audioDurationSeconds
-    ? `${Math.floor(audioDurationSeconds / 60)}:${(audioDurationSeconds % 60).toString().padStart(2, '0')}`
-    : '15:00';
-
   const resolvedAudioUrl = useMemo(() => {
-    const raw = audioUrl || '/storage/courses/audio/sample-part-1.mp3';
-    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+    const raw = (audioUrl || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) {
       return raw;
     }
     if (typeof window !== 'undefined') {
@@ -94,8 +91,9 @@ export function LessonAudioPdfStage({
   }, [audioUrl]);
 
   const resolvedPdfUrl = useMemo(() => {
-    const raw = pdfUrl || '/storage/courses/pdfs/sample-guide.pdf';
-    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+    const raw = (pdfUrl || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) {
       return raw;
     }
     if (typeof window !== 'undefined') {
@@ -104,6 +102,76 @@ export function LessonAudioPdfStage({
     }
     return raw;
   }, [pdfUrl]);
+
+  const showAudio = (hasAudio !== undefined ? hasAudio : Boolean(resolvedAudioUrl)) && Boolean(resolvedAudioUrl);
+  const showPdf = (hasPdf !== undefined ? hasPdf : Boolean(resolvedPdfUrl)) && Boolean(resolvedPdfUrl);
+
+  const handleRateChange = (rate: number) => {
+    setPlaybackRate(rate);
+    if (audioRef.current) {
+      audioRef.current.playbackRate = rate;
+    }
+  };
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate, resolvedAudioUrl]);
+
+  // Fetch PDF via authenticated request into an in-memory Blob URL so raw links cannot be shared in Incognito
+  useEffect(() => {
+    if (!isUnlocked || !showPdf || !resolvedPdfUrl) {
+      setPdfBlobUrl(null);
+      return;
+    }
+
+    if (typeof window === 'undefined' || typeof fetch === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      setPdfBlobUrl(null);
+      return;
+    }
+
+    let isCancelled = false;
+    let objectUrl: string | null = null;
+
+    const token = localStorage.getItem('knzin_auth_token');
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    fetch(resolvedPdfUrl, {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        if (isCancelled) return;
+        const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+        objectUrl = URL.createObjectURL(pdfBlob);
+        setPdfBlobUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!isCancelled) {
+          setPdfBlobUrl(null);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+      if (objectUrl && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [isUnlocked, showPdf, resolvedPdfUrl, pdfViewerKey]);
+
+  const formattedDuration = audioDurationSeconds
+    ? `${Math.floor(audioDurationSeconds / 60)}:${(audioDurationSeconds % 60).toString().padStart(2, '0')}`
+    : '15:00';
 
   const referralShareUrl = useMemo(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://knzin.com';
@@ -197,70 +265,88 @@ export function LessonAudioPdfStage({
     );
   }
 
+  const effectivePdfSrc = pdfBlobUrl || resolvedPdfUrl;
+
   return (
     <div
       onContextMenu={(e) => e.preventDefault()}
       className="space-y-4 select-none"
     >
-      {/* 1. Compact Sticky Audio Bar (Q3 Locked Layout) */}
-      <div className="sticky top-16 z-20 rounded-2xl bg-surface border border-border-subtle p-3.5 sm:p-4 shadow-lg space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-surface-secondary text-primary flex items-center justify-center shrink-0">
-              <Headphones className="w-4 h-4" />
+      {/* 1. Compact Sticky Audio Bar — Rendered ONLY when Audio modality is enabled & non-empty */}
+      {showAudio && (
+        <div
+          data-testid="lesson-audio-stage"
+          className="sticky top-16 z-20 rounded-2xl bg-surface border border-border-subtle p-3.5 sm:p-4 shadow-lg space-y-3"
+        >
+          <div className="flex items-center justify-between flex-wrap gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-surface-secondary text-primary flex items-center justify-center shrink-0">
+                <Headphones className="w-4 h-4" />
+              </div>
+              <div className="text-start min-w-0">
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-primary">
+                  {isAr ? 'الشرح الصوتي المركّز (استماع داخل المنصة)' : 'In-App Audio Summary Stream'}
+                </span>
+                <h3 className="text-xs sm:text-sm font-extrabold text-content-primary truncate">
+                  {audioTitle || partTitle}
+                </h3>
+              </div>
             </div>
-            <div className="text-start min-w-0">
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-primary">
-                {isAr ? 'الشرح الصوتي المركّز (استماع داخل المنصة)' : 'In-App Audio Summary Stream'}
+
+            {/* Playback Speed Controls (1x, 1.25x, 1.5x, 2x) */}
+            <div data-testid="audio-speed-controls" className="flex items-center gap-1">
+              <span className="text-[11px] text-content-muted font-medium me-1">
+                {isAr ? 'السرعة:' : 'Speed:'}
               </span>
-              <h3 className="text-xs sm:text-sm font-extrabold text-content-primary truncate">
-                {partTitle}
-              </h3>
+              {PLAYBACK_RATES.map((rate) => (
+                <button
+                  key={rate}
+                  type="button"
+                  data-testid={`audio-speed-btn-${rate}`}
+                  onClick={() => handleRateChange(rate)}
+                  className={`px-2 py-1 rounded-md text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${
+                    playbackRate === rate
+                      ? 'bg-primary text-white'
+                      : 'bg-surface-secondary text-content-secondary hover:text-content-primary'
+                  }`}
+                >
+                  {rate}x
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Playback Speed Controls (Neutral Surface per MASTER.md Law 1 & Law 2) */}
-          <div className="flex items-center gap-1">
-            <span className="text-[11px] text-content-muted font-medium me-1">
-              {isAr ? 'السرعة:' : 'Speed:'}
-            </span>
-            {PLAYBACK_RATES.map((rate) => (
-              <button
-                key={rate}
-                type="button"
-                onClick={() => handleRateChange(rate)}
-                className={`px-2 py-1 rounded-md text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${
-                  playbackRate === rate
-                    ? 'bg-primary text-white'
-                    : 'bg-surface-secondary text-content-secondary hover:text-content-primary'
-                }`}
-              >
-                {rate}x
-              </button>
-            ))}
+          <div className="p-2.5 rounded-xl bg-surface-secondary space-y-1.5">
+            <audio
+              ref={audioRef}
+              controls
+              controlsList="nodownload noplaybackrate"
+              onContextMenu={(e) => e.preventDefault()}
+              preload="metadata"
+              src={resolvedAudioUrl}
+              onLoadedMetadata={() => {
+                if (audioRef.current) {
+                  audioRef.current.playbackRate = playbackRate;
+                }
+              }}
+              onPlay={() => {
+                if (audioRef.current) {
+                  audioRef.current.playbackRate = playbackRate;
+                }
+              }}
+              className="w-full h-9"
+            >
+              {isAr ? 'متصفحك لا يدعم تشغيل الملفات الصوتية.' : 'Your browser does not support the audio element.'}
+            </audio>
+            <div className="flex items-center justify-between text-[11px] text-content-muted font-mono tabular-nums px-1">
+              <span className="truncate max-w-[65%]">{courseTitle}</span>
+              <span>{isAr ? `المدة: ${formattedDuration}` : `Duration: ${formattedDuration}`}</span>
+            </div>
           </div>
         </div>
+      )}
 
-        <div className="p-2.5 rounded-xl bg-surface-secondary space-y-1.5">
-          <audio
-            ref={audioRef}
-            controls
-            controlsList="nodownload noplaybackrate"
-            onContextMenu={(e) => e.preventDefault()}
-            preload="metadata"
-            src={resolvedAudioUrl}
-            className="w-full h-9"
-          >
-            {isAr ? 'متصفحك لا يدعم تشغيل الملفات الصوتية.' : 'Your browser does not support the audio element.'}
-          </audio>
-          <div className="flex items-center justify-between text-[11px] text-content-muted font-mono tabular-nums px-1">
-            <span className="truncate max-w-[65%]">{courseTitle}</span>
-            <span>{isAr ? `المدة: ${formattedDuration}` : `Duration: ${formattedDuration}`}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Inline 1-Row "شارك الكورس واكسب 40%" Strip (Q3 + T015) */}
+      {/* 2. Inline 1-Row "شارك الكورس واكسب 40%" Strip */}
       <div className="rounded-2xl border border-border-subtle bg-surface-secondary px-4 py-3 space-y-2.5">
         <div className="min-h-11 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-start">
@@ -327,85 +413,90 @@ export function LessonAudioPdfStage({
         )}
       </div>
 
-      {/* 3. Full-Viewport Embedded In-App PDF Stage (Zero Download Buttons per Law 6) */}
-      <div className="rounded-2xl bg-surface border border-border-subtle overflow-hidden">
-        <div className="p-4 bg-surface-secondary border-b border-border-subtle flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-surface text-brand-gold flex items-center justify-center shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div className="text-start min-w-0">
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
-                {isAr ? 'الحقيبة التطبيقية ودليل العمل (قراءة داخل المنصة)' : 'In-App Practical Study Guide (PDF)'}
-              </span>
-              <h3 className="text-sm sm:text-base font-extrabold text-content-primary truncate">
-                {pdfTitle || partTitle}
-              </h3>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {pdfPageCount && (
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs text-content-muted font-mono tabular-nums me-1">
-                {pdfPageCount} {isAr ? 'صفحة' : 'pages'}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setPdfLoadError(false);
-                setPdfViewerKey((prev) => prev + 1);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:border-border border border-border-subtle text-content-secondary hover:text-content-primary text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{isAr ? 'تحديث العارض' : 'Refresh Viewer'}</span>
-            </button>
-          </div>
-        </div>
-
+      {/* 3. Full-Viewport Embedded In-App PDF Stage — Rendered ONLY when PDF modality is enabled & non-empty */}
+      {showPdf && (
         <div
-          onContextMenu={(e) => e.preventDefault()}
-          className="relative w-full min-h-[65dvh] sm:min-h-[680px] bg-surface-secondary flex flex-col"
+          data-testid="lesson-pdf-stage"
+          className="rounded-2xl bg-surface border border-border-subtle overflow-hidden"
         >
-          {!pdfLoadError ? (
-            <iframe
-              key={pdfViewerKey}
-              src={`${resolvedPdfUrl}#toolbar=0&navpanes=0&scrollbar=1`}
-              title={pdfTitle || partTitle}
-              className="w-full h-[65dvh] sm:h-[680px] border-0 bg-surface"
-              onError={() => setPdfLoadError(true)}
-            />
-          ) : (
-            <div className="flex-1 min-h-[65dvh] sm:min-h-[680px] flex flex-col items-center justify-center p-6 text-center space-y-4">
-              <FileText className="w-10 h-10 text-brand-gold" />
-              <div className="space-y-1 max-w-md">
-                <h4 className="text-sm font-bold text-content-primary">
-                  {isAr
-                    ? 'عارض المستندات المدمج داخل المنصة'
-                    : 'In-App Embedded Document Reader'}
-                </h4>
-                <p className="text-xs text-content-secondary leading-relaxed">
-                  {isAr
-                    ? 'المحتوى محمي للعرض المباشر داخل تطبيق كَنزين فقط دون تحميل خارجي. اضغط لإعادة تنشيط العارض المدمج.'
-                    : 'This document is protected for in-app viewing inside KNZiN only. Tap below to reload the inline reader.'}
-                </p>
+          <div className="p-4 bg-surface-secondary border-b border-border-subtle flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-surface text-brand-gold flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5" />
               </div>
+              <div className="text-start min-w-0">
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
+                  {isAr ? 'الحقيبة التطبيقية ودليل العمل (قراءة داخل المنصة)' : 'In-App Practical Study Guide (PDF)'}
+                </span>
+                <h3 className="text-sm sm:text-base font-extrabold text-content-primary truncate">
+                  {pdfTitle || partTitle}
+                </h3>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {pdfPageCount && (
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs text-content-muted font-mono tabular-nums me-1">
+                  {pdfPageCount} {isAr ? 'صفحة' : 'pages'}
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   setPdfLoadError(false);
                   setPdfViewerKey((prev) => prev + 1);
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:border-border border border-border-subtle text-content-secondary hover:text-content-primary text-xs font-semibold transition-colors cursor-pointer"
               >
-                <RefreshCw className="w-4 h-4" />
-                <span>{isAr ? 'إعادة تحميل العارض المدمج' : 'Reload Inline Reader'}</span>
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{isAr ? 'تحديث العارض' : 'Refresh Viewer'}</span>
               </button>
             </div>
-          )}
+          </div>
+
+          <div
+            onContextMenu={(e) => e.preventDefault()}
+            className="relative w-full min-h-[65dvh] sm:min-h-[680px] bg-surface-secondary flex flex-col"
+          >
+            {!pdfLoadError ? (
+              <iframe
+                key={pdfViewerKey}
+                src={`${effectivePdfSrc}#toolbar=0&navpanes=0&scrollbar=1`}
+                title={pdfTitle || partTitle}
+                className="w-full h-[65dvh] sm:h-[680px] border-0 bg-surface"
+                onError={() => setPdfLoadError(true)}
+              />
+            ) : (
+              <div className="flex-1 min-h-[65dvh] sm:min-h-[680px] flex flex-col items-center justify-center p-6 text-center space-y-4">
+                <FileText className="w-10 h-10 text-brand-gold" />
+                <div className="space-y-1 max-w-md">
+                  <h4 className="text-sm font-bold text-content-primary">
+                    {isAr
+                      ? 'عارض المستندات المدمج داخل المنصة'
+                      : 'In-App Embedded Document Reader'}
+                  </h4>
+                  <p className="text-xs text-content-secondary leading-relaxed">
+                    {isAr
+                      ? 'المحتوى محمي للعرض المباشر داخل تطبيق كَنزين فقط دون تحميل خارجي. اضغط لإعادة تنشيط العارض المدمج.'
+                      : 'This document is protected for direct viewing inside KNZiN without external download. Tap to reload the embedded viewer.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPdfLoadError(false);
+                    setPdfViewerKey((prev) => prev + 1);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'إعادة تحميل العارض' : 'Reload Viewer'}</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

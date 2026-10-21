@@ -63,41 +63,65 @@ class EvaluateDrawAlertsCommand extends Command
                 })
                 ->with('notificationPreferences')
                 ->chunkById(250, function ($users) use ($draw, &$dispatchedCount) {
+                    $chunkUserIds = $users->pluck('id')->all();
+
+                    $expectedIds = [];
+                    foreach ($users as $u) {
+                        $expectedIds[$u->id] = Uuid::uuid5(
+                            Uuid::NAMESPACE_OID,
+                            "draw_15m:{$draw->id}:{$u->id}"
+                        )->toString();
+                    }
+
+                    // 1. Batch-check existing notifications in a single query per chunk
+                    $existingNotifIds = array_flip(
+                        DB::table('notifications')
+                            ->whereIn('id', array_values($expectedIds))
+                            ->pluck('id')
+                            ->all()
+                    );
+
+                    // 2. Batch-load eligible active tickets for users in this chunk
+                    $ticketsQuery = Ticket::whereIn('user_id', $chunkUserIds)
+                        ->where('status', 'active')
+                        ->where(function ($sub) {
+                            $sub->whereNull('source_type')
+                                ->orWhere('source_type', '!=', 'admin_reserve');
+                        });
+
+                    if ($draw->starts_at) {
+                        $ticketsQuery->where('issued_at', '>=', $draw->starts_at);
+                    }
+                    if ($draw->ends_at) {
+                        $ticketsQuery->where('issued_at', '<=', $draw->ends_at);
+                    }
+
+                    $eligibleTicketsByUser = $ticketsQuery
+                        ->orderBy('issued_at', 'desc')
+                        ->get(['user_id', 'serial_number'])
+                        ->groupBy('user_id');
+
                     foreach ($users as $user) {
                         $prefs = $user->notificationPreferences;
                         if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
                             continue;
                         }
 
-                        $notificationId = Uuid::uuid5(
-                            Uuid::NAMESPACE_OID,
-                            "draw_15m:{$draw->id}:{$user->id}"
-                        )->toString();
-
-                        // Idempotency check: skip if alert was already dispatched to this user for this draw
-                        if (DB::table('notifications')->where('id', $notificationId)->exists()) {
+                        $notificationId = $expectedIds[$user->id];
+                        if (isset($existingNotifIds[$notificationId])) {
                             continue;
                         }
 
-                        $activeTicketsQuery = Ticket::where('user_id', $user->id)
-                            ->where('status', 'active')
-                            ->where(function ($sub) {
-                                $sub->whereNull('source_type')
-                                    ->orWhere('source_type', '!=', 'admin_reserve');
-                            });
-
-                        if ($draw->starts_at) {
-                            $activeTicketsQuery->where('issued_at', '>=', $draw->starts_at);
-                        }
-                        if ($draw->ends_at) {
-                            $activeTicketsQuery->where('issued_at', '<=', $draw->ends_at);
+                        $userTickets = $eligibleTicketsByUser->get($user->id);
+                        $activeCount = $userTickets ? $userTickets->count() : 0;
+                        if ($activeCount <= 0) {
+                            continue;
                         }
 
-                        $activeCount = (clone $activeTicketsQuery)->count();
-                        $sampleSerials = (clone $activeTicketsQuery)
-                            ->orderBy('issued_at', 'desc')
-                            ->limit(5)
+                        $sampleSerials = $userTickets
+                            ->take(5)
                             ->pluck('serial_number')
+                            ->values()
                             ->all();
 
                         $user->notify(new LiveDrawAlertNotification($draw, $user, $activeCount, $sampleSerials));

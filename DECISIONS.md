@@ -216,3 +216,43 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
 8. **Post-Completion Reminder**:
    - Immediately remind the Owner about the deferred **Email Automation & Marketing Broadcast List (`نظام الإشعارات والبريد الإلكتروني`)** feature after finishing `018`.
 
+---
+
+## [DEC-013] Feature 029: Dynamic Bilingual Course Multi-Filter Tabs & Bulk Course Linking (`029-course-category-filtration`)
+**Status:** IMPLEMENTED  
+**Date:** 2026-10-20  
+
+### Decision
+1. **Many-to-Many Course-to-Filter Linking (`categories` JSON + `category_ar` / `category_en`)**:
+   - Added `categories` (`JSON` array of `{ name_ar, name_en }`), `category_ar` (`VARCHAR(120)`), and `category_en` (`VARCHAR(120)`) on `courses` (`2026_10_20_000002_add_category_columns_to_courses_table.php`).
+   - Any new or existing course can be linked to one filter, multiple existing filters, or brand-new filter tabs simultaneously, appearing under every linked filter tab in the public `#catalog` section.
+2. **Admin Courses Filter Tab Management & Inline Creation (`CourseFiltersSelector.tsx` + `ManageCourseFiltersModal.tsx`)**:
+   - Inside `/[locale]/admin/courses/new` and `/[locale]/admin/courses/[id]`, `CourseFiltersSelector` provides multi-select checkboxes for all existing filters plus an inline **"+ Add & Link New Filter"** creator.
+   - Directly on `/[locale]/admin/courses`, the **"Manage Filter Tabs (`إدارة تبويبات الفلترة`)"** modal (`/api/v1/admin/courses/filters`) lets admins create/rename/delete filter tabs and check/uncheck which existing courses belong to any filter tab in bulk.
+3. **Safe Filter Tab Deletion & Clean Public Cards**:
+   - Deleting a filter tab (`DELETE /api/v1/admin/courses/filters`) automatically unlinks that filter from its courses while keeping the courses active under **"All Courses (`جميع الدورات`)"** and their other linked filters.
+   - Per Owner direction, filter names are hidden on `CourseCard.tsx` itself and used exclusively for the top filtration tabs in `#catalog`.
+
+---
+
+## [DEC-014] Feature 030: YouTube-Scale Notification Architecture, Online/Offline Resync, Phone-Style Top Slide-Down Toast & Post-Click Destination Matrix (`030-youtube-scale-notifications-and-post-click-destinations`)
+**Status:** IMPLEMENTED  
+**Date:** 2026-10-20  
+
+### Decision
+1. **High-Throughput Batched Fan-Out & Deterministic UUIDv5 Idempotency (1B-User Scale)**:
+   - Replaced per-user N+1 `DB::table('notifications')->where('id', ...)->exists()` queries with single batched `whereIn('id', array_values($expectedIds))->pluck('id')` lookups per 250-row `chunkById` batch across `AdminCourseService`, `DrawLifecycleService`, `AdminBroadcastController`, `EvaluateDrawAlertsCommand`, and `EvaluateAbandonedOrdersCommand`.
+   - Unified deterministic UUIDv5 primary keys (`Uuid::uuid5(Uuid::NAMESPACE_OID, ...)`) in both `__construct` and `via()` across all 12 notification classes so synchronous and queued dispatches share the exact same idempotency guarantee.
+2. **Admin Course Sales Post-Click Verification Receipt (`CoursePurchasedAdminNotification` -> `/orders/{order_number}?from=admin_sales`)**:
+   - Enriched `OrderResource` (with `OrderService::getOrderByNumber` eager loading) to expose `buyer` (`display_name`, `email`, `learner_code`, `phone`), `tickets` (serial numbers), `latest_transaction`, and `referral_summary` exclusively to the order owner or an active Administrator.
+   - Updated `OrderSummaryCard.tsx` to detect Admin inspection (`isUserAdmin && (?from=admin_sales || buyer.email !== user.email)`) and render a dedicated **Official Admin Course Sale & Order Verification Receipt (`data-testid="admin-order-sale-receipt"`)** displaying Buyer identity, Course/Part sold, Payment reference, Minted `#KNZ` tickets, Referral attribution, and Admin quick-links (`/admin`, `/courses/{slug}`) instead of the learner checkout/48h-expiry view.
+3. **Complete Post-Click Destination Matrix (Reusing Existing Pages & Notification Classes)**:
+   - **Draws (`LiveDrawAlertNotification`, `NewPrizeNotification`, `WinnerKycNotification`)**: `resolveNotificationDestination()` deep-links to `/draws?draw={draw_id}&tier={tier}`, where `DrawsArena.tsx` auto-scrolls to `#draw-card-{id}` and renders a contextual banner (`data-testid="draw-notification-target-banner"`). Fixed `DrawLifecycleService::executeLiveDraw()` to reuse `dispatchWinnerKycNotificationIfEligible()`, and added a celebratory **Winner KYC Verification Banner (`data-testid="winner-kyc-context-banner"`)** on `/account/kyc`.
+   - **Courses (`NewCourseNotification`, `CourseContentUpdatedNotification`)**: Fixed `PaymentStatusMonitor.tsx` course link to `/courses/{slug}/learn`, added `CourseDetailClientView.tsx` Admin Quick-Inspect Bar (`data-testid="admin-course-quick-inspect-bar"`), and enhanced `refresh_course` to invalidate course/catalog/learner caches and navigate to `/courses/{slug}`.
+   - **Affiliate & Admin Ops (`AffiliatePayoutStatusNotification`)**: Reused `AffiliatePayoutStatusNotification` with `eventType: 'requested_admin'` (`category: 'admin_ops'`, `action_url: '/admin'`) inside `AffiliatePayoutService::requestPayout()`.
+4. **Online/Offline Delivery Resilience & Real-Time Arrival UX**:
+   - Added `window.addEventListener('online', ...)` and `document.addEventListener('visibilitychange', ...)` in `useNotifications.ts` for immediate reconnection resync, adaptive 20s polling while online & visible, a **Phone-Style Top Slide-Down Notification Toast (`toast.custom`)** with a clickable **"View Details (`عرض التفاصيل`)"** CTA, `NotificationBell.tsx` ring animation, and mounted `NotificationBell` + `NotificationDrawer` (`defaultScope="admin"`) inside `AdminShell.tsx`.
+
+
+
+

@@ -3,12 +3,13 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
-import { useAdminCourses } from '@/hooks/admin/useAdminCourses';
+import { useAdminCourses, useAdminCourseFilters } from '@/hooks/admin/useAdminCourses';
 import { AdminCourse } from '@/types/admin';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { DataTable, Column } from '@/components/admin/DataTable';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
+import { ManageCourseFiltersModal } from '@/components/admin/courses/ManageCourseFiltersModal';
 import { apiClient } from '@/lib/api-client';
 import {
   BookOpen,
@@ -24,6 +25,7 @@ import {
   PlayCircle,
   ExternalLink,
   BookMarked,
+  Filter,
 } from 'lucide-react';
 
 export default function AdminCoursesPage() {
@@ -33,15 +35,32 @@ export default function AdminCoursesPage() {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [page, setPage] = useState(1);
 
   const [courseToDelete, setCourseToDelete] = useState<AdminCourse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isManageFiltersOpen, setIsManageFiltersOpen] = useState(false);
+
+  const { filters: filterTabs, refetch: refetchFilters } = useAdminCourseFilters();
+  const { courses: allCoursesForModal } = useAdminCourses(undefined, undefined, 1, isManageFiltersOpen);
+
+  const getCourseFilterLabels = (item: AdminCourse): string[] => {
+    if (Array.isArray(item.categories) && item.categories.length > 0) {
+      return item.categories
+        .map((c) => (isAr ? c.name_ar || c.name_en : c.name_en || c.name_ar))
+        .filter(Boolean);
+    }
+    const single = isAr ? item.category_ar || item.category_en : item.category_en || item.category_ar;
+    return single ? [single] : [];
+  };
 
   const { courses, pagination, kpis, isLoading, refetch } = useAdminCourses(
     search,
     statusFilter === 'all' ? undefined : statusFilter === 'active',
-    page
+    page,
+    true,
+    categoryFilter || undefined
   );
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -108,6 +127,14 @@ export default function AdminCoursesPage() {
             <span className="font-mono text-[11px] bg-surface-elevated px-2 py-0.5 rounded-md inline-block max-w-[220px] truncate">
               {item.slug}
             </span>
+            {getCourseFilterLabels(item).map((label) => (
+              <span
+                key={`${item.id}-${label}`}
+                className="text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md inline-block max-w-[200px] truncate"
+              >
+                {label}
+              </span>
+            ))}
           </div>
         </div>
       ),
@@ -251,10 +278,18 @@ export default function AdminCoursesPage() {
                 <ExternalLink className="w-3.5 h-3.5" />
               </Link>
             </div>
-            <div className="mt-1">
+            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
               <span className="font-mono text-xs text-content-muted bg-surface-elevated px-2 py-0.5 rounded inline-block">
                 {item.slug}
               </span>
+              {getCourseFilterLabels(item).map((label) => (
+                <span
+                  key={`${item.id}-mobile-${label}`}
+                  className="text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded inline-block"
+                >
+                  {label}
+                </span>
+              ))}
             </div>
           </div>
 
@@ -381,7 +416,17 @@ export default function AdminCoursesPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setIsManageFiltersOpen(true)}
+              data-testid="manage-course-filters-btn"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-content-primary font-bold text-sm transition-colors shadow-xs cursor-pointer"
+            >
+              <Filter className="w-4 h-4 text-primary" />
+              <span>{isAr ? 'إدارة تبويبات الفلترة' : 'Manage Filter Tabs'}</span>
+            </button>
+
             <Link
               href={`/${locale}/admin/courses/guide`}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-content-primary font-bold text-sm transition-colors shadow-xs"
@@ -439,16 +484,30 @@ export default function AdminCoursesPage() {
 
         {/* Search & Filters */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-          <form onSubmit={handleSearchSubmit} className="relative max-w-sm w-full">
-            <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-content-muted" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
+            <form onSubmit={handleSearchSubmit} className="relative max-w-sm w-full">
+              <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-content-muted" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={isAr ? 'ابحث عن دورة أو مسار...' : 'Search courses or slug...'}
+                className="w-full ps-10 pe-4 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-sm text-content-primary placeholder:text-content-muted focus:outline-hidden focus:border-primary transition-colors"
+              />
+            </form>
+
             <input
               type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={isAr ? 'ابحث عن دورة أو مسار...' : 'Search courses or slug...'}
-              className="w-full ps-10 pe-4 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-sm text-content-primary placeholder:text-content-muted focus:outline-hidden focus:border-primary transition-colors"
+              value={categoryFilter}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
+              data-testid="admin-courses-category-filter"
+              placeholder={isAr ? 'تصفية حسب اسم التصنيف...' : 'Filter by category name...'}
+              className="w-full sm:w-56 px-3.5 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-sm text-content-primary placeholder:text-content-muted focus:outline-hidden focus:border-primary transition-colors"
             />
-          </form>
+          </div>
 
           <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs w-fit">
             {[
@@ -473,6 +532,54 @@ export default function AdminCoursesPage() {
             ))}
           </div>
         </div>
+
+        {/* Filter Tabs Quick Bar on Admin Courses Page */}
+        {filterTabs.length > 0 && (
+          <div
+            className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+            data-testid="admin-courses-filter-tabs-bar"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setCategoryFilter('');
+                setPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                !categoryFilter
+                  ? 'bg-primary text-white'
+                  : 'bg-surface-elevated text-content-secondary hover:text-content-primary border border-border-subtle'
+              }`}
+            >
+              {isAr ? 'جميع التبويبات' : 'All Filter Tabs'}
+            </button>
+            {filterTabs.map((tab) => {
+              const activeVal = isAr ? tab.name_ar : tab.name_en;
+              const isSelected =
+                categoryFilter === tab.name_ar || categoryFilter === tab.name_en;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setCategoryFilter(isSelected ? '' : activeVal);
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-primary text-white'
+                      : 'bg-surface-elevated text-content-secondary hover:text-content-primary border border-border-subtle'
+                  }`}
+                >
+                  <span>{activeVal}</span>
+                  <span className="px-1.5 py-0.2 rounded bg-black/15 text-[10px]">
+                    {tab.courses_count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Courses Table */}
         <DataTable
@@ -528,6 +635,17 @@ export default function AdminCoursesPage() {
           isLoading={isDeleting}
           onConfirm={handleDeleteCourse}
           onClose={() => setCourseToDelete(null)}
+        />
+        {/* Manage Filter Tabs & Bulk Course Linking Modal */}
+        <ManageCourseFiltersModal
+          isOpen={isManageFiltersOpen}
+          onClose={() => setIsManageFiltersOpen(false)}
+          isAr={isAr}
+          courses={allCoursesForModal.length > 0 ? allCoursesForModal : courses}
+          onUpdated={() => {
+            refetch();
+            refetchFilters();
+          }}
         />
       </div>
     </AdminGuard>

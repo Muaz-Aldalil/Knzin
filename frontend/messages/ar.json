@@ -51,7 +51,10 @@
     "bundleValueNote": "10$ بدلاً من 12$ • 12 تذكرة بدلاً من 6",
     "partsCountNote": "6 أجزاء مستقلة • 2$ لكل جزء",
     "bundleIqdLabel": "(بدلاً من $12.00)",
-    "purchasedCount": "تم الشراء {count}+ مرة"
+    "purchasedCount": "تم الشراء {count}+ مرة",
+    "allCategories": "جميع الدورات",
+    "noCoursesInCategory": "لا توجد دورات مدرجة ضمن هذا التصنيف حالياً.",
+    "resetCategoryFilter": "عرض جميع الدورات"
   },
   "checkout": {
     "title": "إتمام طلب الشراء",

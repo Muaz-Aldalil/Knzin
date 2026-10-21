@@ -5,25 +5,26 @@ import { useTranslations, useLocale } from 'next-intl';
 import { Link, usePathname, useRouter } from '@/i18n/routing';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import {
-  Ticket,
-  Wallet,
-  User as UserIcon,
-  LogIn,
-  LogOut,
   Loader2,
-  Search,
-  Trophy,
   ChevronDown,
-  Home,
-  BookOpen,
-  Bell,
-  Sun,
-  Moon,
-  Users,
-  Gift,
-  Shield,
-  Globe,
 } from 'lucide-react';
+import {
+  HairlineTicketIcon as Ticket,
+  HairlineWalletIcon as Wallet,
+  HairlineUserIcon as UserIcon,
+  HairlineLogInIcon as LogIn,
+  HairlineLogOutIcon as LogOut,
+  HairlineTrophyIcon as Trophy,
+  HairlineHomeIcon as Home,
+  HairlineBookOpenIcon as BookOpen,
+  HairlineMoreIcon as MoreHorizontal,
+  HairlineSunIcon as Sun,
+  HairlineMoonIcon as Moon,
+  HairlineUsersIcon as Users,
+  HairlineGiftIcon as Gift,
+  HairlineShieldIcon as Shield,
+  HairlineGlobeIcon as Globe,
+} from '@/components/ui/hairline-icons';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -35,6 +36,8 @@ import {
 import { SearchCommandDialog } from '@/components/search/SearchCommandDialog';
 import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import MobileNavSheet from './MobileNavSheet';
+import { MobileMoreDrawer } from './MobileMoreDrawer';
+import { MobileSettingsDrawer } from './MobileSettingsDrawer';
 import { TicketLedgerDrawer } from './TicketLedgerDrawer';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { NotificationDrawer } from '@/components/notifications/NotificationDrawer';
@@ -110,6 +113,8 @@ export default function HeaderHUD() {
   const resolvedAvatarUrl = !avatarError ? resolveAvatarUrl(user?.avatarUrl) : null;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMoreDrawerOpen, setIsMoreDrawerOpen] = useState(false);
+  const [isSettingsDrawerOpen, setIsSettingsDrawerOpen] = useState(false);
   const [isTicketsDrawerOpen, setIsTicketsDrawerOpen] = useState(false);
   const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
   const { unreadCount } = useNotifications();
@@ -167,6 +172,8 @@ export default function HeaderHUD() {
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
+    setIsMoreDrawerOpen(false);
+    setIsSettingsDrawerOpen(false);
     setIsNotificationDrawerOpen(false);
     setIsTicketsDrawerOpen(false);
   }, [pathname]);
@@ -177,6 +184,8 @@ export default function HeaderHUD() {
     const handleChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
         setIsMobileMenuOpen(false);
+        setIsMoreDrawerOpen(false);
+        setIsSettingsDrawerOpen(false);
       }
     };
     mql.addEventListener('change', handleChange);
@@ -215,6 +224,8 @@ export default function HeaderHUD() {
   const closeMobileDrawers = () => {
     setIsNotificationDrawerOpen(false);
     setIsMobileMenuOpen(false);
+    setIsMoreDrawerOpen(false);
+    setIsSettingsDrawerOpen(false);
   };
 
   const handleRouteTabClick = (targetPath: '/' | '/raffle' | '/dashboard' | '/profile') => {
@@ -226,14 +237,25 @@ export default function HeaderHUD() {
 
   const handleToggleMobileNotifications = () => {
     setIsMobileMenuOpen(false);
+    setIsMoreDrawerOpen(false);
+    setIsSettingsDrawerOpen(false);
     setIsNotificationDrawerOpen((prev) => !prev);
+  };
+
+  const handleToggleMobileMore = () => {
+    setIsMobileMenuOpen(false);
+    setIsNotificationDrawerOpen(false);
+    setIsSettingsDrawerOpen(false);
+    setIsTicketsDrawerOpen(false);
+    setIsMoreDrawerOpen((prev) => !prev);
   };
 
   const handleToggleMobileProfile = () => {
     handleRouteTabClick('/profile');
   };
 
-  const isDrawerActive = isNotificationDrawerOpen || isMobileMenuOpen;
+  const isDrawerActive =
+    isNotificationDrawerOpen || isMobileMenuOpen || isMoreDrawerOpen || isSettingsDrawerOpen;
   const isCourseLearnRoute = /^\/courses\/[^/]+\/learn(?:\/|$)/.test(pathname);
   const isHomeTabActive =
     !isDrawerActive && !isCourseLearnRoute && (pathname === '/' || pathname.startsWith('/courses'));
@@ -244,15 +266,19 @@ export default function HeaderHUD() {
     (isCourseLearnRoute ||
       pathname.startsWith('/dashboard') ||
       pathname.startsWith('/course-player') ||
-      pathname.startsWith('/lessons') ||
-      pathname.startsWith('/tickets'));
-  const isNotificationsTabActive =
-    isNotificationDrawerOpen || (!isMobileMenuOpen && pathname.startsWith('/notifications'));
+      pathname.startsWith('/lessons'));
+  const isMoreTabActive =
+    isMoreDrawerOpen ||
+    isSettingsDrawerOpen ||
+    isNotificationDrawerOpen ||
+    isTicketsDrawerOpen ||
+    (!isMobileMenuOpen &&
+      (pathname.startsWith('/notifications') ||
+        pathname.startsWith('/tickets') ||
+        pathname.startsWith('/affiliate')));
   const isProfileTabActive =
-    !isNotificationDrawerOpen &&
-    (isMobileMenuOpen ||
-      pathname.startsWith('/affiliate') ||
-      pathname.startsWith('/account') ||
+    !isDrawerActive &&
+    (pathname.startsWith('/account') ||
       pathname.startsWith('/orders') ||
       pathname.startsWith('/profile') ||
       pathname.startsWith('/auth'));
@@ -629,6 +655,26 @@ export default function HeaderHUD() {
         onClose={() => setIsNotificationDrawerOpen(false)}
         isAdmin={isAdmin}
       />
+
+      {/* Mobile "More" Bottom Sheet (Notifications, Settings, Tickets, 40% Partner) */}
+      <MobileMoreDrawer
+        isOpen={isMoreDrawerOpen}
+        onClose={() => setIsMoreDrawerOpen(false)}
+        isAuthenticated={Boolean(user)}
+        unreadCount={unreadCount}
+        totalTickets={totalTickets}
+        onOpenNotifications={() => setIsNotificationDrawerOpen(true)}
+        onOpenSettings={() => setIsSettingsDrawerOpen(true)}
+        onOpenTickets={() => setIsTicketsDrawerOpen(true)}
+      />
+
+      {/* Mobile Unified Settings Bottom Sheet (Theme, Language, Notification Preferences, Sign Out) */}
+      <MobileSettingsDrawer
+        isOpen={isSettingsDrawerOpen}
+        onClose={() => setIsSettingsDrawerOpen(false)}
+        onLogout={handleLogout}
+        isLoggingOut={isLoggingOut}
+      />
     </header>
 
     {/* 5-Tab Sticky Mobile & Tablet Capsule Bottom Navigation (< 1024px) */}
@@ -688,44 +734,13 @@ export default function HeaderHUD() {
         >
           <div className="relative flex items-center justify-center">
             <BookOpen className="w-5 h-5 shrink-0" />
-            {Boolean(user && totalTickets > 0) && (
-              <span className="absolute -top-1.5 -end-2.5 min-w-4 h-4 px-1 rounded-full bg-brand-gold text-brand-navy-dark text-[9px] font-extrabold flex items-center justify-center ring-2 ring-surface">
-                <bdi dir="ltr">{totalTickets > 99 ? '99+' : totalTickets}</bdi>
-              </span>
-            )}
           </div>
           <span className="text-[10px] leading-tight truncate max-w-full px-1">
             {isRtl ? 'دوراتي' : 'My Learning'}
           </span>
         </Link>
 
-        {/* Tab 4: Notifications Drawer Toggle */}
-        <button
-          type="button"
-          data-testid="mobile-bottom-nav-notifications"
-          onClick={handleToggleMobileNotifications}
-          aria-expanded={isNotificationsTabActive}
-          aria-label={isRtl ? 'الإشعارات' : 'Notifications'}
-          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none touch-manipulation ${
-            isNotificationsTabActive
-              ? 'text-primary font-semibold'
-              : 'text-content-muted hover:text-content-primary font-medium'
-          }`}
-        >
-          <div className="relative flex items-center justify-center pointer-events-none">
-            <Bell className="w-5 h-5 shrink-0 pointer-events-none" />
-            {Boolean(user && unreadCount > 0) && (
-              <span className="absolute -top-1.5 -end-2 min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-surface pointer-events-none">
-                <bdi dir="ltr">{unreadCount > 99 ? '99+' : unreadCount}</bdi>
-              </span>
-            )}
-          </div>
-          <span className="text-[10px] leading-tight truncate max-w-full px-1 pointer-events-none">
-            {isRtl ? 'الإشعارات' : 'Alerts'}
-          </span>
-        </button>
-
-        {/* Tab 5: Account / Profile Page Route */}
+        {/* Tab 4: Account / Profile Page Route */}
         <Link
           href="/profile"
           data-tour="header-menu"
@@ -767,6 +782,32 @@ export default function HeaderHUD() {
             {user ? (isRtl ? 'حسابي' : 'Profile') : (isRtl ? 'الحساب' : 'Account')}
           </span>
         </Link>
+
+        {/* Tab 5: More Options Drawer Toggle (Notifications, Settings, Tickets, 40% Partner) */}
+        <button
+          type="button"
+          data-testid="mobile-bottom-nav-more"
+          onClick={handleToggleMobileMore}
+          aria-expanded={isMoreTabActive}
+          aria-label={isRtl ? 'المزيد' : 'More'}
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none touch-manipulation ${
+            isMoreTabActive
+              ? 'text-primary font-semibold'
+              : 'text-content-muted hover:text-content-primary font-medium'
+          }`}
+        >
+          <div className="relative flex items-center justify-center pointer-events-none">
+            <MoreHorizontal className="w-5 h-5 shrink-0 pointer-events-none" />
+            {Boolean(user && unreadCount > 0) && (
+              <span className="absolute -top-1.5 -end-2 min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-surface pointer-events-none">
+                <bdi dir="ltr">{unreadCount > 99 ? '99+' : unreadCount}</bdi>
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] leading-tight truncate max-w-full px-1 pointer-events-none">
+            {isRtl ? 'المزيد' : 'More'}
+          </span>
+        </button>
       </div>
     </nav>
     </>

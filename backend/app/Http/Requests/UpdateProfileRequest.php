@@ -26,6 +26,20 @@ final class UpdateProfileRequest extends FormRequest
                 'display_name' => $cleaned,
             ]);
         }
+
+        $rawLocale = $this->input('preferred_locale') ?? $this->input('preferredLocale');
+        if (is_string($rawLocale)) {
+            $this->merge([
+                'preferred_locale' => strtolower(trim($rawLocale)),
+            ]);
+        }
+
+        $rawTheme = $this->input('preferred_theme') ?? $this->input('preferredTheme');
+        if (is_string($rawTheme)) {
+            $this->merge([
+                'preferred_theme' => strtolower(trim($rawTheme)),
+            ]);
+        }
     }
 
     /**
@@ -34,7 +48,9 @@ final class UpdateProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'display_name' => ['required', 'string', 'min:2', 'max:100'],
+            'display_name' => ['required_without_all:preferred_locale,preferred_theme', 'string', 'min:2', 'max:100'],
+            'preferred_locale' => ['sometimes', 'nullable', 'string', 'in:ar,en'],
+            'preferred_theme' => ['sometimes', 'nullable', 'string', 'in:light,dark,system'],
         ];
     }
 
