@@ -8,18 +8,33 @@ import { cn } from '@/lib/utils';
 const InputOTP = React.forwardRef<
   React.ElementRef<typeof OTPInput>,
   React.ComponentPropsWithoutRef<typeof OTPInput>
->(({ className, containerClassName, ...props }, ref) => (
-  <OTPInput
-    ref={ref}
-    data-slot="input-otp"
-    containerClassName={cn(
-      'flex items-center justify-center gap-2 has-[:disabled]:opacity-50',
-      containerClassName
-    )}
-    className={cn('disabled:cursor-not-allowed', className)}
-    {...props}
-  />
-));
+>(({ className, containerClassName, onPaste, maxLength = 6, onChange, ...props }, ref) => {
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pastedText = e.clipboardData?.getData('text') ?? '';
+    const digitsOnly = pastedText.replace(/\D/g, '').slice(0, maxLength);
+    if (digitsOnly.length > 0 && onChange) {
+      e.preventDefault();
+      onChange(digitsOnly);
+    }
+    onPaste?.(e);
+  };
+
+  return (
+    <OTPInput
+      ref={ref}
+      data-slot="input-otp"
+      maxLength={maxLength}
+      onChange={onChange}
+      onPaste={handlePaste}
+      containerClassName={cn(
+        'flex items-center justify-center gap-2 has-[:disabled]:opacity-50',
+        containerClassName
+      )}
+      className={cn('disabled:cursor-not-allowed', className)}
+      {...props}
+    />
+  );
+});
 InputOTP.displayName = 'InputOTP';
 
 const InputOTPGroup = React.forwardRef<

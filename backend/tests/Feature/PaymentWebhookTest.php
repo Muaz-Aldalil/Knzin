@@ -65,6 +65,7 @@ class PaymentWebhookTest extends TestCase
         $payResp = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'zaincash',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
         $payResp->assertStatus(200);
 
@@ -148,6 +149,7 @@ class PaymentWebhookTest extends TestCase
 
         $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'zaincash',
+            'email' => $order->user->email,
         ])->assertStatus(200);
 
         $secret = config('payments.gateways.zaincash.secret');
@@ -180,6 +182,7 @@ class PaymentWebhookTest extends TestCase
 
         $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'zaincash',
+            'email' => $order->user->email,
         ])->assertStatus(200);
 
         $secret = config('payments.gateways.zaincash.secret');
@@ -209,6 +212,7 @@ class PaymentWebhookTest extends TestCase
         // First transaction via simulator succeeds
         $pay1 = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
+            'email' => $order->user->email,
         ]);
         $txn1Id = $pay1->json('data.gateway_transaction_id');
 
@@ -276,6 +280,7 @@ class PaymentWebhookTest extends TestCase
         $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'asiahawala',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ])->assertStatus(200);
 
         $secretKey = config('payments.gateways.asiahawala.secret_key');
@@ -368,6 +373,7 @@ class PaymentWebhookTest extends TestCase
 
         $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'asiahawala',
+            'email' => $order->user->email,
         ])->assertStatus(200);
 
         $secretKey = config('payments.gateways.asiahawala.secret_key');

@@ -4,15 +4,26 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { AdminCapability } from '@/types/admin';
 
+export const PROTECTED_OWNER_EMAIL = 'muazaldalil@gmail.com';
+
 export interface UserItem {
   id: string | number;
   email: string;
   display_name: string | null;
   learner_code: string;
   status: 'active' | 'suspended';
+  is_protected_owner?: boolean;
   created_at: string;
   capabilities?: AdminCapability[];
   active_capabilities?: AdminCapability[];
+}
+
+export function isProtectedOwnerUser(
+  user?: Pick<UserItem, 'email' | 'is_protected_owner'> | null
+): boolean {
+  if (!user) return false;
+  if (user.is_protected_owner) return true;
+  return (user.email || '').trim().toLowerCase() === PROTECTED_OWNER_EMAIL;
 }
 
 export interface UsersResponse {

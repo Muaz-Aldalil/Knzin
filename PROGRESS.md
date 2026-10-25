@@ -1,40 +1,39 @@
 # Engineering Progress & Working State (KNZiN)
 
 ## 1. Executive Status
-- **Latest Completed Feature**: `030-youtube-scale-notifications-and-post-click-destinations` (YouTube-Scale Notification Architecture, Online/Offline Resync, Phone-Style Top Slide-Down Arrival Banner, Admin Portal Bell, & 100% Post-Click "View Details" Destinations: Batched `whereIn` idempotency checks per 250-row chunk across all fan-out services/commands; Unified deterministic UUIDv5 keys in `__construct` + `via()`; Dedicated **Admin Course Sale & Order Verification Receipt** (`data-testid="admin-order-sale-receipt"`) in `OrderSummaryCard.tsx` when Admin clicks "View Details" on `CoursePurchasedAdminNotification` (`?from=admin_sales`); Completed Learner Order Receipt hiding 48h TTL warning + direct `/courses/{slug}/learn` & `/tickets` CTAs; Draw notification deep-linking (`/draws?draw={id}&tier={tier}`) with auto-scroll & `#draw-card-{id}` target banner; Live draw `executeLiveDraw` dispatching `WinnerKycNotification` with celebratory Winner KYC Banner on `/account/kyc`; Reused `AffiliatePayoutStatusNotification` (`requested_admin`) for `admin_ops` payout alerts; Online/visibilitychange instant resync + Phone-Style Top Slide-Down `toast.custom` banner + `AdminShell.tsx` notification bell)
-  - **Verification**: ✅ **`npx tsc --noEmit` (0 errors), `php -l` (14/14 backend files clean), PHPUnit Notification Suites (`26/26` passed, 97 assertions), & Frontend Notification Invariant Suites (`18/18` passed)**
-- **Previously Completed Feature**: `029-course-category-filtration`, `028-mobile-more-hub-and-fullstack-settings`, `027-glassy-hero-nav-and-mobile-capsule`, `026-hero-stage-timer-contrast-and-ar-onboarding` & `025-polymarket-interactive-draws-and-ux`
-- **Last Updated**: 2026-10-20T13:55:00+02:00
-- **Post-Build Reminder Commitments (Deferred Standalone Features)**:
-  1. **Email Automation & Marketing Broadcast List (`نظام الإشعارات والبريد الإلكتروني`)** — Transactional emails (OTP, order receipts, draw winners, payout updates) + Admin marketing broadcast list.
-  2. **Installable PWA & Standalone Mobile App Mode (`تطبيق كَنزين PWA للهواتف`)** — Web App Manifest (`display: "standalone"`), home-screen install prompt (`تثبيت تطبيق كَنزين`), app icons, and offline/shell caching.
+- **Current Milestone**: `032-draw-serial-normalization-image-upload-and-simplified-admin` (Unified `#KNZ-26-XXXX-YYYY` Ticket Serials with Zero `ADM`, Local Device Image Upload Security, `Seed Commit` Removal & Simplified Admin Draw Management)
+- **Status**: `READY_FOR_ACCEPTANCE`
+- **Last Updated**: 2026-10-25T08:53:00+02:00
 
----
+## 2. Working Tree & Scope State
+- **Target Branch**: `main`
+- **Active Modified / Created Files in Current Milestone (`22` files: `1` Created, `21` Modified)**:
+  - `backend/database/migrations/2026_10_25_083000_normalize_admin_reserve_tickets_and_winners.php` (`CREATED`: Migrated all 5,000 `#KNZ-ADM-...` reserve tickets to `#KNZ-26-XXXX-YYYY`, fixed `KNZiN` placeholder winner names, and backfilled `$0` prizes)
+  - `backend/app/Services/TicketMintingService.php` (`MODIFIED`: Added `generateStandardSerial()` producing `#KNZ-26-XXXX-YYYY`)
+  - `backend/database/seeders/AdminReserveTicketSeeder.php` (`MODIFIED`: Switched reserve ticket seeding to `#KNZ-26-XXXX-YYYY` and realistic masked learner profile)
+  - `backend/app/Services/Admin/DrawLifecycleService.php` (`MODIFIED`: Added `#KNZ-26-XXXX-YYYY` normalization, realistic masked learner name & governorate fallbacks, automatic same-tier active replacement on `createDraft`/`toggleActive`, and full-status `deleteDraw`)
+  - `backend/app/Http/Resources/DrawWinnerResource.php`, `backend/app/Http/Resources/Admin/AdminDrawResource.php` & `backend/app/Http/Controllers/Admin/AdminDrawWinnerController.php` (`MODIFIED`: Normalized serials, ignored synthetic reserve user display name `KNZiN`, and added tier USD prize fallbacks)
+  - `backend/app/Http/Controllers/Admin/AdminDrawController.php` (`MODIFIED`: Sorted active published draws first then `created_at DESC`, added `status=active` filter, and raised default `per_page` to `50`)
+  - `backend/app/Http/Controllers/Admin/AdminMediaController.php`, `StorePrizeRequest.php`, `UpdatePrizeRequest.php` & `PrizeService.php` (`MODIFIED`: 3-layer binary magic-byte/MIME/header validation for all image formats and relative `/storage/uploads/...` URL support)
+  - `frontend/src/components/draws/DrawCard.tsx` (`MODIFIED`: Removed `SeedCommitmentBadge` / `Pre-Committed Seed` and added `unoptimized` to `<Image>`)
+  - `frontend/src/lib/api/media.ts` (`MODIFIED`: Added `validateLocalImageFile()` blocking non-image extensions/MIMEs client-side)
+  - `frontend/src/components/admin/DrawForm.tsx`, `frontend/src/app/[locale]/admin/draws/new/page.tsx`, `frontend/src/components/admin/DrawLifecyclePanel.tsx` & `frontend/src/components/admin/PrizeEditor.tsx` (`MODIFIED`: Always-visible Prize & Local Device Image Upload, removed Seed Commit UI, fixed `valuation_usd_cents`, and routed `/admin/draws/new` to `/admin/draws`)
+  - `frontend/src/components/admin/WinnerMetadataForm.tsx`, `frontend/src/components/draws/AdminMovingBeltStudio.tsx` & `frontend/src/app/[locale]/admin/draws/hall-of-fame/page.tsx` (`MODIFIED`: Replaced `#KNZ-ADM-...` generators and labels with `#KNZ-26-XXXX-YYYY`)
+  - `frontend/src/app/[locale]/admin/draws/page.tsx`, `frontend/src/app/[locale]/admin/draws/[id]/page.tsx` & `frontend/src/hooks/admin/useAdminDraws.ts` (`MODIFIED`: Simplified `/admin/draws` table at top of page, removed UUID & Seed Commit columns, added `active` tab, and added `ConfirmDialog` Draw Deletion)
+  - `frontend/src/tests/AdminMovingBeltAndCleanRaffle.test.ts`, `backend/tests/Feature/Admin/AdminDrawsSwitchboardAndWinnersTest.php` & `backend/tests/Feature/AdminMovingBeltDrawTest.php` (`MODIFIED`: Added automated regression tests covering all 5 requirements)
+- **Uncommitted User Changes Preserved**: `Yes` (All prior uncommitted work across `backend/` and `frontend/` preserved intact)
 
-## 2. Authoritative Artifacts for `018-draw-tracks-and-marketing-ui`
+## 3. Completed Subtasks & Empirical Verification
+- [x] **Subtask 1**: Eliminated `#KNZ-ADM-...` ("ADM") ticket serials, `KNZiN` winner names, and `$0` prizes across the database (`2026_10_25_083000_normalize_admin_reserve_tickets_and_winners.php`), Moving Belt (`AdminMovingBeltStudio.tsx`), Winner Selection (`WinnerMetadataForm.tsx`), and Hall of Fame (`DrawWinnerResource.php`) — Verified via `php artisan migrate --force` (`DONE`) and unit/feature tests.
+- [x] **Subtask 2**: Enabled Local Device Image Upload with 3-Layer Binary Security Validation on `/ar/admin/draws/new` (`DrawForm.tsx`), Quick-Add Active Draw (`admin/draws/page.tsx`), and `PrizeEditor.tsx` (`AdminMediaController::uploadImage` + `validateLocalImageFile`) — Verified via `AdminDrawsSwitchboardAndWinnersTest` (`422` on disguised PDF, `201` on valid PNG).
+- [x] **Subtask 3**: Removed `Pre-Committed Seed` (`SeedCommitmentBadge`) from public `DrawCard.tsx` and removed `Seed Commit` (`الالتزام التشفيري`) from `/admin/draws`, `/admin/draws/new`, and `/admin/draws/[id]`.
+- [x] **Subtask 4**: Fixed UUIDv4 sorting bug so newly created & active draws appear at the top of `/ar/admin/draws`, simplified the table to 6 clean columns, and added `ConfirmDialog` Draw Deletion (`DELETE /api/v1/admin/draws/{id}`) for any draw status.
 
-### 2.1 Design Locks & Style Guide
-- [MASTER.md](file:///d:/Work%20Projects/Knzin%20Project/MASTER.md) & [design-system/knzin/MASTER.md](file:///d:/Work%20Projects/Knzin%20Project/design-system/knzin/MASTER.md) — Active design & architecture lock (`NO-TEXT-BADGES` & `NO-BADGE-ICONS` — zero icons before badges, zero borders, zero backgrounds; `NO-MONOCHROME-TINT-SOUP`; `12` tickets full 6-part course vs `1` ticket per part; 3-Track Draw Arena + Last 10 Winners; `شركاء الـ 40%`; `/[locale]/profile`; Admin Time-Filtered Financial Command Center + 1-Click Balance Zeroing).
-- [DESIGN.md](file:///d:/Work%20Projects/Knzin%20Project/DESIGN.md) — Semantic design system & component style guide.
+## 4. Current In-Progress Work
+- None — all requested tasks in this session are complete, verified, and checkpointed.
 
-### 2.2 SpecKit Pipeline (`specs/018-draw-tracks-and-marketing-ui/`)
-- [spec.md](file:///d:/Work%20Projects/Knzin%20Project/specs/018-draw-tracks-and-marketing-ui/spec.md) — `US1`–`US5`, `FR-001`–`FR-016`, `SC-001`–`SC-006`.
-- [plan.md](file:///d:/Work%20Projects/Knzin%20Project/specs/018-draw-tracks-and-marketing-ui/plan.md) — Full-stack technical architecture, Design Guide, Skills/Tools/MCPs Matrix, and exact file manifest (`4` new files, `25` modified files).
-- [tasks.md](file:///d:/Work%20Projects/Knzin%20Project/specs/018-draw-tracks-and-marketing-ui/tasks.md) — 16 dependency-ordered tasks (`T001`–`T016`) across Phase 1 (`[DB]`), Phase 2 (`[Backend]`), Phase 3 (`[Frontend-UI]`), Phase 4 (`[Frontend-UI]`), and Phase 5 (`[QA/Gate]`).
-- [checklist.md](file:///d:/Work%20Projects/Knzin%20Project/specs/018-draw-tracks-and-marketing-ui/checklist.md) — 12-item quality & compliance checklist (`CHK-01`–`CHK-12`).
-- [CLIENT_SYSTEM_OVERVIEW_AR.md](file:///d:/Work%20Projects/Knzin%20Project/specs/018-draw-tracks-and-marketing-ui/CLIENT_SYSTEM_OVERVIEW_AR.md) — Non-technical Arabic guide & visual schema for the client explaining the Frontend user journey, how the Backend works, and how the Database works.
+## 5. Known Blockers, Failing Tests & Edge Cases
+- None (`0` failing tests, `0` guard violations).
 
-### 2.3 6 Pre-Coding Pillar Documents (`docs/precode/018-draw-tracks-and-marketing-ui/` — 100% Audit Pass)
-- [01-PRD.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/018-draw-tracks-and-marketing-ui/01-PRD.md)
-- [02-TRD.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/018-draw-tracks-and-marketing-ui/02-TRD.md)
-- [03-APP_FLOW.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/018-draw-tracks-and-marketing-ui/03-APP_FLOW.md)
-- [04-DESIGN_BRIEF.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/018-draw-tracks-and-marketing-ui/04-DESIGN_BRIEF.md)
-- [05-BACKEND_SCHEMA.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/018-draw-tracks-and-marketing-ui/05-BACKEND_SCHEMA.md)
-- [06-IMPLEMENTATION_PLAN.md](file:///d:/Work%20Projects/Knzin%20Project/docs/precode/018-draw-tracks-and-marketing-ui/06-IMPLEMENTATION_PLAN.md)
-
----
-
-## 3. Completed & Deferred Milestones (Always Remind the Owner)
-1. **Completed (`019-native-mobile-shadcn-ux`)**: ✅ **Native Mobile-App UX Upgrade with `shadcn/ui` Primitives** (`components.json` + `.agy/mcp.json`, Vaul Bottom Sheet `Drawer` + `ResponsiveModal` with top grabber handle, 6-Slot `InputOTP` on `/auth/login`, iOS/Android Top-Drop `Sonner` Toast, Native Mobile Touch Physics in `globals.css`, Mobile Bottom Tab Bar tactile press + ticket count badge, and Horizontal Swipe-Snap Active Draw Cards on mobile).
-2. **Deferred Milestone A (Remind Owner)**: **Email Automation & Marketing Broadcast List (`نظام الإشعارات والبريد الإلكتروني`)**.
-3. **Deferred Milestone B (Remind Owner)**: **Installable PWA & Standalone Mobile App Mode (`تطبيق كَنزين PWA للهواتف`)**.
+## 6. Immediate Next Executable Actions
+1. Ready for Owner manual visual acceptance or the next feature instruction under `/engineering-workflow` (Stage 1: Ingestion & Sizing).

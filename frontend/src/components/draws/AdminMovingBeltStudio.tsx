@@ -33,34 +33,6 @@ interface AdminMovingBeltStudioProps {
   onWinnerPublished?: (concludedDraw: ConcludedDrawItem) => void;
 }
 
-interface CardIconAccent {
-  id: 'blue' | 'purple' | 'emerald' | 'crimson' | 'gold';
-  iconColor: string;
-}
-
-const CARD_ICON_PALETTE: CardIconAccent[] = [
-  {
-    id: 'blue',
-    iconColor: 'text-blue-500 dark:text-blue-400',
-  },
-  {
-    id: 'purple',
-    iconColor: 'text-violet-500 dark:text-violet-400',
-  },
-  {
-    id: 'emerald',
-    iconColor: 'text-emerald-500 dark:text-emerald-400',
-  },
-  {
-    id: 'crimson',
-    iconColor: 'text-rose-500 dark:text-rose-400',
-  },
-  {
-    id: 'gold',
-    iconColor: 'text-amber-500 dark:text-amber-400',
-  },
-];
-
 /**
  * 3-stage conveyor belt easing curve matching `moving belt.mp4`:
  * 1) 0.00 -> 0.14: Slow heavy conveyor start (quadratic acceleration)
@@ -96,6 +68,39 @@ export function beltConveyorEase(t: number): number {
   return x2 + (1 - x2) * decel;
 }
 
+const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+export function buildStandardBeltSerial(seed: number, yearShort: string = '26'): string {
+  let state = (seed * 2654435761) >>> 0;
+  let blockA = '';
+  let blockB = '';
+  for (let i = 0; i < 4; i++) {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    blockA += CROCKFORD_ALPHABET[state % 32];
+  }
+  for (let i = 0; i < 4; i++) {
+    state = (state * 22695477 + 1) >>> 0;
+    blockB += CROCKFORD_ALPHABET[state % 32];
+  }
+  return `#KNZ-${yearShort}-${blockA}-${blockB}`;
+}
+
+export function sanitizeBeltTicketSerial(raw: string, fallbackIndex: number = 1): string {
+  const trimmed = raw.trim().toUpperCase();
+  if (!trimmed) {
+    return buildStandardBeltSerial(fallbackIndex);
+  }
+  const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+  if (withHash.startsWith('#KNZ-ADM-') || withHash.startsWith('#KNZ-2026-')) {
+    let hashSeed = fallbackIndex;
+    for (let i = 0; i < withHash.length; i++) {
+      hashSeed = (hashSeed * 31 + withHash.charCodeAt(i)) >>> 0;
+    }
+    return buildStandardBeltSerial(hashSeed || fallbackIndex);
+  }
+  return withHash;
+}
+
 /**
  * Guarantees 84 strictly unique #KNZ-... ticket serials with the winning serial placed
  * exclusively at LANDING_INDEX = 64 (never at start 0..15, center 3..8, or end 75..83).
@@ -106,12 +111,12 @@ export function ensureUniqueBeltSerials(
   totalSlots: number = TOTAL_BELT_SLOTS,
   landingIndex: number = LANDING_INDEX
 ): string[] {
-  const cleanWinner = winningSerial.startsWith('#') ? winningSerial : `#${winningSerial}`;
+  const cleanWinner = sanitizeBeltTicketSerial(winningSerial, 7749);
   const used = new Set<string>([cleanWinner]);
   const nonWinners: string[] = [];
 
-  for (const raw of rawTickets) {
-    const normalized = raw.trim().startsWith('#') ? raw.trim() : `#${raw.trim()}`;
+  for (let idx = 0; idx < rawTickets.length; idx++) {
+    const normalized = sanitizeBeltTicketSerial(rawTickets[idx], idx + 100);
     if (normalized.length > 1 && !used.has(normalized)) {
       used.add(normalized);
       nonWinners.push(normalized);
@@ -120,7 +125,7 @@ export function ensureUniqueBeltSerials(
 
   let fallbackSeed = 1041;
   while (nonWinners.length < totalSlots - 1) {
-    const candidate = `#KNZ-2026-${String(fallbackSeed).padStart(4, '0')}`;
+    const candidate = buildStandardBeltSerial(fallbackSeed);
     fallbackSeed += 17;
     if (!used.has(candidate)) {
       used.add(candidate);
@@ -161,7 +166,7 @@ export function AdminMovingBeltStudio({
   const [phase, setPhase] = useState<BeltPhase>('idle');
   const [typingCharsCount, setTypingCharsCount] = useState<number>(0);
   const [beltTickets, setBeltTickets] = useState<string[]>(() =>
-    ensureUniqueBeltSerials([], '#KNZ-2026-7749', TOTAL_BELT_SLOTS, LANDING_INDEX)
+    ensureUniqueBeltSerials([], '#KNZ-26-7K4M-9P2X', TOTAL_BELT_SLOTS, LANDING_INDEX)
   );
   const [winnerPayload, setWinnerPayload] = useState<AdminBeltWinnerPayload | null>(null);
   const [activeCenterSlotIndex, setActiveCenterSlotIndex] = useState<number>(4);
@@ -328,13 +333,13 @@ export function AdminMovingBeltStudio({
     tickets: string[];
     winner: AdminBeltWinnerPayload;
   }> => {
-    const fallbackSerial = '#KNZ-2026-7749';
+    const fallbackSerial = '#KNZ-26-7K4M-9P2X';
     const fallbackWinner: AdminBeltWinnerPayload = {
       winning_ticket_serial: fallbackSerial,
       selection_mode: 'targeted',
-      masked_name: isAr ? 'م*** د***' : 'M*** D***',
-      governorate: 'SD',
-      country_code: 'SD',
+      masked_name: isAr ? 'أحمد م***' : 'Ahmed M***',
+      governorate: isAr ? 'بغداد' : 'Baghdad',
+      country_code: 'IQ',
       belt_spin_seconds: 12,
       prize_valuation_usd: tierValuationUsd,
       prize_title_ar: selectedDraw?.prize?.title || 'جائزة نقدية كبرى',
@@ -358,13 +363,22 @@ export function AdminMovingBeltStudio({
       const pool = await apiClient<AdminBeltPoolData>(
         `/admin/draws/${selectedDraw.id}/belt-pool`
       );
+      const normalizedWinnerSerial = sanitizeBeltTicketSerial(
+        pool.winner?.winning_ticket_serial || fallbackSerial,
+        7749
+      );
       const uniqueTickets = ensureUniqueBeltSerials(
         pool.belt_tickets || [],
-        pool.winner?.winning_ticket_serial || fallbackSerial,
+        normalizedWinnerSerial,
         TOTAL_BELT_SLOTS,
         LANDING_INDEX
       );
-      const resolvedWinner: AdminBeltWinnerPayload = pool.winner ?? fallbackWinner;
+      const resolvedWinner: AdminBeltWinnerPayload = pool.winner
+        ? {
+            ...pool.winner,
+            winning_ticket_serial: normalizedWinnerSerial,
+          }
+        : fallbackWinner;
       const configuredSpinSeconds = Math.max(
         3,
         Math.min(120, Number(resolvedWinner.belt_spin_seconds ?? 12) || 12)
@@ -556,11 +570,11 @@ export function AdminMovingBeltStudio({
   }
 
   const resolvedWinner: AdminBeltWinnerPayload = winnerPayload ?? {
-    winning_ticket_serial: beltTickets[LANDING_INDEX] || '#KNZ-2026-7749',
+    winning_ticket_serial: beltTickets[LANDING_INDEX] || '#KNZ-26-7K4M-9P2X',
     selection_mode: 'targeted',
-    masked_name: isAr ? 'م*** د***' : 'M*** D***',
-    governorate: 'SD',
-    country_code: 'SD',
+    masked_name: isAr ? 'أحمد م***' : 'Ahmed M***',
+    governorate: isAr ? 'بغداد' : 'Baghdad',
+    country_code: 'IQ',
     belt_spin_seconds: timeoutSeconds,
     prize_valuation_usd: tierValuationUsd,
     prize_title_ar: selectedDraw?.prize?.title || 'جائزة نقدية كبرى',
@@ -779,12 +793,7 @@ export function AdminMovingBeltStudio({
             style={{ transform: 'translate3d(0px, 0, 0)' }}
           >
             {beltTickets.map((serial, idx) => {
-              const isLandingWinnerSlot = idx === LANDING_INDEX;
               const isRevealedWinner = activeCenterSlotIndex === idx && phase === 'revealed';
-              const accent =
-                isLandingWinnerSlot && phase === 'revealed'
-                  ? CARD_ICON_PALETTE[4] // Gold on reveal
-                  : CARD_ICON_PALETTE[idx % CARD_ICON_PALETTE.length];
 
               const displayedSerial =
                 phase === 'idle'
@@ -810,10 +819,10 @@ export function AdminMovingBeltStudio({
                     <span className="text-[9px] font-mono text-slate-500 dark:text-white/50">KNZiN</span>
                   </div>
 
-                  {/* Center: Ticket Emblem / Icon ONLY */}
+                  {/* Center: Unified Single-Color Gold Ticket Emblem / Icon */}
                   <div className="my-auto flex items-center justify-center">
-                    <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-black/35 border border-slate-200/80 dark:border-white/10 flex items-center justify-center">
-                      <Ticket className={`w-6 h-6 ${accent.iconColor}`} />
+                    <div className="w-12 h-12 rounded-xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/25 dark:border-amber-400/25 flex items-center justify-center">
+                      <Ticket className="w-6 h-6 text-amber-500 dark:text-amber-400" />
                     </div>
                   </div>
 

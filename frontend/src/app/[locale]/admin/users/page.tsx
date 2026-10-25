@@ -2,14 +2,14 @@
 
 import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
-import { useAdminUsers, UserItem } from '@/hooks/admin/useAdminUsers';
+import { useAdminUsers, UserItem, isProtectedOwnerUser } from '@/hooks/admin/useAdminUsers';
 import { useAdminSession } from '@/hooks/admin/useAdminSession';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { DataTable, Column } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { CapabilityManager } from '@/components/admin/CapabilityManager';
 import { formatDate } from '@/lib/admin/format';
-import { UserCheck, Search, Shield, ShieldCheck, X, ShieldAlert, Copy, Check } from 'lucide-react';
+import { UserCheck, Search, Shield, ShieldCheck, X, ShieldAlert, Copy, Check, Lock } from 'lucide-react';
 
 const CAPABILITY_LABELS: Record<string, { ar: string; en: string }> = {
   manage_admin_capabilities: { ar: 'إدارة المشرفين', en: 'Manage Admins' },
@@ -51,6 +51,13 @@ export default function AdminUsersPage() {
     e.preventDefault();
     setPage(1);
     setActiveSearch(searchTerm);
+  };
+
+  const handleSelectUserForAccess = (item: UserItem) => {
+    if (isProtectedOwnerUser(item)) {
+      return;
+    }
+    setSelectedUser(item);
   };
 
   const columns: Column<UserItem>[] = [
@@ -113,12 +120,12 @@ export default function AdminUsersPage() {
       className: 'min-w-[240px]',
       render: (item) => {
         const caps = item.capabilities || item.active_capabilities || [];
-        if (caps.length === 0) {
+        if (caps.length === 0 && !isProtectedOwnerUser(item)) {
           return <span className="text-xs text-content-muted whitespace-nowrap">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>;
         }
 
-        // If user has all 6 capabilities -> display Super Admin badge
-        if (caps.length >= 6) {
+        // If user has all 6 capabilities or is the protected owner -> display Super Admin badge
+        if (caps.length >= 6 || isProtectedOwnerUser(item)) {
           return (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -167,24 +174,46 @@ export default function AdminUsersPage() {
       key: 'actions',
       header: isAr ? 'الإجراءات' : 'Actions',
       className: 'min-w-[150px] whitespace-nowrap text-end',
-      render: (item) => (
-        <div className="flex items-center justify-end whitespace-nowrap">
-          <button
-            onClick={() => setSelectedUser(item)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs cursor-pointer active:scale-95"
-            data-testid={`manage-user-caps-${item.id}`}
-          >
-            <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
-          </button>
-        </div>
-      ),
+      render: (item) => {
+        if (isProtectedOwnerUser(item)) {
+          return (
+            <div className="flex items-center justify-end whitespace-nowrap">
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated/60 text-xs font-bold text-content-muted whitespace-nowrap shrink-0 select-none"
+                data-testid={`protected-owner-lock-${item.id}`}
+                title={
+                  isAr
+                    ? 'حساب المالك الأساسي محمي دائماً ولا يمكن تعديل أو سحب صلاحياته'
+                    : 'Protected System Owner account cannot have its access modified or revoked'
+                }
+              >
+                <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span>{isAr ? 'حساب المالك محمي' : 'Protected Owner'}</span>
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <div className="flex items-center justify-end whitespace-nowrap">
+            <button
+              onClick={() => handleSelectUserForAccess(item)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs cursor-pointer active:scale-95"
+              data-testid={`manage-user-caps-${item.id}`}
+            >
+              <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
+            </button>
+          </div>
+        );
+      },
     },
   ];
 
   const renderUserMobileCard = (item: UserItem) => {
     const caps = item.capabilities || item.active_capabilities || [];
-    const isSuperAdmin = caps.length >= 6;
+    const isProtectedOwner = isProtectedOwnerUser(item);
+    const isSuperAdmin = caps.length >= 6 || isProtectedOwner;
     const idStr = String(item.id);
     const isCopied = copiedId === idStr;
 
@@ -223,10 +252,10 @@ export default function AdminUsersPage() {
         <div className="p-3 rounded-xl bg-surface-elevated/60 text-xs space-y-2">
           <div className="flex items-center justify-between text-[11px] text-content-muted">
             <span>{isAr ? 'الصلاحيات الإدارية:' : 'Capabilities:'}</span>
-            <span>{caps.length} {isAr ? 'صلاحيات' : 'caps'}</span>
+            <span>{isProtectedOwner ? 6 : caps.length} {isAr ? 'صلاحيات' : 'caps'}</span>
           </div>
 
-          {caps.length === 0 ? (
+          {caps.length === 0 && !isProtectedOwner ? (
             <span className="text-xs text-content-muted block">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>
           ) : isSuperAdmin ? (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
@@ -256,14 +285,24 @@ export default function AdminUsersPage() {
         </div>
 
         <div className="pt-0.5">
-          <button
-            onClick={() => setSelectedUser(item)}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors cursor-pointer active:scale-98 shadow-2xs"
-            data-testid={`manage-user-caps-${item.id}`}
-          >
-            <Shield className="w-4 h-4 text-primary shrink-0" />
-            <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
-          </button>
+          {isProtectedOwner ? (
+            <div
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-surface-elevated/60 text-xs font-bold text-content-muted select-none"
+              data-testid={`protected-owner-lock-${item.id}`}
+            >
+              <Lock className="w-4 h-4 text-primary shrink-0" />
+              <span>{isAr ? 'حساب المالك محمي' : 'Protected Owner'}</span>
+            </div>
+          ) : (
+            <button
+              onClick={() => handleSelectUserForAccess(item)}
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors cursor-pointer active:scale-98 shadow-2xs"
+              data-testid={`manage-user-caps-${item.id}`}
+            >
+              <Shield className="w-4 h-4 text-primary shrink-0" />
+              <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -332,10 +371,11 @@ export default function AdminUsersPage() {
           mobileRenderer={renderUserMobileCard}
           breakpoint="lg"
           minWidth="min-w-[960px]"
+          transitionKey={`${activeSearch}::${page}`}
         />
 
         {/* Capability Manager Dialog */}
-        {selectedUser && (
+        {selectedUser && !isProtectedOwnerUser(selectedUser) && (
           <CapabilityManager
             user={selectedUser}
             currentUserId={currentAdmin?.id}

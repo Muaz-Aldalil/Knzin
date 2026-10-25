@@ -67,11 +67,16 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
     <div className="group flex flex-col bg-surface border border-border-subtle hover:border-border rounded-xl p-4 sm:p-5 transition-colors duration-150">
       <div className="flex-1 flex flex-col justify-between">
         <div>
-          {/* Metadata Row — Borderless inline typography per Law 1 (NO-TEXT-BADGES) */}
+          {/* Metadata Row — Borderless inline typography per Law 1 (NO-TEXT-BADGES).
+              When the user has already purchased the course (bundle or part), hide "Purchased X+ times" and keep only the tickets. */}
           <div className="flex items-center justify-between gap-2 mb-2.5 text-xs">
-            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
-              <span>{t('purchasedCount', { count: purchaseCount.toLocaleString() })}</span>
-            </span>
+            {!isBundleOwned && !isPartOwned ? (
+              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
+                <span>{t('purchasedCount', { count: purchaseCount.toLocaleString() })}</span>
+              </span>
+            ) : (
+              <span />
+            )}
 
             <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
               <Ticket className="w-3.5 h-3.5 shrink-0" />

@@ -8,6 +8,11 @@ import { useAdminConcludedWinners } from '@/hooks/admin/useAdminDraws';
 import { DrawContentSectionContent } from '@/types/cms';
 import { ConcludedDrawItem } from '@/types/draws';
 import { CmsFormLayout } from '@/components/admin/cms/CmsFormLayout';
+import {
+  useSlidingTabIndicator,
+  AdminSlidingPill,
+  AdminAnimatedContent,
+} from '@/components/admin/AdminAnimatedTabs';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import {
@@ -48,6 +53,8 @@ export default function AdminHallOfFameCmsPage() {
   // Add Winner Form State
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [addMode, setAddMode] = useState<'custom' | 'random_real' | 'admin_reserve'>('custom');
+  const { trackRef: addModeTrackRef, sliderMetrics: addModeSlider } =
+    useSlidingTabIndicator<HTMLDivElement>(addMode, isAr, [isAddOpen]);
   const [newTier, setNewTier] = useState<'monthly' | 'weekly' | 'daily' | 'hourly'>('daily');
   const [newPrizeUsd, setNewPrizeUsd] = useState('6000');
   const [newPrizeTitle, setNewPrizeTitle] = useState('');
@@ -258,13 +265,28 @@ export default function AdminHallOfFameCmsPage() {
                 </div>
 
                 {/* Selection Mode Selector */}
-                <div className="flex flex-wrap items-center gap-2">
+                <div
+                  ref={addModeTrackRef}
+                  role="tablist"
+                  className="relative flex flex-wrap items-center gap-2"
+                >
+                  <AdminSlidingPill
+                    sliderMetrics={addModeSlider}
+                    variant="primary"
+                    roundedClassName="rounded-xl"
+                    data-testid="hall-of-fame-add-mode-sliding-pill"
+                  />
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={addMode === 'custom'}
+                    data-active-tab={addMode === 'custom' ? 'true' : 'false'}
                     onClick={() => setAddMode('custom')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    className={`relative z-20 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
                       addMode === 'custom'
-                        ? 'bg-primary text-white'
+                        ? addModeSlider.ready
+                          ? 'bg-transparent text-white'
+                          : 'bg-primary text-white'
                         : 'bg-surface border border-border-subtle text-content-secondary'
                     }`}
                   >
@@ -272,10 +294,15 @@ export default function AdminHallOfFameCmsPage() {
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={addMode === 'random_real'}
+                    data-active-tab={addMode === 'random_real' ? 'true' : 'false'}
                     onClick={() => setAddMode('random_real')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    className={`relative z-20 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
                       addMode === 'random_real'
-                        ? 'bg-primary text-white'
+                        ? addModeSlider.ready
+                          ? 'bg-transparent text-white'
+                          : 'bg-primary text-white'
                         : 'bg-surface border border-border-subtle text-content-secondary'
                     }`}
                   >
@@ -283,17 +310,27 @@ export default function AdminHallOfFameCmsPage() {
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={addMode === 'admin_reserve'}
+                    data-active-tab={addMode === 'admin_reserve' ? 'true' : 'false'}
                     onClick={() => setAddMode('admin_reserve')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    className={`relative z-20 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
                       addMode === 'admin_reserve'
-                        ? 'bg-primary text-white'
+                        ? addModeSlider.ready
+                          ? 'bg-transparent text-white'
+                          : 'bg-primary text-white'
                         : 'bg-surface border border-border-subtle text-content-secondary'
                     }`}
                   >
-                    {isAr ? 'اختيار تلقائي من تذاكر الاحتياط (#KNZ-ADM)' : 'Auto-Pick from Admin Reserve Pool'}
+                    {isAr ? 'توليد تذكرة فائزة نظامية (#KNZ-26)' : 'Auto-Generate Standard Winner Ticket (#KNZ-26)'}
                   </button>
                 </div>
 
+                <AdminAnimatedContent
+                  activeKey={addMode}
+                  orderedKeys={['custom', 'random_real', 'admin_reserve']}
+                  isAr={isAr}
+                >
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {addMode === 'custom' && (
                     <>
@@ -327,13 +364,13 @@ export default function AdminHallOfFameCmsPage() {
 
                       <div>
                         <label className="block text-xs font-semibold text-content-secondary mb-1">
-                          {isAr ? 'رقم التذكرة الفائزة (#KNZ)' : 'Winning Ticket Serial (#KNZ)'}
+                          {isAr ? 'رقم التذكرة الفائزة (#KNZ-26-XXXX-YYYY)' : 'Winning Ticket Serial (#KNZ-26-XXXX-YYYY)'}
                         </label>
                         <input
                           type="text"
                           value={newTicketSerial}
                           onChange={(e) => setNewTicketSerial(e.target.value)}
-                          placeholder="#KNZ-M01-0023"
+                          placeholder="#KNZ-26-7K4M-9P2X"
                           dir="ltr"
                           data-testid="input-winner-ticket-serial"
                           className="w-full px-3 py-2 rounded-xl bg-surface border border-border-subtle text-xs font-mono text-content-primary"
@@ -395,6 +432,7 @@ export default function AdminHallOfFameCmsPage() {
                     />
                   </div>
                 </div>
+                </AdminAnimatedContent>
 
                 <div className="flex items-center justify-between pt-2">
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-content-primary cursor-pointer">

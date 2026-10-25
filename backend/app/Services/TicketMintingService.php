@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Models\Order;
 use App\Models\Ticket;
+use App\Notifications\ReferralBonusTicketNotification;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -88,6 +91,22 @@ class TicketMintingService
         $yy = sprintf('%02d', $year % 100);
 
         return "KNZ-{$yy}-{$part1}-{$part2}";
+    }
+
+    /**
+     * Generate a standard Crockford Base32 ticket serial (#KNZ-26-XXXX-YYYY)
+     * that is visually indistinguishable from learner-minted tickets.
+     */
+    public static function generateStandardSerial(?int $seedIndex = null, bool $withHash = true, int $year = 2026): string
+    {
+        $service = new self();
+        $sequence = $seedIndex !== null
+            ? (900000 + max(1, $seedIndex))
+            : random_int(100000, 999999999);
+        $permuted = $service->permuteSequence($sequence);
+        $formatted = $service->formatSerial($year, $permuted);
+
+        return $withHash ? ('#' . $formatted) : $formatted;
     }
 
     /**
@@ -203,7 +222,7 @@ class TicketMintingService
         $year = (int) Carbon::now('UTC')->format('Y');
 
         try {
-            return DB::transaction(function () use ($referrer, $sourceReference, $year) {
+            return DB::transaction(function () use ($referrer, $sourceReference, $year, $batchNumber) {
                 $alreadyMinted = Ticket::where('source_reference', $sourceReference)->lockForUpdate()->first();
                 if ($alreadyMinted) {
                     return null;
@@ -213,7 +232,7 @@ class TicketMintingService
                 $permuted = $this->permuteSequence($start);
                 $serial = $this->formatSerial($year, $permuted);
 
-                return Ticket::create([
+                $ticket = Ticket::create([
                     'user_id' => $referrer->id,
                     'order_id' => null,
                     'order_item_id' => null,
@@ -223,6 +242,14 @@ class TicketMintingService
                     'source_reference' => $sourceReference,
                     'issued_at' => now('UTC'),
                 ]);
+
+                DB::afterCommit(function () use ($referrer, $ticket, $batchNumber) {
+                    if ($referrer->status === 'active') {
+                        $referrer->notify(new ReferralBonusTicketNotification($ticket, $batchNumber));
+                    }
+                });
+
+                return $ticket;
             });
         } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
             Log::warning("Referral signup bonus ticket rejected by unique constraint: {$sourceReference}");

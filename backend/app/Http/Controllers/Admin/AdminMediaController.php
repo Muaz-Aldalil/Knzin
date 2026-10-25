@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
@@ -11,7 +13,7 @@ use Illuminate\Support\Str;
 class AdminMediaController extends ApiController
 {
     /**
-     * Upload an image from local device and return its public URL.
+     * Upload an image from local device, verify binary magic bytes / MIME security, and return its URL.
      */
     public function uploadImage(Request $request): JsonResponse
     {
@@ -19,27 +21,167 @@ class AdminMediaController extends ApiController
             'image' => [
                 'required',
                 'file',
-                'image',
-                'mimes:jpeg,png,jpg,webp,gif',
                 'max:10240', // 10MB
             ],
             'folder' => ['nullable', 'string', 'in:courses,draws,prizes,general'],
         ]);
 
         $file = $request->file('image');
-        $folder = $request->input('folder', 'courses');
+        $realPath = $file ? $file->getRealPath() : false;
+        if (!$file || !$realPath || !is_file($realPath)) {
+            return $this->failResponse(
+                'ERR_INVALID_IMAGE',
+                'Invalid image upload payload.',
+                ['image' => ['The uploaded file could not be read.']],
+                422
+            );
+        }
 
-        $extension = $file->getClientOriginalExtension() ?: 'jpg';
+        // Layer 1: Inspect raw binary header to block disguised executables, archives, PDFs, or scripts
+        $handle = fopen($realPath, 'rb');
+        $headBytes = $handle ? (string) fread($handle, 4096) : '';
+        if ($handle) {
+            fclose($handle);
+        }
+
+        if ($headBytes === '') {
+            return $this->failResponse(
+                'ERR_EMPTY_FILE',
+                'The uploaded file is empty.',
+                ['image' => ['The uploaded file is empty.']],
+                422
+            );
+        }
+
+        $forbiddenSignatures = [
+            "MZ",           // Windows PE / EXE / DLL
+            "\x7FELF",      // Linux ELF binary
+            "%PDF-",        // PDF document
+            "PK\x03\x04",   // ZIP / Office DOCX / XLSX / JAR / APK
+            "Rar!\x1A\x07", // RAR archive
+            "#!/",          // Shell script
+        ];
+
+        foreach ($forbiddenSignatures as $sig) {
+            if (str_starts_with($headBytes, $sig)) {
+                return $this->failResponse(
+                    'ERR_DISGUISED_FILE',
+                    'Security check failed: Non-image file disguised as an image.',
+                    ['image' => ['لا يُسمح برفع ملفات غير الصور (تم اكتشاف ملف غير صالح).']],
+                    422
+                );
+            }
+        }
+
+        if (preg_match('/<\?php|<\?=|<!doctype\s+html|<html\b/i', $headBytes)) {
+            return $this->failResponse(
+                'ERR_DISGUISED_SCRIPT',
+                'Security check failed: Executable script content detected inside uploaded file.',
+                ['image' => ['تم رفض الملف لأسباب أمنية: الملف يحتوي على شيفرة برمجية وليس صورة.']],
+                422
+            );
+        }
+
+        // Layer 2: Real binary MIME detection + extension mapping across all genuine image formats
+        $detectedMime = strtolower((string) $file->getMimeType());
+        $clientExt = strtolower((string) $file->getClientOriginalExtension());
+
+        $mimeMap = [
+            'image/jpeg' => 'jpg',
+            'image/jpg' => 'jpg',
+            'image/pjpeg' => 'jpg',
+            'image/jfif' => 'jpg',
+            'image/png' => 'png',
+            'image/x-png' => 'png',
+            'image/webp' => 'webp',
+            'image/gif' => 'gif',
+            'image/avif' => 'avif',
+            'image/bmp' => 'bmp',
+            'image/x-bmp' => 'bmp',
+            'image/x-ms-bmp' => 'bmp',
+            'image/svg+xml' => 'svg',
+            'image/svg' => 'svg',
+            'image/x-icon' => 'ico',
+            'image/vnd.microsoft.icon' => 'ico',
+            'image/ico' => 'ico',
+            'image/icon' => 'ico',
+            'image/tiff' => 'tiff',
+            'image/x-tiff' => 'tiff',
+            'image/heic' => 'heic',
+            'image/heif' => 'heic',
+            'image/heic-sequence' => 'heic',
+            'image/heif-sequence' => 'heic',
+        ];
+
+        $isIsoBmffImage = strlen($headBytes) >= 12
+            && substr($headBytes, 4, 4) === 'ftyp'
+            && in_array(substr($headBytes, 8, 4), ['avif', 'avis', 'heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'], true);
+
+        $extension = $mimeMap[$detectedMime] ?? null;
+
+        if ($extension === null && $isIsoBmffImage) {
+            $brand = substr($headBytes, 8, 4);
+            $extension = in_array($brand, ['avif', 'avis'], true) ? 'avif' : 'heic';
+        }
+
+        if ($extension === null && in_array($clientExt, ['svg'], true) && str_contains($headBytes, '<svg')) {
+            $extension = 'svg';
+        }
+
+        if ($extension === null) {
+            return $this->failResponse(
+                'ERR_INVALID_IMAGE_TYPE',
+                'The uploaded file is not a valid supported image.',
+                ['image' => ['الملف المرفوع ليس صورة صالحة. يرجى اختيار ملف صورة حقيقي فقط.']],
+                422
+            );
+        }
+
+        // Layer 3: Format-specific structural & XSS verification
+        if ($extension === 'svg') {
+            $fullSvgContent = (string) file_get_contents($realPath);
+            if (
+                !str_contains(strtolower($fullSvgContent), '<svg') ||
+                preg_match('/<script\b|javascript:|vbscript:|data:text\/html|<iframe\b|<object\b|<embed\b|<foreignObject\b|\bon[a-z]+\s*=/i', $fullSvgContent)
+            ) {
+                return $this->failResponse(
+                    'ERR_UNSAFE_SVG',
+                    'Security check failed: SVG contains unsafe active content or scripts.',
+                    ['image' => ['ملف SVG يحتوي على عناصر برمجية غير آمنة وتم حظره.']],
+                    422
+                );
+            }
+        } elseif (in_array($extension, ['jpg', 'png', 'webp', 'gif', 'bmp', 'ico', 'tiff'], true)) {
+            $imgInfo = @getimagesize($realPath);
+            if ($imgInfo === false || ($imgInfo[0] ?? 0) <= 0 || ($imgInfo[1] ?? 0) <= 0) {
+                return $this->failResponse(
+                    'ERR_CORRUPT_OR_FAKE_IMAGE',
+                    'Security check failed: File binary structure is not a valid raster image.',
+                    ['image' => ['الملف المرفوع تالف أو ليس صورة حقيقية.']],
+                    422
+                );
+            }
+        } elseif (in_array($extension, ['avif', 'heic'], true) && !$isIsoBmffImage) {
+            return $this->failResponse(
+                'ERR_INVALID_HEIC_AVIF',
+                'Security check failed: File does not have a valid AVIF/HEIC binary header.',
+                ['image' => ['ملف الصورة غير صالح أو تم تغيير امتداده يدوياً.']],
+                422
+            );
+        }
+
+        $folder = $request->input('folder', 'courses');
         $filename = Str::uuid()->toString() . '.' . $extension;
         $path = "{$folder}/{$filename}";
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
 
-        $url = url("storage/{$path}");
+        $relativeUrl = "/storage/{$path}";
 
         return $this->successResponse([
-            'url' => $url,
-            'relative_url' => "/storage/{$path}",
+            'url' => $relativeUrl,
+            'relative_url' => $relativeUrl,
+            'full_url' => url("storage/{$path}"),
             'filename' => $filename,
         ]);
     }

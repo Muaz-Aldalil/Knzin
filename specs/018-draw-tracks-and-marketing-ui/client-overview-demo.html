@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة كنزين — نظام العمل ولوحة الإدارة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Arabic"', 'system-ui', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace'],
+          },
+          colors: {
+            canvas: '#FAFAF8',
+            surface: '#F3F2EE',
+            elevated: '#EDEBE5',
+            ink: {
+              DEFAULT: '#1A1A1A',
+              secondary: '#4A4945',
+              muted: '#6E6C66',
+            },
+            line: {
+              DEFAULT: '#E2E0D8',
+              strong: '#C9C6BC',
+            },
+            accent: {
+              DEFAULT: '#8C6223',
+              soft: '#F6EFE2',
+              border: '#DFC9A3',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    body {
+      background-color: #FAFAF8;
+      color: #1A1A1A;
+      font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+      line-height: 1.65;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection {
+      background-color: #F6EFE2;
+      color: #1A1A1A;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F3F2EE;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C9C6BC;
+      border-radius: 3px;
+    }
+    .num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      display: inline-block;
+    }
+    h1, h2, h3, h4 {
+      text-wrap: balance;
+      letter-spacing: -0.01em;
+    }
+    p {
+      text-wrap: pretty;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes gentlePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .pulse-dot {
+      animation: gentlePulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-dvh bg-canvas text-ink antialiased">
+
+  <header class="sticky top-0 z-40 bg-canvas border-b border-line">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-14 gap-4">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-accent"></span>
+          <span class="font-medium text-base tracking-tight text-ink">منصة كنزين (KNZiN)</span>
+        </div>
+      </div>
+      <nav aria-label="أقسام المنصة" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 border-t border-line/70 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <a href="#journey" class="shrink-0 text-xs sm:text-sm px-3 py-1.5 rounded-lg text-ink-secondary hover:text-ink hover:bg-surface transition-colors focus:outline-none focus:ring-2 focus:ring-accent">
+          1. رحلة المشترك والمروج
+        </a>
+        <a href="#frontend" class="shrink-0 text-xs sm:text-sm px-3 py-1.5 rounded-lg text-ink-secondary hover:text-ink hover:bg-surface transition-colors focus:outline-none focus:ring-2 focus:ring-accent">
+          2. شكل الواجهة والجوال
+        </a>
+        <a href="#backend" class="shrink-0 text-xs sm:text-sm px-3 py-1.5 rounded-lg text-ink-secondary hover:text-ink hover:bg-surface transition-colors focus:outline-none focus:ring-2 focus:ring-accent">
+          3. آلية العمل التلقائية
+        </a>
+        <a href="#vault" class="shrink-0 text-xs sm:text-sm px-3 py-1.5 rounded-lg text-ink-secondary hover:text-ink hover:bg-surface transition-colors focus:outline-none focus:ring-2 focus:ring-accent">
+          4. خزنة السجلات والبيانات
+        </a>
+        <a href="#admin" class="shrink-0 text-xs sm:text-sm px-3 py-1.5 rounded-lg text-ink-secondary hover:text-ink hover:bg-surface transition-colors focus:outline-none focus:ring-2 focus:ring-accent">
+          5. لوحة تحكم الإدارة
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+
+    <section class="py-12 sm:py-16 lg:py-24 border-b border-line">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+        <div class="lg:col-span-7 space-y-5">
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-normal text-ink leading-snug">
+            منظومة «كنزين» من لحظة دخول الزائر أو المشهور وحتى إعلان الفائز وحساب صافي الأرباح
+          </h1>
+          <p class="text-base sm:text-lg text-ink-secondary max-w-[65ch]">
+            نظرة شاملة على آلية عمل المنصة، وترابط واجهة المشتركين مع نظام عمولات المشاهير والمروجين (<span class="num">40%</span>)، ومسارات السحب الثلاثة، والتنبيهات البريدية التلقائية، ولوحة تحكم الإدارة المالية.
+          </p>
+          <div class="pt-2 flex flex-wrap gap-2.5">
+            <a href="#journey" class="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-ink text-canvas text-sm font-medium hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-accent">
+              رحلة المستخدم والمروج
+            </a>
+            <a href="#admin" class="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl border border-line-strong bg-surface text-ink text-sm font-medium hover:bg-elevated transition-colors focus:outline-none focus:ring-2 focus:ring-accent">
+              لوحة الإدارة والحسابات
+            </a>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+          <h2 class="text-base font-medium text-ink border-b border-line pb-3">
+            الثوابت الأساسية المعتمدة في المنصة
+          </h2>
+          <ul class="space-y-3 text-sm text-ink-secondary">
+            <li class="flex items-start gap-3">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent mt-2 shrink-0"></span>
+              <span><strong class="font-medium text-ink">عملة موحدة وجوائز نقدية فقط:</strong> جميع الأسعار والعمولات والجوائز بالدولار الأمريكي (<span class="num">$100,000</span> شهري، <span class="num">$30,000</span> أسبوعي، <span class="num">$6,000</span> يومي).</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent mt-2 shrink-0"></span>
+              <span><strong class="font-medium text-ink">مضاعفة التذاكر لتحفيز الشراء:</strong> الجزء الواحد بـ <span class="num">$2</span> يمنح تذكرة واحدة (<span class="num">1</span>)، بينما الكورس الكامل (<span class="num">6</span> أجزاء بـ <span class="num">$10</span>) يمنح <span class="num">12</span> تذكرة دفعة واحدة.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent mt-2 shrink-0"></span>
+              <span><strong class="font-medium text-ink">حماية عمولة المشاهير (<span class="num">40%</span>):</strong> حفظ بصمة المروج في جهاز الزائر لمدة <span class="num">90</span> يوماً وربطها بحسابه دائماً مع إيميل «إشعار الفرحة الفوري» عند كل بيعة.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent mt-2 shrink-0"></span>
+              <span><strong class="font-medium text-ink">أمان مالي كامل في السحب:</strong> لا يوجد سحب آلي للأموال؛ التحويل يدوي (ويسترن يونيون) وتصفير الرصيد بضغطة زر واحدة من اللوحة.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="journey" class="py-12 sm:py-16 lg:py-24 border-b border-line">
+      <div class="max-w-3xl mb-8 space-y-2">
+        <h2 class="text-xl sm:text-2xl lg:text-3xl font-normal text-ink">
+          أولاً: رحلة المشترك والمروج داخل المنصة
+        </h2>
+        <p class="text-sm sm:text-base text-ink-secondary">
+          اختر أياً من المسارات الأربعة بالأسفل لاستعراض خطوات التجربة من البداية إلى النهاية.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6" role="tablist" aria-label="مسارات المستخدم">
+        <button type="button" onclick="selectJourney('buyer')" id="tab-buyer" role="tab" aria-selected="true"
+          class="journey-tab min-h-[48px] px-3 py-2.5 rounded-xl border text-right transition-colors border-ink bg-ink text-canvas">
+          <span class="block text-xs opacity-75">المسار الأول</span>
+          <span class="block text-sm font-medium">الزائر والمشتري</span>
+        </button>
+        <button type="button" onclick="selectJourney('draw')" id="tab-draw" role="tab" aria-selected="false"
+          class="journey-tab min-h-[48px] px-3 py-2.5 rounded-xl border text-right transition-colors border-line bg-surface text-ink hover:bg-elevated">
+          <span class="block text-xs text-ink-muted">المسار الثاني</span>
+          <span class="block text-sm font-medium">يوم السحب المباشر</span>
+        </button>
+        <button type="button" onclick="selectJourney('promoter')" id="tab-promoter" role="tab" aria-selected="false"
+          class="journey-tab min-h-[48px] px-3 py-2.5 rounded-xl border text-right transition-colors border-line bg-surface text-ink hover:bg-elevated">
+          <span class="block text-xs text-ink-muted">المسار الثالث</span>
+          <span class="block text-sm font-medium">شركاء الـ 40% (المروج)</span>
+        </button>
+        <button type="button" onclick="selectJourney('winner')" id="tab-winner" role="tab" aria-selected="false"
+          class="journey-tab min-h-[48px] px-3 py-2.5 rounded-xl border text-right transition-colors border-line bg-surface text-ink hover:bg-elevated">
+          <span class="block text-xs text-ink-muted">المسار الرابع</span>
+          <span class="block text-sm font-medium">الفائز بالجائزة</span>
+        </button>
+      </div>
+
+      <div id="panel-buyer" class="journey-panel bg-surface border border-line rounded-2xl p-5 sm:p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-4 space-y-2 border-b lg:border-b-0 lg:border-l border-line pb-4 lg:pb-0 lg:pl-6">
+            <h3 class="text-lg font-medium text-ink">رحلة الزائر والمشتري</h3>
+            <p class="text-sm text-ink-secondary">
+              من لحظة فتح الموقع ورؤية الرسالة الترحيبية وحتى استلام الكورس والتذاكر في الحساب والإيميل.
+            </p>
+          </div>
+          <ol class="lg:col-span-8 space-y-4">
+            <li class="bg-canvas border border-line rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-sm font-medium text-ink block">1. الدخول ورؤية الهوك الرسمي والعدادات الثلاثة</span>
+                <span class="text-xs text-ink-secondary">يرى الزائر شعار «حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي» وعدادات الـ <span class="num">$100,000</span> والـ <span class="num">$30,000</span> والـ <span class="num">$6,000</span>.</span>
+              </div>
+              <span class="text-xs text-ink-muted shrink-0">الصفحة الرئيسية</span>
+            </li>
+            <li class="bg-canvas border border-line rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-sm font-medium text-ink block">2. تصفح أول 20 دورة واختيار الباقة</span>
+                <span class="text-xs text-ink-secondary">يختار إما شراء جزء واحد (<span class="num">$2</span> = تذكرة واحدة) أو الكورس كاملاً <span class="num">6</span> أجزاء (<span class="num">$10</span> بدلاً من <span class="num">$12</span> = <span class="num">12</span> تذكرة سحب).</span>
+              </div>
+              <span class="text-xs text-ink-muted shrink-0">صفحة الكورس</span>
+            </li>
+            <li class="bg-canvas border border-line rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-sm font-medium text-ink block">3. فتح المحتوى الفوري + إيميل تأكيد الشراء</span>
+                <span class="text-xs text-ink-secondary">يجيب على سؤالين سريعين (أو يضغط تخطي)، ثم يحمل كتاب الـ PDF ويستمع للملخص الصوتي، ويصله إيميل فوري بتفاصيل تذاكره.</span>
+              </div>
+              <span class="text-xs text-ink-muted shrink-0">تلقائي فوري</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div id="panel-draw" class="journey-panel hidden bg-surface border border-line rounded-2xl p-5 sm:p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-4 space-y-2 border-b lg:border-b-0 lg:border-l border-line pb-4 lg:pb-0 lg:pl-6">
+            <h3 class="text-lg font-medium text-ink">رحلة المشترك يوم السحب</h3>
+            <p class="text-sm text-ink-secondary">
+              تذكير بريدي ذكي يستثني التذاكر المنتهية، ووميض قبل السحب بـ 10 دقائق، ومشاهدة مباشرة داخل الموقع.
+            </p>
+          </div>
+          <ol class="lg:col-span-8 space-y-4">
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">1. إيميل تذكير قبل السحب (لأصحاب التذاكر الفعالة فقط)</span>
+              <span class="text-xs text-ink-secondary">يرسل النظام إيميلاً تشويقياً قبل السحب لأصحاب التذاكر الفعالة في ذلك السحب فقط (اليومي لليوم، الأسبوعي للأسبوع، الشهري للشهر) مع استبعاد التذاكر المنتهية تلقائياً.</span>
+            </li>
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">2. وميض الـ 10 دقائق على الصفحة الرئيسية</span>
+              <span class="text-xs text-ink-secondary">قبل موعد السحب بـ <span class="num">10</span> دقائق، يظهر وميض تفاعلي في الصفحة الرئيسية مع زر بارز «مشاهدة السحوبات المباشرة».</span>
+            </li>
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">3. رؤية رقم التذكرة داخل المسارات الثلاثة</span>
+              <span class="text-xs text-ink-secondary">يشاهد المشترك السحب داخل المنصة (بدون الخروج لأي موقع خارجي)، ويرى رقم تذكرته مضيئاً داخل الشريط، وتحته جدول «آخر 10 فائزين».</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div id="panel-promoter" class="journey-panel hidden bg-surface border border-line rounded-2xl p-5 sm:p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-4 space-y-2 border-b lg:border-b-0 lg:border-l border-line pb-4 lg:pb-0 lg:pl-6">
+            <h3 class="text-lg font-medium text-ink">رحلة المشهور أو المروج (شركاء الـ 40%)</h3>
+            <p class="text-sm text-ink-secondary">
+              حفظ حق المشهور لمدة 90 يوماً حتى لو اشترى الزائر لاحقاً، مع إشعار فوري على الإيميل عند كل عملية شراء.
+            </p>
+          </div>
+          <ol class="lg:col-span-8 space-y-4">
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">1. نشر الرابط وحفظ البصمة لمدة 90 يوماً (الكوكيز)</span>
+              <span class="text-xs text-ink-secondary">بمجرد ضغط المتابع على رابط المشهور، يحفظ النظام بصمة المشهور في جهاز الزائر لمدة <span class="num">90</span> يوماً ويربطها بحسابه دائماً عند التسجيل (حتى لو خرج واشترى بعد أسابيع).</span>
+            </li>
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">2. عمولة 40% فورية + «إشعار الفرحة الفوري» على الإيميل</span>
+              <span class="text-xs text-ink-secondary">عند كل بيعة عبر رابطه، يضاف <span class="num">40%</span> لرصيد المروج (<span class="num">$4.00</span> للكورس أو <span class="num">$0.80</span> للجزء) ويصله فوراً إيميل: «مبروك! ربحك زاد الآن بسبب عملية شراء جديدة».</span>
+            </li>
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">3. سحب الأرباح يدوياً (ويسترن يونيون) وتصفير الرصيد</span>
+              <span class="text-xs text-ink-secondary">عند الوصول إلى <span class="num">$15</span> فأكثر، يطلب المروج السحب بكتابة اسمه ورقم الواتساب/الهاتف. تحول الإدارة المبلغ يدوياً خارج الموقع ثم تصفر رصيده بضغطة زر.</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div id="panel-winner" class="journey-panel hidden bg-surface border border-line rounded-2xl p-5 sm:p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-4 space-y-2 border-b lg:border-b-0 lg:border-l border-line pb-4 lg:pb-0 lg:pl-6">
+            <h3 class="text-lg font-medium text-ink">رحلة الفائز بالسحب</h3>
+            <p class="text-sm text-ink-secondary">
+              إعلان شفاف داخل ساحة السحوبات مع رسالة تهنئة رسمية تصل لبريده الإلكتروني فوراً.
+            </p>
+          </div>
+          <ol class="lg:col-span-8 space-y-4">
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">1. توقف المؤشر على التذكرة الفائزة</span>
+              <span class="text-xs text-ink-secondary">سواء كانت التذكرة محددة من الإدارة أو مختارة عشوائياً، يقف المؤشر عليها أمام جميع المشاهدين في المسار المخصص.</span>
+            </li>
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">2. الظهور في قائمة «آخر 10 فائزين» وشريط الفائزين</span>
+              <span class="text-xs text-ink-secondary">يُضاف الفائز مباشرة إلى جدول آخر 10 فائزين أسفل المسارات الثلاثة وفي شريط الفائزين بالصفحة الرئيسية.</span>
+            </li>
+            <li class="bg-canvas border border-line rounded-xl p-4">
+              <span class="text-sm font-medium text-ink block">3. استلام إيميل التهنئة الرسمي بالفوز</span>
+              <span class="text-xs text-ink-secondary">يرسل النظام إيميلاً رسمياً للفائز يبلغه برقم تذكرته الفائزة وقيمة الجائزة وخطوات التواصل مع الإدارة لاستلامها.</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="frontend" class="py-12 sm:py-16 lg:py-24 border-b border-line">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+
+        <div class="lg:col-span-5 space-y-6">
+          <h2 class="text-xl sm:text-2xl lg:text-3xl font-normal text-ink">
+            ثانياً: كيف ستظهر الواجهة الأمامية للمشتركين على الجوال والكمبيوتر؟
+          </h2>
+          <p class="text-sm sm:text-base text-ink-secondary">
+            صُممت شاشات المنصة بحيث تكون واضحة ومرتبة على شاشة الجوال أولاً، مع إمكانية تثبيت المنصة كتطبيق على شاشة الهاتف الرئيسية بضغطة واحدة دون الحاجة لمتجر أبل أو جوجل ودون دفع عمولة <span class="num">30%</span>.
+          </p>
+
+          <div class="space-y-3">
+            <div class="bg-surface border border-line rounded-xl p-4">
+              <h3 class="text-sm font-medium text-ink mb-1">ساحة السحوبات ذات الـ 3 مسارات</h3>
+              <p class="text-xs text-ink-secondary">
+                بدلاً من الروابط الخارجية، يشاهد المشترك 3 مسارات داخل المنصة: مسار مستقيم للسحب اليومي (<span class="num">$6,000</span>)، مسار منحني على شكل حرف U للسحب الأسبوعي (<span class="num">$30,000</span>)، ومسار كبير على شكل حرف U للسحب الشهري (<span class="num">$100,000</span>).
+              </p>
+            </div>
+            <div class="bg-surface border border-line rounded-xl p-4">
+              <h3 class="text-sm font-medium text-ink mb-1">الشريط السفلي الثابت وصفحة «حسابي» المستقلة</h3>
+              <p class="text-xs text-ink-secondary">
+                على الجوال، يضم الشريط السفلي 5 أقسام واضحة: (الرئيسية، كورساتي، السحوبات، شركاء الـ 40%، وحسابي كصفحة مستقلة تعرض تذاكر المشترك ودوراته ورابطه).
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-surface border border-line rounded-2xl p-4 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between border-b border-line pb-3">
+            <span class="text-sm font-medium text-ink">شاشة المشترك (الجوال وساحة السحوبات)</span>
+          </div>
+
+          <div class="bg-canvas border border-line rounded-xl p-4 space-y-3">
+            <p class="text-xs sm:text-sm font-medium text-ink">
+              «كنزين : حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي»
+            </p>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-line">
+              <div class="flex items-center gap-2 text-xs text-ink-secondary">
+                <span class="w-2 h-2 rounded-full bg-accent pulse-dot"></span>
+                <span>وميض قبل السحب بـ 10 دقائق: السحب اليومي يبدأ قريباً</span>
+              </div>
+              <span class="inline-block text-xs font-medium px-3 py-1.5 rounded-lg bg-accent-soft border border-accent-border text-ink text-center">
+                مشاهدة السحوبات المباشرة
+              </span>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="text-xs font-medium text-ink-secondary">المسارات الثلاثة داخل صفحة السحوبات:</div>
+            <div class="bg-canvas border border-line rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-medium text-ink block">1. مسار السحب اليومي (<span class="num">$6,000</span>) — مسار مستقيم</span>
+                <span class="text-xs text-ink-muted">شريط يضم <span class="num">500+</span> تذكرة مع مؤشر متحرك يقف على التذكرة الفائزة</span>
+              </div>
+              <span class="text-xs font-mono bg-surface border border-line px-2.5 py-1 rounded text-ink shrink-0">تذكرتك: #KNZ-4821</span>
+            </div>
+            <div class="bg-canvas border border-line rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-medium text-ink block">2. مسار السحب الأسبوعي (<span class="num">$30,000</span>) — مسار منحني (حرف U)</span>
+                <span class="text-xs text-ink-muted">شريط يضم <span class="num">4,000+</span> تذكرة مع توضيح «آلية الاختيار البرمجي»</span>
+              </div>
+              <span class="text-xs text-ink-muted shrink-0">نهاية كل أسبوع</span>
+            </div>
+            <div class="bg-canvas border border-line rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-medium text-ink block">3. مسار السحب الشهري الكبير (<span class="num">$100,000</span>) — مسار حرف U كبير</span>
+                <span class="text-xs text-ink-muted">الشريط الأكبر (<span class="num">120,000</span> تذكرة) + جدول «آخر 10 فائزين» أسفل المسارات</span>
+              </div>
+              <span class="text-xs text-ink-muted shrink-0">نهاية كل شهر</span>
+            </div>
+          </div>
+
+          <div class="pt-2 space-y-2">
+            <div class="flex items-center justify-between bg-canvas border border-line rounded-lg px-3 py-2 text-xs text-ink-secondary">
+              <span>كيف يعمل الموقع؟ شرح مبسط للمشترك الجديد</span>
+              <span class="text-ink-muted font-mono">✕</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1 bg-canvas border border-line rounded-xl p-1.5 text-center text-[11px] sm:text-xs">
+              <div class="py-2 rounded-lg bg-ink text-canvas font-medium">الرئيسية</div>
+              <div class="py-2 rounded-lg text-ink-secondary">كورساتي</div>
+              <div class="py-2 rounded-lg text-ink-secondary">السحوبات</div>
+              <div class="py-2 rounded-lg text-ink-secondary">شركاء الـ 40%</div>
+              <div class="py-2 rounded-lg text-ink-secondary">حسابي</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section id="backend" class="py-12 sm:py-16 lg:py-24 border-b border-line">
+      <div class="max-w-3xl mb-8 space-y-2">
+        <h2 class="text-xl sm:text-2xl lg:text-3xl font-normal text-ink">
+          ثالثاً: كيف يعمل النظام التلقائي خلف الكواليس؟
+        </h2>
+        <p class="text-sm sm:text-base text-ink-secondary">
+          يعمل النظام في الخلفية بشكل آلي على مدار الساعة لتقسيم المبيعات وإصدار التذاكر وإرسال الإشعارات البريدية في نفس اللحظة.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div class="lg:col-span-7 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-ink">آلية تقسيم المبيعات والتذاكر عند كل عملية شراء</h3>
+            <p class="text-xs text-ink-secondary">اختر نوع عملية الشراء لعرض كيفية تقسيم المبلغ والتذاكر والإيميلات في نفس اللحظة:</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" onclick="simulateSale('referred_bundle')" id="sim-referred_bundle"
+              class="sim-btn min-h-[44px] px-3 py-2.5 rounded-xl border text-right text-xs sm:text-sm font-medium transition-colors border-ink bg-ink text-canvas">
+              شراء كورس كامل ($10) عبر رابط مشهور
+            </button>
+            <button type="button" onclick="simulateSale('referred_part')" id="sim-referred_part"
+              class="sim-btn min-h-[44px] px-3 py-2.5 rounded-xl border text-right text-xs sm:text-sm font-medium transition-colors border-line bg-canvas text-ink hover:bg-elevated">
+              شراء جزء واحد ($2) عبر رابط مروج
+            </button>
+            <button type="button" onclick="simulateSale('direct_bundle')" id="sim-direct_bundle"
+              class="sim-btn min-h-[44px] px-3 py-2.5 rounded-xl border text-right text-xs sm:text-sm font-medium transition-colors border-line bg-canvas text-ink hover:bg-elevated">
+              شراء كورس كامل ($10) مباشرة للموقع
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
+            <div class="bg-canvas border border-line rounded-xl p-3.5">
+              <span class="text-xs text-ink-muted block">ربح المروج الفوري (40%)</span>
+              <span id="sim-promoter-cut" class="text-lg sm:text-xl font-medium text-ink num mt-1">$4.00</span>
+            </div>
+            <div class="bg-canvas border border-line rounded-xl p-3.5">
+              <span class="text-xs text-ink-muted block">صافي ربح المنصة الحقيقي</span>
+              <span id="sim-platform-cut" class="text-lg sm:text-xl font-medium text-ink num mt-1">$6.00 (60%)</span>
+            </div>
+            <div class="col-span-2 sm:col-span-1 bg-canvas border border-line rounded-xl p-3.5">
+              <span class="text-xs text-ink-muted block">التذاكر الصادرة للمشتري</span>
+              <span id="sim-tickets" class="text-lg sm:text-xl font-medium text-ink mt-1 block">12 تذكرة سحب</span>
+            </div>
+          </div>
+
+          <div class="bg-canvas border border-line rounded-xl p-4 space-y-2">
+            <span class="text-xs font-medium text-ink block">الإجراءات والإيميلات التي يرسلها النظام تلقائياً في هذه اللحظة:</span>
+            <p id="sim-explanation" class="text-xs sm:text-sm text-ink-secondary">
+              • يتعرف النظام على بصمة المشهور المحفوظة في جهاز المشتري (حتى لو ضغط على الرابط قبل أسابيع).<br/>
+              • يرسل للمشتري إيميل إيصال الشراء + 12 تذكرة فعالة، ويفتح له تحميل الـ PDF والملخص الصوتي.<br/>
+              • يرسل للمشهور/المروج فوراً «إشعار الفرحة» على الإيميل: (مبروك! زاد رصيدك 4.00$ الآن بسبب عملية شراء جديدة).
+            </p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-3">
+          <h3 class="text-base font-medium text-ink">الرسائل البريدية الخمس التي يرسلها النظام تلقائياً:</h3>
+          <div class="bg-surface border border-line rounded-xl p-4 space-y-3 text-xs sm:text-sm">
+            <div class="pb-3 border-b border-line">
+              <strong class="font-medium text-ink block">1. إيميل التذكير قبل السحب (مع استثناء التذاكر المنتهية)</strong>
+              <span class="text-ink-secondary">يصل فقط لأصحاب التذاكر الفعالة في السحب القادم (اليومي، الأسبوعي، أو الشهري) ويستبعد أي تذكرة منتهية.</span>
+            </div>
+            <div class="pb-3 border-b border-line">
+              <strong class="font-medium text-ink block">2. إيميل «إشعار الفرحة الفوري» للمروج (40%)</strong>
+              <span class="text-ink-secondary">يصل للمروج فور كل عملية شراء تتم عن طريق رابطه ليحفزه على نشر الرابط في مجموعات أكثر.</span>
+            </div>
+            <div class="pb-3 border-b border-line">
+              <strong class="font-medium text-ink block">3. إيميل إيصال الشراء وتأكيد التذاكر</strong>
+              <span class="text-ink-secondary">يصل للمشتري فور الدفع بتفاصيل الكورس وعدد تذاكره الفعالة.</span>
+            </div>
+            <div class="pb-3 border-b border-line">
+              <strong class="font-medium text-ink block">4. إيميل التهنئة الرسمي للفائز بالسحب</strong>
+              <span class="text-ink-secondary">يصل لصاحب التذكرة الفائزة فور انتهاء السحب وتوقف المؤشر.</span>
+            </div>
+            <div>
+              <strong class="font-medium text-ink block">5. إيميل تأكيد تحويل أرباح المروج + الحملات الدعائية</strong>
+              <span class="text-ink-secondary">إشعار للمروج عند تصفير رصيده بعد التحويل اليدوي، بالإضافة للحملات التسويقية الجماعية التي ترسلها الإدارة.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="vault" class="py-12 sm:py-16 lg:py-24 border-b border-line">
+      <div class="max-w-3xl mb-8 space-y-2">
+        <h2 class="text-xl sm:text-2xl lg:text-3xl font-normal text-ink">
+          رابعاً: كيف تُحفظ وتترتب بيانات المنصة؟ (خزنة السجلات الـ 6 المترابطة)
+        </h2>
+        <p class="text-sm sm:text-base text-ink-secondary">
+          تُحفظ كافة بيانات المنصة في 6 دفاتر رقمية مترابطة، بحيث يمكن من لوحة الإدارة معرفة تفاصيل كل عملية بيع وكل تذكرة وكل مروج بدقة تامة.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <article class="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <h3 class="text-base font-medium text-ink">1. دفتر المشتركين والمروجين</h3>
+          <p class="text-xs sm:text-sm text-ink-secondary">
+            يحفظ بيانات كل مشترك، بريده الإلكتروني، اسم المروج الذي دعاه بشكل دائم، عدد دعواته، ورصيد عمولاته الحالي بالدولار.
+          </p>
+        </article>
+
+        <article class="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <h3 class="text-base font-medium text-ink">2. دفتر المبيعات والفواتير</h3>
+          <p class="text-xs sm:text-sm text-ink-secondary">
+            يسجل كل عملية شراء (<span class="num">$2</span> للجزء أو <span class="num">$10</span> للكورس الكامل)، وتاريخها، وهل جاءت مباشرة للموقع أم عن طريق رابط مروج.
+          </p>
+        </article>
+
+        <article class="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <h3 class="text-base font-medium text-ink">3. دفتر التذاكر (+ 5,000 تذكرة للإدارة)</h3>
+          <p class="text-xs sm:text-sm text-ink-secondary">
+            يحفظ تذاكر المشتركين الحقيقية وتاريخ صلاحيتها، بالإضافة إلى <span class="num">5,000</span> تذكرة احتياطية جاهزة للإدارة للاستخدام في أي سحب.
+          </p>
+        </article>
+
+        <article class="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <h3 class="text-base font-medium text-ink">4. دفتر السحوبات والفائزين</h3>
+          <p class="text-xs sm:text-sm text-ink-secondary">
+            يحفظ نتائج السحب اليومي والأسبوعي والشهري، ويوضح للإدارة هل الفائز تم تحديده إدارياً أم تم اختياره بالسحب العشوائي التلقائي.
+          </p>
+        </article>
+
+        <article class="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <h3 class="text-base font-medium text-ink">5. دفتر عمولات الـ 40% وطلبات السحب</h3>
+          <p class="text-xs sm:text-sm text-ink-secondary">
+            يحفظ كل عمولة دخلت لرصيد المروج، وطلبات السحب اليدوي (الاسم الكامل + رقم الواتساب لويسترن يونيون)، وسجل عمليات تصفير الرصيد.
+          </p>
+        </article>
+
+        <article class="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <h3 class="text-base font-medium text-ink">6. دفتر القائمة البريدية والحملات</h3>
+          <p class="text-xs sm:text-sm text-ink-secondary">
+            يجمع كافة عناوين البريد الإلكتروني لجميع المسجلين في مكان واحد لتحميلها أو إرسال حملات إعلانية وتسويقية جماعية لهم وقت الحاجة.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="admin" class="py-12 sm:py-16 lg:py-24">
+      <div class="max-w-3xl mb-8 space-y-2">
+        <h2 class="text-xl sm:text-2xl lg:text-3xl font-normal text-ink">
+          خامساً: التعديلات والإضافات الجديدة في لوحة تحكم الإدارة
+        </h2>
+        <p class="text-sm sm:text-base text-ink-secondary">
+          اختر الفترة الزمنية بالأسفل لعرض الأرباح الصافية والنسب الموزعة للمروجين وجدول التغير اليومي داخل لوحة الإدارة.
+        </p>
+      </div>
+
+      <div class="bg-surface border border-line rounded-2xl p-5 sm:p-7 space-y-6 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-medium text-ink">1. مركز الحسابات والأرباح المطور (مع التغير اليومي)</h3>
+            <p class="text-xs text-ink-secondary">فلترة فورية حسب الأسبوع أو 15 يوم أو 30 يوم أو أي شهر محدد</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="فلترة الفترة الزمنية">
+            <button type="button" onclick="setPeriod('7d')" id="period-7d"
+              class="period-btn text-xs px-3 py-2 rounded-lg border transition-colors border-ink bg-ink text-canvas">
+              آخر 7 أيام (أسبوعي)
+            </button>
+            <button type="button" onclick="setPeriod('15d')" id="period-15d"
+              class="period-btn text-xs px-3 py-2 rounded-lg border transition-colors border-line bg-canvas text-ink hover:bg-elevated">
+              آخر 15 يوم
+            </button>
+            <button type="button" onclick="setPeriod('30d')" id="period-30d"
+              class="period-btn text-xs px-3 py-2 rounded-lg border transition-colors border-line bg-canvas text-ink hover:bg-elevated">
+              آخر 30 يوم
+            </button>
+            <button type="button" onclick="setPeriod('month')" id="period-month"
+              class="period-btn text-xs px-3 py-2 rounded-lg border transition-colors border-line bg-canvas text-ink hover:bg-elevated">
+              اختيار شهر محدد
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="bg-canvas border border-line rounded-xl p-4">
+            <span class="text-xs text-ink-muted block">إجمالي مبيعات الكورسات والتذاكر</span>
+            <span id="adm-gross" class="text-xl sm:text-2xl font-medium text-ink num mt-1">$4,820.00</span>
+            <span id="adm-tickets" class="text-xs text-ink-secondary block mt-1">5,410 تذكرة صادرة في هذه الفترة</span>
+          </div>
+          <div class="bg-canvas border border-line rounded-xl p-4">
+            <span class="text-xs text-ink-muted block">مجموع النسب الموزعة للمروجين (40% — نفقات)</span>
+            <span id="adm-commissions" class="text-xl sm:text-2xl font-medium text-ink num mt-1">$1,240.00</span>
+            <span id="adm-comm-sub" class="text-xs text-ink-secondary block mt-1">تم تحويل وتصفير $890.00 | متبقي $350.00</span>
+          </div>
+          <div class="bg-accent-soft border border-accent-border rounded-xl p-4">
+            <span class="text-xs text-ink-secondary block">صافي أرباحنا الحقيقية (بعد خصم الـ 40%)</span>
+            <span id="adm-net" class="text-xl sm:text-2xl font-medium text-ink num mt-1">$3,580.00</span>
+            <span class="text-xs text-ink-secondary block mt-1">60% من مبيعات المروجين + 100% من البيع المباشر</span>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs sm:text-sm font-medium text-ink">جدول التغير اليومي (يوماً بيوم داخل الفترة المختارة):</span>
+            <span id="adm-period-label" class="text-xs text-ink-muted">عرض آخر 7 أيام</span>
+          </div>
+          <div class="overflow-x-auto border border-line rounded-xl bg-canvas">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-surface border-b border-line text-ink-secondary">
+                <tr>
+                  <th class="py-3 px-4 font-medium">اليوم / التاريخ</th>
+                  <th class="py-3 px-4 font-medium">إجمالي المبيعات</th>
+                  <th class="py-3 px-4 font-medium">نسب المروجين (40%)</th>
+                  <th class="py-3 px-4 font-medium">صافي ربح المنصة</th>
+                </tr>
+              </thead>
+              <tbody id="adm-daily-rows" class="divide-y divide-line">
+                <tr>
+                  <td class="py-2.5 px-4">اليوم</td>
+                  <td class="py-2.5 px-4 num">$840.00</td>
+                  <td class="py-2.5 px-4 num">$216.00</td>
+                  <td class="py-2.5 px-4 num font-medium">$624.00</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-4">أمس</td>
+                  <td class="py-2.5 px-4 num">$710.00</td>
+                  <td class="py-2.5 px-4 num">$180.00</td>
+                  <td class="py-2.5 px-4 num font-medium">$530.00</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-4">قبل يومين</td>
+                  <td class="py-2.5 px-4 num">$650.00</td>
+                  <td class="py-2.5 px-4 num">$168.00</td>
+                  <td class="py-2.5 px-4 num font-medium">$482.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <div class="bg-surface border border-line rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-medium text-ink">2. التحكم بالتذكرة الفائزة والـ 5,000 تذكرة احتياطية</h3>
+          <ul class="space-y-2 text-xs sm:text-sm text-ink-secondary">
+            <li>• وجود <strong class="font-medium text-ink num">5,000</strong> تذكرة احتياطية خاصة بالإدارة جاهزة في أي وقت.</li>
+            <li>• إمكانية تحديد أي رقم تذكرة للفوز يدوياً أو تفعيل السحب العشوائي التلقائي.</li>
+            <li>• <strong class="font-medium text-ink">عدم قفل أي تذكرة بعد فوزها:</strong> يمكن اختيار نفس التذكرة للفوز مرة أخرى في أي وقت بدون قيود.</li>
+            <li>• فصل إحصائيات «الفائزين المحددين إدارياً» عن «الفائزين التلقائيين» + عرض إيرادات آخر 10 فائزين.</li>
+          </ul>
+        </div>
+
+        <div class="bg-surface border border-line rounded-2xl p-5 space-y-3 flex flex-col justify-between">
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-ink">3. التحويل اليدوي وتصفير رصيد المروج بضغطة زر</h3>
+            <p class="text-xs sm:text-sm text-ink-secondary">
+              بعد تحويل المبلغ يدوياً للمروج عبر ويسترن يونيون، تضغط زراً واحداً لتصفير رصيده فوراً بدون الحاجة لرفع صورة إيصال:
+            </p>
+          </div>
+          <div class="bg-canvas border border-line rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-ink">المروج: أحمد محمد (واتساب: 0770...)</span>
+              <span id="payout-balance" class="font-mono font-medium text-ink">$48.00</span>
+            </div>
+            <button type="button" onclick="zeroBalance()" id="payout-btn"
+              class="w-full min-h-[40px] px-3 py-2 rounded-lg bg-ink text-canvas text-xs font-medium hover:opacity-90 transition-opacity">
+              تأكيد التحويل اليدوي وتصفير الرصيد
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-surface border border-line rounded-2xl p-5 space-y-3 flex flex-col justify-between">
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-ink">4. القائمة البريدية والحملات الدعائية الجماعية</h3>
+            <p class="text-xs sm:text-sm text-ink-secondary">
+              جمع كافة إيميلات المسجلين في قائمة واحدة مع زر تحميلها كملف إكسل، وإرسال حملة تسويقية جماعية للجميع في أي وقت:
+            </p>
+          </div>
+          <div class="bg-canvas border border-line rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between text-xs text-ink-secondary">
+              <span>إجمالي الإيميلات المسجلة في القائمة:</span>
+              <span class="num font-medium text-ink">14,280 إيميل</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <span class="text-center py-2 px-2 rounded-lg border border-line bg-surface text-xs text-ink">
+                تحميل القائمة (إكسل)
+              </span>
+              <span class="text-center py-2 px-2 rounded-lg bg-accent-soft border border-accent-border text-xs font-medium text-ink">
+                إرسال حملة جماعية
+              </span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-line bg-surface py-6 mt-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs text-ink-muted">
+      <span>منصة كنزين (KNZiN)</span>
+      <span class="num">USD ($)</span>
+    </div>
+  </footer>
+
+  <script>
+    function selectJourney(key) {
+      const keys = ['buyer', 'draw', 'promoter', 'winner'];
+      keys.forEach((k) => {
+        const tab = document.getElementById('tab-' + k);
+        const panel = document.getElementById('panel-' + k);
+        if (k === key) {
+          tab.className = 'journey-tab min-h-[48px] px-3 py-2.5 rounded-xl border text-right transition-colors border-ink bg-ink text-canvas';
+          tab.setAttribute('aria-selected', 'true');
+          panel.classList.remove('hidden');
+        } else {
+          tab.className = 'journey-tab min-h-[48px] px-3 py-2.5 rounded-xl border text-right transition-colors border-line bg-surface text-ink hover:bg-elevated';
+          tab.setAttribute('aria-selected', 'false');
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    const saleScenarios = {
+      referred_bundle: {
+        promoter: '$4.00',
+        platform: '$6.00 (60%)',
+        tickets: '12 تذكرة سحب',
+        explanation:
+          '• يتعرف النظام على بصمة المشهور المحفوظة في جهاز المشتري (حتى لو ضغط على الرابط قبل أسابيع).<br/>' +
+          '• يرسل للمشتري إيميل إيصال الشراء + 12 تذكرة فعالة، ويفتح له تحميل الـ PDF والملخص الصوتي.<br/>' +
+          '• يرسل للمشهور/المروج فوراً «إشعار الفرحة» على الإيميل: (مبروك! زاد رصيدك 4.00$ الآن بسبب عملية شراء جديدة).'
+      },
+      referred_part: {
+        promoter: '$0.80',
+        platform: '$1.20 (60%)',
+        tickets: '1 تذكرة سحب',
+        explanation:
+          '• يتم تقسيم مبلغ الـ 2$ فوراً: 0.80$ (40%) تذهب لرصيد المروج، و 1.20$ (60%) تذهب لصافي ربح المنصة.<br/>' +
+          '• يحصل المشتري على تذكرة سحب واحدة (1) ويفتح له الجزء المشتَرى مع إيميل تأكيد.<br/>' +
+          '• يصل للمروج فوراً إيميل «إشعار الفرحة الفوري» بإضافة 0.80$ إلى رصيده.'
+      },
+      direct_bundle: {
+        promoter: '$0.00 (بدون مروج)',
+        platform: '$10.00 (100%)',
+        tickets: '12 تذكرة سحب',
+        explanation:
+          '• لأن المشتري دخل للموقع مباشرة بدون رابط أي مروج، تذهب 100% من القيمة (10.00$) لصافي ربح المنصة.<br/>' +
+          '• يحصل المشتري على 12 تذكرة سحب كاملة ويصله إيميل إيصال الشراء فوراً.'
+      }
+    };
+
+    function simulateSale(type) {
+      ['referred_bundle', 'referred_part', 'direct_bundle'].forEach((k) => {
+        const btn = document.getElementById('sim-' + k);
+        if (k === type) {
+          btn.className = 'sim-btn min-h-[44px] px-3 py-2.5 rounded-xl border text-right text-xs sm:text-sm font-medium transition-colors border-ink bg-ink text-canvas';
+        } else {
+          btn.className = 'sim-btn min-h-[44px] px-3 py-2.5 rounded-xl border text-right text-xs sm:text-sm font-medium transition-colors border-line bg-canvas text-ink hover:bg-elevated';
+        }
+      });
+      const data = saleScenarios[type];
+      document.getElementById('sim-promoter-cut').textContent = data.promoter;
+      document.getElementById('sim-platform-cut').textContent = data.platform;
+      document.getElementById('sim-tickets').textContent = data.tickets;
+      document.getElementById('sim-explanation').innerHTML = data.explanation;
+    }
+
+    const periodData = {
+      '7d': {
+        label: 'عرض آخر 7 أيام (أسبوعي)',
+        gross: '$4,820.00',
+        tickets: '5,410 تذكرة صادرة في هذه الفترة',
+        commissions: '$1,240.00',
+        commSub: 'تم تحويل وتصفير $890.00 | متبقي $350.00',
+        net: '$3,580.00',
+        rows: [
+          ['اليوم', '$840.00', '$216.00', '$624.00'],
+          ['أمس', '$710.00', '$180.00', '$530.00'],
+          ['قبل يومين', '$650.00', '$168.00', '$482.00']
+        ]
+      },
+      '15d': {
+        label: 'عرض آخر 15 يوم (يوماً بيوم)',
+        gross: '$10,450.00',
+        tickets: '11,820 تذكرة صادرة في هذه الفترة',
+        commissions: '$2,760.00',
+        commSub: 'تم تحويل وتصفير $2,100.00 | متبقي $660.00',
+        net: '$7,690.00',
+        rows: [
+          ['اليوم 15 (اليوم)', '$840.00', '$216.00', '$624.00'],
+          ['اليوم 14 (أمس)', '$710.00', '$180.00', '$530.00'],
+          ['اليوم 13', '$790.00', '$204.00', '$586.00']
+        ]
+      },
+      '30d': {
+        label: 'عرض آخر 30 يوم (يوماً بيوم)',
+        gross: '$22,900.00',
+        tickets: '25,640 تذكرة صادرة في هذه الفترة',
+        commissions: '$6,120.00',
+        commSub: 'تم تحويل وتصفير $5,200.00 | متبقي $920.00',
+        net: '$16,780.00',
+        rows: [
+          ['اليوم 30 (اليوم)', '$840.00', '$216.00', '$624.00'],
+          ['اليوم 29 (أمس)', '$710.00', '$180.00', '$530.00'],
+          ['اليوم 28', '$920.00', '$248.00', '$672.00']
+        ]
+      },
+      'month': {
+        label: 'عرض شهر محدد (مع التغير اليومي)',
+        gross: '$19,600.00',
+        tickets: '21,900 تذكرة صادرة في هذا الشهر',
+        commissions: '$5,180.00',
+        commSub: 'تم تحويل وتصفير $4,700.00 | متبقي $480.00',
+        net: '$14,420.00',
+        rows: [
+          ['30 الشهر', '$780.00', '$196.00', '$584.00'],
+          ['29 الشهر', '$690.00', '$172.00', '$518.00'],
+          ['28 الشهر', '$810.00', '$212.00', '$598.00']
+        ]
+      }
+    };
+
+    function setPeriod(period) {
+      ['7d', '15d', '30d', 'month'].forEach((p) => {
+        const btn = document.getElementById('period-' + p);
+        if (p === period) {
+          btn.className = 'period-btn text-xs px-3 py-2 rounded-lg border transition-colors border-ink bg-ink text-canvas';
+        } else {
+          btn.className = 'period-btn text-xs px-3 py-2 rounded-lg border transition-colors border-line bg-canvas text-ink hover:bg-elevated';
+        }
+      });
+      const d = periodData[period];
+      document.getElementById('adm-period-label').textContent = d.label;
+      document.getElementById('adm-gross').textContent = d.gross;
+      document.getElementById('adm-tickets').textContent = d.tickets;
+      document.getElementById('adm-commissions').textContent = d.commissions;
+      document.getElementById('adm-comm-sub').textContent = d.commSub;
+      document.getElementById('adm-net').textContent = d.net;
+
+      const tbody = document.getElementById('adm-daily-rows');
+      tbody.innerHTML = d.rows
+        .map(
+          (r) => `
+          <tr>
+            <td class="py-2.5 px-4">${r[0]}</td>
+            <td class="py-2.5 px-4 num">${r[1]}</td>
+            <td class="py-2.5 px-4 num">${r[2]}</td>
+            <td class="py-2.5 px-4 num font-medium">${r[3]}</td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    function zeroBalance() {
+      const bal = document.getElementById('payout-balance');
+      const btn = document.getElementById('payout-btn');
+      bal.textContent = '$0.00';
+      btn.textContent = 'تم تصفير الرصيد وإرسال إشعار للمروج ✓';
+      btn.className = 'w-full min-h-[40px] px-3 py-2 rounded-lg bg-accent-soft border border-accent-border text-ink text-xs font-medium';
+    }
+  </script>
+</body>
+</html>

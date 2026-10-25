@@ -399,7 +399,7 @@ export function HairlineBellIcon({
 }
 
 // ============================================================================
-// 4. HairlineHomeIcon — Isometric House Plinth + Exploding Pitched Roof + Door
+// 4. HairlineHomeIcon — Isometric Vocational Courses Mortarboard + Skullcap Plinth + Swinging Tassel
 // ============================================================================
 export function HairlineHomeIcon({
   className = 'w-5 h-5',
@@ -412,10 +412,16 @@ export function HairlineHomeIcon({
     animated,
     apply: (m, refs) => {
       applyWholeTransform(refs.whole, m);
-      // Pitched isometric roof lifts clear of the walls (like Hairline exploded.ts)
-      setTransform(refs.primary, `translate(${r2(m.nx * 0.6)}, ${r2(m.p * -2.3)})`);
-      // Doorway & inner plinth articulate slightly
-      setTransform(refs.secondary, `translate(0, ${r2(m.s * -0.7)})`);
+      // Isometric diamond mortarboard cap top lifts & tilts above the skullcap plinth
+      setTransform(
+        refs.primary,
+        `translate(${r2(m.nx * 0.65)}, ${r2(m.p * -2.2)}) rotate(${r2(m.nx * 3.8)} 12 9.8)`
+      );
+      // Hanging tassel cord & drop lift with the board and swing out on follow-through spring
+      setTransform(
+        refs.secondary,
+        `translate(${r2(m.nx * 0.65)}, ${r2(m.p * -2.2)}) rotate(${r2(m.s * -16 + m.nx * 6)} 19.6 11.4)`
+      );
     },
   });
 
@@ -430,28 +436,32 @@ export function HairlineHomeIcon({
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      data-hairline-icon="home"
+      data-hairline-icon="courses"
       className={className}
       style={{ overflow: 'visible', ...props.style }}
       {...props}
     >
       <g ref={wholeRef} data-icon-part="whole">
-        {/* Isometric House Walls & Plinth */}
-        <path d="M4.8 11.2 V18.6 L11.8 21.4 L19.2 18.4 V10.8" />
-        <path d="M11.8 13.6 V21.4" opacity="0.55" />
-        {/* Doorway on Front-Right Isometric Wall */}
-        <g ref={secondaryRef} data-icon-part="secondary">
-          <path d="M14.2 19.9 V14.8 L16.8 13.8 V18.9" />
-        </g>
-        {/* Exploding Isometric Pitched Roof & Chimney */}
+        {/* Isometric Academy Skullcap & Course Base Plinth */}
+        <path d="M5.6 12.2 V16.8 C5.6 18.7 8.5 20.2 12 20.2 C15.5 20.2 18.4 18.7 18.4 16.8 V12.2" />
+        <path d="M8.6 17.3 C10.4 18.1 13.6 18.1 15.4 17.3" opacity="0.55" />
+        {/* Lifting Isometric Diamond Mortarboard Top & Center Button */}
         <g ref={primaryRef} data-icon-part="primary">
-          <path d="M2.6 11.2 L11.8 3.2 L21.4 10.6 L11.8 13.8 Z" />
-          <path d="M16.5 6.8 V4.2 L18.6 4.8 V8.4" />
+          <path d="M2 9.8 L12 4.8 L22 9.8 L12 14.8 Z" />
+          <path d="M12 9.8 L19.6 11.4" opacity="0.85" />
+          <circle cx="12" cy="9.8" r="0.65" fill="currentColor" />
+        </g>
+        {/* Swinging Tassel Cord & Flared Tassel Drop */}
+        <g ref={secondaryRef} data-icon-part="secondary">
+          <path d="M19.6 11.4 V16.2" />
+          <path d="M18.5 17.8 L19.6 16 L20.7 17.8" />
         </g>
       </g>
     </svg>
   );
 }
+
+export const HairlineCoursesIcon = HairlineHomeIcon;
 
 // ============================================================================
 // 5. HairlineTrophyIcon — Isometric Pedestal Plinth + Lifting Chalice + Star

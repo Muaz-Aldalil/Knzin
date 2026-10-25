@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Exceptions\InsufficientAvailableBalanceException;
@@ -145,10 +147,11 @@ class AffiliatePayoutService
                 $adminRecipients = User::query()
                     ->where('status', 'active')
                     ->whereHas('capabilities', function ($query) {
-                        $query->whereIn('capability', [
-                            \App\Support\AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
-                            \App\Support\AdminCapabilities::SETTLE_AFFILIATE_PAYOUT,
-                        ]);
+                        $query->where('status', 'active')
+                            ->whereIn('capability', [
+                                \App\Support\AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
+                                \App\Support\AdminCapabilities::SETTLE_AFFILIATE_PAYOUT,
+                            ]);
                     })
                     ->get();
 
@@ -421,8 +424,9 @@ class AffiliatePayoutService
             }
 
             // 2. Mature any pending sales_commission entries if admin is explicitly zeroing balance
+            // (Pending co_prize_credit entries remain on hold until Winner KYC + Draw Integrity dual approvals complete)
             AffiliateLedgerEntry::where('user_id', $lockedUser->id)
-                ->whereIn('entry_type', ['sales_commission', 'co_prize_credit'])
+                ->where('entry_type', 'sales_commission')
                 ->where('status', 'pending')
                 ->update(['status' => 'available']);
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Models\User;
@@ -16,6 +18,172 @@ class AuthController extends ApiController
         protected GoogleAuthService $googleAuthService,
         protected OtpAuthService $otpAuthService
     ) {}
+
+    /**
+     * Authenticate returning learner with email and password.
+     * If the account has no password yet (legacy OTP/guest user), sends a 6-digit OTP to set the password.
+     */
+    public function login(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['required', 'string', 'min:6', 'max:128'],
+            'remember_me' => ['nullable', 'boolean'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $rememberMe = (bool) ($validated['remember_me'] ?? false);
+
+        $result = $this->otpAuthService->loginWithPassword(
+            $validated['email'],
+            $validated['password'],
+            $request->ip(),
+            is_string($referralCode) ? $referralCode : null,
+            $rememberMe
+        );
+
+        if (!empty($result['requires_otp'])) {
+            return $this->successResponse([
+                'requires_otp' => true,
+                'reason' => $result['reason'],
+                'message' => $result['message'],
+                'email' => $result['email'],
+                'expires_in_seconds' => $result['expires_in_seconds'],
+                'dev_code' => $result['dev_code'],
+            ]);
+        }
+
+        return $this->successResponse([
+            'requires_otp' => false,
+            'token' => $result['token'],
+            'remember_token' => $result['remember_token'] ?? null,
+            'user' => self::formatUserPayload($result['user']),
+            'merge_stats' => $result['merge_stats'],
+        ]);
+    }
+
+    /**
+     * Authenticate returning learner in 1 click using a valid 30-day device remember token.
+     */
+    public function loginRemembered(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'remember_token' => ['required', 'string', 'max:255'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+
+        $result = $this->otpAuthService->loginWithRememberToken(
+            $validated['remember_token'],
+            is_string($referralCode) ? $referralCode : null
+        );
+
+        return $this->successResponse([
+            'token' => $result['token'],
+            'user' => self::formatUserPayload($result['user']),
+            'merge_stats' => $result['merge_stats'],
+        ]);
+    }
+
+    /**
+     * Revoke a saved device remember token when the user removes a remembered account from the login screen.
+     */
+    public function revokeRemembered(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'remember_token' => ['required', 'string', 'max:255'],
+        ]);
+
+        $revoked = $this->otpAuthService->revokeRememberToken($validated['remember_token']);
+
+        return $this->successResponse([
+            'revoked' => $revoked,
+        ]);
+    }
+
+    /**
+     * Register a new learner account with email and password, sending a 6-digit verification OTP.
+     */
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'display_name' => ['nullable', 'string', 'max:120'],
+            'password' => ['required', 'string', 'min:8', 'max:128', 'confirmed'],
+        ]);
+
+        $result = $this->otpAuthService->initiateRegistration(
+            $validated['email'],
+            $validated['password'],
+            $validated['display_name'] ?? null,
+            $request->ip()
+        );
+
+        return $this->successResponse([
+            'requires_otp' => true,
+            'reason' => $result['reason'],
+            'message' => $result['message'],
+            'email' => $result['email'],
+            'expires_in_seconds' => $result['expires_in_seconds'],
+            'dev_code' => $result['dev_code'],
+        ]);
+    }
+
+    /**
+     * Request a 6-digit OTP to restore/reset a forgotten learner password.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+        ]);
+
+        $result = $this->otpAuthService->sendPasswordResetOtp(
+            $validated['email'],
+            $request->ip()
+        );
+
+        return $this->successResponse([
+            'message' => 'تم إرسال رمز استعادة كلمة المرور المكون من 6 أرقام إلى بريدك الإلكتروني.',
+            'email' => $result['email'],
+            'expires_in_seconds' => $result['expires_in_seconds'],
+            'dev_code' => $result['dev_code'],
+        ]);
+    }
+
+    /**
+     * Verify 6-digit OTP and set a new password for the learner account.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'code' => ['required', 'string', 'min:6', 'max:6'],
+            'password' => ['required', 'string', 'min:8', 'max:128', 'confirmed'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
+            'device_fingerprint' => ['nullable', 'string', 'max:128'],
+        ]);
+
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $deviceFp = $validated['device_fingerprint'] ?? $request->header('X-Device-Fingerprint');
+
+        $result = $this->otpAuthService->resetPasswordWithOtp(
+            $validated['email'],
+            $validated['code'],
+            $validated['password'],
+            is_string($referralCode) ? $referralCode : null,
+            is_string($deviceFp) ? $deviceFp : null
+        );
+
+        return $this->successResponse([
+            'message' => 'تم تحديث كلمة المرور بنجاح وتسجيل دخولك.',
+            'token' => $result['token'],
+            'user' => self::formatUserPayload($result['user']),
+            'merge_stats' => $result['merge_stats'],
+        ]);
+    }
 
     /**
      * Authenticate or register guest buyer and issue Sanctum token.
@@ -89,6 +257,8 @@ class AuthController extends ApiController
             'authProvider' => $user->auth_provider,
             'is_verified' => $user->isVerified(),
             'isVerified' => $user->isVerified(),
+            'has_password' => $user->hasPassword(),
+            'hasPassword' => $user->hasPassword(),
             'country_code' => $user->country_code,
             'preferred_locale' => $user->preferred_locale ?? 'ar',
             'preferredLocale' => $user->preferred_locale ?? 'ar',
@@ -105,11 +275,15 @@ class AuthController extends ApiController
     {
         $validated = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['nullable', 'string', 'min:8', 'max:128'],
+            'display_name' => ['nullable', 'string', 'max:120'],
         ]);
 
         $result = $this->otpAuthService->sendOtp(
             $validated['email'],
-            $request->ip()
+            $request->ip(),
+            $validated['password'] ?? null,
+            $validated['display_name'] ?? null
         );
 
         return $this->successResponse([
@@ -128,24 +302,31 @@ class AuthController extends ApiController
         $validated = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
             'code' => ['required', 'string', 'min:6', 'max:6'],
+            'password' => ['nullable', 'string', 'min:8', 'max:128'],
+            'remember_me' => ['nullable', 'boolean'],
             'referral_code' => ['nullable', 'string', 'max:64'],
             'device_fingerprint' => ['nullable', 'string', 'max:128'],
         ]);
 
         $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
         $deviceFp = $validated['device_fingerprint'] ?? $request->header('X-Device-Fingerprint');
+        $rememberMe = (bool) ($validated['remember_me'] ?? false);
 
         $result = $this->otpAuthService->verifyOtp(
             $validated['email'],
             $validated['code'],
             is_string($referralCode) ? $referralCode : null,
-            is_string($deviceFp) ? $deviceFp : null
+            is_string($deviceFp) ? $deviceFp : null,
+            $validated['password'] ?? null,
+            false,
+            $rememberMe
         );
 
         $user = $result['user'];
 
         return $this->successResponse([
             'token' => $result['token'],
+            'remember_token' => $result['remember_token'] ?? null,
             'user' => self::formatUserPayload($user),
             'merge_stats' => $result['merge_stats'],
         ]);
@@ -257,4 +438,3 @@ class AuthController extends ApiController
         ]);
     }
 }
-

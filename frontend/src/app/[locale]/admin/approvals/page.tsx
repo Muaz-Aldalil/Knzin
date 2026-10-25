@@ -1,15 +1,20 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { useAdminApprovals, AdminApprovalRecord } from '@/hooks/admin/useAdminApprovals';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { ApprovalForm } from '@/components/admin/ApprovalForm';
 import { DataTable, Column } from '@/components/admin/DataTable';
+import {
+  useSlidingTabIndicator,
+  AdminSlidingPill,
+} from '@/components/admin/AdminAnimatedTabs';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
 import { formatDate } from '@/lib/admin/format';
-import { ShieldCheck, UserCheck, Sparkles, XCircle } from 'lucide-react';
+import { ShieldCheck, UserCheck, Sparkles, XCircle, Trophy } from 'lucide-react';
 
 export default function AdminApprovalsPage() {
   const locale = useLocale();
@@ -17,6 +22,9 @@ export default function AdminApprovalsPage() {
 
   const [filterType, setFilterType] = useState('all');
   const [revokingApproval, setRevokingApproval] = useState<AdminApprovalRecord | null>(null);
+
+  const { trackRef: filterTrackRef, sliderMetrics: filterSlider } =
+    useSlidingTabIndicator<HTMLDivElement>(filterType, isAr);
 
   const { approvals, isLoading, revokeApproval, isRevoking, refetch } = useAdminApprovals(filterType);
 
@@ -166,16 +174,26 @@ export default function AdminApprovalsPage() {
     <AdminGuard requiredCapability={['issue_kyc_approval', 'issue_draw_audit_approval']}>
       <div className="space-y-8" data-testid="admin-approvals-page">
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-content-primary flex items-center gap-3">
-            <ShieldCheck className="w-7 h-7 text-primary" />
-            <span>{isAr ? 'سجل الموافقات والتدقيق الرقابي' : 'Approvals & Verification Registry'}</span>
-          </h1>
-          <p className="text-sm text-content-secondary mt-1">
-            {isAr
-              ? 'إصدار وتدقيق وسحب موافقات الهوية والتحقق ونزاهة السحوبات الترويجية.'
-              : 'Issue, inspect, or revoke identity verification and draw integrity approvals.'}
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-content-primary flex items-center gap-3">
+              <ShieldCheck className="w-7 h-7 text-primary" />
+              <span>{isAr ? 'سجل الموافقات والتدقيق الرقابي' : 'Approvals & Verification Registry'}</span>
+            </h1>
+            <p className="text-sm text-content-secondary mt-1">
+              {isAr
+                ? 'إصدار وتدقيق وسحب موافقات الهوية والتحقق ونزاهة السحوبات الترويجية.'
+                : 'Issue, inspect, or revoke identity verification and draw integrity approvals.'}
+            </p>
+          </div>
+          <Link
+            href={`/${locale}/admin/winner-claims`}
+            data-testid="approvals-open-winner-claims-btn"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition-colors shrink-0 self-start sm:self-auto"
+          >
+            <Trophy className="w-4 h-4" />
+            <span>{isAr ? 'طلبات استلام الجوائز والردود' : 'Winner Prize Claims & Responses'}</span>
+          </Link>
         </div>
 
         {/* Issue Approval Form */}
@@ -187,28 +205,48 @@ export default function AdminApprovalsPage() {
             <h2 className="text-lg font-bold text-content-primary">
               {isAr ? 'سجل القرارات الصادرة' : 'Issued Decisions History'}
             </h2>
-            <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs overflow-x-auto scrollbar-none self-start sm:self-auto">
-              {['all', 'kyc', 'draw_integrity'].map((type) => (
-                <button
-                  key={type}
-                  onClick={() => setFilterType(type)}
-                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors capitalize whitespace-nowrap shrink-0 cursor-pointer ${
-                    filterType === type
-                      ? 'bg-primary text-white shadow-xs'
-                      : 'text-content-secondary hover:text-content-primary'
-                  }`}
-                >
-                  {type === 'all'
-                    ? isAr
-                      ? 'الكل'
-                      : 'All'
-                    : type === 'kyc'
-                    ? 'KYC'
-                    : isAr
-                    ? 'نزاهة السحب'
-                    : 'Draw Audit'}
-                </button>
-              ))}
+            <div
+              ref={filterTrackRef}
+              role="tablist"
+              className="relative flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs overflow-x-auto scrollbar-none self-start sm:self-auto"
+              data-testid="admin-approvals-filter-tabs"
+            >
+              <AdminSlidingPill
+                sliderMetrics={filterSlider}
+                variant="primary"
+                roundedClassName="rounded-lg"
+                data-testid="admin-approvals-filter-sliding-pill"
+              />
+              {['all', 'kyc', 'draw_integrity'].map((type) => {
+                const isActive = filterType === type;
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    data-active-tab={isActive ? 'true' : 'false'}
+                    onClick={() => setFilterType(type)}
+                    className={`relative z-20 px-3 py-1.5 rounded-lg font-semibold transition-colors duration-200 capitalize whitespace-nowrap shrink-0 cursor-pointer ${
+                      isActive
+                        ? filterSlider.ready
+                          ? 'bg-transparent text-white'
+                          : 'bg-primary text-white shadow-xs'
+                        : 'text-content-secondary hover:text-content-primary'
+                    }`}
+                  >
+                    {type === 'all'
+                      ? isAr
+                        ? 'الكل'
+                        : 'All'
+                      : type === 'kyc'
+                      ? 'KYC'
+                      : isAr
+                      ? 'نزاهة السحب'
+                      : 'Draw Audit'}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -219,6 +257,7 @@ export default function AdminApprovalsPage() {
             isLoading={isLoading}
             emptyMessage={isAr ? 'لا توجد قرارات موافقة مسجلة.' : 'No approval records found.'}
             mobileRenderer={renderApprovalMobileCard}
+            transitionKey={filterType}
           />
         </div>
 

@@ -59,6 +59,7 @@ class PaymentSimulatorTest extends TestCase
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
 
         $response->assertStatus(200)
@@ -92,6 +93,7 @@ class PaymentSimulatorTest extends TestCase
         $payResponse = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
         $payResponse->assertStatus(200);
         $gatewayTxnId = $payResponse->json('data.gateway_transaction_id');
@@ -136,6 +138,7 @@ class PaymentSimulatorTest extends TestCase
         $payResponse = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
         $gatewayTxnId = $payResponse->json('data.gateway_transaction_id');
 
@@ -165,6 +168,7 @@ class PaymentSimulatorTest extends TestCase
         $payResponse = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
         $gatewayTxnId = $payResponse->json('data.gateway_transaction_id');
 
@@ -192,11 +196,12 @@ class PaymentSimulatorTest extends TestCase
         $payResponse = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
         $gatewayTxnId = $payResponse->json('data.gateway_transaction_id');
 
         // Check pending polling status
-        $statusResp1 = $this->getJson("/api/v1/checkout/orders/{$order->order_number}/payment-status");
+        $statusResp1 = $this->getJson("/api/v1/checkout/orders/{$order->order_number}/payment-status?email={$order->user->email}");
         $statusResp1->assertStatus(200)
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.latest_transaction.status', 'initiated');
@@ -209,7 +214,7 @@ class PaymentSimulatorTest extends TestCase
         ])->assertStatus(200);
 
         // Check completed polling status
-        $statusResp2 = $this->getJson("/api/v1/checkout/orders/{$order->order_number}/payment-status");
+        $statusResp2 = $this->getJson("/api/v1/checkout/orders/{$order->order_number}/payment-status?email={$order->user->email}");
         $statusResp2->assertStatus(200)
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.tickets_status', 'minted')

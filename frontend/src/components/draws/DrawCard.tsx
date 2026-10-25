@@ -9,7 +9,6 @@ import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { DrawTermsAccordion } from './DrawTermsAccordion';
-import { SeedCommitmentBadge } from './SeedCommitmentBadge';
 import { ShieldCheck, Sparkles, Gift } from 'lucide-react';
 
 interface DrawCardProps {
@@ -113,6 +112,7 @@ export function DrawCard({
               src={draw.prize.image_url}
               alt={draw.prize.title || draw.title}
               fill
+              unoptimized
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
@@ -190,14 +190,6 @@ export function DrawCard({
               </div>
             )}
           </div>
-
-          {draw.seed_commitment_hash && (
-            <SeedCommitmentBadge
-              commitmentHash={draw.seed_commitment_hash}
-              revealedSeed={draw.revealed_server_seed}
-              className="w-full"
-            />
-          )}
         </div>
       </div>
 

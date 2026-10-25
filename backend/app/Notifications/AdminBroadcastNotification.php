@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\AdminBroadcast;
@@ -37,21 +39,26 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
             "broadcast:{$this->broadcast->id}:{$notifiable->id}"
         )->toString();
 
-        // Check marketing preference for admin_broadcasts
+        // Check marketing preference for admin_broadcasts per channel
+        $selected = (array) ($this->broadcast->channels ?? ['in_app', 'email']);
+
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
-            if (!$notifiable->allowsNotificationCategory('admin_broadcasts')) {
-                return [];
+            $channels = [];
+            if (in_array('in_app', $selected, true) && $notifiable->allowsNotificationCategory('admin_broadcasts', false, 'database')) {
+                $channels[] = 'database';
             }
-        } else {
-            $prefs = $notifiable->notificationPreferences;
-            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->admin_broadcasts === false)) {
-                return [];
+            if (in_array('email', $selected, true) && $notifiable->allowsNotificationCategory('admin_broadcasts', false, 'mail')) {
+                $channels[] = 'mail';
             }
+            return $channels;
+        }
+
+        $prefs = $notifiable->notificationPreferences;
+        if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->admin_broadcasts === false)) {
+            return [];
         }
 
         $channels = [];
-        $selected = (array) ($this->broadcast->channels ?? ['in_app', 'email']);
-
         if (in_array('in_app', $selected, true)) {
             $channels[] = 'database';
         }
@@ -68,7 +75,7 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
     public function shouldSend(object $notifiable, string $channel): bool
     {
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
-            return $notifiable->allowsNotificationCategory('admin_broadcasts', refresh: true);
+            return $notifiable->allowsNotificationCategory('admin_broadcasts', refresh: true, channel: $channel);
         }
 
         return true;

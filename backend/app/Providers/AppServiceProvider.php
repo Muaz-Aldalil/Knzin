@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
 use App\Models\User;
@@ -55,6 +57,14 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('admin', function ($request) {
             return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
+        });
+
+        \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(function ($accessToken, bool $isValid): bool {
+            if (!$isValid) {
+                return false;
+            }
+
+            return !in_array($accessToken->name, ['admin_challenge_token', 'learner_remember_token'], true);
         });
 
         if ($this->app->environment('production')) {

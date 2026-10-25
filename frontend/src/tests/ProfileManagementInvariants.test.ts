@@ -76,6 +76,16 @@ describe('Profile Management & Profile Page Cleanup Invariants', () => {
     assert.ok(profileSrc.includes('data-testid="profile-avatar-img"'));
     assert.ok(profileSrc.includes('data-testid="profile-avatar-fallback"'));
     assert.ok(profileSrc.includes('uploadProfileAvatar('));
+
+    // Verify common.save, common.cancel, and common.edit exist in both ar.json and en.json
+    const arMessages = JSON.parse(readRepoFile('frontend/messages/ar.json'));
+    const enMessages = JSON.parse(readRepoFile('frontend/messages/en.json'));
+    assert.equal(arMessages.common?.save, 'حفظ');
+    assert.equal(arMessages.common?.cancel, 'إلغاء');
+    assert.equal(arMessages.common?.edit, 'تعديل');
+    assert.equal(enMessages.common?.save, 'Save');
+    assert.equal(enMessages.common?.cancel, 'Cancel');
+    assert.equal(enMessages.common?.edit, 'Edit');
   });
 
   it('4. /profile page renders authenticated-only compact 2-card row (My Tickets drawer trigger + 40% Partners link) while keeping redundant links/referral-code removed and preserving Admin link, PWA install card, Theme, Language, and Sign Out', () => {

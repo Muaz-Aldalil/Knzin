@@ -16,9 +16,21 @@ export function AuditLogTable({ logs, isLoading }: AuditLogTableProps) {
   const isAr = locale === 'ar';
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
+  const transitionKey = `${isLoading ? 'loading' : 'ready'}::${logs.length}::${logs[0]?.id ?? 'none'}::${logs[logs.length - 1]?.id ?? 'none'}`;
+  const enterAnimationStyle = {
+    '--tw-enter-opacity': '0',
+    '--tw-enter-translate-x': isAr ? '-18px' : '18px',
+    '--tw-enter-translate-y': '6px',
+    '--tw-enter-scale': '0.994',
+    '--tw-duration': '360ms',
+  } as React.CSSProperties;
+
   if (isLoading) {
     return (
-      <div className="p-12 text-center text-xs text-content-secondary">
+      <div
+        className="p-12 text-center text-xs text-content-secondary animate-in fade-in motion-reduce:animate-none"
+        style={enterAnimationStyle}
+      >
         {isAr ? 'جارِ تحميل سجل العمليات والتدقيق...' : 'Loading audit trail...'}
       </div>
     );
@@ -26,14 +38,21 @@ export function AuditLogTable({ logs, isLoading }: AuditLogTableProps) {
 
   if (logs.length === 0) {
     return (
-      <div className="p-12 text-center text-xs text-content-muted bg-surface-card border border-border-subtle rounded-2xl">
+      <div
+        className="p-12 text-center text-xs text-content-muted bg-surface-card border border-border-subtle rounded-2xl animate-in fade-in motion-reduce:animate-none"
+        style={enterAnimationStyle}
+      >
         {isAr ? 'لا توجد سجلات تدقيق مطابقة للشروط.' : 'No audit records match the selected criteria.'}
       </div>
     );
   }
 
   return (
-    <div className="bg-surface border border-border-subtle rounded-2xl overflow-hidden shadow-xs">
+    <div
+      key={transitionKey}
+      className="bg-surface border border-border-subtle rounded-2xl overflow-hidden shadow-xs animate-in fade-in motion-reduce:animate-none"
+      style={enterAnimationStyle}
+    >
       {/* Mobile Audit Cards View (< md) */}
       <div className="md:hidden divide-y divide-border-subtle">
         {logs.map((log) => {
@@ -187,7 +206,7 @@ export function AuditLogTable({ logs, isLoading }: AuditLogTableProps) {
                           </pre>
                         </div>
                       </td>
-                    </tr>
+                    </tr >
                   )}
                 </React.Fragment>
               );

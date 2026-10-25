@@ -174,6 +174,7 @@ export default function CheckoutBottomSheet({
           body: JSON.stringify({
             gateway: selectedGateway,
             locale,
+            ...(cleanEmail ? { email: cleanEmail } : {}),
           }),
         });
 

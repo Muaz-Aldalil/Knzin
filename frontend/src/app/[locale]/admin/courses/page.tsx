@@ -7,6 +7,10 @@ import { useAdminCourses, useAdminCourseFilters } from '@/hooks/admin/useAdminCo
 import { AdminCourse } from '@/types/admin';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { DataTable, Column } from '@/components/admin/DataTable';
+import {
+  useSlidingTabIndicator,
+  AdminSlidingPill,
+} from '@/components/admin/AdminAnimatedTabs';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { ManageCourseFiltersModal } from '@/components/admin/courses/ManageCourseFiltersModal';
@@ -44,6 +48,11 @@ export default function AdminCoursesPage() {
 
   const { filters: filterTabs, refetch: refetchFilters } = useAdminCourseFilters();
   const { courses: allCoursesForModal } = useAdminCourses(undefined, undefined, 1, isManageFiltersOpen);
+
+  const { trackRef: statusTrackRef, sliderMetrics: statusSlider } =
+    useSlidingTabIndicator<HTMLDivElement>(statusFilter, isAr);
+  const { trackRef: categoryTrackRef, sliderMetrics: categorySlider } =
+    useSlidingTabIndicator<HTMLDivElement>(categoryFilter || '__all__', isAr, [filterTabs.length]);
 
   const getCourseFilterLabels = (item: AdminCourse): string[] => {
     if (Array.isArray(item.categories) && item.categories.length > 0) {
@@ -509,45 +518,78 @@ export default function AdminCoursesPage() {
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs w-fit">
+          <div
+            ref={statusTrackRef}
+            role="tablist"
+            className="relative flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs w-fit"
+            data-testid="admin-courses-status-tabs"
+          >
+            <AdminSlidingPill
+              sliderMetrics={statusSlider}
+              variant="primary"
+              roundedClassName="rounded-lg"
+              data-testid="admin-courses-status-sliding-pill"
+            />
             {[
               { id: 'all', labelAr: 'الكل', labelEn: 'All' },
               { id: 'active', labelAr: 'نشط', labelEn: 'Active' },
               { id: 'paused', labelAr: 'الأرشيف والمتوقفة', labelEn: 'Archived & Paused' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                onClick={() => {
-                  setStatusFilter(f.id);
-                  setPage(1);
-                }}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
-                  statusFilter === f.id
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-content-secondary hover:text-content-primary'
-                }`}
-              >
-                {isAr ? f.labelAr : f.labelEn}
-              </button>
-            ))}
+            ].map((f) => {
+              const isActive = statusFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  data-active-tab={isActive ? 'true' : 'false'}
+                  onClick={() => {
+                    setStatusFilter(f.id);
+                    setPage(1);
+                  }}
+                  className={`relative z-20 px-3 py-1.5 rounded-lg font-semibold transition-colors duration-200 cursor-pointer ${
+                    isActive
+                      ? statusSlider.ready
+                        ? 'bg-transparent text-white'
+                        : 'bg-primary text-white shadow-xs'
+                      : 'text-content-secondary hover:text-content-primary'
+                  }`}
+                >
+                  {isAr ? f.labelAr : f.labelEn}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Filter Tabs Quick Bar on Admin Courses Page */}
         {filterTabs.length > 0 && (
           <div
-            className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+            ref={categoryTrackRef}
+            role="tablist"
+            className="relative flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
             data-testid="admin-courses-filter-tabs-bar"
           >
+            <AdminSlidingPill
+              sliderMetrics={categorySlider}
+              variant="primary"
+              roundedClassName="rounded-xl"
+              data-testid="admin-courses-category-sliding-pill"
+            />
             <button
               type="button"
+              role="tab"
+              aria-selected={!categoryFilter}
+              data-active-tab={!categoryFilter ? 'true' : 'false'}
               onClick={() => {
                 setCategoryFilter('');
                 setPage(1);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`relative z-20 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors duration-200 cursor-pointer ${
                 !categoryFilter
-                  ? 'bg-primary text-white'
+                  ? categorySlider.ready
+                    ? 'bg-transparent text-white'
+                    : 'bg-primary text-white'
                   : 'bg-surface-elevated text-content-secondary hover:text-content-primary border border-border-subtle'
               }`}
             >
@@ -561,13 +603,18 @@ export default function AdminCoursesPage() {
                 <button
                   key={tab.key}
                   type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  data-active-tab={isSelected ? 'true' : 'false'}
                   onClick={() => {
                     setCategoryFilter(isSelected ? '' : activeVal);
                     setPage(1);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`relative z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors duration-200 cursor-pointer ${
                     isSelected
-                      ? 'bg-primary text-white'
+                      ? categorySlider.ready
+                        ? 'bg-transparent text-white'
+                        : 'bg-primary text-white'
                       : 'bg-surface-elevated text-content-secondary hover:text-content-primary border border-border-subtle'
                   }`}
                 >
@@ -591,6 +638,7 @@ export default function AdminCoursesPage() {
           mobileRenderer={renderCourseMobileCard}
           breakpoint="lg"
           minWidth="min-w-[840px]"
+          transitionKey={`${statusFilter}::${categoryFilter}::${search}::${page}`}
         />
 
         {/* Pagination if applicable */}

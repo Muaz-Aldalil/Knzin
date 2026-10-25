@@ -13,9 +13,11 @@ import {
   ArrowRight,
   ArrowLeft,
   Loader2,
-  CheckCircle2,
   Layers,
   AlertCircle,
+  Sparkles,
+  BookOpen,
+  Ticket,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SearchResponse } from '@/lib/search/types';
@@ -122,7 +124,11 @@ export function SearchCommandDialog({
         const res = await fetch('/api/search', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: trimmed, sort: 'relevance' }),
+          body: JSON.stringify({
+            query: trimmed,
+            sort: 'relevance',
+            locale: isRtl ? 'ar' : 'en',
+          }),
         });
 
         if (!res.ok) {
@@ -141,7 +147,7 @@ export function SearchCommandDialog({
       } finally {
         setIsLoading(false);
       }
-    }, 250);
+    }, 220);
 
     return () => clearTimeout(timer);
   }, [query, isRtl]);
@@ -157,6 +163,9 @@ export function SearchCommandDialog({
       if (filterKind === 'all') return true;
       return result.kind === filterKind;
     }) || [];
+
+  const predictions = data?.predictions || [];
+  const relatedCourses = data?.relatedCourses || [];
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
@@ -208,6 +217,8 @@ export function SearchCommandDialog({
       router.push(target.href as any);
     }
   };
+
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
   return (
     <div
@@ -301,7 +312,7 @@ export function SearchCommandDialog({
                       : 'text-content-muted hover:text-content-primary'
                   }`}
                 >
-                  {isRtl ? 'الكل' : 'All'} ({data.count})
+                  {isRtl ? 'الأكثر صلة' : 'Most Relevant'} ({data.count})
                 </button>
 
                 <button
@@ -336,7 +347,7 @@ export function SearchCommandDialog({
           {/* Dropdown Content Body (+15% max-h on Tablet & Desktop sm:max-h-[69vh], unchanged max-h-[60vh] on Mobile) */}
           <div
             data-testid="search-results-scroll-box"
-            className="max-h-[60vh] sm:max-h-[69vh] overflow-y-auto py-2 sm:py-2.5"
+            className="max-h-[60vh] sm:max-h-[69vh] overflow-y-auto overflow-x-hidden py-2 sm:py-2.5"
           >
             {/* Zero-Query State: Polymarket-style "Trending" + TrendingUp icon rows */}
             {!query.trim() && (
@@ -389,25 +400,10 @@ export function SearchCommandDialog({
               </div>
             )}
 
-            {/* Empty State */}
-            {query.trim() && !isLoading && data && filteredResults.length === 0 && (
-              <div className="py-8 px-4 text-center space-y-1.5">
-                <div className="text-xs font-bold text-content-primary">
-                  {isRtl ? 'لم نعثر على نتائج مطابقة' : 'No matching results found'}
-                </div>
-                <div className="text-[11px] text-content-muted">
-                  {isRtl
-                    ? `لا توجد نتائج لـ "${query}"`
-                    : `No results for "${query}"`}
-                </div>
-              </div>
-            )}
-
-            {/* Live Results List (Horizontal Row Layout Across Expanded Width) */}
+            {/* TIER 1: Live Most-Relevant Results List (Sorted by Score DESC) */}
             {query.trim() &&
               filteredResults.map((result, idx) => {
                 const isVideo = result.kind === 'video';
-                const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
                 const isSelected = idx === activeIndex;
 
                 return (
@@ -418,16 +414,16 @@ export function SearchCommandDialog({
                     onClick={() => onOpenChange(false)}
                     onMouseEnter={() => setActiveIndex(idx)}
                     aria-selected={isSelected}
-                    className={`group block px-4 py-3 sm:px-5 sm:py-3.5 border-b last:border-b-0 border-border-subtle/60 transition-colors cursor-pointer ${
+                    className={`group block px-4 py-3 sm:px-5 sm:py-3.5 border-b last:border-b-0 border-border-subtle/60 overflow-hidden transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-surface-secondary'
                         : 'hover:bg-surface-secondary/70'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center justify-between gap-2.5 sm:gap-3 min-w-0 w-full overflow-hidden">
                       {/* Start Side: Horizontal Primary Info + Inline Reason */}
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
-                        <div className="flex items-center gap-2 min-w-0 sm:max-w-[58%] shrink-0">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2.5 flex-1 min-w-0 overflow-hidden">
+                        <div className="flex items-center gap-2 min-w-0 sm:max-w-[44%] shrink-0 overflow-hidden">
                           {isVideo ? (
                             <Badge
                               variant="video"
@@ -446,35 +442,54 @@ export function SearchCommandDialog({
                             </Badge>
                           )}
 
-                          <h3 className="text-xs sm:text-sm font-extrabold text-content-primary group-hover:text-primary transition-colors truncate">
+                          <h3 className="text-xs sm:text-sm font-extrabold text-content-primary group-hover:text-primary transition-colors truncate min-w-0">
                             {result.lessonTitle}
                           </h3>
                         </div>
 
-                        <div className="flex items-center gap-2 flex-1 min-w-0 text-[11px] text-content-secondary">
-                          <span className="hidden sm:inline text-content-muted">•</span>
-                          <span className="font-bold text-primary truncate max-w-[140px] shrink-0">
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden text-[11px] text-content-secondary">
+                          <span className="hidden sm:inline text-content-muted shrink-0">•</span>
+                          <span className="font-bold text-primary truncate max-w-[110px] xl:max-w-[140px] shrink-0">
                             {result.courseTitle}
                           </span>
-                          <span className="text-content-muted">•</span>
-                          <p className="truncate flex-1 min-w-0">
-                            {result.keyPoints && result.keyPoints.length > 0
-                              ? result.keyPoints[0]
-                              : result.reason}
-                          </p>
+                          {result.matchedTopic ? (
+                            <span
+                              data-testid="search-result-matched-topic"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[10px] font-bold min-w-0 flex-1 overflow-hidden"
+                            >
+                              <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                              <span className="truncate">
+                                {isRtl ? 'موضوع ذو صلة:' : 'Topic:'} {result.matchedTopic}
+                              </span>
+                            </span>
+                          ) : (
+                            <>
+                              <span className="text-content-muted shrink-0">•</span>
+                              <p className="truncate flex-1 min-w-0">
+                                {result.keyPoints && result.keyPoints.length > 0
+                                  ? result.keyPoints[0]
+                                  : result.reason}
+                              </p>
+                            </>
+                          )}
                         </div>
                       </div>
 
                       {/* End Side: Timestamp & Action Trigger */}
                       <div className="flex items-center gap-2 shrink-0">
                         {isVideo && result.momentLabel && (
-                          <span className="inline-flex items-center gap-1 text-accent text-[11px] font-bold">
-                            <Clock className="w-3 h-3 text-accent" />
-                            <span>{result.momentLabel}</span>
+                          <span
+                            title={result.momentLabel}
+                            className="inline-flex items-center gap-1 text-accent text-[11px] font-bold shrink-0"
+                          >
+                            <Clock className="w-3 h-3 text-accent shrink-0" />
+                            <bdi dir="ltr">
+                              {result.momentLabel.match(/\d{1,2}:\d{2}/)?.[0] || result.momentLabel}
+                            </bdi>
                           </span>
                         )}
 
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-secondary group-hover:bg-primary group-hover:text-white text-content-primary text-[11px] font-semibold transition-colors">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-secondary group-hover:bg-primary group-hover:text-white text-content-primary text-[11px] font-semibold transition-colors shrink-0">
                           {isVideo ? (
                             <Play className="w-3 h-3 fill-current" />
                           ) : (
@@ -487,6 +502,114 @@ export function SearchCommandDialog({
                   </Link>
                 );
               })}
+
+            {/* Zero-Direct-Match Honest Status Notice (When Course Is Not Yet On Platform) */}
+            {query.trim() && !isLoading && data && filteredResults.length === 0 && (
+              <div
+                data-testid="search-fallback-notice"
+                className="mx-3.5 my-2 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-start space-y-1 overflow-hidden"
+              >
+                <div className="flex items-center gap-2 text-xs font-extrabold text-amber-400">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {isRtl ? 'لم نعثر على نتائج مطابقة مباشرة' : 'No matching results found'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-content-secondary leading-relaxed break-words">
+                  {data.reply ||
+                    (isRtl
+                      ? `لا توجد نتائج لـ "${query}" حالياً — استكشف أقرب الدورات المتاحة لدينا أدناه:`
+                      : `No results for "${query}" yet — explore our closest related courses below:`)}
+                </p>
+              </div>
+            )}
+
+            {/* TIER 2: Predicted Search Queries (Autocomplete Chips) */}
+            {query.trim() && !isLoading && predictions.length > 0 && (
+              <div
+                data-testid="search-predicted-queries"
+                className="px-4 py-2.5 border-t border-border-subtle/60 bg-surface-secondary/30 overflow-hidden"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-content-muted mb-2">
+                  <Sparkles className="w-3 h-3 text-primary shrink-0" />
+                  <span>
+                    {isRtl ? 'عمليات بحث متوقعة ومقترحة' : 'Predicted Searches'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {predictions.map((pred, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      data-testid="search-prediction-chip"
+                      onClick={() => handleSelectSuggestion(pred)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface hover:bg-primary/15 border border-border-subtle hover:border-primary/40 text-[11px] font-bold text-content-secondary hover:text-primary transition-colors cursor-pointer max-w-full overflow-hidden"
+                    >
+                      <Search className="w-2.5 h-2.5 opacity-70 shrink-0" />
+                      <span className="truncate">{pred}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* TIER 3: Related / Recommended Courses (Always Prevents Dead-End Searches) */}
+            {query.trim() && !isLoading && relatedCourses.length > 0 && (
+              <div
+                data-testid="search-related-courses"
+                className="px-4 py-2.5 border-t border-border-subtle/60 space-y-2 overflow-hidden"
+              >
+                <div className="flex items-center justify-between text-[11px] font-bold text-content-muted">
+                  <span className="flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>
+                      {filteredResults.length === 0
+                        ? isRtl
+                          ? 'أقرب الدورات المتاحة لك الآن'
+                          : 'Closest Available Courses For You'
+                        : isRtl
+                        ? 'دورات ذات صلة بالمجال'
+                        : 'Related Courses'}
+                    </span>
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {relatedCourses.map((course) => (
+                    <Link
+                      key={course.courseSlug}
+                      href={course.href as any}
+                      data-testid="search-related-course-card"
+                      onClick={() => onOpenChange(false)}
+                      className="group flex items-center justify-between gap-3 p-2.5 rounded-xl bg-surface-secondary/60 hover:bg-surface-secondary border border-border-subtle/70 hover:border-primary/40 transition-all overflow-hidden"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5 text-start overflow-hidden">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-xs font-extrabold text-content-primary group-hover:text-primary transition-colors truncate min-w-0">
+                            {course.courseTitle}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-surface text-[10px] font-bold text-content-muted truncate max-w-[140px] sm:max-w-[180px] shrink-0">
+                            {course.categoryLabel}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-content-secondary truncate">
+                          {course.reason}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 text-[10px] font-extrabold">
+                          <Ticket className="w-3 h-3" />
+                          <bdi dir="ltr">+{course.ticketsCount}</bdi>
+                        </span>
+                        <span className="text-xs font-black text-emerald-400">
+                          <bdi dir="ltr">{course.bundlePriceUsd}</bdi>
+                        </span>
+                        <ArrowIcon className="w-3.5 h-3.5 text-content-muted group-hover:text-primary transition-colors" />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Footer info bar (Desktop >= 640px only; hidden on touch-first mobile viewports) */}

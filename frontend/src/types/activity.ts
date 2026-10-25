@@ -3,7 +3,12 @@
  * Feature 004: Front-of-House Trust, Engagement & Social Proof Suite
  */
 
-export type ActivityEventType = 'enrollment' | 'countdown_alert' | 'bulletin';
+export type ActivityEventType =
+  | 'winner'
+  | 'enrollment'
+  | 'joined'
+  | 'countdown_alert'
+  | 'bulletin';
 
 export interface ActivityEvent {
   id: string; // e.g. "evt_ord_9f8b2c1d3e4a"

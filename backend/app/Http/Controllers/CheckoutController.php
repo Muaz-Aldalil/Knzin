@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateOrderRequest;
@@ -76,11 +78,20 @@ class CheckoutController extends ApiController
                 );
             }
         } else {
-            // For unauthenticated access, require matching customer email
-            $queryEmail = strtolower(trim((string) ($request->query('guest_email') ?? $request->query('email', ''))));
-            $orderEmail = strtolower(trim($order->user?->email ?? ''));
+            // For unauthenticated access, only guest orders may be read via matching customer email
+            if ($order->user && $order->user->auth_provider !== 'guest') {
+                return $this->failResponse(
+                    'ERR_UNAUTHORIZED',
+                    'Authentication is required to view this order.',
+                    [],
+                    Response::HTTP_UNAUTHORIZED
+                );
+            }
 
-            if ($orderEmail !== '' && $queryEmail !== $orderEmail) {
+            $queryEmail = strtolower(trim((string) ($request->query('guest_email') ?? $request->query('email', ''))));
+            $orderEmail = strtolower(trim((string) ($order->user?->email ?? '')));
+
+            if (!$order->user || $orderEmail === '' || $queryEmail === '' || !hash_equals($orderEmail, $queryEmail)) {
                 return $this->failResponse(
                     'ERR_UNAUTHORIZED',
                     'Authentication or verified order email required to view order details.',
@@ -99,12 +110,12 @@ class CheckoutController extends ApiController
      */
     public function simulateSuccess(string $orderNumber, \Illuminate\Http\Request $request): JsonResponse
     {
-        if (app()->isProduction() && !config('payments.simulator_enabled', false)) {
+        if (app()->isProduction() || !app()->environment('local', 'testing') || !config('payments.simulator_enabled', false)) {
             return $this->failResponse(
                 'ERR_SIMULATOR_DISABLED',
                 'محاكي الدفع غير متاح في بيئة الإنتاج.',
                 ['message_en' => 'Payment simulator is disabled in production.'],
-                Response::HTTP_NOT_FOUND
+                Response::HTTP_FORBIDDEN
             );
         }
 
@@ -122,16 +133,21 @@ class CheckoutController extends ApiController
         /** @var \App\Models\User|null $authUser */
         $authUser = $request->user('sanctum') ?? $request->user();
 
-        // Security check: allow if owner, admin, or demo email / mode
-        $isOwner = $authUser && ($authUser->id === $order->user_id || strtolower(trim((string)$authUser->email)) === strtolower(trim((string)$order->user?->email)));
-        $isAdmin = $authUser && $authUser->isAdmin();
-        $isDemoAllowed = (!app()->isProduction() || config('payments.simulator_enabled', false)) && (
-            config('payments.simulator_enabled', false) 
-            || (bool) env('KNZIN_ALLOW_DEMO_ADMIN', false)
-            || in_array(strtolower(trim((string)$order->user?->email)), ['mock_student@example.com', 'admin@knzin.com'], true)
-        );
+        if (!$authUser) {
+            return $this->failResponse(
+                'ERR_UNAUTHORIZED',
+                'يرجى تسجيل الدخول لمحاكاة دفع هذا الطلب',
+                ['message_en' => 'Authentication is required to simulate payment for this order.'],
+                Response::HTTP_UNAUTHORIZED
+            );
+        }
 
-        if (!$isOwner && !$isAdmin && !$isDemoAllowed) {
+        $orderEmailNormalized = strtolower(trim((string) ($order->user?->email ?? '')));
+        $isOwner = ($authUser->id === $order->user_id)
+            || ($order->user?->auth_provider === 'guest' && $orderEmailNormalized !== '' && hash_equals($orderEmailNormalized, strtolower(trim((string) $authUser->email))));
+        $isAdmin = $authUser->isAdmin();
+
+        if (!$isOwner && !$isAdmin) {
             return $this->failResponse(
                 'ERR_FORBIDDEN',
                 'غير مصرح لك بمحاكاة دفع هذا الطلب',

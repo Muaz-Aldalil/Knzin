@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
@@ -55,6 +57,16 @@ class AdminCapabilityController extends ApiController
     public function destroy(RevokeCapabilityRequest $request, string $userId, string $capability): JsonResponse
     {
         $targetUser = User::findOrFail($userId);
+
+        if ($targetUser->isProtectedOwner()) {
+            return $this->failResponse(
+                'ERR_PROTECTED_OWNER',
+                'The primary system owner account (muazaldalil@gmail.com) is permanently protected and its administrative capabilities cannot be revoked.',
+                [],
+                403
+            );
+        }
+
         $auditContext = $request->auditContext(AdminCapabilities::MANAGE_ADMIN_CAPABILITIES);
 
         $this->capabilityService->revoke(

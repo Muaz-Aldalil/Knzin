@@ -10,18 +10,59 @@ function readSrc(relPath: string): string {
 }
 
 describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Invariants', () => {
-  it('1. Public Page 1 (Courses / Main Page) connects Hero, Countdown, Latest 3 Winners, Courses Display, FAQ, and Legal Shield to CMS', () => {
+  it('1. Public Page 1 (Courses / Main Page) connects Hero, Countdown, Latest 3 Winners, Courses Display, and FAQ to CMS without duplicate banners or duplicate How It Works buttons', () => {
     const catalogSource = readSrc('components/catalog/CatalogClientView.tsx');
+    const coursesDisplayAdminSource = readSrc('app/[locale]/admin/landing/courses-display/page.tsx');
     const countdownSource = readSrc('components/draws/HeroGrandPrizeCountdown.tsx');
     const latestWinnersSource = readSrc('components/draws/LatestThreeWinnersRow.tsx');
     const faqSource = readSrc('components/faq/FaqAccordion.tsx');
+    const courseCardSource = readSrc('components/catalog/CourseCard.tsx');
 
     assert.ok(catalogSource.includes('courses_display'), 'CatalogClientView reads courses_display CMS section');
-    assert.ok(catalogSource.includes('legal_compliance'), 'CatalogClientView reads legal_compliance CMS section');
+    assert.ok(
+      !catalogSource.includes('section_badge_ar') &&
+        !catalogSource.includes('section_badge_en') &&
+        catalogSource.includes('section_title_ar') &&
+        catalogSource.includes('section_title_en'),
+      'CatalogClientView removes the top Certified Training Curricula badge while keeping the main Certified Curricula & Courses title'
+    );
+    assert.ok(
+      !coursesDisplayAdminSource.includes('section_badge_ar') &&
+        !coursesDisplayAdminSource.includes('section_badge_en') &&
+        coursesDisplayAdminSource.includes('section_title_ar'),
+      'Admin courses-display CMS page removes the dedicated Section Top Badge inputs while preserving Section Title inputs'
+    );
+    assert.ok(!catalogSource.includes('hero-secondary-cta'), 'CatalogClientView does not duplicate the How It Works button inside Hero');
+    assert.ok(!catalogSource.includes('promotional-banner-section'), 'CatalogClientView does not render duplicate Grand USD Cash Prizes banner above Live Cash Draw showcase');
+    assert.ok(
+      courseCardSource.includes('!isBundleOwned && !isPartOwned'),
+      'CourseCard hides Purchased X+ times when the user has already bought the course, keeping only the tickets'
+    );
     assert.ok(countdownSource.includes('countdown_badge_ar'), 'HeroGrandPrizeCountdown supports CMS countdown badge');
     assert.ok(countdownSource.includes('countdown_watch_cta_ar'), 'HeroGrandPrizeCountdown supports CMS watch CTA');
+    assert.ok(
+      countdownSource.includes('text-xs font-bold text-primary') &&
+        countdownSource.includes('bg-primary hover:bg-primary-hover text-white') &&
+        countdownSource.includes('flex flex-row items-center gap-2.5 sm:gap-3 pt-1') &&
+        !countdownSource.includes('<ArrowRight') &&
+        !countdownSource.includes('<Gift') &&
+        countdownSource.includes('w-2.5 h-2.5 bg-primary') &&
+        !countdownSource.includes('w-10') &&
+        countdownSource.includes('whitespace-nowrap shrink-0'),
+      'HeroGrandPrizeCountdown uses primary color for top draw badge, renders icon-free Watch & Browse buttons side-by-side, uses a dot for active draw indicator, and keeps Prev/Next draw buttons single-line responsive'
+    );
     assert.ok(latestWinnersSource.includes('latest_winners_title_ar'), 'LatestThreeWinnersRow supports CMS title override');
     assert.ok(latestWinnersSource.includes('latest_winners_visible === false'), 'LatestThreeWinnersRow honors CMS visibility toggle');
+    assert.ok(
+      latestWinnersSource.includes('font-bold text-primary truncate') &&
+        latestWinnersSource.includes('Trophy className="w-4 h-4 text-primary shrink-0"') &&
+        latestWinnersSource.includes('data-testid="latest-winners-horizontal-box"') &&
+        latestWinnersSource.includes('translateX(-${safeIndex * 100}%)') &&
+        latestWinnersSource.includes('object-cover object-center') &&
+        !latestWinnersSource.includes('object-top') &&
+        latestWinnersSource.includes('bg-primary hover:bg-primary-hover text-white'),
+      'LatestThreeWinnersRow renders a horizontal single-box-at-a-time winner slider with center-cropped winner photo or default draw image, primary color prize labels/trophy icons, and primary Explore All button'
+    );
     assert.ok(faqSource.includes('referral_faq'), 'FaqAccordion renders dynamic CMS FAQ items and headings');
   });
 
@@ -78,6 +119,8 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
 
   it('6. Global Site Shell, HowItWorksModal, ActivityTicker, Raffle Arena, Promotional Banner, and Legal Shield forms & consumers are 100% wired', () => {
     const tickerSource = readSrc('components/layout/ActivityTicker.tsx');
+    const globalsCss = readSrc('app/globals.css');
+    const activityFeedSource = readSrc('hooks/useActivityFeed.ts');
     const howItWorksModalSource = readSrc('components/layout/HowItWorksModal.tsx');
     const footerSource = readSrc('components/layout/Footer.tsx');
     const siteShellAdmin = readSrc('app/[locale]/admin/landing/site-shell/page.tsx');
@@ -86,6 +129,36 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
     const legalComplianceAdmin = readSrc('app/[locale]/admin/landing/legal-compliance/page.tsx');
 
     assert.ok(!tickerSource.includes('DEFAULT_CMS_TICKER_IDS'), 'ActivityTicker renders edited default CMS ticker announcements without filtering them out');
+    assert.ok(
+      tickerSource.includes('data-marquee-track="primary"') &&
+        tickerSource.includes('data-marquee-track="duplicate"') &&
+        tickerSource.includes('computeTickerDurationSeconds') &&
+        tickerSource.includes('ticker_include_live_feed'),
+      'ActivityTicker renders twin w-max sub-tracks for zero-gap infinite looping, dynamic reading speed, and live feed auto-mix control'
+    );
+    assert.ok(
+      globalsCss.includes('@keyframes marquee-rtl') &&
+        globalsCss.includes('translate3d(50%, 0, 0)') &&
+        globalsCss.includes('translate3d(-50%, 0, 0)') &&
+        globalsCss.includes('var(--ticker-duration'),
+      'globals.css uses +50% RTL and -50% LTR marquee transforms with dynamic --ticker-duration variable'
+    );
+    assert.ok(
+      activityFeedSource.includes('REALISTIC_TICKER_ANNOUNCEMENTS') &&
+        activityFeedSource.includes("'winner'") &&
+        activityFeedSource.includes("'enrollment'") &&
+        activityFeedSource.includes("'joined'"),
+      'useActivityFeed defines realistic evergreen prize winner, course enrollment, and new member joined items'
+    );
+    assert.ok(
+      siteShellAdmin.includes('ticker-speed-select') &&
+        siteShellAdmin.includes('ticker-include-live-feed-checkbox') &&
+        siteShellAdmin.includes('add-ticker-winner-btn') &&
+        siteShellAdmin.includes('add-ticker-enrollment-btn') &&
+        siteShellAdmin.includes('add-ticker-joined-btn') &&
+        siteShellAdmin.includes('restore-realistic-ticker-btn'),
+      'Admin Site Shell editor provides full News Belt Studio controls (speed, live-feed mix, category templates, country flags, and restore defaults)'
+    );
     assert.ok(howItWorksModalSource.includes('how_it_works_steps'), 'HowItWorksModal renders dynamic 4-step guide from site_shell CMS');
     assert.ok(footerSource.includes('#how-it-works'), 'Footer opens HowItWorksModal when Hero secondary CTA #how-it-works is triggered');
     assert.ok(siteShellAdmin.includes('handleUpdateStepItem'), 'Admin Site Shell editor provides full 4-step How It Works form controls');

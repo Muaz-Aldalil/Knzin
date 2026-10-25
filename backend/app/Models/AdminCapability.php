@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Support\AdminCapabilities;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +14,45 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AdminCapability extends Model
 {
     use HasFactory;
+
+    /**
+     * Model boot hooks to protect the system owner's capabilities from deletion or revocation.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (AdminCapability $capability) {
+            if ($capability->belongsToProtectedOwner()) {
+                throw new AuthorizationException('Cannot delete administrative capabilities belonging to the protected system owner (muazaldalil@gmail.com).');
+            }
+        });
+
+        static::updating(function (AdminCapability $capability) {
+            if (!$capability->belongsToProtectedOwner()) {
+                return;
+            }
+
+            if (($capability->isDirty('status') && $capability->status !== 'active') || ($capability->isDirty('revoked_at') && $capability->revoked_at !== null)) {
+                throw new AuthorizationException('Cannot revoke or deactivate administrative capabilities belonging to the protected system owner (muazaldalil@gmail.com).');
+            }
+        });
+    }
+
+    /**
+     * Determine whether this capability row belongs to the protected system owner.
+     */
+    public function belongsToProtectedOwner(): bool
+    {
+        if ($this->relationLoaded('user') && $this->user !== null) {
+            return $this->user->isProtectedOwner();
+        }
+
+        if (empty($this->user_id)) {
+            return false;
+        }
+
+        $ownerEmail = User::where('id', $this->user_id)->value('email');
+        return AdminCapabilities::isProtectedOwnerEmail(is_string($ownerEmail) ? $ownerEmail : null);
+    }
 
     /**
      * The table associated with the model.
@@ -85,6 +128,10 @@ class AdminCapability extends Model
      */
     public function revoke(?User $revokedBy = null, ?string $reason = null): bool
     {
+        if ($this->belongsToProtectedOwner()) {
+            throw new AuthorizationException('Cannot revoke administrative capabilities belonging to the protected system owner (muazaldalil@gmail.com).');
+        }
+
         $this->status = 'revoked';
         $this->revoked_at = now();
         $this->revoked_by_user_id = $revokedBy?->id;

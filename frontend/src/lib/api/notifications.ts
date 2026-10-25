@@ -75,19 +75,60 @@ export function normalizeNotificationPreferences(
     raw.data && typeof raw.data === 'object' ? raw.data : raw
   ) as Record<string, unknown>;
 
+  const courseAnnouncements =
+    typeof source.course_announcements === 'boolean'
+      ? source.course_announcements
+      : true;
+  const courseUpdates =
+    typeof source.course_updates === 'boolean'
+      ? source.course_updates
+      : true;
+  const prizeDrawPromotions =
+    typeof source.prize_draw_promotions === 'boolean'
+      ? source.prize_draw_promotions
+      : true;
+  const adminBroadcasts =
+    typeof source.admin_broadcasts === 'boolean'
+      ? source.admin_broadcasts
+      : true;
+
   return {
-    course_announcements:
-      typeof source.course_announcements === 'boolean'
-        ? source.course_announcements
-        : true,
-    prize_draw_promotions:
-      typeof source.prize_draw_promotions === 'boolean'
-        ? source.prize_draw_promotions
-        : true,
-    admin_broadcasts:
-      typeof source.admin_broadcasts === 'boolean'
-        ? source.admin_broadcasts
-        : true,
+    course_announcements: courseAnnouncements,
+    course_updates: courseUpdates,
+    prize_draw_promotions: prizeDrawPromotions,
+    admin_broadcasts: adminBroadcasts,
+    course_announcements_in_app:
+      typeof source.course_announcements_in_app === 'boolean'
+        ? source.course_announcements_in_app
+        : courseAnnouncements,
+    course_announcements_email:
+      typeof source.course_announcements_email === 'boolean'
+        ? source.course_announcements_email
+        : courseAnnouncements,
+    course_updates_in_app:
+      typeof source.course_updates_in_app === 'boolean'
+        ? source.course_updates_in_app
+        : courseUpdates,
+    course_updates_email:
+      typeof source.course_updates_email === 'boolean'
+        ? source.course_updates_email
+        : courseUpdates,
+    prize_draw_promotions_in_app:
+      typeof source.prize_draw_promotions_in_app === 'boolean'
+        ? source.prize_draw_promotions_in_app
+        : prizeDrawPromotions,
+    prize_draw_promotions_email:
+      typeof source.prize_draw_promotions_email === 'boolean'
+        ? source.prize_draw_promotions_email
+        : prizeDrawPromotions,
+    admin_broadcasts_in_app:
+      typeof source.admin_broadcasts_in_app === 'boolean'
+        ? source.admin_broadcasts_in_app
+        : adminBroadcasts,
+    admin_broadcasts_email:
+      typeof source.admin_broadcasts_email === 'boolean'
+        ? source.admin_broadcasts_email
+        : adminBroadcasts,
     is_unsubscribed_from_all:
       typeof source.is_unsubscribed_from_all === 'boolean'
         ? source.is_unsubscribed_from_all

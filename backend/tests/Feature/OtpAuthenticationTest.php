@@ -59,7 +59,7 @@ class OtpAuthenticationTest extends TestCase
         $this->assertNull($response->json('data.dev_code'));
     }
 
-    public function test_send_otp_exposes_dev_code_when_explicitly_configured_in_production(): void
+    public function test_send_otp_never_exposes_dev_code_in_production_even_when_configured(): void
     {
         $this->app['env'] = 'production';
         config(['knzin.auth.expose_dev_otp' => true]);
@@ -71,8 +71,7 @@ class OtpAuthenticationTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonPath('status', 'success');
 
-        $this->assertNotNull($response->json('data.dev_code'));
-        $this->assertEquals(6, strlen($response->json('data.dev_code')));
+        $this->assertNull($response->json('data.dev_code'));
     }
 
     public function test_verify_otp_creates_verified_user_and_issues_token(): void

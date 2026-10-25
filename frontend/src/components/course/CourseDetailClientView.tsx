@@ -239,11 +239,13 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Course Info (2 cols) */}
         <div className="lg:col-span-2 space-y-3">
-          {/* Borderless inline social proof counter (Law 1: NO-TEXT-BADGES) */}
+          {/* Borderless inline social proof counter (Law 1: NO-TEXT-BADGES) — hidden when user already owns the course */}
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            <span className="inline-flex items-center bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
-              {t('purchasedCount', { count: purchaseCount.toLocaleString() })}
-            </span>
+            {!isBundleEnrolled && ownedPartIds.length === 0 && (
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
+                {t('purchasedCount', { count: purchaseCount.toLocaleString() })}
+              </span>
+            )}
             <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
               {course.bundle_promotional_tickets} {tCommon('ticket')}
             </span>

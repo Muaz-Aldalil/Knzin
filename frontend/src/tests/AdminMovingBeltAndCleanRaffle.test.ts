@@ -166,14 +166,14 @@ describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter 
       'DrawsArena.tsx must order all 4 tiers in lg:grid-cols-3 and keep the Last 10 Cash Draw Winners table'
     );
 
-    // DrawCard.tsx must restore the rich commit 2544da8 layout (16:10 image, CountdownClock, SeedCommitmentBadge, DrawTermsAccordion)
+    // DrawCard.tsx must render the 16:10 hero image, CountdownClock, and DrawTermsAccordion WITHOUT SeedCommitmentBadge (Pre-Committed Seed removed)
     assert.ok(
       drawCardSrc.includes('next/image') &&
         drawCardSrc.includes('aspect-[16/10]') &&
         drawCardSrc.includes('CountdownClock') &&
-        drawCardSrc.includes('SeedCommitmentBadge') &&
+        !drawCardSrc.includes('<SeedCommitmentBadge') &&
         drawCardSrc.includes('DrawTermsAccordion'),
-      'DrawCard.tsx must render the rich 16:10 hero image, CountdownClock, SeedCommitmentBadge, and DrawTermsAccordion'
+      'DrawCard.tsx must render the 16:10 hero image, CountdownClock, and DrawTermsAccordion without SeedCommitmentBadge'
     );
 
     // AdminMovingBeltStudio.tsx must render directly on the page (no outer card wrapper), support dual-theme Light/Dark mode, flat glow-free cards, responsive 4-tier grid tabs, shortened title, and dual-theme streamlined popup
@@ -185,6 +185,8 @@ describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter 
         studioSrc.includes('bg-white dark:bg-[#131726]') &&
         !studioSrc.includes('radialBg') &&
         !studioSrc.includes('bottomBorder') &&
+        !studioSrc.includes('CARD_ICON_PALETTE') &&
+        studioSrc.includes('<Ticket className="w-6 h-6 text-amber-500 dark:text-amber-400" />') &&
         !studioSrc.includes('ADMIN-ONLY LIVE BROADCAST STUDIO') &&
         studioSrc.includes('Live Programmatic Cash Draw') &&
         studioSrc.includes("tier: 'hourly' as const") &&
@@ -210,6 +212,181 @@ describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter 
       drawFormSrc.includes('const isScheduleLocked = Boolean(isCompleted);') &&
         drawFormSrc.includes('disabled={isScheduleLocked}'),
       'DrawForm.tsx must only lock schedule date inputs when the draw is completed'
+    );
+  });
+
+  it('6. Renders flat divided mobile winner rows (md:hidden) and non-wrapping desktop table (hidden md:block) in #hall-of-fame and removes nested card-in-card wrappers across /admin/analytics', () => {
+    const arenaSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/DrawsArena.tsx'),
+      'utf8'
+    );
+    const analyticsPageSrc = fs.readFileSync(
+      path.join(srcRoot, 'app/[locale]/admin/analytics/page.tsx'),
+      'utf8'
+    );
+    const trendChartSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/admin/AnalyticsTrendLineChart.tsx'),
+      'utf8'
+    );
+
+    assert.ok(
+      arenaSrc.includes('data-testid="hall-of-fame-mobile-list"') &&
+        arenaSrc.includes('divide-y divide-border-subtle') &&
+        arenaSrc.includes('hall-of-fame-winner-mobile-card-') &&
+        arenaSrc.includes('className="hidden md:block overflow-x-auto rounded-2xl border border-border-subtle"'),
+      'DrawsArena.tsx must render flat divided mobile winner rows (< 768px) and desktop table (>= 768px) without outer section card nesting'
+    );
+
+    assert.ok(
+      arenaSrc.includes('formatHallOfFameWinnerName') &&
+        arenaSrc.includes('formatHallOfFameTierLabel') &&
+        arenaSrc.includes('whitespace-nowrap'),
+      'DrawsArena.tsx must format fallback winner names safely for RTL/LTR, strip redundant tier parentheticals, and prevent multi-line hyphen wrapping on #KNZ ticket serials'
+    );
+
+    assert.ok(
+      analyticsPageSrc.includes('className="space-y-6"\n          data-testid="admin-financial-command-center"') &&
+        trendChartSrc.includes('border-s-[3px]'),
+      '/admin/analytics and AnalyticsTrendLineChart must eliminate outer card-in-card wrapper boxes so mobile and desktop layouts breathe'
+    );
+  });
+
+  it('7. Replicates CatalogClientView transforming tab pill physics (translate3d + 380ms cubic-bezier(0.22, 1, 0.36, 1)) and directional content transitions across the Admin Dashboard tabs, filters, and search tables', () => {
+    const animatedTabsSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/admin/AdminAnimatedTabs.tsx'),
+      'utf8'
+    );
+    const uiTabsSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/ui/tabs.tsx'),
+      'utf8'
+    );
+    const dataTableSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/admin/DataTable.tsx'),
+      'utf8'
+    );
+    const coursesAdminSrc = fs.readFileSync(
+      path.join(srcRoot, 'app/[locale]/admin/courses/page.tsx'),
+      'utf8'
+    );
+    const drawsAdminSrc = fs.readFileSync(
+      path.join(srcRoot, 'app/[locale]/admin/draws/page.tsx'),
+      'utf8'
+    );
+    const broadcastsAdminSrc = fs.readFileSync(
+      path.join(srcRoot, 'app/[locale]/admin/broadcasts/page.tsx'),
+      'utf8'
+    );
+    const landingAdminSrc = fs.readFileSync(
+      path.join(srcRoot, 'app/[locale]/admin/landing/page.tsx'),
+      'utf8'
+    );
+    const winnerClaimsAdminSrc = fs.readFileSync(
+      path.join(srcRoot, 'app/[locale]/admin/winner-claims/page.tsx'),
+      'utf8'
+    );
+
+    assert.ok(
+      animatedTabsSrc.includes('useSlidingTabIndicator') &&
+        animatedTabsSrc.includes('AdminSlidingPill') &&
+        animatedTabsSrc.includes('AdminAnimatedContent') &&
+        animatedTabsSrc.includes('translate3d(') &&
+        animatedTabsSrc.includes('cubic-bezier(0.22, 1, 0.36, 1)') &&
+        animatedTabsSrc.includes('animate-in fade-in motion-reduce:animate-none'),
+      'AdminAnimatedTabs.tsx must expose useSlidingTabIndicator, AdminSlidingPill, and AdminAnimatedContent with exact CatalogClientView spring physics'
+    );
+
+    assert.ok(
+      uiTabsSrc.includes('data-testid="tabs-list-sliding-indicator"') &&
+        uiTabsSrc.includes('cubic-bezier(0.22, 1, 0.36, 1)') &&
+        uiTabsSrc.includes('data-[state=active]:animate-in data-[state=active]:fade-in'),
+      'ui/tabs.tsx must provide a transforming sliding indicator pill and animated TabsContent'
+    );
+
+    assert.ok(
+      dataTableSrc.includes('transitionKey') &&
+        dataTableSrc.includes('animate-in fade-in motion-reduce:animate-none'),
+      'DataTable.tsx must animate mobile cards and desktop tbody rows when filters, tabs, search, or pagination change'
+    );
+
+    assert.ok(
+      coursesAdminSrc.includes('courses-status-sliding-pill') &&
+        coursesAdminSrc.includes('courses-category-sliding-pill') &&
+        drawsAdminSrc.includes('draws-status-sliding-pill') &&
+        broadcastsAdminSrc.includes('compose-segment-sliding-pill') &&
+        broadcastsAdminSrc.includes('subscriber-segment-sliding-pill') &&
+        landingAdminSrc.includes('cms-hub-category-sliding-pill') &&
+        winnerClaimsAdminSrc.includes('winner-claims-section-sliding-pill') &&
+        winnerClaimsAdminSrc.includes('winner-requests-status-sliding-pill'),
+      'Admin dashboard pages must wire transforming sliding pills and animated content panels across tabs and filters'
+    );
+  });
+
+  it('8. Enforces unified #KNZ-26-XXXX-YYYY ticket serials (zero ADM serials), local device image upload security, Seed Commit removal, and ConfirmDialog Draw Deletion across Admin & Public Draw views', () => {
+    // 8a. Moving belt normalizes #KNZ-ADM-... into #KNZ-26-XXXX-YYYY and never outputs ADM
+    const admBelt = ensureUniqueBeltSerials(
+      ['#KNZ-ADM-3166', '#KNZ-ADM-0042'],
+      '#KNZ-ADM-3166',
+      TOTAL_BELT_SLOTS,
+      LANDING_INDEX
+    );
+    assert.equal(admBelt.length, 84);
+    assert.ok(
+      admBelt.every((s) => !s.includes('ADM') && s.startsWith('#KNZ-26-')),
+      'All belt serials (including converted #KNZ-ADM inputs and generated fallbacks) must use #KNZ-26-XXXX-YYYY with zero ADM prefixes'
+    );
+
+    const drawFormSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/admin/DrawForm.tsx'),
+      'utf8'
+    );
+    const prizeEditorSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/admin/PrizeEditor.tsx'),
+      'utf8'
+    );
+    const winnerFormSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/admin/WinnerMetadataForm.tsx'),
+      'utf8'
+    );
+    const lifecycleSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/admin/DrawLifecyclePanel.tsx'),
+      'utf8'
+    );
+    const drawsAdminSrc = fs.readFileSync(
+      path.join(srcRoot, 'app/[locale]/admin/draws/page.tsx'),
+      'utf8'
+    );
+    const drawDetailSrc = fs.readFileSync(
+      path.join(srcRoot, 'app/[locale]/admin/draws/[id]/page.tsx'),
+      'utf8'
+    );
+
+    assert.ok(
+      drawFormSrc.includes('uploadAdminImage') &&
+        drawFormSrc.includes('validateLocalImageFile') &&
+        prizeEditorSrc.includes('uploadAdminImage') &&
+        drawsAdminSrc.includes('uploadAdminImage'),
+      'DrawForm, PrizeEditor, and Quick-Add must support local device image upload with client + server binary validation'
+    );
+
+    assert.ok(
+      !winnerFormSrc.includes('KNZ-ADM') &&
+        winnerFormSrc.includes('generateStandardTicketSerial'),
+      'WinnerMetadataForm must generate standard #KNZ-26-XXXX-YYYY serials and never reference KNZ-ADM'
+    );
+
+    assert.ok(
+      !lifecycleSrc.includes('Cryptographic Commitment') &&
+        !drawsAdminSrc.includes('الالتزام التشفيري') &&
+        !drawsAdminSrc.includes('Cryptographic Proof'),
+      'DrawLifecyclePanel and AdminDrawsPage must remove Seed Commit / Cryptographic Proof UI clutter'
+    );
+
+    assert.ok(
+      drawsAdminSrc.includes('ConfirmDialog') &&
+        drawsAdminSrc.includes('deleteDraw') &&
+        drawDetailSrc.includes('ConfirmDialog') &&
+        drawDetailSrc.includes('deleteDraw'),
+      'Both /admin/draws and /admin/draws/[id] must allow deleting draws with ConfirmDialog confirmation'
     );
   });
 });

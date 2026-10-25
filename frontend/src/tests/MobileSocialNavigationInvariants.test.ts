@@ -26,11 +26,16 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
     assert.equal(headerHud.includes('<Menu '), false);
     assert.equal(headerHud.includes('setIsMobileMenuOpen(true)'), false);
 
-    // Sticky full-width solid top bar + inline mobile search input + persistent mobile Wallet chip (< 1024px)
+    // Sticky full-width solid top bar + inline mobile search input + auth-conditional mobile Wallet chip vs Sign-In CTA (< 1024px)
     assert.equal(headerHud.includes('data-testid="top-glassy-navbar"'), true);
     assert.equal(headerHud.includes('backdrop-blur'), false);
     assert.equal(headerHud.includes('data-testid="mobile-top-search-container"'), true);
     assert.equal(headerHud.includes('data-testid="mobile-top-wallet-chip"'), true);
+    assert.equal(headerHud.includes('data-testid="mobile-top-signin-cta"'), true);
+    assert.match(
+      headerHud,
+      /data-testid="mobile-top-signin-cta"[\s\S]*?bg-primary hover:bg-primary-hover text-white/
+    );
     assert.equal(headerHud.includes('href="/affiliate"'), true);
     assert.equal(headerHud.includes('<bdi dir="ltr"'), true);
 

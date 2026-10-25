@@ -18,6 +18,10 @@ import {
   Smartphone,
   Globe,
 } from 'lucide-react';
+import {
+  useAdminFeedback,
+  getLastFeedbackTimestamp,
+} from '@/components/admin/AdminFeedbackContext';
 
 interface CmsFormLayoutProps {
   title: string;
@@ -28,7 +32,7 @@ interface CmsFormLayoutProps {
   errorMessage?: string | null;
   updatedAt?: string | null;
   targetRoute?: string;
-  onSave: () => void;
+  onSave: () => void | Promise<void>;
   children: React.ReactNode;
 }
 
@@ -53,6 +57,7 @@ export function CmsFormLayout({
   const locale = useLocale();
   const isAr = locale === 'ar';
   const BackArrow = isAr ? ArrowRight : ArrowLeft;
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewLocale, setPreviewLocale] = useState<'ar' | 'en'>(isAr ? 'ar' : 'en');
@@ -70,6 +75,22 @@ export function CmsFormLayout({
       setIframeRefreshKey((k) => k + 1);
     }
   }, [isSaved, isPreviewOpen]);
+
+  const handleSaveClick = async () => {
+    const feedbackBefore = getLastFeedbackTimestamp();
+    try {
+      await onSave();
+      if (getLastFeedbackTimestamp() === feedbackBefore) {
+        showSuccess(
+          isAr
+            ? `تم حفظ التغييرات في "${title}" بنجاح.`
+            : `Changes in "${title}" have been saved successfully.`
+        );
+      }
+    } catch (err) {
+      showError(err);
+    }
+  };
 
   const resolvedPreviewUrl = previewRoute.startsWith('/')
     ? `/${previewLocale}${previewRoute === '/' ? '' : previewRoute}`
@@ -153,7 +174,7 @@ export function CmsFormLayout({
 
           <button
             type="button"
-            onClick={onSave}
+            onClick={handleSaveClick}
             disabled={isSaving}
             data-testid="cms-save-changes-btn"
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-md transition-all disabled:opacity-50 cursor-pointer"
@@ -310,8 +331,9 @@ export function CmsFormLayout({
       <div className="fixed bottom-6 end-6 z-40">
         <button
           type="button"
-          onClick={onSave}
+          onClick={handleSaveClick}
           disabled={isSaving}
+          data-testid="cms-floating-save-btn"
           className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-xl shadow-primary/30 transition-all disabled:opacity-50 cursor-pointer"
         >
           {isSaving ? (

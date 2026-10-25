@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -11,6 +13,13 @@ class NotificationPreference extends Model
 {
     use HasFactory, HasUuids;
 
+    public const CATEGORIES = [
+        'course_announcements',
+        'course_updates',
+        'prize_draw_promotions',
+        'admin_broadcasts',
+    ];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -19,8 +28,17 @@ class NotificationPreference extends Model
     protected $fillable = [
         'user_id',
         'course_announcements',
+        'course_updates',
         'prize_draw_promotions',
         'admin_broadcasts',
+        'course_announcements_in_app',
+        'course_announcements_email',
+        'course_updates_in_app',
+        'course_updates_email',
+        'prize_draw_promotions_in_app',
+        'prize_draw_promotions_email',
+        'admin_broadcasts_in_app',
+        'admin_broadcasts_email',
         'unsubscribed_at',
     ];
 
@@ -33,8 +51,17 @@ class NotificationPreference extends Model
     {
         return [
             'course_announcements' => 'boolean',
+            'course_updates' => 'boolean',
             'prize_draw_promotions' => 'boolean',
             'admin_broadcasts' => 'boolean',
+            'course_announcements_in_app' => 'boolean',
+            'course_announcements_email' => 'boolean',
+            'course_updates_in_app' => 'boolean',
+            'course_updates_email' => 'boolean',
+            'prize_draw_promotions_in_app' => 'boolean',
+            'prize_draw_promotions_email' => 'boolean',
+            'admin_broadcasts_in_app' => 'boolean',
+            'admin_broadcasts_email' => 'boolean',
             'unsubscribed_at' => 'datetime',
         ];
     }
@@ -48,20 +75,37 @@ class NotificationPreference extends Model
     }
 
     /**
-     * Determine if a specific marketing category is allowed.
+     * Determine if a specific notification category (and optional channel) is allowed.
      */
-    public function allowsCategory(string $category): bool
+    public function allowsCategory(string $category, ?string $channel = null): bool
     {
         if ($this->unsubscribed_at !== null) {
             return false;
         }
 
-        return match ($category) {
-            'course_announcements' => (bool) $this->course_announcements,
-            'prize_draw_promotions' => (bool) $this->prize_draw_promotions,
-            'admin_broadcasts' => (bool) $this->admin_broadcasts,
-            default => true,
-        };
+        if (!in_array($category, self::CATEGORIES, true)) {
+            return true;
+        }
+
+        $masterAllowed = (bool) ($this->{$category} ?? true);
+        if (!$masterAllowed) {
+            return false;
+        }
+
+        $inAppAttr = "{$category}_in_app";
+        $emailAttr = "{$category}_email";
+        $inAppAllowed = $this->{$inAppAttr} === null ? true : (bool) $this->{$inAppAttr};
+        $emailAllowed = $this->{$emailAttr} === null ? true : (bool) $this->{$emailAttr};
+
+        if ($channel === 'database' || $channel === 'in_app') {
+            return $inAppAllowed;
+        }
+
+        if ($channel === 'mail' || $channel === 'email') {
+            return $emailAllowed;
+        }
+
+        return $inAppAllowed || $emailAllowed;
     }
 
     /**

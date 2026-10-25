@@ -4,9 +4,47 @@ import React, { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { useAdminCmsSection } from '@/hooks/admin/useAdminCms';
+import { REALISTIC_TICKER_ANNOUNCEMENTS } from '@/hooks/useActivityFeed';
 import { SiteShellSectionContent, TickerAnnouncementItem, HowItWorksStepItem } from '@/types/cms';
 import { CmsFormLayout } from '@/components/admin/cms/CmsFormLayout';
-import { Globe, Loader2, Plus, Trash2, MessageSquare, BookOpen, ScrollText } from 'lucide-react';
+import {
+  Globe,
+  Loader2,
+  Plus,
+  Trash2,
+  MessageSquare,
+  BookOpen,
+  ScrollText,
+  Trophy,
+  UserPlus,
+  GraduationCap,
+  RotateCcw,
+  ArrowUp,
+  ArrowDown,
+  Gauge,
+} from 'lucide-react';
+
+const TICKER_COUNTRY_OPTIONS = [
+  { code: 'SA', labelAr: '🇸🇦 السعودية (SA)', labelEn: '🇸🇦 Saudi Arabia (SA)' },
+  { code: 'AE', labelAr: '🇦🇪 الإمارات (AE)', labelEn: '🇦🇪 UAE (AE)' },
+  { code: 'IQ', labelAr: '🇮🇶 العراق (IQ)', labelEn: '🇮🇶 Iraq (IQ)' },
+  { code: 'QA', labelAr: '🇶🇦 قطر (QA)', labelEn: '🇶🇦 Qatar (QA)' },
+  { code: 'KW', labelAr: '🇰🇼 الكويت (KW)', labelEn: '🇰🇼 Kuwait (KW)' },
+  { code: 'JO', labelAr: '🇯🇴 الأردن (JO)', labelEn: '🇯🇴 Jordan (JO)' },
+  { code: 'OM', labelAr: '🇴🇲 عُمان (OM)', labelEn: '🇴🇲 Oman (OM)' },
+  { code: 'BH', labelAr: '🇧🇭 البحرين (BH)', labelEn: '🇧🇭 Bahrain (BH)' },
+  { code: 'EG', labelAr: '🇪🇬 مصر (EG)', labelEn: '🇪🇬 Egypt (EG)' },
+  { code: 'MA', labelAr: '🇲🇦 المغرب (MA)', labelEn: '🇲🇦 Morocco (MA)' },
+  { code: '', labelAr: '🌐 عالمي (بدون علم دولة)', labelEn: '🌐 Global (Globe Icon)' },
+] as const;
+
+const TICKER_TYPE_OPTIONS = [
+  { value: 'winner', labelAr: '🏆 فوز بجائزة نقدية (Winner)', labelEn: '🏆 Prize Winner' },
+  { value: 'enrollment', labelAr: '📚 اشتراك بدورة تدريبية (Enrollment)', labelEn: '📚 Course Enrollment' },
+  { value: 'joined', labelAr: '👋 انضمام مستخدم جديد (New User)', labelEn: '👋 New User Joined' },
+  { value: 'countdown_alert', labelAr: '⚡ تنبيه سحب مباشر (Draw Alert)', labelEn: '⚡ Draw Alert' },
+  { value: 'bulletin', labelAr: '📢 إعلان عام للمنصة (Bulletin)', labelEn: '📢 Platform Bulletin' },
+] as const;
 
 export default function AdminSiteShellCmsPage() {
   const locale = useLocale();
@@ -36,17 +74,64 @@ export default function AdminSiteShellCmsPage() {
   };
 
   // Ticker helpers
-  const handleAddTickerItem = () => {
+  const handleAddTickerItem = (presetType: 'winner' | 'enrollment' | 'joined' | 'bulletin' = 'bulletin') => {
     if (!formData) return;
+    const templates: Record<string, Omit<TickerAnnouncementItem, 'id'>> = {
+      winner: {
+        type: 'winner',
+        country_code: 'SA',
+        highlight_label_ar: 'فائز بالسحب',
+        highlight_label_en: 'Prize Winner',
+        text_ar: 'ماجد ع. فاز بجائزة $6,000 كاش في السحب اليومي المباشر — تذكرة #KNZ-7314',
+        text_en: 'Majed A. won the $6,000 Daily Cash Prize — Ticket #KNZ-7314',
+      },
+      enrollment: {
+        type: 'enrollment',
+        country_code: 'AE',
+        highlight_label_ar: 'اشتراك بدورة',
+        highlight_label_en: 'Course Enrolled',
+        text_ar: 'دانة م. اشتركت في الباقة الكاملة لدورة صيانة الهواتف الذكية وحصلت على 12 تذكرة سحب',
+        text_en: 'Dana M. enrolled in the full Smartphones Hardware Repair bundle & received 12 draw tickets',
+      },
+      joined: {
+        type: 'joined',
+        country_code: 'QA',
+        highlight_label_ar: 'انضمام جديد',
+        highlight_label_en: 'New Member',
+        text_ar: 'انضمام راشد ك. إلى مجتمع متدربي كَنزين وبدء الجزء المجاني الأول',
+        text_en: 'Rashed K. joined the KNZiN learner community and started Free Part 1',
+      },
+      bulletin: {
+        type: 'bulletin',
+        country_code: 'IQ',
+        highlight_label_ar: 'تنبيه جديد',
+        highlight_label_en: 'New Alert',
+        text_ar: 'نص التنبيه الإداري الجديد للنشاط المباشر',
+        text_en: 'New administrative live ticker announcement text',
+      },
+    };
+    const chosen = templates[presetType] || templates.bulletin;
     const newItem: TickerAnnouncementItem = {
       id: `ticker-${Date.now()}`,
-      type: 'bulletin',
-      highlight_label_ar: 'تنبيه جديد',
-      highlight_label_en: 'New Alert',
-      text_ar: 'نص التنبيه الإداري الجديد للنشاط المباشر',
-      text_en: 'New administrative live ticker announcement text',
+      ...chosen,
     };
-    handleChange('ticker_announcements', [...formData.ticker_announcements, newItem]);
+    handleChange('ticker_announcements', [newItem, ...formData.ticker_announcements]);
+  };
+
+  const handleRestoreRealisticTickerItems = () => {
+    if (!formData) return;
+    handleChange('ticker_announcements', [...REALISTIC_TICKER_ANNOUNCEMENTS]);
+  };
+
+  const handleMoveTickerItem = (idx: number, direction: 'up' | 'down') => {
+    if (!formData) return;
+    const next = [...formData.ticker_announcements];
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= next.length) return;
+    const temp = next[idx];
+    next[idx] = next[targetIdx];
+    next[targetIdx] = temp;
+    handleChange('ticker_announcements', next);
   };
 
   const handleRemoveTickerItem = (idx: number) => {
@@ -109,41 +194,133 @@ export default function AdminSiteShellCmsPage() {
         onSave={handleSave}
       >
         {/* 1. Global Activity Ticker */}
-        <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-5">
-          <div className="flex items-center justify-between border-b border-border-subtle pb-4">
+        <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-5" data-testid="admin-news-belt-studio">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border-subtle pb-4">
             <div>
               <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
                 <ScrollText className="w-5 h-5 text-primary" />
-                <span>{isAr ? 'شريط النشاط والإعلانات المباشر (Activity Ticker)' : 'Live Activity Ticker'}</span>
+                <span>{isAr ? 'شريط الأخبار والنشاط المباشر (Live News Belt Studio)' : 'Live Activity & News Belt Studio'}</span>
               </h2>
               <p className="text-xs text-content-secondary mt-0.5">
-                {isAr ? 'الشريط الإخباري المتحرك أعلى جميع صفحات الموقع.' : 'The animated news ticker bar pinned below top navigation.'}
+                {isAr
+                  ? 'تحكم كامل في سرعة دوران شريط الأخبار، وعناصر الفائزين والمشتركين بالدورات والمنضمين الجدد (محفوظة دائماً حتى بعد حذف البيانات التجريبية).'
+                  : 'Full control over news belt scrolling speed, prize winners, course enrollments, and new member announcements (persisted independently of mock data).'}
               </p>
             </div>
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-content-primary">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-content-primary shrink-0">
               <input
                 type="checkbox"
                 checked={formData.ticker_enabled}
                 onChange={(e) => handleChange('ticker_enabled', e.target.checked)}
                 className="w-4 h-4 rounded text-primary focus:ring-primary"
               />
-              <span>{isAr ? 'تفعيل الشريط' : 'Enable Ticker'}</span>
+              <span>{isAr ? 'تفعيل شريط الأخبار' : 'Enable News Belt'}</span>
             </label>
           </div>
 
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-content-primary">
-                {isAr ? 'عناصر الإعلانات النشطة' : 'Active Announcement Items'}
-              </span>
-              <button
-                type="button"
-                onClick={handleAddTickerItem}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-primary border border-border-subtle transition-colors cursor-pointer"
+          {/* Speed & Auto-Mix Controls */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-surface-secondary/50 border border-border-subtle">
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-bold text-content-primary mb-1.5">
+                <Gauge className="w-4 h-4 text-primary" />
+                <span>{isAr ? 'سرعة حركة شريط الأخبار (Ticker Speed)' : 'News Belt Scrolling Speed'}</span>
+              </label>
+              <select
+                value={formData.ticker_speed || 'normal'}
+                onChange={(e) => handleChange('ticker_speed', e.target.value)}
+                data-testid="ticker-speed-select"
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs font-semibold text-content-primary"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{isAr ? 'إضافة إعلان' : 'Add Item'}</span>
-              </button>
+                <option value="slow">
+                  {isAr ? 'هادئ وبطيء جداً (10 ثوانٍ لكل خبر — قراءة مريحة جداً)' : 'Relaxed / Slow (~10s per item — Easiest to read)'}
+                </option>
+                <option value="normal">
+                  {isAr ? 'معتدل ومريح للقراءة (7.5 ثوانٍ لكل خبر — موصى به)' : 'Comfortable / Normal (~7.5s per item — Recommended)'}
+                </option>
+                <option value="fast">
+                  {isAr ? 'نشط ومتوسط السرعة (5 ثوانٍ لكل خبر)' : 'Brisk / Fast (~5s per item)'}
+                </option>
+              </select>
+            </div>
+
+            <div className="flex flex-col justify-center">
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs font-semibold text-content-primary">
+                <input
+                  type="checkbox"
+                  checked={formData.ticker_include_live_feed !== false}
+                  onChange={(e) => handleChange('ticker_include_live_feed', e.target.checked)}
+                  data-testid="ticker-include-live-feed-checkbox"
+                  className="w-4 h-4 mt-0.5 rounded text-primary focus:ring-primary shrink-0"
+                />
+                <div>
+                  <span className="block font-bold">
+                    {isAr
+                      ? 'دمج العمليات الحقيقية تلقائياً مع قائمة الشريط'
+                      : 'Auto-mix real live DB enrollments & wins with this list'}
+                  </span>
+                  <span className="block text-[11px] text-content-secondary font-normal mt-0.5">
+                    {isAr
+                      ? 'عند التفعيل، يعرض الشريط القائمة أدناه بالإضافة إلى أي عملية شراء أو فوز حقيقي جديد يحدث في المنصة.'
+                      : 'When enabled, the belt circles all items below plus any new real course orders or draw wins.'}
+                  </span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-content-primary">
+                {isAr
+                  ? `عناصر شريط الأخبار المستمرة (${formData.ticker_announcements.length})`
+                  : `Continuous News Belt Items (${formData.ticker_announcements.length})`}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleAddTickerItem('winner')}
+                  data-testid="add-ticker-winner-btn"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-xs font-bold text-amber-600 dark:text-amber-400 border border-amber-500/30 transition-colors cursor-pointer"
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  <span>{isAr ? '+ فائز بجائزة' : '+ Winner'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddTickerItem('enrollment')}
+                  data-testid="add-ticker-enrollment-btn"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 transition-colors cursor-pointer"
+                >
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  <span>{isAr ? '+ اشتراك بدورة' : '+ Course Enrolled'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddTickerItem('joined')}
+                  data-testid="add-ticker-joined-btn"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-xs font-bold text-sky-600 dark:text-sky-400 border border-sky-500/30 transition-colors cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>{isAr ? '+ انضمام مستخدم' : '+ New Member'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddTickerItem('bulletin')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-xs font-semibold text-primary border border-border-subtle transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isAr ? '+ إعلان عام' : '+ Custom Item'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestoreRealisticTickerItems}
+                  data-testid="restore-realistic-ticker-btn"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-secondary text-xs font-semibold text-content-secondary hover:text-content-primary border border-border-subtle transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'استعادة الـ 15 خبر الواقعية' : 'Restore 15 Realistic Items'}</span>
+                </button>
+              </div>
             </div>
 
             {formData.ticker_announcements.map((item, idx) => (
@@ -151,16 +328,71 @@ export default function AdminSiteShellCmsPage() {
                 key={item.id || idx}
                 className="p-4 rounded-xl bg-surface-secondary/50 border border-border-subtle space-y-3"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-content-muted">#{idx + 1}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveTickerItem(idx)}
-                    className="text-xs text-rose-500 hover:text-rose-600 flex items-center gap-1 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'حذف' : 'Remove'}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => handleMoveTickerItem(idx, 'up')}
+                      title={isAr ? 'تحريك لأعلى' : 'Move up'}
+                      className="p-1 rounded bg-surface border border-border-subtle text-content-secondary hover:text-content-primary disabled:opacity-40 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === formData.ticker_announcements.length - 1}
+                      onClick={() => handleMoveTickerItem(idx, 'down')}
+                      title={isAr ? 'تحريك لأسفل' : 'Move down'}
+                      className="p-1 rounded bg-surface border border-border-subtle text-content-secondary hover:text-content-primary disabled:opacity-40 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveTickerItem(idx)}
+                      className="text-xs text-rose-500 hover:text-rose-600 flex items-center gap-1 cursor-pointer ms-2"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'حذف' : 'Remove'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-content-secondary mb-1">
+                      {isAr ? 'تصنيف الخبر ولون الشارة' : 'Category & Badge Color'}
+                    </label>
+                    <select
+                      value={item.type || 'bulletin'}
+                      onChange={(e) => handleUpdateTickerItem(idx, 'type', e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-semibold"
+                    >
+                      {TICKER_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {isAr ? opt.labelAr : opt.labelEn}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-content-secondary mb-1">
+                      {isAr ? 'علم الدولة (Flag)' : 'Country Flag'}
+                    </label>
+                    <select
+                      value={item.country_code || ''}
+                      onChange={(e) => handleUpdateTickerItem(idx, 'country_code', e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                    >
+                      {TICKER_COUNTRY_OPTIONS.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {isAr ? c.labelAr : c.labelEn}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

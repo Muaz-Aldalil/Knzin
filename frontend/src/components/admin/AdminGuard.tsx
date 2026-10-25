@@ -44,20 +44,28 @@ export function AdminGuard({ children, requiredCapability }: AdminGuardProps) {
         </h2>
         <p className="text-content-secondary max-w-md mb-6">
           {isAr
-            ? 'يرجى تسجيل الدخول بحساب يمتلك صلاحيات إدارية للوصول إلى لوحة التحكم.'
-            : 'Please authenticate with an account holding active administrative capabilities.'}
+            ? 'يرجى تسجيل الدخول عبر بوابة الإدارة المخصصة (البريد الإلكتروني، كلمة المرور، والأسئلة الأمنية) للوصول إلى لوحة التحكم.'
+            : 'Please authenticate via the dedicated Admin Login Portal (Email, Password, and Security Questions).'}
         </p>
-        <Link
-          href={`/${locale}`}
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-white font-bold hover:bg-primary-hover transition-colors"
-        >
-          {isAr ? 'العودة للرئيسية وتسجيل الدخول' : 'Return Home & Sign In'}
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href={`/${locale}/admin/login`}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-white font-bold hover:bg-primary-hover transition-colors"
+          >
+            {isAr ? 'تسجيل الدخول عبر بوابة الإدارة' : 'Sign In via Admin Portal'}
+          </Link>
+          <Link
+            href={`/${locale}`}
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-surface border border-border-subtle text-content-primary hover:bg-surface-secondary transition-colors text-sm font-semibold"
+          >
+            {isAr ? 'العودة للرئيسية' : 'Return Home'}
+          </Link>
+        </div>
       </div>
     );
   }
 
-  // If user has zero capabilities or isForbidden
+  // If user has zero capabilities or isForbidden (e.g. holding a learner token instead of an admin_session_token)
   if (isForbidden || capabilities.length === 0) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center" data-testid="admin-403-state">
@@ -69,15 +77,23 @@ export function AdminGuard({ children, requiredCapability }: AdminGuardProps) {
         </h2>
         <p className="text-content-secondary max-w-md mb-6">
           {isAr
-            ? 'هذا الحساب لا يمتلك أي صلاحيات إدارية فعالة في المنظومة.'
-            : 'This account possesses no active administrative capabilities.'}
+            ? 'هذا الحساب لا يمتلك صلاحيات إدارية فعالة أو لم يسجل الدخول عبر بوابة الإدارة المخصصة.'
+            : 'This account possesses no active administrative capabilities or has not signed in via the Admin Portal.'}
         </p>
-        <Link
-          href={`/${locale}`}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-surface border border-border-subtle text-content-primary hover:bg-surface-secondary transition-colors text-sm"
-        >
-          {isAr ? 'العودة للمنصة' : 'Back to Platform'}
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href={`/${locale}/admin/login`}
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-white hover:bg-primary-hover transition-colors text-sm font-bold"
+          >
+            {isAr ? 'بوابة دخول الإدارة' : 'Admin Login Portal'}
+          </Link>
+          <Link
+            href={`/${locale}`}
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-surface border border-border-subtle text-content-primary hover:bg-surface-secondary transition-colors text-sm"
+          >
+            {isAr ? 'العودة للمنصة' : 'Back to Platform'}
+          </Link>
+        </div>
       </div>
     );
   }

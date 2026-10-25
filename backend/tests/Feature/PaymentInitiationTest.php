@@ -77,6 +77,7 @@ class PaymentInitiationTest extends TestCase
 
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
+            'email' => $order->user->email,
         ]);
 
         $response->assertStatus(409)
@@ -90,6 +91,7 @@ class PaymentInitiationTest extends TestCase
 
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
+            'email' => $order->user->email,
         ]);
 
         $response->assertStatus(409)
@@ -112,6 +114,7 @@ class PaymentInitiationTest extends TestCase
 
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
+            'email' => $order->user->email,
         ]);
 
         $response->assertStatus(409)
@@ -131,6 +134,7 @@ class PaymentInitiationTest extends TestCase
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'zaincash',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
 
         $response->assertStatus(200)
@@ -164,6 +168,7 @@ class PaymentInitiationTest extends TestCase
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'zaincash',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
 
         $response->assertStatus(503)
@@ -177,6 +182,7 @@ class PaymentInitiationTest extends TestCase
         // First attempt via simulator
         $resp1 = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
+            'email' => $order->user->email,
         ]);
         $resp1->assertStatus(200)
             ->assertJsonPath('data.is_duplicate', false);
@@ -184,6 +190,7 @@ class PaymentInitiationTest extends TestCase
         // Rapid double-click on the same active initiated transaction reuses attempt 1 idempotently
         $respDuplicate = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
+            'email' => $order->user->email,
         ]);
         $respDuplicate->assertStatus(200)
             ->assertJsonPath('data.is_duplicate', true)
@@ -196,6 +203,7 @@ class PaymentInitiationTest extends TestCase
 
         $resp2 = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
+            'email' => $order->user->email,
         ]);
         $resp2->assertStatus(200)
             ->assertJsonPath('data.is_duplicate', false);

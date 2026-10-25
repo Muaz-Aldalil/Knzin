@@ -22,6 +22,46 @@ import {
 
 const TIER_ORDER: DrawTier[] = ['monthly', 'weekly', 'daily', 'hourly'];
 
+export function formatHallOfFameWinnerName(
+  winner: ConcludedDrawItem['winner'],
+  isAr: boolean
+): string {
+  const rawMasked = winner?.masked_name?.trim() || '';
+  const rawFirst = winner?.first_name?.trim() || '';
+
+  const isGenericFallback =
+    !rawMasked ||
+    rawMasked.includes('#KNZ') ||
+    rawMasked === 'فائز' ||
+    rawMasked.toLowerCase() === 'winner';
+
+  if (!isGenericFallback) {
+    return rawMasked;
+  }
+
+  if (
+    rawFirst &&
+    !rawFirst.includes('#KNZ') &&
+    rawFirst !== 'فائز' &&
+    rawFirst.toLowerCase() !== 'winner'
+  ) {
+    return rawFirst;
+  }
+
+  const serialParts = (winner?.winning_ticket_serial || '').split('-').filter(Boolean);
+  const serialSuffix = serialParts.length > 0 ? serialParts[serialParts.length - 1] : '';
+
+  if (serialSuffix) {
+    return isAr ? `فائز موثق (${serialSuffix})` : `Verified Winner (${serialSuffix})`;
+  }
+
+  return isAr ? 'فائز موثق' : 'Verified Winner';
+}
+
+export function formatHallOfFameTierLabel(rawLabel: string): string {
+  return rawLabel.replace(/\s*\([^)]*\)\s*/g, '').trim();
+}
+
 export function DrawsArena() {
   const t = useTranslations('draws');
   const locale = useLocale();
@@ -137,7 +177,9 @@ export function DrawsArena() {
           </span>
 
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-foreground">
-            {(isAr ? raffleCms?.hero_title_ar : raffleCms?.hero_title_en) || t('arenaTitle')}
+            {((isAr ? raffleCms?.hero_title_ar : raffleCms?.hero_title_en) || t('arenaTitle'))
+              .replace(/\s*—\s*/g, ' ')
+              .trim()}
           </h1>
 
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
@@ -295,16 +337,16 @@ export function DrawsArena() {
         id="hall-of-fame"
         data-ui="hall-of-fame-table"
         aria-label={isAr ? 'آخر 10 فائزين في السحوبات' : 'Last 10 Draw Winners'}
-        className="scroll-mt-24 rounded-2xl bg-surface border border-border-subtle p-5 sm:p-7 space-y-6 shadow-xs"
+        className="scroll-mt-24 space-y-4 pt-2"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div className="space-y-1">
             <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
               {(isAr ? drawContent?.hall_of_fame_badge_ar : drawContent?.hall_of_fame_badge_en) ||
                 (isAr ? 'سجل الشرف الموثق • آخر 10 فائزين' : 'Verified Hall of Fame • Last 10 Winners')}
             </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-content-primary flex items-center gap-2.5">
-              <Trophy className="w-6 h-6 text-brand-gold shrink-0" />
+            <h2 className="text-xl sm:text-2xl font-black text-content-primary flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-brand-gold shrink-0" />
               <span>
                 {(isAr ? drawContent?.hall_of_fame_title_ar : drawContent?.hall_of_fame_title_en) ||
                   (isAr
@@ -312,115 +354,219 @@ export function DrawsArena() {
                     : 'Last 10 Cash Draw Winners')}
               </span>
             </h2>
-            <p className="text-xs sm:text-sm text-content-secondary">
+            <p className="text-xs sm:text-sm text-content-secondary leading-relaxed">
               {(isAr ? drawContent?.hall_of_fame_subtitle_ar : drawContent?.hall_of_fame_subtitle_en) ||
                 (isAr
                   ? 'قائمة أحدث 10 فائزين معتمدين مع أرقام التذاكر الفائزة (#KNZ) وقيمة الجائزة النقدية بالدولار.'
                   : 'The latest 10 certified winners with their winning #KNZ ticket serials and USD cash prize values.')}
             </p>
           </div>
-          <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-emerald-400">
-            {(isAr ? drawContent?.verified_badge_ar : drawContent?.verified_badge_en) ||
-              (isAr ? 'تم التوثيق والتسليم الرسمي 100%' : '100% Officially Verified & Delivered')}
+          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold text-emerald-400 shrink-0">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>
+              {(isAr ? drawContent?.verified_badge_ar : drawContent?.verified_badge_en) ||
+                (isAr ? 'تم التوثيق والتسليم الرسمي 100%' : '100% Officially Verified & Delivered')}
+            </span>
           </span>
         </div>
 
-        {/* Compact Responsive Table of Last 10 Winners */}
+        {/* Responsive Last 10 Winners: Flat Divided List on Mobile (md:hidden) + Table on Desktop (hidden md:block) */}
         {isLoadingConcluded ? (
-          <div className="h-64 rounded-xl bg-muted/20 border border-border-subtle animate-pulse" />
+          <div className="h-64 rounded-2xl bg-muted/20 border border-border-subtle animate-pulse" />
         ) : last10Winners.length === 0 ? (
-          <div className="text-center py-10 px-4 rounded-xl bg-surface-secondary/40 border border-border-subtle">
+          <div className="text-center py-10 px-4 rounded-2xl bg-surface border border-border-subtle">
             <p className="text-sm font-medium text-content-secondary">
               {(isAr ? drawContent?.empty_winners_ar : drawContent?.empty_winners_en) ||
                 t('emptyConcluded')}
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border-subtle">
-            <table className="w-full text-start text-xs sm:text-sm">
-              <thead className="bg-surface-secondary text-content-secondary">
-                <tr>
-                  <th className="py-3 px-3.5 text-start font-bold">#</th>
-                  <th className="py-3 px-3.5 text-start font-bold">
-                    {isAr ? 'الفائز' : 'Winner'}
-                  </th>
-                  <th className="py-3 px-3.5 text-start font-bold">
-                    {isAr ? 'رقم التذكرة الفائزة' : 'Winning Ticket'}
-                  </th>
-                  <th className="py-3 px-3.5 text-start font-bold">
-                    {isAr ? 'فئة السحب' : 'Draw Tier'}
-                  </th>
-                  <th className="py-3 px-3.5 text-start font-bold">
-                    {isAr ? 'قيمة الجائزة' : 'Prize Value'}
-                  </th>
-                  <th className="py-3 px-3.5 text-start font-bold">
-                    {isAr ? 'التاريخ والحالة' : 'Date & Status'}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-surface">
-                {last10Winners.map((item, idx) => {
-                  const flag = countryCodeToFlagEmoji(item.winner?.country_code);
-                  const isRowHighlighted = highlightedDrawId === item.id;
-                  return (
-                    <tr
-                      key={item.id}
-                      data-testid={`hall-of-fame-winner-row-${idx + 1}`}
-                      className={`even:bg-surface-secondary/30 hover:bg-surface-secondary/60 transition-colors ${
-                        isRowHighlighted ? 'bg-amber-500/10 ring-1 ring-amber-500/40' : ''
-                      }`}
-                    >
-                      <td className="py-3 px-3.5 font-bold text-content-muted tabular-nums">
-                        {idx + 1}
-                      </td>
-                      <td className="py-3 px-3.5 font-bold text-content-primary">
-                        <div className="inline-flex items-center gap-2">
-                          <span aria-hidden="true" className="text-base leading-none select-none">
-                            {flag}
-                          </span>
-                          <span className="truncate max-w-[160px]">{item.winner?.masked_name}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-3.5 font-bold text-primary tabular-nums">
-                        <bdi dir="ltr">{item.winner?.winning_ticket_serial}</bdi>
-                      </td>
-                      <td className="py-3 px-3.5 text-content-secondary font-semibold">
-                        {item.tier === 'monthly'
-                          ? t('tierMonthly')
-                          : item.tier === 'weekly'
-                            ? t('tierWeekly')
-                            : item.tier === 'hourly'
-                              ? t('tierHourly')
-                              : t('tierDaily')}
-                      </td>
-                      <td className="py-3 px-3.5 font-black text-brand-gold tabular-nums">
-                        <bdi dir="ltr">${(item.prize?.valuation_usd || 0).toLocaleString()}</bdi>
-                      </td>
-                      <td className="py-3 px-3.5 text-content-secondary">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <bdi dir="ltr" className="tabular-nums text-[11px] text-content-muted">
-                            {new Date(item.concluded_at).toLocaleDateString('en-GB', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          </bdi>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                            <span>
-                              {item.winner?.prize_delivered
-                                ? t('prizeDelivered')
-                                : t('prizeProcessing')}
+          <>
+            {/* Mobile Winner Rows (< 768px) — Single Divided List, Zero Nested Cards */}
+            <div
+              data-testid="hall-of-fame-mobile-list"
+              className="md:hidden rounded-2xl bg-surface border border-border-subtle divide-y divide-border-subtle overflow-hidden"
+            >
+              {last10Winners.map((item, idx) => {
+                const flag = countryCodeToFlagEmoji(item.winner?.country_code);
+                const isRowHighlighted = highlightedDrawId === item.id;
+                const winnerDisplayName = formatHallOfFameWinnerName(item.winner, isAr);
+                const rawTierLabel =
+                  item.tier === 'monthly'
+                    ? t('tierMonthly')
+                    : item.tier === 'weekly'
+                      ? t('tierWeekly')
+                      : item.tier === 'hourly'
+                        ? t('tierHourly')
+                        : t('tierDaily');
+                const cleanTierLabel = formatHallOfFameTierLabel(rawTierLabel);
+                const isTopThree = idx < 3;
+                const formattedDate = new Date(item.concluded_at).toLocaleDateString('en-GB', {
+                  day: '2-digit',
+                  month: 'short',
+                });
+
+                return (
+                  <div
+                    key={item.id}
+                    data-testid={`hall-of-fame-winner-mobile-card-${idx + 1}`}
+                    className={`px-3.5 py-3 space-y-1.5 transition-colors ${
+                      isRowHighlighted
+                        ? 'bg-amber-500/10'
+                        : 'even:bg-surface-secondary/25'
+                    }`}
+                  >
+                    {/* Line 1: Rank + Flag + Winner Name on Start | Gold Prize Value on End */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`text-xs font-black tabular-nums shrink-0 ${
+                            isTopThree ? 'text-brand-gold' : 'text-content-muted'
+                          }`}
+                        >
+                          #{idx + 1}
+                        </span>
+                        <span aria-hidden="true" className="text-base leading-none select-none shrink-0">
+                          {flag}
+                        </span>
+                        <bdi className="font-bold text-sm text-content-primary truncate">
+                          {winnerDisplayName}
+                        </bdi>
+                      </div>
+
+                      <bdi
+                        dir="ltr"
+                        className="font-black text-base text-brand-gold tabular-nums whitespace-nowrap shrink-0"
+                      >
+                        ${(item.prize?.valuation_usd || 0).toLocaleString()}
+                      </bdi>
+                    </div>
+
+                    {/* Line 2: Unbroken #KNZ Ticket Serial on Start | Tier + Date + Verified Check on End */}
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Ticket className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <bdi
+                          dir="ltr"
+                          className="font-mono text-xs font-extrabold text-primary tracking-wide tabular-nums whitespace-nowrap"
+                        >
+                          {item.winner?.winning_ticket_serial}
+                        </bdi>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-[11px] text-content-secondary whitespace-nowrap shrink-0">
+                        <span className="font-semibold">{cleanTierLabel}</span>
+                        <span className="text-content-muted">•</span>
+                        <bdi dir="ltr" className="tabular-nums text-content-muted">
+                          {formattedDate}
+                        </bdi>
+                        <CheckCircle2
+                          className="w-3.5 h-3.5 text-emerald-400 shrink-0"
+                          aria-label={
+                            item.winner?.prize_delivered
+                              ? t('prizeDelivered')
+                              : t('prizeProcessing')
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop & Tablet Table (>= 768px) — Non-Wrapping Columns & Bidi-Safe Winner Names */}
+            <div className="hidden md:block overflow-x-auto rounded-2xl border border-border-subtle">
+              <table className="w-full text-start text-xs sm:text-sm">
+                <thead className="bg-surface-secondary text-content-secondary">
+                  <tr>
+                    <th className="py-3 px-3.5 text-start font-bold whitespace-nowrap">#</th>
+                    <th className="py-3 px-3.5 text-start font-bold whitespace-nowrap">
+                      {isAr ? 'الفائز' : 'Winner'}
+                    </th>
+                    <th className="py-3 px-3.5 text-start font-bold whitespace-nowrap">
+                      {isAr ? 'رقم التذكرة الفائزة' : 'Winning Ticket'}
+                    </th>
+                    <th className="py-3 px-3.5 text-start font-bold whitespace-nowrap">
+                      {isAr ? 'فئة السحب' : 'Draw Tier'}
+                    </th>
+                    <th className="py-3 px-3.5 text-start font-bold whitespace-nowrap">
+                      {isAr ? 'قيمة الجائزة' : 'Prize Value'}
+                    </th>
+                    <th className="py-3 px-3.5 text-start font-bold whitespace-nowrap">
+                      {isAr ? 'التاريخ والحالة' : 'Date & Status'}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-surface divide-y divide-border-subtle/50">
+                  {last10Winners.map((item, idx) => {
+                    const flag = countryCodeToFlagEmoji(item.winner?.country_code);
+                    const isRowHighlighted = highlightedDrawId === item.id;
+                    const winnerDisplayName = formatHallOfFameWinnerName(item.winner, isAr);
+                    const rawTierLabel =
+                      item.tier === 'monthly'
+                        ? t('tierMonthly')
+                        : item.tier === 'weekly'
+                          ? t('tierWeekly')
+                          : item.tier === 'hourly'
+                            ? t('tierHourly')
+                            : t('tierDaily');
+                    const cleanTierLabel = formatHallOfFameTierLabel(rawTierLabel);
+
+                    return (
+                      <tr
+                        key={item.id}
+                        data-testid={`hall-of-fame-winner-row-${idx + 1}`}
+                        className={`even:bg-surface-secondary/30 hover:bg-surface-secondary/60 transition-colors ${
+                          isRowHighlighted ? 'bg-amber-500/10 ring-1 ring-amber-500/40' : ''
+                        }`}
+                      >
+                        <td className="py-3.5 px-3.5 font-bold text-content-muted tabular-nums whitespace-nowrap">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3.5 px-3.5 font-bold text-content-primary whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <span aria-hidden="true" className="text-base leading-none select-none shrink-0">
+                              {flag}
                             </span>
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            <bdi className="truncate max-w-[200px]">{winnerDisplayName}</bdi>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-3.5 font-mono font-extrabold text-primary tabular-nums whitespace-nowrap">
+                          <bdi dir="ltr">{item.winner?.winning_ticket_serial}</bdi>
+                        </td>
+                        <td className="py-3.5 px-3.5 text-content-secondary font-semibold whitespace-nowrap">
+                          {cleanTierLabel}
+                        </td>
+                        <td className="py-3.5 px-3.5 font-black text-brand-gold tabular-nums whitespace-nowrap">
+                          <bdi dir="ltr">${(item.prize?.valuation_usd || 0).toLocaleString()}</bdi>
+                        </td>
+                        <td className="py-3.5 px-3.5 text-content-secondary whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <bdi dir="ltr" className="tabular-nums text-[11px] text-content-muted">
+                              {new Date(item.concluded_at).toLocaleDateString('en-GB', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </bdi>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {item.winner?.prize_delivered
+                                  ? t('prizeDelivered')
+                                  : t('prizeProcessing')}
+                              </span>
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
       )}

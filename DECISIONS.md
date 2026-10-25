@@ -253,6 +253,47 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
 4. **Online/Offline Delivery Resilience & Real-Time Arrival UX**:
    - Added `window.addEventListener('online', ...)` and `document.addEventListener('visibilitychange', ...)` in `useNotifications.ts` for immediate reconnection resync, adaptive 20s polling while online & visible, a **Phone-Style Top Slide-Down Notification Toast (`toast.custom`)** with a clickable **"View Details (`عرض التفاصيل`)"** CTA, `NotificationBell.tsx` ring animation, and mounted `NotificationBell` + `NotificationDrawer` (`defaultScope="admin"`) inside `AdminShell.tsx`.
 
+---
+
+## [DEC-015] Raffle Mobile Hall of Fame, De-Nested Layouts, Admin Transforming Tab Physics, Broadcasts RTL/Mobile Grid & Unified Gold Belt Tickets
+**Status:** IMPLEMENTED  
+**Date:** 2026-10-25  
+
+### Decision
+1. **Unified Gold Moving-Belt Ticket Icons (`AdminMovingBeltStudio.tsx`)**:
+   - Removed the 5-color `CARD_ICON_PALETTE` cycle (`blue`, `purple`, `emerald`, `crimson`, `gold`) across the 84 moving-belt cards so that all tickets on the belt share one consistent **Gold** color (`text-amber-500 dark:text-amber-400` inside `bg-amber-500/10 border-amber-500/25`). This prevents visual confusion with the 4 draw-tier colors (`Hourly`, `Daily`, `Weekly`, `Monthly`) and reflects that all `#KNZ` tickets enter the draw with equal status.
+2. **Raffle Heading Normalization (`LandingCmsService.php` & `DrawsArena.tsx`)**:
+   - Removed the em dash (`—`) from `raffle_arena.hero_title_ar` (`مسارات السحب البرمجي المباشر كَنزين`) in both backend defaults/merge logic and frontend render sanitization.
+3. **De-Nested Card Hierarchy & Mobile Hall of Fame (`DrawsArena.tsx`, `/admin/analytics`)**:
+   - Eliminated outer "card-inside-a-card" containers on `/raffle` (`#hall-of-fame`) and `/admin/analytics`.
+   - Rendered flat divided rows (`md:hidden divide-y`) on mobile `< 768px` and a non-wrapping table (`hidden md:block`) on desktop `>= 768px` for the Last 10 Cash Draw Winners.
+4. **Admin Dashboard Transforming Tab Physics (`AdminAnimatedTabs.tsx` & `ui/tabs.tsx`)**:
+   - Standardized all Admin Dashboard tabs and filter bars on GPU-accelerated `translate3d(x, y, 0)` sliding pills (`380ms cubic-bezier(0.22, 1, 0.36, 1)`) with `ResizeObserver` and RTL/LTR awareness, paired with directional fade/slide content transitions.
+5. **Admin Broadcasts (`/admin/broadcasts`) Color & Responsive Grid Contract**:
+   - Unified all tabs, buttons, and checkboxes on `/admin/broadcasts` to the primary brand color (`bg-primary` / `accent-primary`), except **Export Segment CSV** (`bg-emerald-600`).
+   - Replaced horizontal scrollbars with responsive mobile/tablet/desktop grids (`grid-cols-2 sm:inline-flex` on the top 2 tabs with `< sm` concise labels, and `grid-cols-2 sm:grid-cols-3 lg:flex` on the 5 audience segment tabs).
+
+---
+
+## [DEC-016] Unified `#KNZ-26-XXXX-YYYY` Ticket Serials (Zero `ADM`), Local Device Image Upload Security, `Seed Commit` Removal & Simplified Admin Draw Management (`032-draw-serial-normalization-image-upload-and-simplified-admin`)
+**Status:** IMPLEMENTED  
+**Date:** 2026-10-25  
+
+### Decision
+1. **Elimination of `#KNZ-ADM-...` ("ADM") Serials & `KNZiN` Winner Placeholders**:
+   - Unified all ticket serial generation (`TicketMintingService::generateStandardSerial`, `AdminReserveTicketSeeder`, `DrawLifecycleService::normalizeTicketSerial`, `WinnerMetadataForm.tsx`, and `AdminMovingBeltStudio.tsx`) on the standard Crockford Base32 learner format `#KNZ-26-XXXX-YYYY`.
+   - Migrated all 5,000 existing `#KNZ-ADM-...` database rows and normalized historical `draw_winners` rows (`2026_10_25_083000_normalize_admin_reserve_tickets_and_winners.php`) so admin-picked and reserve tickets are 100% indistinguishable from learner tickets (`أحمد م***` — `بغداد` instead of `KNZiN`, and tier USD prize fallbacks instead of `$0`).
+2. **Local Device Image Upload with 3-Layer Binary Security Validation**:
+   - Exposed local device image upload (`uploadAdminImage` + `validateLocalImageFile`) directly on `/[locale]/admin/draws/new` (`DrawForm.tsx`), inside Quick-Add Active Draw (`/[locale]/admin/draws`), and inside `PrizeEditor.tsx` (`/[locale]/admin/draws/[id]`).
+   - Hardened `AdminMediaController::uploadImage` to support all genuine image formats (`PNG, JPG, JPEG, WEBP, GIF, AVIF, BMP, SVG, ICO, TIFF, TIF, HEIC, HEIF`) while blocking any non-image file (`.pdf`, `.exe`, `.php`, `.html`, `.js`, `.zip`) disguised with an image extension via 3-layer binary magic-byte, MIME, and header inspection.
+3. **Complete Removal of `Pre-Committed Seed` / `Seed Commit` UI Clutter**:
+   - Removed `SeedCommitmentBadge` from public `DrawCard.tsx` and removed `Seed Commit` (`الالتزام التشفيري`) from `/admin/draws`, `/admin/draws/new` (`DrawForm.tsx`), and `/admin/draws/[id]` (`DrawLifecyclePanel.tsx`). Backend continues to populate internal seed columns silently.
+4. **Simplified `/[locale]/admin/draws` Switchboard, Active-First Sorting & Full Draw Deletion**:
+   - Fixed `AdminDrawController::index` sorting (`is_published DESC, created_at DESC, id DESC`) so newly created and active draws always appear at the top of `/[locale]/admin/draws` instead of being hidden behind random UUIDv4 ordering.
+   - Simplified `/[locale]/admin/draws` table to 6 clean columns (Title & Tier, Prize & Value, Schedule, Unified Status Badge, Winner Ticket, and 3 row actions: Activate/Disable, Manage/Winner, Delete) and enabled safe draw deletion (`ConfirmDialog` + `DrawLifecycleService::deleteDraw`) across all draw statuses.
+
+
+
 
 
 

@@ -13,8 +13,9 @@ class StorePrizeRequest extends AdminFormRequest
             'description_en' => ['nullable', 'string'],
             'category' => ['nullable', 'string', 'in:cash,merchandise'],
             'valuation_usd_cents' => ['nullable', 'integer', 'min:0'],
+            'retail_value_usd_cents' => ['nullable', 'integer', 'min:0'],
             'display_iqd_label' => ['nullable', 'string', 'max:255'],
-            'image_url' => ['nullable', 'url', 'max:500'],
+            'image_url' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

@@ -15,7 +15,9 @@ import {
   ShieldCheck,
   GraduationCap,
 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { NotificationItem } from './NotificationItem';
 import { NotificationPreferencesModal } from './NotificationPreferencesModal';
 import type { NotificationScope } from '@/types/notification';
@@ -35,13 +37,14 @@ export function NotificationDrawer({
 }: NotificationDrawerProps) {
   const locale = useLocale();
   const isRtl = locale === 'ar';
+  const { token } = useAuth();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [activeScope, setActiveScope] = useState<NotificationScope>(
     isAdmin && defaultScope === 'admin' ? 'admin' : 'learner'
   );
   const [isPrefsOpen, setIsPrefsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [shouldRender, setShouldRender] = useState(false);
+  const { shouldRender, dataState } = useAnimatedPresence(isOpen, 340);
   const [isEntered, setIsEntered] = useState(false);
   const [hasAdminUnread, setHasAdminUnread] = useState(false);
 
@@ -52,7 +55,6 @@ export function NotificationDrawer({
   // Smooth two-phase enter & exit transition lifecycle (prevents abrupt unmount jump)
   useEffect(() => {
     if (isOpen) {
-      setShouldRender(true);
       let raf1 = 0;
       let raf2 = 0;
       raf1 = window.requestAnimationFrame(() => {
@@ -66,10 +68,6 @@ export function NotificationDrawer({
       };
     } else {
       setIsEntered(false);
-      const timer = window.setTimeout(() => {
-        setShouldRender(false);
-      }, 340);
-      return () => window.clearTimeout(timer);
     }
   }, [isOpen]);
 
@@ -125,8 +123,9 @@ export function NotificationDrawer({
     };
   }, [isOpen]);
 
-  if ((!isOpen && !shouldRender) || !mounted) return null;
+  if (!shouldRender || !mounted) return null;
 
+  const showUnreadBadge = Boolean(token && unreadCount > 0);
   const activeTabUnread = effectiveIsAdmin
     ? activeScope === 'admin'
       ? adminUnreadCount
@@ -139,7 +138,8 @@ export function NotificationDrawer({
     <>
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
-        data-state={isEntered ? 'open' : 'closed'}
+        data-slot="drawer-overlay"
+        data-state={dataState}
         className={`fixed inset-0 z-[100] flex justify-end bg-black/60 backdrop-blur-xs transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isEntered ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
@@ -147,8 +147,9 @@ export function NotificationDrawer({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          data-state={isEntered ? 'open' : 'closed'}
-          className={`relative w-full max-w-md bg-background h-dvh max-h-dvh shadow-2xl border-s border-border flex flex-col overflow-hidden transform-gpu will-change-transform transition-transform duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          data-slot="drawer-content"
+          data-state={dataState}
+          className={`fixed inset-y-0 end-0 w-full max-w-md bg-background h-dvh max-h-dvh shadow-2xl border-s border-border flex flex-col overflow-hidden transform-gpu will-change-transform transition-transform duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] ${
             isEntered ? 'translate-x-0' : offscreenTranslateClass
           }`}
         >
@@ -158,7 +159,7 @@ export function NotificationDrawer({
               <h3 className="text-base font-bold text-foreground">
                 {isRtl ? 'مركز الإشعارات' : 'Notifications'}
               </h3>
-              {unreadCount > 0 && (
+              {showUnreadBadge && (
                 <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-primary/15 text-primary">
                   <bdi>{unreadCount}</bdi>
                 </span>
@@ -276,7 +277,28 @@ export function NotificationDrawer({
 
           {/* Notification Feed */}
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-border">
-            {isLoading ? (
+            {!token ? (
+              <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground mb-3">
+                  <BellOff className="w-6 h-6" />
+                </div>
+                <p className="text-sm font-bold text-foreground">
+                  {isRtl ? 'سجّل الدخول لتلقي الإشعارات' : 'Sign in to get notified'}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground max-w-xs">
+                  {isRtl
+                    ? 'سجّل دخولك لمتابعة تذاكرك، طلباتك، ونتائج السحوبات المباشرة.'
+                    : 'Sign in to track your tickets, orders, and live draw results.'}
+                </p>
+                <Link
+                  href="/auth/login"
+                  onClick={onClose}
+                  className="mt-4 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition-opacity"
+                >
+                  {isRtl ? 'تسجيل الدخول' : 'Sign In'}
+                </Link>
+              </div>
+            ) : isLoading ? (
               <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
                 <Loader2 className="w-6 h-6 animate-spin text-primary" />
                 <span className="text-xs">

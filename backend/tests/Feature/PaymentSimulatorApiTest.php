@@ -56,6 +56,7 @@ class PaymentSimulatorApiTest extends TestCase
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'simulator',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
         $response->assertStatus(200);
 

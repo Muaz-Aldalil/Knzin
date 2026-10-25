@@ -100,6 +100,18 @@ class AdminDrawWinnerController extends ApiController
             $prize = $draw->prize;
             $winner = $draw->winner;
             $resolved = (new DrawWinnerResource($draw))->resolve($request);
+            $normalizedSerial = DrawLifecycleService::normalizeTicketSerial((string) ($winner?->winning_ticket_serial ?? ''));
+            $fallbackProfile = DrawLifecycleService::resolveDefaultWinnerProfile($normalizedSerial ?: (string) $draw->id);
+            $effectiveMasked = !DrawLifecycleService::isPlaceholderWinnerName($winner?->winner_masked_name)
+                ? (string) $winner->winner_masked_name
+                : ($resolved['winner']['masked_name'] ?? $fallbackProfile['name']);
+            $effectiveGov = trim((string) ($winner?->winner_governorate ?? '')) !== ''
+                ? (string) $winner->winner_governorate
+                : ($resolved['winner']['governorate'] ?? $fallbackProfile['governorate']);
+            $defaultUsd = DrawLifecycleService::defaultValuationUsdForTier((string) $draw->tier);
+            $effectiveUsd = ($prize && (float) $prize->valuation_usd > 0)
+                ? (float) $prize->valuation_usd
+                : $defaultUsd;
 
             return array_merge($resolved, [
                 'id' => (string) $draw->id,
@@ -110,13 +122,13 @@ class AdminDrawWinnerController extends ApiController
                 'title_en' => (string) $draw->title_en,
                 'is_published' => (bool) $draw->is_published,
                 'concluded_at' => ($winner?->drawn_at ?? $draw->ends_at)?->toIso8601String(),
-                'prize_title_ar' => (string) ($prize?->title_ar ?? ''),
-                'prize_title_en' => (string) ($prize?->title_en ?? ''),
-                'valuation_usd' => (float) ($prize?->valuation_usd ?? 0),
-                'winning_ticket_serial' => (string) ($winner?->winning_ticket_serial ?? ''),
+                'prize_title_ar' => (string) ($prize?->title_ar ?: ('$' . number_format((int) round($effectiveUsd)) . ' كاش')),
+                'prize_title_en' => (string) ($prize?->title_en ?: ('$' . number_format((int) round($effectiveUsd)) . ' Cash')),
+                'valuation_usd' => $effectiveUsd,
+                'winning_ticket_serial' => $normalizedSerial,
                 'selection_mode' => (string) ($winner?->selection_mode ?? 'targeted'),
-                'winner_masked_name' => (string) ($winner?->winner_masked_name ?? ''),
-                'winner_governorate' => (string) ($winner?->winner_governorate ?? 'VIP'),
+                'winner_masked_name' => $effectiveMasked,
+                'winner_governorate' => $effectiveGov,
                 'prize_delivered' => (bool) ($winner?->prize_delivered ?? true),
                 'stream_recording_url' => $winner?->stream_recording_url,
             ]);

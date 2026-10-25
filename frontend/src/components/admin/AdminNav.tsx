@@ -23,7 +23,7 @@ import {
   ScrollText,
   BookOpen,
   Globe,
-  Megaphone,
+  Megaphone, BarChart3,
   ChevronDown,
 } from 'lucide-react';
 
@@ -40,7 +40,7 @@ export const ADMIN_NAV_ICONS: Record<string, React.ElementType> = {
   ScrollText,
   BookOpen,
   Globe,
-  Megaphone,
+  Megaphone, BarChart3,
   megaphone: Megaphone,
 };
 

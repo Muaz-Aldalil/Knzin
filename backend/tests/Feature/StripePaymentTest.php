@@ -73,6 +73,7 @@ class StripePaymentTest extends TestCase
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
             'gateway' => 'stripe',
             'locale' => 'ar',
+            'email' => $order->user->email,
         ]);
 
         $response->assertStatus(200)

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Link, usePathname, useRouter } from '@/i18n/routing';
+import { Link, usePathname, useRouter, saveScrollForLocaleSwitch } from '@/i18n/routing';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import {
   Sheet,
@@ -13,21 +13,23 @@ import {
 } from '@/components/ui/sheet';
 import {
   Search,
-  User as UserIcon,
-  LogIn,
-  LogOut,
   Loader2,
-  Ticket,
-  Wallet,
-  Users,
-  Gift,
-  Trophy,
-  Shield,
-  Sun,
-  Moon,
-  Globe,
   Smartphone,
 } from 'lucide-react';
+import {
+  HairlineUserIcon as UserIcon,
+  HairlineLogInIcon as LogIn,
+  HairlineLogOutIcon as LogOut,
+  HairlineTicketIcon as Ticket,
+  HairlineWalletIcon as Wallet,
+  HairlineUsersIcon as Users,
+  HairlineGiftIcon as Gift,
+  HairlineTrophyIcon as Trophy,
+  HairlineShieldIcon as Shield,
+  HairlineSunIcon as Sun,
+  HairlineMoonIcon as Moon,
+  HairlineGlobeIcon as Globe,
+} from '@/components/ui/hairline-icons';
 import { usePwa } from '@/components/pwa/PwaProvider';
 import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import { USER_MENU_ITEMS, UserMenuItemId } from '@/lib/user-menu';
@@ -97,7 +99,8 @@ export default function MobileNavSheet({
 
   const toggleLanguage = () => {
     const nextLocale = locale === 'ar' ? 'en' : 'ar';
-    router.replace(pathname, { locale: nextLocale });
+    saveScrollForLocaleSwitch();
+    router.replace(pathname, { locale: nextLocale, scroll: false });
   };
 
   const close = () => onOpenChange(false);

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\Course;
@@ -8,6 +10,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\URL;
 use Ramsey\Uuid\Uuid;
 
 class MissionReminderNotification extends Notification implements ShouldQueue
@@ -36,7 +39,31 @@ class MissionReminderNotification extends Notification implements ShouldQueue
             "mission_remind:{$this->course->id}:{$notifiable->id}"
         )->toString();
 
-        return ['database', 'mail'];
+        if (!method_exists($notifiable, 'allowsNotificationCategory')) {
+            return ['database', 'mail'];
+        }
+
+        $channels = [];
+        if ($notifiable->allowsNotificationCategory('course_updates', false, 'database')) {
+            $channels[] = 'database';
+        }
+        if ($notifiable->allowsNotificationCategory('course_updates', false, 'mail')) {
+            $channels[] = 'mail';
+        }
+
+        return $channels;
+    }
+
+    /**
+     * Re-verify user preference at worker delivery time.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            return $notifiable->allowsNotificationCategory('course_updates', refresh: true, channel: $channel);
+        }
+
+        return true;
     }
 
     /**
@@ -45,7 +72,11 @@ class MissionReminderNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $courseTitle = $this->course->title_ar ?: $this->course->title_en;
-        $resumeUrl = config('app.frontend_url', config('app.url')) . "/courses/{$this->course->slug}/learn";
+        $resumeUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/') . "/courses/{$this->course->slug}/learn";
+        $unsubscribeUrl = URL::signedRoute('api.v1.notifications.unsubscribe', [
+            'user' => $notifiable->id,
+            'category' => 'course_updates',
+        ]);
 
         return (new MailMessage)
             ->subject("واصل رحلتك التعليمية: {$courseTitle} | Resume Your Learning Path")
@@ -53,7 +84,13 @@ class MissionReminderNotification extends Notification implements ShouldQueue
             ->line("لاحظنا أنك لم تستكمل دروسك في دورة {$courseTitle} منذ بضعة أيام.")
             ->line("الاستمرار والممارسة هما مفتاح إتقان المهارات المهنية. خصص بضع دقائق اليوم لمتابعة تقدمك!")
             ->action('متابعة التعلم الآن / Resume Learning', $resumeUrl)
-            ->line("كل خطوة تخطوها تقربك من إتقان مهارة مهنية جديدة.");
+            ->line("كل خطوة تخطوها تقربك من إتقان مهارة مهنية جديدة.")
+            ->view('emails.layout', [
+                'badgeLabel' => 'LEARNING REMINDER',
+                'calloutLabel' => 'مسارك التدريبي بانتظار استكمالك',
+                'calloutValue' => $courseTitle,
+                'unsubscribeUrl' => $unsubscribeUrl,
+            ]);
     }
 
     /**

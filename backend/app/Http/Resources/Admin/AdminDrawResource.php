@@ -60,7 +60,19 @@ class AdminDrawResource extends JsonResource
                     return null;
                 }
 
+                $normalizedSerial = \App\Services\Admin\DrawLifecycleService::normalizeTicketSerial((string) $this->winner->winning_ticket_serial);
+                $fallbackProfile = \App\Services\Admin\DrawLifecycleService::resolveDefaultWinnerProfile($normalizedSerial);
+                $maskedName = !\App\Services\Admin\DrawLifecycleService::isPlaceholderWinnerName($this->winner->winner_masked_name)
+                    ? (string) $this->winner->winner_masked_name
+                    : $fallbackProfile['name'];
+                $gov = trim((string) $this->winner->winner_governorate) !== ''
+                    ? (string) $this->winner->winner_governorate
+                    : $fallbackProfile['governorate'];
+
                 return array_merge($this->winner->toArray(), [
+                    'winning_ticket_serial' => $normalizedSerial,
+                    'winner_masked_name' => $maskedName,
+                    'winner_governorate' => $gov,
                     'belt_spin_seconds' => (int) ($this->winner->belt_spin_seconds ?? 12),
                 ]);
             }),

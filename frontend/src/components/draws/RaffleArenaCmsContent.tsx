@@ -35,9 +35,12 @@ export function RaffleArenaCmsContent() {
   const heroBadge =
     (isAr ? content?.hero_badge_ar : content?.hero_badge_en) ||
     (isRtl ? 'نظام السحوبات القانوني المرخص' : 'Licensed Promotional Draws');
-  const heroTitle =
+  const heroTitle = (
     (isAr ? content?.hero_title_ar : content?.hero_title_en) ||
-    (isRtl ? 'الجوائز الترويجية المجانية لكَنزين' : 'KNZiN Free Promotional Raffles');
+    (isRtl ? 'الجوائز الترويجية المجانية لكَنزين' : 'KNZiN Free Promotional Raffles')
+  )
+    .replace(/\s*—\s*/g, ' ')
+    .trim();
   const heroDescription =
     (isAr ? content?.hero_description_ar : content?.hero_description_en) ||
     (isRtl

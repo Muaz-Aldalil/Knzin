@@ -31,7 +31,15 @@ export function usePaymentStatus(orderNumber?: string | null, enabled: boolean =
     queryFn: async () => {
       if (!orderNumber) throw new Error('Order number is required');
       setAttempts((prev) => prev + 1);
-      return apiClient<PaymentStatusData>(`/checkout/orders/${orderNumber}/payment-status`);
+      let emailParam = '';
+      if (typeof window !== 'undefined') {
+        const searchParams = new URLSearchParams(window.location.search);
+        emailParam = searchParams.get('email') || localStorage.getItem('knzin_guest_email') || '';
+      }
+      const endpoint = emailParam
+        ? `/checkout/orders/${orderNumber}/payment-status?email=${encodeURIComponent(emailParam)}`
+        : `/checkout/orders/${orderNumber}/payment-status`;
+      return apiClient<PaymentStatusData>(endpoint);
     },
     enabled: Boolean(orderNumber) && enabled,
     refetchInterval: (q) => {

@@ -5,6 +5,11 @@ import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import {
+  useSlidingTabIndicator,
+  AdminSlidingPill,
+  AdminAnimatedContent,
+} from '@/components/admin/AdminAnimatedTabs';
+import {
   Globe,
   Sparkles,
   BookOpen,
@@ -64,11 +69,11 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     targetRoute: '/#catalog',
     targetLabel: '1. قسم الدورات (/#catalog)',
     titleAr: '1. قسم عرض الدورات والمناهج وشريط التصنيفات',
-    titleEn: '1. Courses Display, Badges & Category Filter Tabs',
+    titleEn: '1. Courses Display & Category Filter Tabs',
     descAr:
-      'تعديل شارة وعنوان ووصف قسم الدورات التدريبية، شارة خصم الباقة الكاملة ($10)، وأزرار فلترة التصنيفات.',
+      'تعديل عنوان ووصف قسم الدورات التدريبية، شارة خصم الباقة الكاملة ($10)، وأزرار فلترة التصنيفات.',
     descEn:
-      'Control course catalog badge, title, subtitle, full bundle discount badge, and category filter tabs.',
+      'Control course catalog title, subtitle, full bundle discount badge, and category filter tabs.',
     icon: BookOpen,
     category: 'page1_home',
   },
@@ -98,34 +103,6 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     descEn:
       'Configure FAQ section badge, heading, subtitle, and add/edit/remove bilingual Q&A items.',
     icon: ScrollText,
-    category: 'page1_home',
-  },
-  {
-    id: 'legal_compliance',
-    path: '/admin/landing/legal-compliance',
-    targetRoute: '/#legal',
-    targetLabel: '1. الضمانات القانونية',
-    titleAr: '1. النصوص القانونية وشروط تسليم الجوائز (KYC)',
-    titleEn: '1. Legal Compliance & Winner KYC Notice',
-    descAr:
-      'التحكم في نصوص الامتثال القانوني وشروط التحقق من الهوية لاستلام الجوائز النقدية.',
-    descEn:
-      'Manage legal compliance statements, consumer protection disclosures, and KYC notices.',
-    icon: ShieldCheck,
-    category: 'page1_home',
-  },
-  {
-    id: 'promotional_banner',
-    path: '/admin/landing/promotional-banner',
-    targetRoute: '/#promotional-banner',
-    targetLabel: '1. بانر ترويجي إضافي',
-    titleAr: '1. البانر الترويجي الإضافي في الصفحة الرئيسية',
-    titleEn: '1. Optional Promotional Highlight Banner',
-    descAr:
-      'تفعيل أو إخفاء بانر ترويجي إضافي تحت البانر الرئيسي مع عنوان ووصف وزر توجيه مخصص.',
-    descEn:
-      'Show or hide an optional promotional highlight banner below the hero section.',
-    icon: Gift,
     category: 'page1_home',
   },
 
@@ -307,6 +284,10 @@ export default function AdminLandingCmsHubPage() {
   const [previewLocale, setPreviewLocale] = useState<'ar' | 'en'>(isAr ? 'ar' : 'en');
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const categoryIds = CATEGORIES.map((c) => c.id);
+  const { trackRef: categoryTrackRef, sliderMetrics: categorySlider } =
+    useSlidingTabIndicator<HTMLDivElement>(selectedCategory, isAr);
+
   const filteredSections =
     selectedCategory === 'all'
       ? ALL_CMS_SECTIONS
@@ -368,21 +349,40 @@ export default function AdminLandingCmsHubPage() {
           </div>
 
           {/* Category Filter Tabs */}
-          <div className="flex items-center gap-2 mt-5 overflow-x-auto pb-1 scrollbar-none">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  selectedCategory === cat.id
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'bg-surface border border-border-subtle text-content-secondary hover:text-content-primary hover:border-primary/30'
-                }`}
-              >
-                {isAr ? cat.labelAr : cat.labelEn}
-              </button>
-            ))}
+          <div
+            ref={categoryTrackRef}
+            role="tablist"
+            className="relative flex items-center gap-2 mt-5 overflow-x-auto pb-1 scrollbar-none"
+            data-testid="cms-hub-category-tabs"
+          >
+            <AdminSlidingPill
+              sliderMetrics={categorySlider}
+              variant="primary"
+              roundedClassName="rounded-xl"
+              data-testid="cms-hub-category-sliding-pill"
+            />
+            {CATEGORIES.map((cat) => {
+              const isActive = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  data-active-tab={isActive ? 'true' : 'false'}
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`relative z-20 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors duration-200 cursor-pointer ${
+                    isActive
+                      ? categorySlider.ready
+                        ? 'bg-transparent text-white border border-transparent'
+                        : 'bg-primary text-white shadow-xs'
+                      : 'bg-surface border border-border-subtle text-content-secondary hover:text-content-primary hover:border-primary/30'
+                  }`}
+                >
+                  {isAr ? cat.labelAr : cat.labelEn}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -487,6 +487,12 @@ export default function AdminLandingCmsHubPage() {
           </div>
         )}
 
+        <AdminAnimatedContent
+          activeKey={selectedCategory}
+          orderedKeys={categoryIds}
+          isAr={isAr}
+          data-testid="cms-hub-animated-grid"
+        >
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredSections.map((sec) => {
             const Icon = sec.icon;
@@ -524,6 +530,7 @@ export default function AdminLandingCmsHubPage() {
             );
           })}
         </div>
+        </AdminAnimatedContent>
       </div>
     </AdminGuard>
   );

@@ -20,11 +20,39 @@ class DrawWinnerResource extends JsonResource
 
         $prize = $this->prize;
         $winner = $this->winner;
-        $winnerUser = $winner && $winner->relationLoaded('ticket') ? $winner->ticket?->user : null;
-        $rawName = trim((string) ($winnerUser?->display_name ?: ($winner?->winner_masked_name ?? '')));
-        $firstNameParts = $rawName !== '' ? preg_split('/\s+/u', $rawName) : [];
-        $firstName = !empty($firstNameParts[0]) ? $firstNameParts[0] : '';
-        $governorate = (string) ($winner?->winner_governorate ?: 'SD');
+        $ticket = $winner && $winner->relationLoaded('ticket') ? $winner->ticket : null;
+        $winnerUser = ($ticket && $ticket->source_type !== 'admin_reserve' && $ticket->user?->email !== 'reserve-pool@knzin.com')
+            ? $ticket->user
+            : null;
+
+        $normalizedSerial = $winner ? DrawLifecycleService::normalizeTicketSerial((string) $winner->winning_ticket_serial) : '';
+        $fallbackProfile = DrawLifecycleService::resolveDefaultWinnerProfile($normalizedSerial ?: (string) $this->id);
+
+        $rawMasked = trim((string) ($winner?->winner_masked_name ?? ''));
+        $rawUserDisplay = trim((string) ($winnerUser?->display_name ?? ''));
+
+        if (!DrawLifecycleService::isPlaceholderWinnerName($rawMasked)) {
+            $effectiveMaskedName = $rawMasked;
+        } elseif (!DrawLifecycleService::isPlaceholderWinnerName($rawUserDisplay)) {
+            $effectiveMaskedName = mb_substr($rawUserDisplay, 0, 2) . '***';
+        } else {
+            $effectiveMaskedName = $fallbackProfile['name'];
+        }
+
+        $firstNameSource = !DrawLifecycleService::isPlaceholderWinnerName($rawUserDisplay)
+            ? $rawUserDisplay
+            : $effectiveMaskedName;
+        $firstNameParts = $firstNameSource !== '' ? preg_split('/\s+/u', $firstNameSource) : [];
+        $firstName = !empty($firstNameParts[0]) ? $firstNameParts[0] : $effectiveMaskedName;
+
+        $rawGov = trim((string) ($winner?->winner_governorate ?? ''));
+        $governorate = $rawGov !== '' ? $rawGov : $fallbackProfile['governorate'];
+
+        $defaultTierUsd = DrawLifecycleService::defaultValuationUsdForTier((string) $this->tier);
+        $prizeUsd = $prize && (float) $prize->valuation_usd > 0
+            ? (float) $prize->valuation_usd
+            : $defaultTierUsd;
+        $usdLabel = '$' . number_format((int) round($prizeUsd)) . ' USD';
 
         return [
             'id' => (string) $this->id,
@@ -32,15 +60,17 @@ class DrawWinnerResource extends JsonResource
             'title' => $isEn ? $this->title_en : $this->title_ar,
             'concluded_at' => ($winner?->drawn_at ?? $this->ends_at)?->toIso8601String(),
             'broadcast_replay_url' => $this->broadcast_url ?? $winner?->stream_recording_url,
-            'prize' => $prize ? [
-                'title' => $isEn ? $prize->title_en : $prize->title_ar,
-                'valuation_usd' => (float) $prize->valuation_usd,
-                'display_iqd_label' => (string) $prize->display_iqd_label,
-                'image_url' => (string) $prize->image_url,
-            ] : null,
+            'prize' => [
+                'title' => $prize
+                    ? ($isEn ? $prize->title_en : $prize->title_ar)
+                    : ($isEn ? "{$usdLabel} Cash" : "{$usdLabel} كاش"),
+                'valuation_usd' => $prizeUsd,
+                'display_iqd_label' => ($prize && !empty($prize->display_iqd_label)) ? (string) $prize->display_iqd_label : $usdLabel,
+                'image_url' => ($prize && !empty($prize->image_url)) ? (string) $prize->image_url : '/images/prizes/iphone16.svg',
+            ],
             'winner' => $winner ? [
-                'winning_ticket_serial' => (string) $winner->winning_ticket_serial,
-                'masked_name' => (string) $winner->winner_masked_name,
+                'winning_ticket_serial' => $normalizedSerial,
+                'masked_name' => $effectiveMaskedName,
                 'first_name' => (string) $firstName,
                 'avatar_url' => $winnerUser?->avatar_url ? (string) $winnerUser->avatar_url : null,
                 'governorate' => $governorate,

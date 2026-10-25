@@ -24,6 +24,14 @@ export interface JSendError {
 
 export type JSendResponse<T = any> = JSendSuccess<T> | JSendFail | JSendError;
 
+let lastApiErrorSnapshot: { error: ApiError; timestamp: number } | null = null;
+
+export function getLastApiError(maxAgeMs = 3000): ApiError | null {
+  if (!lastApiErrorSnapshot) return null;
+  if (Date.now() - lastApiErrorSnapshot.timestamp > maxAgeMs) return null;
+  return lastApiErrorSnapshot.error;
+}
+
 export class ApiError extends Error {
   public code: string;
   public httpStatus: number;
@@ -37,6 +45,7 @@ export class ApiError extends Error {
     this.httpStatus = httpStatus;
     this.errors = errors;
     this.data = data;
+    lastApiErrorSnapshot = { error: this, timestamp: Date.now() };
   }
 }
 
@@ -45,6 +54,15 @@ export const API_BASE_URL =
   (process.env.NODE_ENV === 'production' ? '/api/v1' : 'http://localhost:8000/api/v1');
 
 export function getApiBaseUrl(): string {
+  if (
+    typeof window !== 'undefined' &&
+    window.location?.hostname &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(API_BASE_URL)
+  ) {
+    return '/api/v1';
+  }
   return API_BASE_URL;
 }
 
@@ -93,12 +111,28 @@ export async function apiClient<T = any>(
     }
   }
 
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+  const baseUrl = getApiBaseUrl();
+  const url = endpoint.startsWith('http') ? endpoint : `${baseUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch (networkErr: any) {
+    const isArLocale = headers['X-Locale'] === 'ar';
+    const offlineMessage = isArLocale
+      ? 'تعذر الاتصال بالخادم بسبب انقطاع الإنترنت أو تعذر الوصول للشبكة. لم يتم حفظ تعديلاتك بعد — يرجى التحقق من الاتصال والمحاولة مرة أخرى.'
+      : 'Unable to reach the server due to an internet disconnection or network failure. Your changes were not saved — please check your connection and try again.';
+    throw new ApiError(
+      offlineMessage,
+      'ERR_NETWORK_OFFLINE',
+      0,
+      undefined,
+      { cause: networkErr?.message || 'NetworkError' }
+    );
+  }
 
   // Automatically evict stale tokens on 401 Unauthorized (PROD-007 & F4)
   if (response.status === 401 && typeof window !== 'undefined') {

@@ -35,6 +35,9 @@ describe('Public Platform Dropdown Invariants', () => {
     assert.ok(!headerHud.includes('setIsHowItWorksOpen'), 'HeaderHUD dropdown must not contain How KNZiN Works entry');
     assert.ok(!headerHud.includes('header-start-tour'), 'HeaderHUD dropdown must not contain Interactive Tour replay entry');
     assert.ok(!headerHud.includes("startTour('public')"), 'HeaderHUD dropdown must not trigger public tour replay');
+    assert.ok(!headerHud.includes('Administrator Account') && !headerHud.includes('Learner Account'), 'HeaderHUD dropdown must remove the redundant Administrator Account / Learner Account block under Theme and Language');
+    assert.ok(headerHud.includes('id="user-menu-trigger"') && headerHud.includes('data-testid="user-menu-avatar-img"') && headerHud.includes('{firstName}'), 'HeaderHUD must keep the user profile image and name on the dropdown trigger button itself');
+    assert.ok(headerHud.includes('saveScrollForLocaleSwitch()') && headerHud.includes('{ locale: nextLocale, scroll: false }'), 'HeaderHUD language toggle must preserve current scroll position instead of scrolling back to the hero section');
   });
 
   it('exposes Profile / My Account link only to authenticated users/admins and preserves Guest Sign-In CTA', () => {

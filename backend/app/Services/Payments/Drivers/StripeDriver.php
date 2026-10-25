@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Payments\Drivers;
 
 use App\Contracts\PaymentGatewayInterface;
@@ -113,6 +115,14 @@ class StripeDriver implements PaymentGatewayInterface
         $rawPayload = $request->getContent();
         $signatureHeader = (string) $request->header('Stripe-Signature', '');
         $webhookSecret = config('payments.gateways.stripe.webhook_secret');
+
+        if (!is_string($webhookSecret) || trim($webhookSecret) === '') {
+            return [
+                'verified' => false,
+                'status' => 'failed',
+                'error' => 'MISSING_WEBHOOK_SECRET',
+            ];
+        }
 
         if (empty($signatureHeader) || empty($rawPayload)) {
             return [
@@ -234,7 +244,7 @@ class StripeDriver implements PaymentGatewayInterface
             $response = $httpRequest->get("{$apiBase}/v1/checkout/sessions/{$transaction->gateway_transaction_id}");
 
             if (!$response->successful()) {
-                return 'failed';
+                return 'pending';
             }
 
             $session = $response->json();
@@ -256,7 +266,7 @@ class StripeDriver implements PaymentGatewayInterface
             return 'failed';
         } catch (\Throwable $e) {
             Log::error("Stripe checkStatus error: " . $e->getMessage());
-            return 'failed';
+            return 'pending';
         }
     }
 }

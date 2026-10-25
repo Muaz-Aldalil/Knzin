@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import CourseCard, { CourseData } from '@/components/catalog/CourseCard';
 import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
@@ -14,6 +14,7 @@ import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { ContentUpdateNotification } from '@/components/common/ContentUpdateNotification';
 import { sanitizeCtaUrl } from '@/lib/safe-url';
+import { rankCoursesForCatalogSearch } from '@/lib/search/ground';
 import {
   Loader2,
   AlertCircle,
@@ -21,6 +22,9 @@ import {
   ArrowLeft,
   BookOpen,
   RotateCw,
+  Search,
+  X,
+  Sparkles,
 } from 'lucide-react';
 
 interface CatalogClientViewProps {
@@ -38,6 +42,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
   const [checkoutItem, setCheckoutItem] = useState<CheckoutItemData | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [catalogSearchQuery, setCatalogSearchQuery] = useState<string>('');
 
   // 1. Course Catalog Data
   const {
@@ -62,8 +67,6 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
   const { data: cmsData, hasUpdate, applyUpdate, dismissUpdate } = usePublicLandingCms();
   const heroCms = cmsData?.sections?.hero;
   const coursesCms = cmsData?.sections?.courses_display;
-  const promoBannerCms = cmsData?.sections?.promotional_banner;
-  const legalCms = cmsData?.sections?.legal_compliance;
 
   // 3. Dynamic Course Category Filtration Tabs (merges CMS custom categories + course-assigned categories)
   const categoryTabs = useMemo(() => {
@@ -153,7 +156,138 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
     return exists ? selectedCategory : 'all';
   }, [selectedCategory, categoryTabs]);
 
-  const filteredCourses = useMemo(() => {
+  // Pure DOM/CSS Apple-style sliding tab pill + directional panel transition (zero external libraries)
+  const tabTrackRef = useRef<HTMLDivElement | null>(null);
+  const tabButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const hasUserSwitchedTabRef = useRef<boolean>(false);
+  const [tabSlideDirection, setTabSlideDirection] = useState<'forward' | 'backward' | 'none'>('none');
+  const [sliderMetrics, setSliderMetrics] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    ready: boolean;
+    animate: boolean;
+  }>({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    ready: false,
+    animate: false,
+  });
+
+  const orderedTabKeys = useMemo(
+    () => ['all', ...categoryTabs.map((tab) => tab.key)],
+    [categoryTabs]
+  );
+
+  const registerTabButtonRef = useCallback(
+    (tabKey: string) => (node: HTMLButtonElement | null) => {
+      if (node) {
+        tabButtonRefs.current.set(tabKey, node);
+      } else {
+        tabButtonRefs.current.delete(tabKey);
+      }
+    },
+    []
+  );
+
+  const handleSelectCategory = useCallback(
+    (nextCategoryKey: string) => {
+      const targetBtn = tabButtonRefs.current.get(nextCategoryKey);
+      if (targetBtn && typeof targetBtn.scrollIntoView === 'function') {
+        targetBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+      if (nextCategoryKey === effectiveCategory) {
+        return;
+      }
+      const prevIdx = orderedTabKeys.indexOf(effectiveCategory);
+      const nextIdx = orderedTabKeys.indexOf(nextCategoryKey);
+      hasUserSwitchedTabRef.current = true;
+      if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+        setTabSlideDirection(nextIdx > prevIdx ? 'forward' : 'backward');
+      }
+      setSelectedCategory(nextCategoryKey);
+    },
+    [effectiveCategory, orderedTabKeys]
+  );
+
+  const measureActiveTab = useCallback(() => {
+    const trackEl = tabTrackRef.current;
+    const activeBtn =
+      tabButtonRefs.current.get(effectiveCategory) ?? tabButtonRefs.current.get('all');
+    if (!trackEl || !activeBtn) return;
+
+    const trackWidth = trackEl.offsetWidth;
+    const btnOffsetLeft = activeBtn.offsetLeft;
+    const btnOffsetTop = activeBtn.offsetTop;
+    const btnWidth = activeBtn.offsetWidth;
+    const btnHeight = activeBtn.offsetHeight;
+
+    if (btnWidth <= 0 || btnHeight <= 0) return;
+
+    // Logical start-0 anchor calculation:
+    // - In LTR (!isAr), start-0 is the left edge (x = 0), so translation is +btnOffsetLeft.
+    // - In RTL (isAr), start-0 is the right edge (x = trackWidth), so translation from right edge is (btnOffsetLeft + btnWidth) - trackWidth (<= 0).
+    const x = isAr ? btnOffsetLeft + btnWidth - trackWidth : btnOffsetLeft;
+    const y = btnOffsetTop;
+
+    setSliderMetrics((prev) => {
+      const shouldAnimate = hasUserSwitchedTabRef.current && prev.ready;
+      if (
+        prev.ready &&
+        prev.x === x &&
+        prev.y === y &&
+        prev.width === btnWidth &&
+        prev.height === btnHeight &&
+        prev.animate === shouldAnimate
+      ) {
+        return prev;
+      }
+      return {
+        x,
+        y,
+        width: btnWidth,
+        height: btnHeight,
+        ready: true,
+        animate: shouldAnimate,
+      };
+    });
+  }, [effectiveCategory, isAr]);
+
+  useEffect(() => {
+    measureActiveTab();
+
+    const handleResize = () => {
+      measureActiveTab();
+    };
+    window.addEventListener('resize', handleResize);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        measureActiveTab();
+      });
+      if (tabTrackRef.current) {
+        resizeObserver.observe(tabTrackRef.current);
+      }
+      const activeBtn =
+        tabButtonRefs.current.get(effectiveCategory) ?? tabButtonRefs.current.get('all');
+      if (activeBtn) {
+        resizeObserver.observe(activeBtn);
+      }
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
+    };
+  }, [measureActiveTab, effectiveCategory, categoryTabs, courses?.length]);
+
+  const categoryFilteredCourses = useMemo(() => {
     if (!courses) return [];
     if (effectiveCategory === 'all') return courses;
 
@@ -186,6 +320,31 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
       });
     });
   }, [courses, effectiveCategory, categoryTabs]);
+
+  // 4. Shared 3-Tier Relevance + Predictions + Zero-Dead-End Related Courses Engine
+  const catalogSearchState = useMemo(() => {
+    return rankCoursesForCatalogSearch(
+      categoryFilteredCourses,
+      catalogSearchQuery,
+      isAr ? 'ar' : 'en'
+    );
+  }, [categoryFilteredCourses, catalogSearchQuery, isAr]);
+
+  const filteredCourses = useMemo(() => {
+    if (!catalogSearchQuery.trim()) return categoryFilteredCourses;
+    return catalogSearchState.directMatches.map((entry) => entry.course);
+  }, [categoryFilteredCourses, catalogSearchQuery, catalogSearchState]);
+
+  const matchedReasonBySlug = useMemo(() => {
+    const map = new Map<string, { matchedTopic?: string; reason: string }>();
+    for (const item of catalogSearchState.directMatches) {
+      map.set(item.course.slug, {
+        matchedTopic: item.matchedTopic,
+        reason: item.reason,
+      });
+    }
+    return map;
+  }, [catalogSearchState.directMatches]);
 
   const handleQuickCheckout = (item: CheckoutItemData) => {
     const existingEnrollment = enrolledMap.get(item.courseId);
@@ -292,57 +451,11 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
                   </span>
                   <Arrow className="w-4 h-4 rtl:rotate-0" />
                 </a>
-
-                {(isAr ? heroCms?.secondary_cta_label_ar : heroCms?.secondary_cta_label_en) && (
-                  <a
-                    href={sanitizeCtaUrl(heroCms?.secondary_cta_url, '/draws')}
-                    data-testid="hero-secondary-cta"
-                    className="inline-flex items-center justify-center gap-2 min-h-11 px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white font-bold text-sm transition-all cursor-pointer"
-                  >
-                    <span>
-                      {isAr ? heroCms?.secondary_cta_label_ar : heroCms?.secondary_cta_label_en}
-                    </span>
-                  </a>
-                )}
               </div>
             </div>
           </div>
         )}
       </section>
-
-      {/* Optional Admin-Controlled Promotional Banner */}
-      {promoBannerCms?.is_visible && (
-        <section
-          id="promotional-banner"
-          data-testid="promotional-banner-section"
-          className="rounded-2xl bg-surface border border-brand-gold/30 p-5 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs"
-        >
-          <div className="space-y-1.5 text-start">
-            {(isAr ? promoBannerCms.badge_ar : promoBannerCms.badge_en) && (
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
-                {isAr ? promoBannerCms.badge_ar : promoBannerCms.badge_en}
-              </span>
-            )}
-            <h2 className="text-lg sm:text-xl font-black text-content-primary">
-              {isAr ? promoBannerCms.headline_ar : promoBannerCms.headline_en}
-            </h2>
-            {(isAr ? promoBannerCms.subheadline_ar : promoBannerCms.subheadline_en) && (
-              <p className="text-xs sm:text-sm text-content-secondary max-w-2xl">
-                {isAr ? promoBannerCms.subheadline_ar : promoBannerCms.subheadline_en}
-              </p>
-            )}
-          </div>
-          {(isAr ? promoBannerCms.cta_label_ar : promoBannerCms.cta_label_en) && (
-            <a
-              href={sanitizeCtaUrl(promoBannerCms.cta_url, '/draws')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-gold hover:bg-brand-gold-hover text-brand-navy-dark text-xs sm:text-sm font-bold transition-colors shrink-0"
-            >
-              <span>{isAr ? promoBannerCms.cta_label_ar : promoBannerCms.cta_label_en}</span>
-              <Arrow className="w-4 h-4 rtl:rotate-0" />
-            </a>
-          )}
-        </section>
-      )}
 
       {/* 2. Polymarket-Style Split Showcase:
            - Desktop (lg+): Interactive Draw Card on the Left (lg:order-1 lg:col-span-8) + Last 3 Winners on the Right (lg:order-2 lg:col-span-4)
@@ -382,11 +495,6 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         {/* Courses Display Title Header (CMS-customizable) */}
         {coursesCms?.is_visible !== false && (
           <div className="text-center max-w-2xl mx-auto pt-2 space-y-2">
-            {(isAr ? coursesCms?.section_badge_ar : coursesCms?.section_badge_en) && (
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
-                {isAr ? coursesCms?.section_badge_ar : coursesCms?.section_badge_en}
-              </span>
-            )}
             {(isAr ? coursesCms?.section_title_ar : coursesCms?.section_title_en) && (
               <h2 className="text-2xl font-bold text-content-primary">
                 {isAr ? coursesCms?.section_title_ar : coursesCms?.section_title_en}
@@ -484,139 +592,297 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
           </div>
         )}
 
-        {/* State 4: Courses Filtration Bar + Courses Grid */}
+        {/* State 4: Inline Catalog Search + Courses Filtration Bar + Courses Grid */}
         {!isLoading && !isError && courses && courses.length > 0 && (
           <div className="space-y-6">
+            {/* Inline Catalog Search Bar (Most Relevant + Predicted Searches + Zero-Dead-End Related Courses) */}
+            <div
+              data-testid="catalog-inline-search-bar"
+              className="max-w-2xl mx-auto w-full space-y-2.5"
+            >
+              <div className="relative flex items-center">
+                <Search className="w-4 h-4 text-content-muted absolute start-3.5 pointer-events-none" />
+                <input
+                  type="text"
+                  value={catalogSearchQuery}
+                  onChange={(e) => setCatalogSearchQuery(e.target.value)}
+                  data-testid="catalog-inline-search-input"
+                  placeholder={
+                    isAr
+                      ? 'ابحث عن دورة أو مهارة (مثال: JavaScript، تصميم، صيانة الهواتف، نانو سيراميك)...'
+                      : 'Search for a course or skill (e.g., JavaScript, UI/UX, mobile repair, nano ceramic)...'
+                  }
+                  aria-label={isAr ? 'بحث في الدورات' : 'Search courses'}
+                  className="w-full h-11 ps-10 pe-10 rounded-xl bg-surface border border-border-subtle focus:border-primary text-xs sm:text-sm font-medium text-content-primary placeholder:text-content-muted outline-none transition-colors shadow-xs"
+                />
+                {catalogSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setCatalogSearchQuery('')}
+                    aria-label={isAr ? 'مسح البحث' : 'Clear search'}
+                    className="absolute end-3 p-1 rounded-lg text-content-muted hover:text-content-primary transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Predicted Search Chips */}
+              {catalogSearchQuery.trim() && catalogSearchState.predictions.length > 0 && (
+                <div
+                  data-testid="catalog-search-predictions"
+                  className="flex flex-wrap items-center gap-1.5 px-1"
+                >
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-content-muted me-1">
+                    <Sparkles className="w-3 h-3 text-primary" />
+                    <span>{isAr ? 'مقترحات البحث:' : 'Predicted:'}</span>
+                  </span>
+                  {catalogSearchState.predictions.map((pred, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setCatalogSearchQuery(pred)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface hover:bg-primary/15 border border-border-subtle hover:border-primary/40 text-[11px] font-bold text-content-secondary hover:text-primary transition-colors cursor-pointer"
+                    >
+                      <span>{pred}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {coursesCms?.show_category_filter !== false && categoryTabs.length > 0 && (
               <div
                 data-testid="catalog-category-filter-bar"
                 role="tablist"
                 aria-label={isAr ? 'تصفية الدورات حسب التصنيف' : 'Filter courses by category'}
-                className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+                className="flex items-center justify-start sm:justify-center overflow-x-auto pb-1 no-scrollbar"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveCategory === 'all'}
-                  data-testid="catalog-filter-tab-all"
-                  onClick={() => setSelectedCategory('all')}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer min-h-[40px] ${
-                    effectiveCategory === 'all'
-                      ? 'bg-primary text-white shadow-xs'
-                      : 'bg-surface hover:bg-surface-secondary text-content-secondary hover:text-content-primary border border-border-subtle'
-                  }`}
+                <div
+                  ref={tabTrackRef}
+                  data-testid="catalog-category-slider-track"
+                  className="relative inline-flex items-center gap-2 min-w-max"
                 >
-                  <span>
-                    {isAr
-                      ? (coursesCms?.all_filter_label_ar || tCatalog('allCategories'))
-                      : (coursesCms?.all_filter_label_en || tCatalog('allCategories'))}
-                  </span>
-                  <span
-                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums ${
+                  <div
+                    data-testid="catalog-category-slider-pill"
+                    aria-hidden="true"
+                    style={{
+                      transform: `translate3d(${sliderMetrics.x}px, ${sliderMetrics.y}px, 0)`,
+                      width: `${sliderMetrics.width}px`,
+                      height: `${sliderMetrics.height}px`,
+                      opacity: sliderMetrics.ready ? 1 : 0,
+                      transition: sliderMetrics.animate
+                        ? 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), width 380ms cubic-bezier(0.22, 1, 0.36, 1), height 380ms cubic-bezier(0.22, 1, 0.36, 1)'
+                        : 'none',
+                    }}
+                    className="absolute start-0 top-0 z-10 rounded-xl bg-primary shadow-xs pointer-events-none motion-reduce:transition-none"
+                  />
+
+                  <button
+                    ref={registerTabButtonRef('all')}
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveCategory === 'all'}
+                    data-testid="catalog-filter-tab-all"
+                    onClick={() => handleSelectCategory('all')}
+                    className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-colors duration-300 cursor-pointer min-h-[40px] ${
                       effectiveCategory === 'all'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-surface-secondary text-content-muted'
+                        ? sliderMetrics.ready
+                          ? 'bg-surface text-white border border-transparent'
+                          : 'bg-primary text-white shadow-xs border border-transparent'
+                        : 'bg-surface hover:bg-surface-secondary text-content-secondary hover:text-content-primary border border-border-subtle'
                     }`}
                   >
-                    {courses.length}
-                  </span>
-                </button>
-
-                {categoryTabs.map((tab) => {
-                  const isSelected = effectiveCategory === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={isSelected}
-                      data-testid={`catalog-filter-tab-${tab.key}`}
-                      onClick={() => setSelectedCategory(tab.key)}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer min-h-[40px] ${
-                        isSelected
-                          ? 'bg-primary text-white shadow-xs'
-                          : 'bg-surface hover:bg-surface-secondary text-content-secondary hover:text-content-primary border border-border-subtle'
+                    <span className="relative z-20">
+                      {isAr
+                        ? (coursesCms?.all_filter_label_ar || tCatalog('allCategories'))
+                        : (coursesCms?.all_filter_label_en || tCatalog('allCategories'))}
+                    </span>
+                    <span
+                      className={`relative z-20 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums transition-colors duration-300 ${
+                        effectiveCategory === 'all'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-surface-secondary text-content-muted'
                       }`}
                     >
-                      <span>{isAr ? tab.label_ar : tab.label_en}</span>
-                      <span
-                        className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums ${
+                      {courses.length}
+                    </span>
+                  </button>
+
+                  {categoryTabs.map((tab) => {
+                    const isSelected = effectiveCategory === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        ref={registerTabButtonRef(tab.key)}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        data-testid={`catalog-filter-tab-${tab.key}`}
+                        onClick={() => handleSelectCategory(tab.key)}
+                        className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-colors duration-300 cursor-pointer min-h-[40px] ${
                           isSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-surface-secondary text-content-muted'
+                            ? sliderMetrics.ready
+                              ? 'bg-surface text-white border border-transparent'
+                              : 'bg-primary text-white shadow-xs border border-transparent'
+                            : 'bg-surface hover:bg-surface-secondary text-content-secondary hover:text-content-primary border border-border-subtle'
                         }`}
                       >
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span className="relative z-20">{isAr ? tab.label_ar : tab.label_en}</span>
+                        <span
+                          className={`relative z-20 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums transition-colors duration-300 ${
+                            isSelected
+                              ? 'bg-white/20 text-white'
+                              : 'bg-surface-secondary text-content-muted'
+                          }`}
+                        >
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
-            {filteredCourses.length > 0 ? (
-              <div id="catalog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredCourses.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    onQuickCheckout={handleQuickCheckout}
-                    enrolledCourse={enrolledMap.get(course.id) ?? enrolledMap.get(course.slug) ?? null}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div
-                data-testid="catalog-category-empty-state"
-                className="max-w-md mx-auto py-12 px-6 text-center rounded-2xl bg-surface border border-border-subtle space-y-3"
-              >
-                <p className="text-sm font-semibold text-content-secondary">
-                  {tCatalog('noCoursesInCategory')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer min-h-[40px]"
+            <div
+              key={effectiveCategory}
+              data-testid="catalog-category-tab-panel"
+              data-slide-direction={tabSlideDirection}
+              style={
+                tabSlideDirection !== 'none'
+                  ? ({
+                      '--tw-enter-translate-x':
+                        tabSlideDirection === 'forward'
+                          ? isAr
+                            ? '-28px'
+                            : '28px'
+                          : isAr
+                          ? '28px'
+                          : '-28px',
+                      '--tw-duration': '360ms',
+                    } as React.CSSProperties)
+                  : undefined
+              }
+              className={
+                tabSlideDirection !== 'none'
+                  ? 'animate-in fade-in motion-reduce:animate-none'
+                  : undefined
+              }
+            >
+              {filteredCourses.length > 0 ? (
+                <div className="space-y-8">
+                  <div id="catalog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {filteredCourses.map((course) => {
+                      const matchMeta = matchedReasonBySlug.get(course.slug);
+                      return (
+                        <div key={course.id} className="space-y-2">
+                          {catalogSearchQuery.trim() && matchMeta?.matchedTopic && (
+                            <div
+                              data-testid="catalog-course-topic-match-badge"
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[11px] font-bold"
+                            >
+                              <Sparkles className="w-3 h-3 shrink-0" />
+                              <span>
+                                {isAr ? 'يتضمن موضوع ذو صلة:' : 'Covers related topic:'}{' '}
+                                {matchMeta.matchedTopic}
+                              </span>
+                            </div>
+                          )}
+                          <CourseCard
+                            course={course}
+                            onQuickCheckout={handleQuickCheckout}
+                            enrolledCourse={enrolledMap.get(course.id) ?? enrolledMap.get(course.slug) ?? null}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Additional Related Courses when a specific search query is active */}
+                  {catalogSearchQuery.trim() && catalogSearchState.relatedMatches.length > 0 && (
+                    <div
+                      data-testid="catalog-related-courses-grid"
+                      className="pt-6 border-t border-border-subtle space-y-4"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-amber-400" />
+                        <h3 className="text-sm sm:text-base font-extrabold text-content-primary">
+                          {isAr ? 'دورات أخرى ذات صلة قد تهمك' : 'Other Related Courses You May Like'}
+                        </h3>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {catalogSearchState.relatedMatches.map((course) => (
+                          <CourseCard
+                            key={course.id}
+                            course={course}
+                            onQuickCheckout={handleQuickCheckout}
+                            enrolledCourse={enrolledMap.get(course.id) ?? enrolledMap.get(course.slug) ?? null}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : catalogSearchQuery.trim() ? (
+                /* Zero-Dead-End Search Fallback: When searched course does not exist on the platform yet */
+                <div
+                  data-testid="catalog-search-fallback-suggestions"
+                  className="space-y-6"
                 >
-                  {tCatalog('resetCategoryFilter')}
-                </button>
-              </div>
-            )}
+                  <div className="max-w-2xl mx-auto p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-center space-y-2">
+                    <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold text-amber-400">
+                      <Sparkles className="w-4 h-4" />
+                      <span>
+                        {isAr
+                          ? `لم نضف دورة مستقلة لـ «${catalogSearchQuery}» بعد`
+                          : `We haven't added a dedicated "${catalogSearchQuery}" course yet`}
+                      </span>
+                    </div>
+                    <p className="text-xs text-content-secondary leading-relaxed">
+                      {isAr
+                        ? 'استكشف أقرب الدورات المهنية المعتمدة المتاحة حالياً على المنصة والتي تؤهلك لسحب الجائزة الكبرى:'
+                        : 'Explore our closest accredited vocational courses currently available on the platform:'}
+                    </p>
+                  </div>
+
+                  {catalogSearchState.relatedMatches.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {catalogSearchState.relatedMatches.map((course) => (
+                        <CourseCard
+                          key={course.id}
+                          course={course}
+                          onQuickCheckout={handleQuickCheckout}
+                          enrolledCourse={enrolledMap.get(course.id) ?? enrolledMap.get(course.slug) ?? null}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div
+                  data-testid="catalog-category-empty-state"
+                  className="max-w-md mx-auto py-12 px-6 text-center rounded-2xl bg-surface border border-border-subtle space-y-3"
+                >
+                  <p className="text-sm font-semibold text-content-secondary">
+                    {tCatalog('noCoursesInCategory')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategory('all')}
+                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer min-h-[40px]"
+                  >
+                    {tCatalog('resetCategoryFilter')}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </section>
 
       {/* Public FAQ & Objection Handling Accordion */}
       <FaqAccordion />
-
-      {/* Legal & Consumer Protection Shield (CMS Controlled) */}
-      {legalCms && legalCms.is_visible !== false && (
-        (isAr ? legalCms.legal_statement_ar : legalCms.legal_statement_en) ||
-        (isAr ? legalCms.consumer_protection_law_ar : legalCms.consumer_protection_law_en) ||
-        (isAr ? legalCms.kyc_notice_ar : legalCms.kyc_notice_en)
-      ) && (
-        <section
-          id="legal-compliance-shield"
-          data-testid="legal-compliance-shield"
-          className="rounded-2xl bg-surface border border-border-subtle p-4 sm:p-5 space-y-2 text-start"
-        >
-          {(isAr ? legalCms.legal_statement_ar : legalCms.legal_statement_en) && (
-            <p className="text-xs sm:text-sm font-semibold text-content-primary leading-relaxed">
-              {isAr ? legalCms.legal_statement_ar : legalCms.legal_statement_en}
-            </p>
-          )}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 text-[11px] sm:text-xs text-content-secondary">
-            {(isAr ? legalCms.consumer_protection_law_ar : legalCms.consumer_protection_law_en) && (
-              <span>
-                {isAr ? legalCms.consumer_protection_law_ar : legalCms.consumer_protection_law_en}
-              </span>
-            )}
-            {(isAr ? legalCms.kyc_notice_ar : legalCms.kyc_notice_en) && (
-              <span>{isAr ? legalCms.kyc_notice_ar : legalCms.kyc_notice_en}</span>
-            )}
-          </div>
-        </section>
-      )}
 
       {/* Checkout Bottom Sheet */}
       {checkoutItem && (

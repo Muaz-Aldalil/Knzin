@@ -97,6 +97,21 @@ describe('Feature 019: Admin Broadcasts & Email Subscribers Invariants', () => {
       content.includes('/admin/notifications/subscribers/export'),
       'Must trigger authenticated Blob CSV download from /admin/notifications/subscribers/export'
     );
+
+    // Immediate notification bell & toast cache invalidation after broadcast dispatch
+    assert.ok(
+      content.includes("queryClient.invalidateQueries({ queryKey: ['notifications'] })") &&
+        content.includes("queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] })"),
+      'Must immediately invalidate notifications and unread-count queries after sending a broadcast'
+    );
+
+    // Unmistakable clickable filter tab affordance (role="tab", aria-selected, CheckCircle2)
+    assert.ok(
+      content.includes('role="tab"') &&
+        content.includes('aria-selected={isSelected}') &&
+        content.includes('CheckCircle2'),
+      'Must render 5 audience segments with explicit role="tab", aria-selected, and CheckCircle2 selection indicator'
+    );
   });
 
   it('strictly complies with MASTER.md Laws 1 & 2 and 100% CSS Logical Properties', () => {
@@ -114,10 +129,11 @@ describe('Feature 019: Admin Broadcasts & Email Subscribers Invariants', () => {
       'Must enforce unified Tajawal font stack'
     );
 
-    // Solid action buttons (Law 2: zero monochrome tint soup)
+    // Solid action buttons (Law 2: zero monochrome tint soup; main color for tabs/buttons/checkboxes except Export CSV)
     assert.ok(
-      content.includes('bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold min-h-11'),
-      'Primary Send CTA must use solid bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold min-h-11'
+      content.includes('bg-primary hover:bg-primary-hover text-white font-extrabold min-h-11') &&
+        content.includes('accent-primary'),
+      'Primary Send CTA, tabs, and checkboxes must use the main brand color (bg-primary / accent-primary)'
     );
     assert.ok(
       content.includes('bg-emerald-600 hover:bg-emerald-700 text-white font-bold min-h-11'),

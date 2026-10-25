@@ -46,7 +46,7 @@ class PaymentController extends ApiController
         $gateway = $request->input('gateway');
         $locale = $request->input('locale', 'ar');
 
-        if ($gateway === 'simulator' && (app()->environment('production') && !config('payments.simulator_enabled', false))) {
+        if ($gateway === 'simulator' && (app()->isProduction() || !app()->environment('local', 'testing') || !config('payments.simulator_enabled', false))) {
             return response()->json([
                 'success' => false,
                 'status' => 'fail',
@@ -325,6 +325,10 @@ class PaymentController extends ApiController
         $authUser = auth('sanctum')->user() ?? $request->user('sanctum') ?? $request->user();
 
         if ($authUser) {
+            if ($authUser->isAdmin()) {
+                return null;
+            }
+
             $isOwner = ($order->user_id === $authUser->id) ||
                 ($order->user && strtolower(trim($order->user->email)) === strtolower(trim($authUser->email)));
 
@@ -340,8 +344,8 @@ class PaymentController extends ApiController
                 ], Response::HTTP_FORBIDDEN);
             }
         } else {
-            // Anonymous guest: if order belongs to a registered/verified user (non-guest), reject anonymous access
-            if ($order->user && $order->user->auth_provider !== 'guest') {
+            // Anonymous guest: if order has no associated user record or belongs to a registered/verified user (non-guest), reject anonymous access
+            if (!$order->user || $order->user->auth_provider !== 'guest') {
                 return response()->json([
                     'success' => false,
                     'status' => 'fail',
@@ -360,8 +364,8 @@ class PaymentController extends ApiController
                 ?? $request->query('guest_email') 
                 ?? $request->query('email', '')
             )));
-            $orderEmail = strtolower(trim($order->user?->email ?? ''));
-            if ($providedEmail !== '' && $providedEmail !== $orderEmail) {
+            $orderEmail = strtolower(trim($order->user->email ?? ''));
+            if ($orderEmail === '' || $providedEmail === '' || !hash_equals($orderEmail, $providedEmail)) {
                 return response()->json([
                     'success' => false,
                     'status' => 'fail',

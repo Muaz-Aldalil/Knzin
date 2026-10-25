@@ -103,7 +103,7 @@ export function useAdminDraws(status?: string, published?: boolean | string, ena
   const query = useQuery<{ items: DrawRecord[]; next_cursor: string | null }, ApiError>({
     queryKey: ['admin', 'draws', status, published],
     queryFn: () => {
-      const params = new URLSearchParams({ per_page: '25' });
+      const params = new URLSearchParams({ per_page: '50' });
       if (status && status !== 'all') {
         params.append('status', status);
       }
@@ -353,6 +353,17 @@ export function useAdminDrawDetail(id: string | number) {
     },
   });
 
+  const deleteDrawMutation = useMutation<{ deleted: boolean; id: string }, ApiError, void>({
+    mutationFn: () =>
+      apiClient<{ deleted: boolean; id: string }>(`/admin/draws/${id}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'draws'] });
+      queryClient.invalidateQueries({ queryKey: ['draws'] });
+    },
+  });
+
   return {
     draw: query.data ?? null,
     isLoading: query.isLoading,
@@ -373,5 +384,7 @@ export function useAdminDrawDetail(id: string | number) {
     deletePrize: deletePrizeMutation.mutateAsync,
     setWinner: updateWinnerMutation.mutateAsync,
     isSettingWinner: updateWinnerMutation.isPending,
+    deleteDraw: deleteDrawMutation.mutateAsync,
+    isDeleting: deleteDrawMutation.isPending,
   };
 }

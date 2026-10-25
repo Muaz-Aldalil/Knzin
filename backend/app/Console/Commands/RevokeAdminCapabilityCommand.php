@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
 use App\Exceptions\LastAdminLockoutException;
@@ -50,6 +52,11 @@ class RevokeAdminCapabilityCommand extends Command
 
         if ($targetUser === null) {
             $this->error("Target user not found for identifier: {$identifier}");
+            return self::FAILURE;
+        }
+
+        if ($targetUser->isProtectedOwner()) {
+            $this->error("AUTHORIZATION FAILED: Target user [{$targetUser->email}] is the permanently protected system owner. Capabilities cannot be revoked.");
             return self::FAILURE;
         }
 

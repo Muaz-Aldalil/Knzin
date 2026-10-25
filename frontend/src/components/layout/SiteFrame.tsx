@@ -11,6 +11,7 @@ import {
   captureReferralFromUrl,
   refreshReferralCookiePersistence,
 } from '@/lib/referral-cookie';
+import { restoreScrollAfterLocaleSwitch } from '@/i18n/routing';
 
 interface SiteFrameProps {
   children: React.ReactNode;
@@ -24,6 +25,7 @@ export function SiteFrame({ children }: SiteFrameProps) {
   useEffect(() => {
     captureReferralFromUrl();
     refreshReferralCookiePersistence();
+    restoreScrollAfterLocaleSwitch();
   }, [pathname]);
 
   if (isAdmin) {
@@ -34,7 +36,7 @@ export function SiteFrame({ children }: SiteFrameProps) {
 
   return (
     <>
-      <HeaderHUD />
+      {!isAuth && <HeaderHUD />}
       {!isAuth && !isHome && <ActivityTicker />}
       <div className="flex-1 flex flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-12 overflow-x-clip">
         <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? 'pt-0 pb-8' : 'py-8'}`}>
@@ -43,7 +45,7 @@ export function SiteFrame({ children }: SiteFrameProps) {
         {!isAuth && <Footer />}
       </div>
       {!isAuth && <HowItWorksBottomBar />}
-      <FloatingWhatsAppButton />
+      {!isAuth && <FloatingWhatsAppButton />}
     </>
   );
 }

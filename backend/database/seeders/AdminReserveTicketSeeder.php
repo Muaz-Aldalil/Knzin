@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Services\TicketMintingService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 class AdminReserveTicketSeeder extends Seeder
 {
     /**
-     * Seed 5,000 Admin Reserve Tickets (#KNZ-ADM-0001..#KNZ-ADM-5000) with source_type = 'admin_reserve'.
+     * Seed 5,000 Reserve Tickets (#KNZ-26-XXXX-YYYY) with source_type = 'admin_reserve'.
      */
     public function run(): void
     {
@@ -21,7 +22,7 @@ class AdminReserveTicketSeeder extends Seeder
             ['email' => 'reserve-pool@knzin.com'],
             [
                 'learner_code' => 'LRN-ADMPOOL',
-                'display_name' => 'KNZiN Reserve Pool',
+                'display_name' => 'أحمد م***',
                 'auth_provider' => 'guest',
                 'status' => 'active',
                 'email_verified_at' => now(),
@@ -48,7 +49,7 @@ class AdminReserveTicketSeeder extends Seeder
             $limit = min($offset + $chunkSize - 1, $totalTickets);
 
             for ($i = $offset; $i <= $limit; $i++) {
-                $serial = sprintf('#KNZ-ADM-%04d', $i);
+                $serial = TicketMintingService::generateStandardSerial($i, true, 2026);
                 $row = [
                     'id' => (string) Str::uuid(),
                     'user_id' => $reserveUser->id,

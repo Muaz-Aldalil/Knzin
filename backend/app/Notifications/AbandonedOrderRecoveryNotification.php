@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\Order;
@@ -39,13 +41,21 @@ class AbandonedOrderRecoveryNotification extends Notification implements ShouldQ
         $orderNumber = $this->order->order_number;
         $paymentUrl = config('app.frontend_url', config('app.url')) . "/orders/{$this->order->id}/payment";
 
+        $formattedUsd = '$' . number_format(((int) $this->order->total_amount_cents) / 100, 2) . ' USD';
+
         return (new MailMessage)
             ->subject("استكمال طلبك | Complete your order #{$orderNumber}")
             ->greeting("مرحباً {$notifiable->display_name}")
             ->line("لاحظنا أن لديك طلباً معلقاً رقم {$orderNumber} بقيمة {$this->order->display_price_label}.")
             ->line("يمكنك استكمال عملية الدفع الآن لتأكيد حجز التذاكر الترويجية والوصول إلى الدورة التعليمية.")
             ->action('استكمال الدفع الآن / Complete Payment', $paymentUrl)
-            ->line("إذا واجهت أي مشكلة، يسعدنا مساعدتك في أي وقت.");
+            ->line("إذا واجهت أي مشكلة، يسعدنا مساعدتك في أي وقت.")
+            ->view('emails.layout', [
+                'badgeLabel' => 'ORDER PENDING',
+                'calloutLabel' => 'طلبك بانتظار استكمال الدفع',
+                'calloutValue' => $formattedUsd,
+                'calloutMeta' => "رقم الطلب: #{$orderNumber}",
+            ]);
     }
 
     /**

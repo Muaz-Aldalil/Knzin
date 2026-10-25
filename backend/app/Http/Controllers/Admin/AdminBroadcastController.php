@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
@@ -132,6 +134,54 @@ class AdminBroadcastController extends ApiController
     }
 
     /**
+     * Deliver a copy of the broadcast notification to active administrators
+     * (including the sending admin) so they immediately see the broadcast arrive
+     * in their notification bell/drawer without changing learner segment counts.
+     */
+    private function notifyActiveAdministrators(AdminBroadcast $broadcast): void
+    {
+        $adminUsers = User::query()
+            ->where('status', 'active')
+            ->whereHas('adminCapabilities', function (Builder $q) {
+                $q->where('status', 'active');
+            })
+            ->with('notificationPreferences')
+            ->get();
+
+        if ($adminUsers->isEmpty()) {
+            return;
+        }
+
+        $expectedIds = [];
+        foreach ($adminUsers as $adminUser) {
+            $expectedIds[$adminUser->id] = \Ramsey\Uuid\Uuid::uuid5(
+                \Ramsey\Uuid\Uuid::NAMESPACE_OID,
+                "broadcast:{$broadcast->id}:{$adminUser->id}"
+            )->toString();
+        }
+
+        $existingIds = array_flip(
+            DB::table('notifications')
+                ->whereIn('id', array_values($expectedIds))
+                ->pluck('id')
+                ->all()
+        );
+
+        foreach ($adminUsers as $adminUser) {
+            $prefs = $adminUser->notificationPreferences;
+            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->admin_broadcasts === false)) {
+                continue;
+            }
+
+            if (isset($existingIds[$expectedIds[$adminUser->id]])) {
+                continue;
+            }
+
+            $adminUser->notify(new AdminBroadcastNotification($broadcast, $adminUser));
+        }
+    }
+
+    /**
      * Sanitize CSV cell against OWASP spreadsheet formula injection.
      */
     public static function sanitizeCsvCell(?string $value): string
@@ -258,6 +308,11 @@ class AdminBroadcastController extends ApiController
             });
 
         $broadcast->update(['sent_count' => $sentCount]);
+
+        // Also deliver the broadcast notification to active admin users (including the sender)
+        // so administrators receive live confirmation in their notification bell/inbox without
+        // inflating the learner segment's `sent_count` metric.
+        $this->notifyActiveAdministrators($broadcast);
 
         $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
         $this->auditWriter->record(

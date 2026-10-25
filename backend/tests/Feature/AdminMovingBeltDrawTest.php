@@ -63,7 +63,7 @@ class AdminMovingBeltDrawTest extends TestCase
             ]);
         }
 
-        $targetSerial = '#KNZ-ADM-0777';
+        $targetSerial = '#KNZ-26-7K4M-9P2X';
         Ticket::create([
             'id' => (string) Str::uuid(),
             'serial_number' => $targetSerial,

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { AdminSettingsData, useAdminSettings } from '@/hooks/admin/useAdminSettings';
 import { ConfirmDialog } from './ConfirmDialog';
+import { useAdminFeedback } from './AdminFeedbackContext';
 import { formatUsd, formatDate } from '@/lib/admin/format';
 import { ShieldCheck, Info, CheckCircle2, AlertCircle } from 'lucide-react';
 
@@ -15,6 +16,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const { updateSettings, isUpdating } = useAdminSettings();
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [ratePercent, setRatePercent] = useState<number>(settings.commission_rate_percent);
   const [minPayoutDollars, setMinPayoutDollars] = useState<number>(settings.payout_min_cents / 100);
@@ -49,12 +51,15 @@ export function SettingsForm({ settings }: SettingsFormProps) {
       });
 
       setIsConfirmOpen(false);
-      setSuccessMessage(
-        isAr ? 'تم حفظ وتفعيل إعدادات المنصة بنجاح.' : 'Platform settings updated successfully.'
-      );
+      const msg = isAr
+        ? 'تم حفظ وتفعيل إعدادات المنصة بنجاح.'
+        : 'Platform settings updated successfully.';
+      setSuccessMessage(msg);
+      showSuccess(msg);
     } catch (err: any) {
       setIsConfirmOpen(false);
       setErrorMessage(err?.message || (isAr ? 'فشل حفظ الإعدادات.' : 'Failed to update settings.'));
+      showError(err);
     }
   };
 

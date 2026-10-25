@@ -4,6 +4,12 @@ import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useAdminApprovals } from '@/hooks/admin/useAdminApprovals';
 import { useAdminSession } from '@/hooks/admin/useAdminSession';
+import {
+  useSlidingTabIndicator,
+  AdminSlidingPill,
+  AdminAnimatedContent,
+} from '@/components/admin/AdminAnimatedTabs';
+import { useAdminFeedback } from './AdminFeedbackContext';
 import { ShieldCheck, UserCheck, Sparkles, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface ApprovalFormProps {
@@ -14,6 +20,7 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const { can } = useAdminSession();
+  const { showSuccess, showError } = useAdminFeedback();
 
   const canKyc = can('issue_kyc_approval');
   const canDrawAudit = can('issue_draw_audit_approval');
@@ -21,6 +28,8 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
   const [activeTab, setActiveTab] = useState<'kyc' | 'draw_integrity'>(
     canKyc ? 'kyc' : 'draw_integrity'
   );
+  const { trackRef: formTabRef, sliderMetrics: formTabSlider } =
+    useSlidingTabIndicator<HTMLDivElement>(activeTab, isAr);
 
   const [userId, setUserId] = useState('');
   const [drawId, setDrawId] = useState('');
@@ -41,7 +50,9 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
       if (activeTab === 'kyc') {
         const cleanUid = userId.trim();
         if (!cleanUid) {
-          setErrorMessage(isAr ? 'يرجى إدخال معرف مستخدم صحيح (UUID أو كود المتدرب).' : 'Valid User ID or learner code required.');
+          const msg = isAr ? 'يرجى إدخال معرف مستخدم صحيح (UUID أو كود المتدرب).' : 'Valid User ID or learner code required.';
+          setErrorMessage(msg);
+          showError(msg);
           return;
         }
         await issueKyc({
@@ -51,11 +62,15 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
         });
         setUserId('');
         setNotes('');
-        setSuccessMessage(isAr ? 'تم تسجيل قرار فحص الهوية (KYC) بنجاح.' : 'KYC approval issued successfully.');
+        const msg = isAr ? 'تم تسجيل قرار فحص الهوية (KYC) بنجاح.' : 'KYC approval issued successfully.';
+        setSuccessMessage(msg);
+        showSuccess(msg);
       } else {
         const cleanDid = drawId.trim();
         if (!cleanDid) {
-          setErrorMessage(isAr ? 'يرجى إدخال معرف سحب صحيح.' : 'Valid Draw ID required.');
+          const msg = isAr ? 'يرجى إدخال معرف سحب صحيح.' : 'Valid Draw ID required.';
+          setErrorMessage(msg);
+          showError(msg);
           return;
         }
         await issueDrawIntegrity({
@@ -65,11 +80,14 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
         });
         setDrawId('');
         setNotes('');
-        setSuccessMessage(isAr ? 'تم تسجيل قرار تدقيق نزاهة السحب بنجاح.' : 'Draw integrity approval issued successfully.');
+        const msg = isAr ? 'تم تسجيل قرار تدقيق نزاهة السحب بنجاح.' : 'Draw integrity approval issued successfully.';
+        setSuccessMessage(msg);
+        showSuccess(msg);
       }
       onSuccess?.();
     } catch (err: any) {
       setErrorMessage(err?.message || (isAr ? 'فشل إصدار الموافقة.' : 'Failed to issue approval.'));
+      showError(err);
     }
   };
 
@@ -82,14 +100,30 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
         </h3>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs self-start sm:self-auto">
+        <div
+          ref={formTabRef}
+          role="tablist"
+          className="relative flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs self-start sm:self-auto"
+          data-testid="approval-form-tabs"
+        >
+          <AdminSlidingPill
+            sliderMetrics={formTabSlider}
+            variant="primary"
+            roundedClassName="rounded-lg"
+            data-testid="approval-form-sliding-pill"
+          />
           {canKyc && (
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'kyc'}
+              data-active-tab={activeTab === 'kyc' ? 'true' : 'false'}
               onClick={() => setActiveTab('kyc')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+              className={`relative z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition-colors duration-200 cursor-pointer ${
                 activeTab === 'kyc'
-                  ? 'bg-primary text-white'
+                  ? formTabSlider.ready
+                    ? 'bg-transparent text-white'
+                    : 'bg-primary text-white'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -100,10 +134,15 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
           {canDrawAudit && (
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'draw_integrity'}
+              data-active-tab={activeTab === 'draw_integrity' ? 'true' : 'false'}
               onClick={() => setActiveTab('draw_integrity')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+              className={`relative z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition-colors duration-200 cursor-pointer ${
                 activeTab === 'draw_integrity'
-                  ? 'bg-primary text-white'
+                  ? formTabSlider.ready
+                    ? 'bg-transparent text-white'
+                    : 'bg-primary text-white'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -128,6 +167,11 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
         </div>
       )}
 
+      <AdminAnimatedContent
+        activeKey={activeTab}
+        orderedKeys={['kyc', 'draw_integrity']}
+        isAr={isAr}
+      >
       <form onSubmit={handleSubmit} className="space-y-4">
         {activeTab === 'kyc' ? (
           <div className="space-y-1.5">
@@ -202,6 +246,7 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
           </button>
         </div>
       </form>
+      </AdminAnimatedContent>
     </div>
   );
 }

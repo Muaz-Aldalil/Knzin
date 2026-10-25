@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Link, usePathname, useRouter } from '@/i18n/routing';
+import { Link, usePathname, useRouter, saveScrollForLocaleSwitch } from '@/i18n/routing';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import {
   Loader2,
@@ -30,7 +30,6 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { SearchCommandDialog } from '@/components/search/SearchCommandDialog';
@@ -212,7 +211,8 @@ export default function HeaderHUD() {
 
   const toggleLanguage = () => {
     const nextLocale = locale === 'ar' ? 'en' : 'ar';
-    router.replace(pathname, { locale: nextLocale });
+    saveScrollForLocaleSwitch();
+    router.replace(pathname, { locale: nextLocale, scroll: false });
   };
 
   const isCoursesActive = pathname === '/' || pathname.startsWith('/courses');
@@ -370,17 +370,27 @@ export default function HeaderHUD() {
 
         {/* Logical End: Tools & Dropdown Menu */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Mobile / Tablet persistent Wallet balance chip (< 1024px) */}
-          <Link
-            href="/affiliate"
-            data-testid="mobile-top-wallet-chip"
-            className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle hover:bg-surface-elevated text-content-primary text-xs font-medium transition-colors shrink-0"
-            title={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
-            aria-label={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
-          >
-            <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            <bdi dir="ltr" className="tabular-nums font-semibold">$0.00</bdi>
-          </Link>
+          {/* Mobile / Tablet (< 1024px): Wallet chip when signed in; Sign-In button (no icon, primary color) when signed out */}
+          {user ? (
+            <Link
+              href="/affiliate"
+              data-testid="mobile-top-wallet-chip"
+              className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle hover:bg-surface-elevated text-content-primary text-xs font-medium transition-colors shrink-0"
+              title={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
+              aria-label={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
+            >
+              <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <bdi dir="ltr" className="tabular-nums font-semibold">$0.00</bdi>
+            </Link>
+          ) : (
+            <Link
+              href="/auth/login"
+              data-testid="mobile-top-signin-cta"
+              className="lg:hidden inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors shadow-2xs shrink-0"
+            >
+              <span>{isRtl ? 'تسجيل الدخول' : 'Sign In'}</span>
+            </Link>
+          )}
 
           {/* Ticket Counter HUD — opens TicketLedgerDrawer without navigating (Desktop >= 1024px) */}
           <button
@@ -516,44 +526,6 @@ export default function HeaderHUD() {
                 {/* 3. Authenticated Account & Role-Aware Actions Only */}
                 {user && (
                   <>
-                    <DropdownMenuSeparator />
-
-                    <DropdownMenuLabel>
-                      {isAdmin
-                        ? (isRtl ? 'حساب المشرف' : 'Administrator Account')
-                        : (isRtl ? 'حساب المتدرب' : 'Learner Account')}
-                    </DropdownMenuLabel>
-                    <div className="px-2.5 pb-2 flex items-center gap-2.5 text-[11px] text-content-muted">
-                      {resolvedAvatarUrl ? (
-                        <img
-                          src={resolvedAvatarUrl}
-                          alt=""
-                          onError={() => setAvatarError(true)}
-                          className="w-7 h-7 rounded-full object-cover shrink-0 border border-border-subtle"
-                        />
-                      ) : (
-                        <div className="w-7 h-7 rounded-full bg-surface-secondary border border-border-subtle flex items-center justify-center shrink-0">
-                          <UserIcon className="w-3.5 h-3.5 text-content-muted" />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        {user.displayName && (
-                          <span className="font-semibold block text-content-primary truncate">
-                            {user.displayName}
-                          </span>
-                        )}
-                        <span className="truncate block">{user.email}</span>
-                      </div>
-                    </div>
-
-                    {/* Quick Wallet Balance item inside dropdown */}
-                    <div className="mx-2 mb-2 px-2.5 py-1.5 rounded-md bg-surface-secondary flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-1.5 text-content-secondary">
-                        <Wallet className="w-3.5 h-3.5 text-content-muted" />
-                        <span>{tCommon('wallet')}</span>
-                      </span>
-                      <bdi dir="ltr" className="font-semibold text-content-primary tabular-nums">$0.00</bdi>
-                    </div>
                     <DropdownMenuSeparator />
 
                     {/* Profile / My Account link for authenticated users and admins */}

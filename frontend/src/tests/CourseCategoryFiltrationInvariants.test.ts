@@ -45,6 +45,46 @@ describe('Certified Curricula & Courses Multi-Category Filtration Invariants', (
     );
   });
 
+  it('implements a pure DOM/CSS sliding active tab indicator and directional tab panel transition without external libraries or glassmorphism', () => {
+    const src = readSrcFile('components/catalog/CatalogClientView.tsx');
+
+    assert.match(
+      src,
+      /data-testid="catalog-category-slider-track"/,
+      'CatalogClientView must render the inner relative slider track for deterministic RTL/LTR measurement'
+    );
+    assert.match(
+      src,
+      /data-testid="catalog-category-slider-pill"/,
+      'CatalogClientView must render the sliding active pill element inside the category filter bar'
+    );
+    assert.match(
+      src,
+      /translate3d\(\$\{sliderMetrics\.x\}px,\s*\$\{sliderMetrics\.y\}px,\s*0\)/,
+      'Sliding pill must use hardware-accelerated translate3d positioning'
+    );
+    assert.match(
+      src,
+      /cubic-bezier\(0\.22,\s*1,\s*0\.36,\s*1\)/,
+      'Sliding pill must animate transform and width smoothly across intermediate tabs using a smooth cubic-bezier curve'
+    );
+    assert.match(
+      src,
+      /data-testid="catalog-category-tab-panel"/,
+      'CatalogClientView must wrap the filtered courses view in a directional slide/fade tab panel'
+    );
+    assert.doesNotMatch(
+      src,
+      /framer-motion|gsap|react-spring|motion\/react/,
+      'CatalogClientView must not import any external animation library'
+    );
+    assert.doesNotMatch(
+      src,
+      /backdrop-blur/,
+      'CatalogClientView category tabs slider must preserve solid colors and backgrounds without glassmorphism'
+    );
+  });
+
   it('exposes categories array on CourseData while keeping filter names hidden on the CourseCard itself', () => {
     const src = readSrcFile('components/catalog/CourseCard.tsx');
 

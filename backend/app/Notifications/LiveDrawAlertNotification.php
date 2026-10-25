@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\Draw;
@@ -45,16 +47,21 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
             "draw_15m:{$this->draw->id}:{$notifiable->id}"
         )->toString();
 
-        // Option 13A: Governed by prize_draw_promotions consent toggle
+        // Option 13A: Governed by prize_draw_promotions consent toggle per channel
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
-            if (!$notifiable->allowsNotificationCategory('prize_draw_promotions')) {
-                return [];
+            $channels = [];
+            if ($notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'database')) {
+                $channels[] = 'database';
             }
-        } else {
-            $prefs = $notifiable->notificationPreferences;
-            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
-                return [];
+            if ($notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'mail')) {
+                $channels[] = 'mail';
             }
+            return $channels;
+        }
+
+        $prefs = $notifiable->notificationPreferences;
+        if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
+            return [];
         }
 
         return ['database', 'mail'];
@@ -66,7 +73,7 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
     public function shouldSend(object $notifiable, string $channel): bool
     {
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
-            return $notifiable->allowsNotificationCategory('prize_draw_promotions', refresh: true);
+            return $notifiable->allowsNotificationCategory('prize_draw_promotions', refresh: true, channel: $channel);
         }
 
         return true;

@@ -106,5 +106,11 @@ describe('Feature 024: Notification Preference Persistence & Consent Invariants 
       !modalSrc.includes('والسحوبات المباشرة') && !modalSrc.includes('live draw alerts'),
       'Must not claim live draw stream alerts are mandatory'
     );
+
+    // 4 categories + independent Inner (in_app) and Email channel controls
+    assert.ok(modalSrc.includes("key: 'course_updates'"), 'Must include course_updates category');
+    assert.ok(modalSrc.includes('_in_app'), 'Must provide independent Inner (in_app) channel toggle');
+    assert.ok(modalSrc.includes('_email'), 'Must provide independent Email channel toggle');
+    assert.ok(modalSrc.includes('createPortal(modalContent, document.body)'), 'Must portal modal to document.body at z-[260]');
   });
 });

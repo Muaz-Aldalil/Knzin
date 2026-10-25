@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -31,4 +33,8 @@ Schedule::command('notifications:evaluate-mission-reminders')->hourly()->without
 
 // Feature 009: Scheduled daily retention cleanup for read notifications (> 60 days)
 Schedule::command('notifications:prune-read')->dailyAt('03:00')->withoutOverlapping(60);
+
+// Feature 031: Scheduled automated electronic draw execution & winner KYC notification dispatch
+Schedule::command('draws:execute-automated')->everyMinute()->withoutOverlapping(5);
+
 

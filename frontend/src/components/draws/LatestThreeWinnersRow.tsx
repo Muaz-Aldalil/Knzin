@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useConcludedDraws } from '@/hooks/useDraws';
@@ -8,6 +8,8 @@ import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { resolveAvatarUrl } from '@/lib/api/profile';
 import { ConcludedDrawItem } from '@/types/draws';
 import { Trophy, ChevronRight } from 'lucide-react';
+
+const WINNER_SLIDE_INTERVAL_MS = 3500;
 
 function getWinnerFirstName(item: ConcludedDrawItem, isAr: boolean): string {
   const explicitFirst = item.winner?.first_name?.trim();
@@ -56,48 +58,53 @@ function WinnerMiniCard({
   const resolvedAvatar = !imgError
     ? resolveAvatarUrl(item.winner?.avatar_url)
     : null;
+  const fallbackPrizeImg = item.prize?.image_url || '/assets/prizes/default.png';
 
   return (
     <div
       data-testid={`latest-winner-card-${index + 1}`}
-      className="flex items-center gap-3.5 p-3.5 sm:p-4 rounded-xl bg-surface border border-border-subtle hover:border-border transition-colors shadow-2xs"
+      className="w-full bg-slate-950 text-white rounded-2xl overflow-hidden"
     >
-      {/* Winner Profile Image (Logical Start) */}
-      <div className="relative w-12 h-12 rounded-full overflow-hidden bg-surface-secondary border border-border-subtle shrink-0 flex items-center justify-center">
+      {/* Top Image Box with Smooth Bottom Gradient Fade (21st.dev Testimonial Box Pattern) */}
+      <div className="relative -mt-px overflow-hidden rounded-t-2xl h-[185px] sm:h-[200px] w-full bg-slate-900">
         {resolvedAvatar ? (
           <img
             src={resolvedAvatar}
             alt={firstName}
             data-testid={`latest-winner-avatar-${index + 1}`}
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover"
+            className="h-full w-full rounded-t-2xl hover:scale-105 transition-all duration-300 object-cover object-center"
           />
         ) : (
-          <span
+          <img
+            src={fallbackPrizeImg}
+            alt={item.prize?.title || firstName}
             data-testid={`latest-winner-avatar-fallback-${index + 1}`}
-            className="text-sm font-extrabold text-primary select-none"
-          >
-            {firstName.charAt(0).toUpperCase()}
-          </span>
+            className="h-full w-full rounded-t-2xl hover:scale-105 transition-all duration-300 object-cover object-center"
+          />
         )}
+        <div className="absolute bottom-0 z-10 h-28 w-full bg-gradient-to-t pointer-events-none from-slate-950 via-slate-950/60 to-transparent" />
       </div>
 
-      {/* Beside Image: Chosen Profile First Name (Top) + Prize Won (Below) */}
-      <div className="min-w-0 flex-1 text-start space-y-1">
-        <p
-          data-testid={`latest-winner-first-name-${index + 1}`}
-          className="text-sm sm:text-base font-extrabold text-content-primary truncate leading-tight"
-        >
-          {firstName}
-        </p>
+      {/* Bottom Content Area: Prize Won (Above Divider) + Winner Name & Draw Label (Below Divider) */}
+      <div className="px-4 pb-4 pt-1 text-start">
         <p
           data-testid={`latest-winner-prize-${index + 1}`}
-          className="text-xs sm:text-sm font-bold text-brand-gold truncate tabular-nums leading-snug inline-flex items-center gap-1.5 max-w-full"
+          className="text-sm sm:text-base font-bold text-primary truncate tabular-nums border-b border-slate-800 pb-3.5 flex items-center gap-2"
         >
-          <Trophy className="w-3.5 h-3.5 text-brand-gold shrink-0" />
+          <Trophy className="w-4 h-4 text-primary shrink-0" />
           <bdi dir="ltr" className="truncate">
             {prizeWon}
           </bdi>
+        </p>
+        <p
+          data-testid={`latest-winner-first-name-${index + 1}`}
+          className="mt-3 text-sm sm:text-base font-bold text-white truncate"
+        >
+          — {firstName}
+        </p>
+        <p className="mt-0.5 text-xs font-medium text-slate-400 truncate">
+          {item.title || (isAr ? 'فائز معتمد في السحب' : 'Verified Draw Winner')}
         </p>
       </div>
     </div>
@@ -111,24 +118,29 @@ export function LatestThreeWinnersRow() {
   const { data: cmsData } = useSiteWideCms();
   const heroCms = cmsData?.sections?.hero;
 
+  const latestThree = (draws || []).slice(0, 3);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (isPaused || latestThree.length <= 1) return;
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % latestThree.length);
+    }, WINNER_SLIDE_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [isPaused, latestThree.length]);
+
   if (heroCms?.latest_winners_visible === false) {
     return null;
   }
-
-  const latestThree = (draws || []).slice(0, 3);
 
   if (isLoading && latestThree.length === 0) {
     return (
       <section
         data-testid="latest-three-winners-row"
-        className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3"
+        className="space-y-3"
       >
-        {[1, 2, 3].map((idx) => (
-          <div
-            key={idx}
-            className="h-20 rounded-xl bg-surface border border-border-subtle animate-pulse p-4"
-          />
-        ))}
+        <div className="h-20 rounded-xl bg-surface border border-border-subtle animate-pulse p-4" />
       </section>
     );
   }
@@ -137,11 +149,15 @@ export function LatestThreeWinnersRow() {
     return null;
   }
 
+  const safeIndex = activeIndex % latestThree.length;
+
   return (
     <section
       data-testid="latest-three-winners-row"
       aria-label={isAr ? 'آخر 3 فائزين في السحوبات' : 'Last 3 Draw Winners'}
-      className="flex flex-col justify-between h-full space-y-3"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      className="flex flex-col justify-center space-y-3.5"
     >
       <div className="flex items-center justify-between px-1">
         <Link
@@ -154,18 +170,56 @@ export function LatestThreeWinnersRow() {
           </span>
           <ChevronRight className="w-4 h-4 text-content-muted rtl:rotate-180" />
         </Link>
+
+        {latestThree.length > 1 && (
+          <div className="flex items-center gap-1.5">
+            {latestThree.map((item, idx) => {
+              const isCurrent = idx === safeIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`${idx + 1}`}
+                  onClick={() => setActiveIndex(idx)}
+                  className={`rounded-full transition-all duration-300 cursor-pointer ${
+                    isCurrent
+                      ? 'w-2 h-2 bg-primary'
+                      : 'w-1.5 h-1.5 bg-content-muted/35 hover:bg-content-muted/60'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
-        {latestThree.map((item, idx) => (
-          <WinnerMiniCard key={item.id} item={item} index={idx} isAr={isAr} />
-        ))}
+      {/* Single-Box-At-A-Time Horizontal Winner Slider */}
+      <div
+        data-testid="latest-winners-horizontal-box"
+        dir="ltr"
+        className="relative overflow-hidden rounded-2xl bg-slate-950 border border-border-subtle shadow-2xs"
+      >
+        <div
+          data-testid="latest-winners-horizontal-track"
+          className="flex transition-transform duration-500 ease-out"
+          style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+        >
+          {latestThree.map((item, idx) => (
+            <div
+              key={item.id}
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="w-full shrink-0"
+            >
+              <WinnerMiniCard item={item} index={idx} isAr={isAr} />
+            </div>
+          ))}
+        </div>
       </div>
 
       <Link
         href="/raffle"
         data-testid="latest-winners-explore-all"
-        className="w-full h-10 rounded-full bg-surface hover:bg-surface-secondary border border-border-subtle text-xs font-bold text-content-primary flex items-center justify-center transition-colors"
+        className="w-full h-10 rounded-full bg-primary hover:bg-primary-hover text-white text-xs font-bold flex items-center justify-center transition-colors shadow-2xs"
       >
         {(isAr ? heroCms?.latest_winners_cta_ar : heroCms?.latest_winners_cta_en) ||
           (isAr ? 'استكشف جميع الفائزين' : 'Explore all')}

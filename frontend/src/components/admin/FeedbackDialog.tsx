@@ -50,8 +50,8 @@ export function FeedbackDialog({
   if (!shouldRender) return null;
 
   const defaultTitles: Record<FeedbackType, { ar: string; en: string }> = {
-    success: { ar: 'تمت العملية بنجاح', en: 'Success' },
-    error: { ar: 'تعذر إتمام العملية', en: 'Action Failed' },
+    success: { ar: 'تم الحفظ بنجاح', en: 'Success — Saved' },
+    error: { ar: 'تعذر الحفظ', en: 'Unable to Save' },
     warning: { ar: 'تنبيه هام', en: 'Notice' },
     info: { ar: 'معلومات', en: 'Information' },
   };
@@ -89,6 +89,8 @@ export function FeedbackDialog({
       aria-modal="true"
       dir={isAr ? 'rtl' : 'ltr'}
       data-state={dataState}
+      data-testid="admin-feedback-dialog"
+      data-feedback-type={type}
       className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:duration-200 data-[state=closed]:duration-150"
       onClick={onClose}
     >
@@ -112,10 +114,16 @@ export function FeedbackDialog({
             <IconComponent className="w-6 h-6" />
           </div>
           <div className="flex-1 min-w-0 pe-4">
-            <h3 className="text-base font-bold text-content-primary tracking-tight">
+            <h3
+              className="text-base font-bold text-content-primary tracking-tight"
+              data-testid="admin-feedback-dialog-title"
+            >
               {dialogTitle}
             </h3>
-            <p className="text-xs sm:text-sm text-content-secondary mt-1.5 leading-relaxed break-words">
+            <p
+              className="text-xs sm:text-sm text-content-secondary mt-1.5 leading-relaxed break-words"
+              data-testid="admin-feedback-dialog-message"
+            >
               {message}
             </p>
           </div>
@@ -127,6 +135,7 @@ export function FeedbackDialog({
             type="button"
             onClick={onClose}
             autoFocus
+            data-testid="admin-feedback-dialog-confirm"
             className={`px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer active:scale-95 ${config.button}`}
           >
             {confirmText || (isAr ? 'حسناً، فهمت' : 'OK')}

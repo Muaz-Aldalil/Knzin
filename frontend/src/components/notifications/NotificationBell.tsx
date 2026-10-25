@@ -53,4 +53,8 @@ export function NotificationBell({ unreadCount, onClick }: NotificationBellProps
           } min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-extrabold leading-none flex items-center justify-center shadow-xs pointer-events-none`}
         >
           <bdi>{badgeText}</bdi>
-        </sp
+        </span>
+      )}
+    </button>
+  );
+}

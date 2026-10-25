@@ -26,8 +26,9 @@ class PrizeService
             if ($lockedDraw->status === 'completed') {
                 throw new AdminStateConflictException('Cannot add prizes to a concluded draw.');
             }
-            $valuationCents = isset($data['valuation_usd_cents']) ? (int) $data['valuation_usd_cents'] : 0;
-            $defaultIqdLabel = number_format(($valuationCents / 100) * 1310) . ' IQD';
+            $rawCents = $data['valuation_usd_cents'] ?? $data['retail_value_usd_cents'] ?? null;
+            $valuationCents = $rawCents !== null ? (int) $rawCents : 0;
+            $defaultIqdLabel = '$' . number_format((int) round($valuationCents / 100)) . ' USD';
 
             $prize = $draw->prizes()->create([
                 'title_ar' => $data['title_ar'],
@@ -35,7 +36,7 @@ class PrizeService
                 'description_ar' => $data['description_ar'] ?? null,
                 'description_en' => $data['description_en'] ?? null,
                 'display_iqd_label' => !empty($data['display_iqd_label']) ? $data['display_iqd_label'] : $defaultIqdLabel,
-                'image_url' => !empty($data['image_url']) ? $data['image_url'] : 'https://knzin.com/assets/prizes/default.png',
+                'image_url' => !empty($data['image_url']) ? $data['image_url'] : '/images/prizes/iphone16.svg',
                 'valuation_usd_cents' => $valuationCents,
                 'category' => in_array($data['category'] ?? '', ['cash', 'merchandise'], true) ? $data['category'] : 'merchandise',
             ]);

@@ -258,4 +258,156 @@ class NotificationPreferenceEnforcementTest extends TestCase
         $transactionalNotif = new OrderConfirmationNotification($order);
         $this->assertSame(['database', 'mail'], $transactionalNotif->via($this->optedOutUser));
     }
+
+    public function test_independent_inner_in_app_vs_email_channel_toggles_and_course_content_update_email_and_audio_triggers(): void
+    {
+        Notification::fake();
+
+        // Configure optedInUser to allow Inner (in_app) ONLY for course_updates (mute email)
+        Sanctum::actingAs($this->optedInUser);
+        $res = $this->putJson('/api/v1/notifications/preferences', [
+            'course_updates_in_app' => true,
+            'course_updates_email' => false,
+            'course_announcements_in_app' => false,
+            'course_announcements_email' => true,
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJsonPath('data.course_updates', true)
+            ->assertJsonPath('data.course_updates_in_app', true)
+            ->assertJsonPath('data.course_updates_email', false)
+            ->assertJsonPath('data.course_announcements', true)
+            ->assertJsonPath('data.course_announcements_in_app', false)
+            ->assertJsonPath('data.course_announcements_email', true);
+
+        $this->optedInUser->refresh();
+
+        $auditContext = new AdminAuditContext(
+            actorUserId: (string) $this->admin->id,
+            capabilityUsed: AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
+            requestId: (string) Str::uuid(),
+            ipHash: '127.0.0.1'
+        );
+
+        /** @var AdminCourseService $courseService */
+        $courseService = app(AdminCourseService::class);
+        $course = $courseService->createCourse([
+            'title_ar' => 'دورة البرمجة المتقدمة',
+            'title_en' => 'Advanced Coding Course',
+            'description_ar' => 'وصف الدورة',
+            'description_en' => 'Course description',
+            'bundle_price_cents' => 1000,
+            'bundle_promotional_tickets' => 12,
+            'is_active' => true,
+        ], $this->admin, $auditContext);
+
+        // NewCourseNotification should only return ['mail'] for optedInUser (since course_announcements_in_app = false)
+        $newCourseNotif = new NewCourseNotification($course, $this->optedInUser);
+        $this->assertSame(['mail'], $newCourseNotif->via($this->optedInUser));
+        $this->assertFalse($newCourseNotif->shouldSend($this->optedInUser, 'database'));
+        $this->assertTrue($newCourseNotif->shouldSend($this->optedInUser, 'mail'));
+
+        // Grant active entitlement to optedInUser
+        $order = Order::factory()->create([
+            'user_id' => $this->optedInUser->id,
+            'total_amount_cents' => 1000,
+            'status' => 'completed',
+        ]);
+        \App\Models\CourseEntitlement::create([
+            'user_id' => $this->optedInUser->id,
+            'course_id' => $course->id,
+            'order_id' => $order->id,
+            'access_type' => 'full_bundle',
+            'status' => 'active',
+        ]);
+
+        $part = $courseService->addPart($course, [
+            'title_ar' => 'الجزء الأول',
+            'title_en' => 'Part 1',
+            'syllabus_ar' => 'محتوى الجزء',
+            'syllabus_en' => 'Part syllabus',
+            'video_url' => 'https://example.com/v1.mp4',
+        ], $this->admin, $auditContext);
+
+        Notification::fake();
+
+        // Updating audio_url on the part MUST trigger CourseContentUpdatedNotification
+        $courseService->updatePart($part, [
+            'audio_url' => 'https://example.com/audio-lesson-1.mp3',
+            'audio_title_ar' => 'ملف صوتي جديد',
+        ], $this->admin, $auditContext);
+
+        Notification::assertSentTo(
+            $this->optedInUser,
+            \App\Notifications\CourseContentUpdatedNotification::class,
+            function (\App\Notifications\CourseContentUpdatedNotification $notif) {
+                $channels = $notif->via($this->optedInUser);
+                $mail = $notif->toMail($this->optedInUser);
+                return $channels === ['database']
+                    && $notif->shouldSend($this->optedInUser, 'database') === true
+                    && $notif->shouldSend($this->optedInUser, 'mail') === false
+                    && $mail->view === 'emails.layout'
+                    && ($mail->viewData['badgeLabel'] ?? '') === 'COURSE CONTENT UPDATED';
+            }
+        );
+    }
+
+    public function test_promotional_award_and_referral_bonus_tickets_dispatch_inner_and_email_notifications(): void
+    {
+        Notification::fake();
+
+        $auditContext = new AdminAuditContext(
+            actorUserId: (string) $this->admin->id,
+            capabilityUsed: AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
+            requestId: (string) Str::uuid(),
+            ipHash: '127.0.0.1'
+        );
+
+        /** @var \App\Services\Admin\PromotionalAwardService $awardService */
+        $awardService = app(\App\Services\Admin\PromotionalAwardService::class);
+        $award = $awardService->grant([
+            'recipient_user_id' => $this->optedInUser->id,
+            'award_title' => 'مكافأة التفوق التدريبي',
+            'award_details' => 'منحة تشجيعية خاصة',
+            'valuation_usd_cents' => 5000,
+            'reason' => 'Top student milestone',
+        ], $this->admin, $auditContext);
+
+        Notification::assertSentTo(
+            $this->optedInUser,
+            \App\Notifications\PromotionalAwardGrantedNotification::class,
+            function (\App\Notifications\PromotionalAwardGrantedNotification $notif) use ($award) {
+                $mail = $notif->toMail($this->optedInUser);
+                return $notif->award->id === $award->id
+                    && $notif->via($this->optedInUser) === ['database', 'mail']
+                    && $mail->view === 'emails.layout';
+            }
+        );
+
+        // Mint referral bonus ticket after 3 verified referred signups
+        for ($i = 1; $i <= 3; $i++) {
+            User::factory()->create([
+                'email' => "referred-{$i}@example.com",
+                'referred_by_user_id' => $this->optedInUser->id,
+                'email_verified_at' => now(),
+                'status' => 'active',
+            ]);
+        }
+
+        /** @var \App\Services\TicketMintingService $ticketService */
+        $ticketService = app(\App\Services\TicketMintingService::class);
+        $minted = $ticketService->mintReferralSignupBonusTickets($this->optedInUser);
+        $this->assertSame(1, $minted);
+
+        Notification::assertSentTo(
+            $this->optedInUser,
+            \App\Notifications\ReferralBonusTicketNotification::class,
+            function (\App\Notifications\ReferralBonusTicketNotification $notif) {
+                $mail = $notif->toMail($this->optedInUser);
+                return $notif->via($this->optedInUser) === ['database', 'mail']
+                    && $mail->view === 'emails.layout'
+                    && ($mail->viewData['badgeLabel'] ?? '') === 'REFERRAL BONUS TICKET';
+            }
+        );
+    }
 }

@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AnalyticsPageview;
+use App\Models\AnalyticsSession;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+/**
+ * Privacy-first first-party analytics telemetry collector.
+ *
+ * Records anonymous session metadata (country code, device type, OS, browser,
+ * referrer domain, UTM source) and pageviews without storing raw IP addresses.
+ */
+class AnalyticsEventController extends ApiController
+{
+    /**
+     * Ingest a first-party pageview or session heartbeat event.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'session_id' => 'required|uuid',
+            'path' => 'required|string|max:255',
+            'locale' => 'nullable|string|in:ar,en',
+            'referrer' => 'nullable|string|max:500',
+            'utm_source' => 'nullable|string|max:100',
+            'duration_ms' => 'nullable|integer|min:0|max:86400000',
+            'country_code' => 'nullable|string|size:2',
+        ]);
+
+        if (!Schema::hasTable('analytics_sessions') || !Schema::hasTable('analytics_pageviews')) {
+            return response()->json([
+                'status' => 'success',
+                'data' => ['recorded' => false],
+            ], 202);
+        }
+
+        $sessionId = (string) $validated['session_id'];
+        $path = '/' . ltrim(trim((string) $validated['path']), '/');
+        $locale = in_array($validated['locale'] ?? 'ar', ['ar', 'en'], true)
+            ? (string) $validated['locale']
+            : 'ar';
+        $durationMs = (int) ($validated['duration_ms'] ?? 0);
+        $referrerDomain = self::extractReferrerDomain($validated['referrer'] ?? $request->header('Referer'));
+        $utmSource = isset($validated['utm_source']) && trim((string) $validated['utm_source']) !== ''
+            ? substr(trim((string) $validated['utm_source']), 0, 100)
+            : null;
+
+        $uaMeta = self::parseUserAgent((string) $request->userAgent());
+        $countryCode = self::resolveCountryCode($request, $validated['country_code'] ?? null);
+        $userId = $request->user('sanctum')?->id ?? $request->user()?->id;
+        $now = now();
+
+        $session = AnalyticsSession::query()->find($sessionId);
+
+        if (!$session) {
+            $session = AnalyticsSession::query()->create([
+                'id' => $sessionId,
+                'user_id' => $userId,
+                'country_code' => $countryCode,
+                'device_type' => $uaMeta['device_type'],
+                'os' => $uaMeta['os'],
+                'browser' => $uaMeta['browser'],
+                'referrer_domain' => $referrerDomain,
+                'utm_source' => $utmSource,
+                'entry_path' => $path,
+                'locale' => $locale,
+                'pageviews_count' => 1,
+                'is_bounce' => $durationMs < 10000,
+                'started_at' => $now,
+                'last_activity_at' => $now,
+            ]);
+        } else {
+            $newPageviewsCount = (int) $session->pageviews_count + 1;
+            $isBounce = $newPageviewsCount <= 1 && $durationMs < 10000;
+
+            $session->update([
+                'user_id' => $session->user_id ?: $userId,
+                'pageviews_count' => $newPageviewsCount,
+                'is_bounce' => $isBounce,
+                'last_activity_at' => $now,
+                'referrer_domain' => $session->referrer_domain ?: $referrerDomain,
+                'utm_source' => $session->utm_source ?: $utmSource,
+            ]);
+        }
+
+        AnalyticsPageview::query()->create([
+            'id' => (string) Str::uuid(),
+            'session_id' => $session->id,
+            'path' => $path,
+            'locale' => $locale,
+            'referrer_domain' => $referrerDomain,
+            'duration_ms' => $durationMs,
+            'created_at' => $now,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'recorded' => true,
+                'session_id' => $session->id,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Resolve a 2-letter uppercase ISO country code from edge/proxy headers or payload.
+     */
+    public static function resolveCountryCode(Request $request, ?string $fallbackCode = null): string
+    {
+        $candidates = [
+            $request->header('CF-IPCountry'),
+            $request->header('X-Vercel-IP-Country'),
+            $request->header('X-Country-Code'),
+            $fallbackCode,
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && preg_match('/^[A-Za-z]{2}$/', trim($candidate))) {
+                $code = strtoupper(trim($candidate));
+                if ($code !== 'XX') {
+                    return $code;
+                }
+            }
+        }
+
+        return 'UN';
+    }
+
+    /**
+     * Extract only the hostname from a referrer URL so query strings/tokens are never stored.
+     */
+    public static function extractReferrerDomain(?string $referrer): ?string
+    {
+        if (!is_string($referrer) || trim($referrer) === '') {
+            return null;
+        }
+
+        $host = parse_url(trim($referrer), PHP_URL_HOST);
+        if (!is_string($host) || trim($host) === '') {
+            return null;
+        }
+
+        $cleanHost = strtolower(preg_replace('/^www\./i', '', trim($host)));
+        if (in_array($cleanHost, ['localhost', '127.0.0.1'], true)) {
+            return null;
+        }
+
+        return substr($cleanHost, 0, 191);
+    }
+
+    /**
+     * Lightweight, deterministic User-Agent parser for device type, OS, and browser.
+     *
+     * @return array{device_type: string, os: string, browser: string}
+     */
+    public static function parseUserAgent(string $ua): array
+    {
+        $lower = strtolower($ua);
+
+        // 1. Device Type
+        $deviceType = 'desktop';
+        if (str_contains($lower, 'ipad') || str_contains($lower, 'tablet')) {
+            $deviceType = 'tablet';
+        } elseif (
+            str_contains($lower, 'mobi') ||
+            str_contains($lower, 'iphone') ||
+            str_contains($lower, 'android')
+        ) {
+            $deviceType = 'mobile';
+        }
+
+        // 2. Operating System
+        $os = 'Other';
+        if (str_contains($lower, 'windows')) {
+            $os = 'Windows';
+        } elseif (str_contains($lower, 'iphone') || str_contains($lower, 'ipad') || str_contains($lower, 'ios')) {
+            $os = 'iOS';
+        } elseif (str_contains($lower, 'android')) {
+            $os = 'Android';
+        } elseif (str_contains($lower, 'mac os') || str_contains($lower, 'macintosh')) {
+            $os = 'macOS';
+        } elseif (str_contains($lower, 'linux')) {
+            $os = 'Linux';
+        }
+
+        // 3. Browser
+        $browser = 'Other';
+        if (str_contains($lower, 'edg/')) {
+            $browser = 'Edge';
+        } elseif (str_contains($lower, 'opr/') || str_contains($lower, 'opera')) {
+            $browser = 'Opera';
+        } elseif (str_contains($lower, 'chrome/') || str_contains($lower, 'crios/')) {
+            $browser = 'Chrome';
+        } elseif (str_contains($lower, 'firefox/') || str_contains($lower, 'fxios/')) {
+            $browser = 'Firefox';
+        } elseif (str_contains($lower, 'safari/')) {
+            $browser = 'Safari';
+        }
+
+        return [
+            'device_type' => $deviceType,
+            'os' => $os,
+            'browser' => $browser,
+        ];
+    }
+}

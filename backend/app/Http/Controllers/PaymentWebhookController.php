@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Models\Order;
@@ -27,7 +29,7 @@ class PaymentWebhookController extends ApiController
      */
     public function simulator(Request $request): JsonResponse
     {
-        if (app()->environment('production') && !config('payments.simulator_enabled', false)) {
+        if (app()->isProduction() || !app()->environment('local', 'testing') || !config('payments.simulator_enabled', false)) {
             return response()->json([
                 'success' => false,
                 'status' => 'fail',
@@ -332,7 +334,10 @@ class PaymentWebhookController extends ApiController
             if (($verification['status'] ?? 'failed') === 'success') {
                 // Verify amount in USD cents for Stripe or IQD for telco gateways
                 if ($gateway === 'stripe' || $transaction->currency === 'USD') {
-                    if (!empty($verification['amount_cents']) && (int) $verification['amount_cents'] !== (int) $transaction->amount_cents) {
+                    if (
+                        ((int) $transaction->amount_cents > 0 && (int) ($verification['amount_cents'] ?? 0) <= 0)
+                        || (!empty($verification['amount_cents']) && (int) $verification['amount_cents'] !== (int) $transaction->amount_cents)
+                    ) {
                         $webhookLog->update([
                             'processed' => false,
                             'error_message' => 'ERR_AMOUNT_MISMATCH',

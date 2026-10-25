@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useAdminAwards } from '@/hooks/admin/useAdminAwards';
+import { useAdminFeedback } from './AdminFeedbackContext';
 import { Gift, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface AwardFormProps {
@@ -12,6 +13,7 @@ interface AwardFormProps {
 export function AwardForm({ onSuccess }: AwardFormProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [recipientUserId, setRecipientUserId] = useState('');
   const [drawId, setDrawId] = useState('');
@@ -31,7 +33,9 @@ export function AwardForm({ onSuccess }: AwardFormProps) {
     setErrorMessage(null);
 
     if (!reason.trim()) {
-      setErrorMessage(isAr ? 'سبب المنح الترويجي إلزامي للرقابة.' : 'Reason is mandatory for audit.');
+      const msg = isAr ? 'سبب المنح الترويجي إلزامي للرقابة.' : 'Reason is mandatory for audit.';
+      setErrorMessage(msg);
+      showError(msg);
       return;
     }
 
@@ -51,10 +55,13 @@ export function AwardForm({ onSuccess }: AwardFormProps) {
       setAwardDetails('');
       setValuationUsd(0);
       setReason('');
-      setSuccessMessage(isAr ? 'تم منح المكافأة الترويجية وتوثيقها بنجاح.' : 'Promotional award granted successfully.');
+      const msg = isAr ? 'تم منح المكافأة الترويجية وتوثيقها بنجاح.' : 'Promotional award granted successfully.';
+      setSuccessMessage(msg);
+      showSuccess(msg);
       onSuccess?.();
     } catch (err: any) {
       setErrorMessage(err?.message || (isAr ? 'فشل منح المكافأة.' : 'Failed to grant award.'));
+      showError(err);
     }
   };
 

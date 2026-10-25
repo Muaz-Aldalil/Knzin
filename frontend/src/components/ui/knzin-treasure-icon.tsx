@@ -17,8 +17,8 @@ import {
 
 export interface KnzinTreasureIconProps extends React.SVGProps<SVGSVGElement> {
   /**
-   * 'auto' adapts to Light (#1877F2 + #FBBF24/#D97706) and Dark (#38BDF8 + #FDE68A/#F59E0B) mode via CSS tokens.
-   * 'dark-surface' forces the luminous dark-mode palette (#38BDF8 + #FDE68A/#F59E0B) for always-dark surfaces like Footer.
+   * 'auto' adapts to Light (#1877F2 + #FBBF24/#D97706) and Dark (#FFFFFF + #FDE68A/#F59E0B) mode via CSS tokens.
+   * 'dark-surface' forces the luminous dark-mode palette (#FFFFFF + #FDE68A/#F59E0B) for always-dark surfaces like Footer.
    * 'on-primary' renders crisp white strokes (#FFFFFF) with gold coins for placement inside solid blue badges.
    */
   variant?: 'auto' | 'dark-surface' | 'on-primary';
@@ -58,11 +58,9 @@ export function KnzinTreasureIcon({
   const keyholeGroupRef = useRef<SVGGElement | null>(null);
 
   const strokeColor =
-    variant === 'on-primary'
+    variant === 'on-primary' || variant === 'dark-surface'
       ? '#FFFFFF'
-      : variant === 'dark-surface'
-        ? '#38BDF8'
-        : 'var(--knzin-chest-stroke, #1877F2)';
+      : 'var(--knzin-chest-stroke, #1877F2)';
   const keyholeColor =
     variant === 'on-primary'
       ? '#F59E0B'

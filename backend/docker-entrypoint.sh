@@ -70,6 +70,12 @@ done
 
 echo "[entrypoint] Migrations completed successfully."
 
+# In production, enforce revocation of any pre-existing demo admin capabilities, tokens, and default credentials
+if [ "$APP_ENV" = "production" ]; then
+    echo "[entrypoint] Enforcing production demo-account and capability purge..."
+    php artisan tinker --execute="app(\App\Services\Admin\AdminAuthService::class)->purgeDemoPrivilegesInProduction();" || true
+fi
+
 # Start background queue worker inside the container (Processes ticket minting for free)
 echo "[entrypoint] Starting embedded queue worker in background..."
 php artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=120 &

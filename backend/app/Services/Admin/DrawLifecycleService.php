@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Admin;
 
 use App\Exceptions\AdminStateConflictException;
@@ -7,13 +9,17 @@ use App\Exceptions\ProtectedFieldException;
 use App\Models\Draw;
 use App\Models\DrawWinner;
 use App\Models\Prize;
+use App\Models\PromotionalAward;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\WinnerPrizeClaim;
 use App\Notifications\NewPrizeNotification;
 use App\Notifications\WinnerKycNotification;
+use App\Services\TicketMintingService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Ramsey\Uuid\Uuid;
 
@@ -23,6 +29,92 @@ class DrawLifecycleService
         private readonly DrawSeedService $seedService = new DrawSeedService(),
         private readonly AdminAuditWriter $auditWriter = new AdminAuditWriter()
     ) {
+    }
+
+    /**
+     * Normalize any ticket serial string so it uses the canonical #KNZ-26-XXXX-YYYY format
+     * and never exposes an 'ADM' prefix.
+     */
+    public static function normalizeTicketSerial(?string $serial, ?int $fallbackSeed = null): string
+    {
+        $clean = trim((string) $serial);
+        if ($clean === '') {
+            return TicketMintingService::generateStandardSerial($fallbackSeed, true, 2026);
+        }
+
+        if (preg_match('/^#?KNZ-ADM-(\d+)$/i', $clean, $m)) {
+            return TicketMintingService::generateStandardSerial((int) $m[1], true, 2026);
+        }
+
+        if (preg_match('/^#?KNZ-2026-(\d+)$/i', $clean, $m)) {
+            return TicketMintingService::generateStandardSerial(50000 + (int) $m[1], true, 2026);
+        }
+
+        return str_starts_with($clean, '#') ? $clean : ('#' . $clean);
+    }
+
+    /**
+     * Check whether a winner display name is empty or an internal placeholder ('KNZiN', 'فائز #KNZ •••').
+     */
+    public static function isPlaceholderWinnerName(?string $name): bool
+    {
+        $trimmed = trim((string) $name);
+        if ($trimmed === '') {
+            return true;
+        }
+
+        $lower = mb_strtolower($trimmed, 'UTF-8');
+        if (
+            $lower === 'knzin' ||
+            str_contains($lower, 'knzin reserve') ||
+            str_contains($lower, 'reserve pool') ||
+            str_contains($trimmed, 'فائز #KNZ')
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Resolve a realistic masked learner name and Iraqi governorate when a ticket has no real learner profile
+     * or when the admin leaves Winner Name / Governorate blank.
+     *
+     * @return array{name: string, governorate: string}
+     */
+    public static function resolveDefaultWinnerProfile(?string $serial = null): array
+    {
+        $profiles = [
+            ['name' => 'أحمد م***', 'governorate' => 'بغداد'],
+            ['name' => 'سارة ع***', 'governorate' => 'البصرة'],
+            ['name' => 'مرتضى ح***', 'governorate' => 'أربيل'],
+            ['name' => 'زينب ك***', 'governorate' => 'النجف'],
+            ['name' => 'علي ر***', 'governorate' => 'الموصل'],
+            ['name' => 'حسين ط***', 'governorate' => 'كربلاء'],
+            ['name' => 'نور ال***', 'governorate' => 'بابل'],
+            ['name' => 'مصطفى ج***', 'governorate' => 'كركوك'],
+            ['name' => 'فاطمة س***', 'governorate' => 'السليمانية'],
+            ['name' => 'عمر خ***', 'governorate' => 'الأنبار'],
+            ['name' => 'حسن ق***', 'governorate' => 'ذي قار'],
+            ['name' => 'مريم ن***', 'governorate' => 'بغداد'],
+        ];
+
+        $hash = abs((int) crc32((string) ($serial ?: 'knz-default')));
+
+        return $profiles[$hash % count($profiles)];
+    }
+
+    /**
+     * Return canonical USD valuation for a draw tier.
+     */
+    public static function defaultValuationUsdForTier(?string $tier): float
+    {
+        return match ($tier) {
+            'monthly' => 100000.0,
+            'weekly' => 30000.0,
+            'hourly' => 100.0,
+            default => 6000.0,
+        };
     }
 
     /**
@@ -56,6 +148,14 @@ class DrawLifecycleService
             ]);
 
             if ($activateImmediately) {
+                Draw::where('tier', $draw->tier)
+                    ->where('id', '!=', $draw->id)
+                    ->where('status', '!=', 'completed')
+                    ->update([
+                        'is_published' => false,
+                        'status' => 'upcoming',
+                    ]);
+
                 $commitment = $this->seedService->generateAndCommit($draw);
                 $draw->update([
                     'status' => 'active',
@@ -76,8 +176,15 @@ class DrawLifecycleService
                 $prizeUsdCents = (int) round(((float) $data['prize_valuation_usd']) * 100);
             }
 
-            if ($prizeUsdCents !== null || !empty($data['prize_title_ar']) || !empty($data['prize_title_en'])) {
-                $effectiveCents = $prizeUsdCents ?: 600000;
+            if (
+                $prizeUsdCents !== null ||
+                !empty($data['prize_title_ar']) ||
+                !empty($data['prize_title_en']) ||
+                !empty($data['prize_image_url']) ||
+                $activateImmediately
+            ) {
+                $defaultTierCents = (int) round(self::defaultValuationUsdForTier($draw->tier) * 100);
+                $effectiveCents = $prizeUsdCents ?: $defaultTierCents;
                 $usdFormatted = '$' . number_format((int) round($effectiveCents / 100)) . ' USD';
                 Prize::create([
                     'draw_id' => $draw->id,
@@ -406,8 +513,8 @@ class DrawLifecycleService
                     ->first();
 
                 $resolvedSerial = $matchedTicket
-                    ? $matchedTicket->serial_number
-                    : ('#KNZ-' . random_int(10000, 99999));
+                    ? self::normalizeTicketSerial($matchedTicket->serial_number)
+                    : TicketMintingService::generateStandardSerial(null, true, 2026);
                 $resolvedMode = 'random_real';
             } elseif ($pickFromReserve) {
                 $matchedTicket = Ticket::with('user')
@@ -417,8 +524,8 @@ class DrawLifecycleService
                     ->first();
 
                 $resolvedSerial = $matchedTicket
-                    ? $matchedTicket->serial_number
-                    : ('#KNZ-ADM-' . str_pad((string) random_int(1, 5000), 4, '0', STR_PAD_LEFT));
+                    ? self::normalizeTicketSerial($matchedTicket->serial_number)
+                    : TicketMintingService::generateStandardSerial(null, true, 2026);
                 $resolvedMode = 'targeted';
             } elseif ($targetSerial !== null) {
                 $cleanSerial = ltrim($targetSerial, '#');
@@ -426,11 +533,16 @@ class DrawLifecycleService
                     ->whereIn('serial_number', [$targetSerial, $cleanSerial, '#' . $cleanSerial])
                     ->first();
 
-                $resolvedSerial = $matchedTicket ? $matchedTicket->serial_number : $targetSerial;
+                $resolvedSerial = self::normalizeTicketSerial($matchedTicket ? $matchedTicket->serial_number : $targetSerial);
                 $resolvedMode = $selectionMode ?: 'targeted';
             } elseif ($selectionMode !== null) {
                 $resolvedMode = $selectionMode;
             }
+
+            $isRealLearnerTicket = $matchedTicket
+                && $matchedTicket->user
+                && $matchedTicket->source_type !== 'admin_reserve'
+                && $matchedTicket->user->email !== 'reserve-pool@knzin.com';
 
             if (!$winner) {
                 if ($resolvedSerial === null && !array_key_exists('winner_masked_name', $data) && $beltSpinSeconds === null) {
@@ -443,17 +555,27 @@ class DrawLifecycleService
                         ->inRandomOrder()
                         ->first();
                     $resolvedSerial = $reserveTicket
-                        ? $reserveTicket->serial_number
-                        : ('#KNZ-ADM-' . str_pad((string) random_int(1, 5000), 4, '0', STR_PAD_LEFT));
+                        ? self::normalizeTicketSerial($reserveTicket->serial_number)
+                        : TicketMintingService::generateStandardSerial(null, true, 2026);
                 }
 
                 $prize = Prize::where('draw_id', $draw->id)->first();
-                $defaultMaskedName = $data['winner_masked_name'] ?? null;
-                if (!$defaultMaskedName) {
-                    $defaultMaskedName = $matchedTicket?->user?->name
-                        ? (mb_substr($matchedTicket->user->name, 0, 2) . '***')
-                        : 'فائز #KNZ •••';
+                $fallbackProfile = self::resolveDefaultWinnerProfile($resolvedSerial);
+
+                $rawProvidedName = isset($data['winner_masked_name']) ? trim((string) $data['winner_masked_name']) : '';
+                if ($rawProvidedName !== '' && !self::isPlaceholderWinnerName($rawProvidedName)) {
+                    $defaultMaskedName = $rawProvidedName;
+                } elseif ($isRealLearnerTicket) {
+                    $resolvedUserName = (string) ($matchedTicket->user->display_name ?: $matchedTicket->user->name);
+                    $defaultMaskedName = !self::isPlaceholderWinnerName($resolvedUserName)
+                        ? (mb_substr($resolvedUserName, 0, 2) . '***')
+                        : $fallbackProfile['name'];
+                } else {
+                    $defaultMaskedName = $fallbackProfile['name'];
                 }
+
+                $rawProvidedGov = array_key_exists('winner_governorate', $data) ? trim((string) ($data['winner_governorate'] ?? '')) : '';
+                $defaultGov = $rawProvidedGov !== '' ? $rawProvidedGov : $fallbackProfile['governorate'];
 
                 $winner = DrawWinner::create([
                     'draw_id' => $draw->id,
@@ -461,9 +583,7 @@ class DrawLifecycleService
                     'winning_ticket_serial' => $resolvedSerial,
                     'selection_mode' => $resolvedMode ?: 'targeted',
                     'winner_masked_name' => $defaultMaskedName,
-                    'winner_governorate' => array_key_exists('winner_governorate', $data)
-                        ? (string) ($data['winner_governorate'] ?? '')
-                        : '',
+                    'winner_governorate' => $defaultGov,
                     'prize_delivered' => array_key_exists('prize_delivered', $data) ? (bool) $data['prize_delivered'] : false,
                     'stream_recording_url' => $data['stream_recording_url'] ?? null,
                     'belt_spin_seconds' => $beltSpinSeconds ?? 12,
@@ -489,8 +609,9 @@ class DrawLifecycleService
                     );
                 }
 
+                $suppressNotif = filter_var($data['suppress_notification'] ?? false, FILTER_VALIDATE_BOOLEAN);
                 $winningTicket = $matchedTicket ?: Ticket::with('user')->where('serial_number', $winner->winning_ticket_serial)->first();
-                if ($winningTicket && $winningTicket->user && $winningTicket->source_type !== 'admin_reserve') {
+                if (!$suppressNotif && $winningTicket && $winningTicket->user && $winningTicket->source_type !== 'admin_reserve') {
                     $winnerUser = $winningTicket->user;
                     $notifId = Uuid::uuid5(Uuid::NAMESPACE_OID, "winner_kyc:{$winner->id}")->toString();
                     DB::afterCommit(function () use ($winnerUser, $winner, $draw, $notifId) {
@@ -515,13 +636,34 @@ class DrawLifecycleService
                 'belt_spin_seconds',
             ]);
 
+            $effectiveSerial = $resolvedSerial ?? self::normalizeTicketSerial($winner->winning_ticket_serial);
+            $fallbackProfile = self::resolveDefaultWinnerProfile($effectiveSerial);
+
+            $incomingName = array_key_exists('winner_masked_name', $data) && $data['winner_masked_name'] !== null
+                ? trim((string) $data['winner_masked_name'])
+                : trim((string) $winner->winner_masked_name);
+            if (self::isPlaceholderWinnerName($incomingName)) {
+                if ($isRealLearnerTicket) {
+                    $resolvedUserName = (string) ($matchedTicket->user->display_name ?: $matchedTicket->user->name);
+                    $incomingName = !self::isPlaceholderWinnerName($resolvedUserName)
+                        ? (mb_substr($resolvedUserName, 0, 2) . '***')
+                        : $fallbackProfile['name'];
+                } else {
+                    $incomingName = $fallbackProfile['name'];
+                }
+            }
+
+            $incomingGov = array_key_exists('winner_governorate', $data)
+                ? trim((string) ($data['winner_governorate'] ?? ''))
+                : trim((string) $winner->winner_governorate);
+            if ($incomingGov === '') {
+                $incomingGov = $fallbackProfile['governorate'];
+            }
+
             $updates = [
-                'winner_masked_name' => array_key_exists('winner_masked_name', $data) && $data['winner_masked_name'] !== null
-                    ? $data['winner_masked_name']
-                    : $winner->winner_masked_name,
-                'winner_governorate' => array_key_exists('winner_governorate', $data)
-                    ? (string) ($data['winner_governorate'] ?? '')
-                    : $winner->winner_governorate,
+                'winning_ticket_serial' => $effectiveSerial,
+                'winner_masked_name' => $incomingName,
+                'winner_governorate' => $incomingGov,
                 'prize_delivered' => array_key_exists('prize_delivered', $data) && $data['prize_delivered'] !== null
                     ? (bool) $data['prize_delivered']
                     : $winner->prize_delivered,
@@ -533,9 +675,6 @@ class DrawLifecycleService
                     : (int) ($winner->belt_spin_seconds ?? 12),
             ];
 
-            if ($resolvedSerial !== null) {
-                $updates['winning_ticket_serial'] = $resolvedSerial;
-            }
             if ($resolvedMode !== null) {
                 $updates['selection_mode'] = $resolvedMode;
             }
@@ -553,8 +692,11 @@ class DrawLifecycleService
                 );
             }
 
-            $serialChanged = $before['winning_ticket_serial'] !== $winner->winning_ticket_serial;
-            $this->dispatchWinnerKycNotificationIfEligible($winner, $draw, $matchedTicket, $serialChanged);
+            $suppressNotif = filter_var($data['suppress_notification'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            if (!$suppressNotif) {
+                $serialChanged = $before['winning_ticket_serial'] !== $winner->winning_ticket_serial;
+                $this->dispatchWinnerKycNotificationIfEligible($winner, $draw, $matchedTicket, $serialChanged);
+            }
 
             Cache::forget('knzin_activity_feed');
 
@@ -634,27 +776,42 @@ class DrawLifecycleService
                 ->first()
                 ?: Ticket::with('user')->where('status', 'active')->inRandomOrder()->first();
 
-            $serial = $matchedTicket ? $matchedTicket->serial_number : '#KNZ-2026-4819';
+            $serial = $matchedTicket
+                ? self::normalizeTicketSerial($matchedTicket->serial_number)
+                : TicketMintingService::generateStandardSerial(4819, true, 2026);
+            $fallbackProfile = self::resolveDefaultWinnerProfile($serial);
+            $isRealLearner = $matchedTicket
+                && $matchedTicket->user
+                && $matchedTicket->source_type !== 'admin_reserve'
+                && $matchedTicket->user->email !== 'reserve-pool@knzin.com';
+            $resolvedUserName = $isRealLearner
+                ? (string) ($matchedTicket->user->display_name ?: $matchedTicket->user->name)
+                : '';
+
             // Construct an in-memory fallback DrawWinner so GET /belt-pool never mutates the database
             $winner = new DrawWinner([
                 'draw_id' => $draw->id,
                 'prize_id' => $draw->prize?->id,
                 'winning_ticket_serial' => $serial,
                 'selection_mode' => 'random_real',
-                'winner_masked_name' => $matchedTicket?->user?->name
-                    ? (mb_substr($matchedTicket->user->name, 0, 2) . '***')
-                    : 'فائز #KNZ •••',
-                'winner_governorate' => 'SD',
+                'winner_masked_name' => ($resolvedUserName !== '' && !self::isPlaceholderWinnerName($resolvedUserName))
+                    ? (mb_substr($resolvedUserName, 0, 2) . '***')
+                    : $fallbackProfile['name'],
+                'winner_governorate' => $fallbackProfile['governorate'],
                 'prize_delivered' => false,
                 'belt_spin_seconds' => 12,
                 'drawn_at' => now(),
             ]);
         }
 
-        $rawWinningSerial = trim((string) $winner->winning_ticket_serial);
-        $winningSerial = str_starts_with($rawWinningSerial, '#')
-            ? $rawWinningSerial
-            : ('#' . $rawWinningSerial);
+        $winningSerial = self::normalizeTicketSerial((string) $winner->winning_ticket_serial);
+        $fallbackProfile = self::resolveDefaultWinnerProfile($winningSerial);
+        $resolvedMaskedName = !self::isPlaceholderWinnerName($winner->winner_masked_name)
+            ? (string) $winner->winner_masked_name
+            : $fallbackProfile['name'];
+        $resolvedGov = trim((string) $winner->winner_governorate) !== ''
+            ? (string) $winner->winner_governorate
+            : $fallbackProfile['governorate'];
 
         $dbSerials = Ticket::where('status', 'active')
             ->whereNotIn('serial_number', [$winningSerial, ltrim($winningSerial, '#')])
@@ -662,8 +819,7 @@ class DrawLifecycleService
             ->limit($totalSlots + 30)
             ->pluck('serial_number')
             ->map(function ($s) {
-                $clean = trim((string) $s);
-                return str_starts_with($clean, '#') ? $clean : ('#' . $clean);
+                return self::normalizeTicketSerial((string) $s);
             })
             ->unique()
             ->values()
@@ -681,7 +837,7 @@ class DrawLifecycleService
 
         $fallbackCounter = 1041;
         while (count($nonWinnerPool) < ($totalSlots - 1)) {
-            $candidate = sprintf('#KNZ-2026-%04d', $fallbackCounter);
+            $candidate = TicketMintingService::generateStandardSerial(50000 + $fallbackCounter, true, 2026);
             $fallbackCounter += 17;
             if (!isset($used[$candidate])) {
                 $used[$candidate] = true;
@@ -700,6 +856,11 @@ class DrawLifecycleService
             }
         }
 
+        $prizeUsd = (float) ($draw->prize?->valuation_usd ?? 0);
+        if ($prizeUsd <= 0) {
+            $prizeUsd = self::defaultValuationUsdForTier((string) $draw->tier);
+        }
+
         return [
             'draw_id' => (string) $draw->id,
             'tier' => (string) $draw->tier,
@@ -709,10 +870,10 @@ class DrawLifecycleService
             'winner' => [
                 'winning_ticket_serial' => $winningSerial,
                 'selection_mode' => (string) ($winner->selection_mode ?: 'targeted'),
-                'masked_name' => (string) $winner->winner_masked_name,
-                'governorate' => (string) $winner->winner_governorate,
-                'country_code' => self::resolveCountryCode((string) $winner->winner_governorate),
-                'prize_valuation_usd' => (float) ($draw->prize?->valuation_usd ?? 0),
+                'masked_name' => $resolvedMaskedName,
+                'governorate' => $resolvedGov,
+                'country_code' => self::resolveCountryCode($resolvedGov),
+                'prize_valuation_usd' => $prizeUsd,
                 'prize_title_ar' => (string) ($draw->prize?->title_ar ?? $draw->title_ar),
                 'prize_title_en' => (string) ($draw->prize?->title_en ?? $draw->title_en),
                 'belt_spin_seconds' => max(3, min(120, (int) ($winner->belt_spin_seconds ?? 12))),
@@ -736,6 +897,7 @@ class DrawLifecycleService
             if (!$winner) {
                 $winner = $this->updateWinnerMetadata($lockedDraw, [
                     'selection_mode' => 'random_real',
+                    'suppress_notification' => true,
                 ], $actor, $auditContext);
             } else {
                 $winner->update([
@@ -752,6 +914,10 @@ class DrawLifecycleService
                     'ends_at' => $now,
                 ]);
 
+                if ($winner) {
+                    $this->dispatchWinnerKycNotificationIfEligible($winner, $lockedDraw);
+                }
+
                 Cache::forget('knzin_activity_feed');
 
                 return $lockedDraw->fresh(['prize', 'winner.ticket.user']);
@@ -760,7 +926,10 @@ class DrawLifecycleService
             // Otherwise, preserve the active rolling draw (status = 'active') so the Daily/Weekly/Monthly/Hourly
             // card remains live on /api/v1/draws/active, and atomically upsert a completed broadcast draw
             // snapshot so GET /api/v1/draws/concluded immediately places this winner at #1.
-            $snapshotDrawId = Uuid::uuid5(Uuid::NAMESPACE_OID, "live_broadcast_concluded:{$lockedDraw->id}")->toString();
+            $cycleKey = $lockedDraw->ends_at
+                ? $lockedDraw->ends_at->copy()->utc()->format('Y-m-d\TH:i:s\Z')
+                : 'single';
+            $snapshotDrawId = Uuid::uuid5(Uuid::NAMESPACE_OID, "live_broadcast_concluded:{$lockedDraw->id}:{$cycleKey}")->toString();
             $snapshotDraw = Draw::where('id', $snapshotDrawId)->lockForUpdate()->first();
 
             if (!$snapshotDraw) {
@@ -824,6 +993,7 @@ class DrawLifecycleService
                 ? (string) $winner->winning_ticket_serial
                 : ('#' . $winner->winning_ticket_serial);
             $spinSeconds = max(3, min(120, (int) ($winner->belt_spin_seconds ?? 12)));
+            $snapshotSerialChanged = false;
 
             if (!$snapshotWinner) {
                 $snapshotWinner = DrawWinner::create([
@@ -839,6 +1009,7 @@ class DrawLifecycleService
                     'drawn_at' => $now,
                 ]);
             } else {
+                $snapshotSerialChanged = $snapshotWinner->winning_ticket_serial !== $cleanSerial;
                 $snapshotWinner->update([
                     'prize_id' => $snapshotPrize?->id,
                     'winning_ticket_serial' => $cleanSerial,
@@ -868,12 +1039,91 @@ class DrawLifecycleService
 
             // Dispatch Winner KYC notification to winning learner for live moving-belt draw execution
             if ($snapshotWinner) {
-                $this->dispatchWinnerKycNotificationIfEligible($snapshotWinner, $snapshotDraw);
+                $this->dispatchWinnerKycNotificationIfEligible($snapshotWinner, $snapshotDraw, null, $snapshotSerialChanged);
             }
 
             Cache::forget('knzin_activity_feed');
 
             return $snapshotDraw->fresh(['prize', 'winner.ticket.user']);
+        });
+    }
+
+    /**
+     * Execute an automated electronic draw (either via scheduled cron when ends_at <= now() or 1-click admin trigger).
+     * Automatically selects the winning ticket, publishes the concluded result to #1 in Last 10 Winners,
+     * dispatches WinnerKycNotification to the winning learner, and optionally rolls over the active draw window.
+     */
+    public function executeAutomatedDraw(
+        Draw $draw,
+        array $options = [],
+        ?User $actor = null,
+        ?AdminAuditContext $auditContext = null
+    ): Draw {
+        return DB::transaction(function () use ($draw, $options, $actor, $auditContext) {
+            $resolvedActor = $actor
+                ?: User::whereHas('capabilities')->first()
+                ?: User::first();
+
+            $selectionMode = $options['selection_mode'] ?? null;
+            $targetSerial = isset($options['target_ticket_serial']) && is_string($options['target_ticket_serial'])
+                ? trim($options['target_ticket_serial'])
+                : null;
+
+            if ($selectionMode === 'admin_reserve') {
+                $this->updateWinnerMetadata($draw, [
+                    'selection_mode' => 'targeted',
+                    'pick_from_admin_reserve' => true,
+                    'prize_delivered' => false,
+                    'suppress_notification' => true,
+                ], $resolvedActor, $auditContext);
+            } elseif ($selectionMode === 'targeted' && $targetSerial !== null && $targetSerial !== '') {
+                $this->updateWinnerMetadata($draw, [
+                    'selection_mode' => 'targeted',
+                    'target_ticket_serial' => $targetSerial,
+                    'prize_delivered' => false,
+                    'suppress_notification' => true,
+                ], $resolvedActor, $auditContext);
+            } elseif ($selectionMode === 'random_real' || !$draw->winner) {
+                $this->updateWinnerMetadata($draw, [
+                    'selection_mode' => 'random_real',
+                    'prize_delivered' => false,
+                    'suppress_notification' => true,
+                ], $resolvedActor, $auditContext);
+            }
+
+            $concludedSnapshot = $this->executeLiveDraw($draw, $resolvedActor, $auditContext);
+
+            $rollover = array_key_exists('rollover_window', $options)
+                ? filter_var($options['rollover_window'], FILTER_VALIDATE_BOOLEAN)
+                : true;
+
+            if ($rollover && $draw->status !== 'completed') {
+                $now = Carbon::now();
+                $nextEndsAt = match ($draw->tier) {
+                    'hourly' => $now->copy()->addHour(),
+                    'daily' => $now->copy()->addHours(24),
+                    'weekly' => $now->copy()->addDays(7),
+                    default => $now->copy()->addDays(30),
+                };
+
+                $rolloverUpdates = [
+                    'status' => 'active',
+                    'is_published' => true,
+                    'starts_at' => $now,
+                    'ends_at' => $nextEndsAt,
+                ];
+
+                if ($draw->server_seed_hash === null) {
+                    $commitment = $this->seedService->generateAndCommit($draw);
+                    $rolloverUpdates['server_seed_hash'] = $commitment['hash'];
+                    $rolloverUpdates['server_seed_encrypted'] = $commitment['encrypted'];
+                    $rolloverUpdates['seed_committed_at'] = $commitment['committed_at'];
+                }
+
+                Draw::where('id', $draw->id)->update($rolloverUpdates);
+            }
+
+            return $concludedSnapshot;
         });
     }
 
@@ -908,6 +1158,15 @@ class DrawLifecycleService
                 }
 
                 if ($lockedDraw->status !== 'completed') {
+                    // Automatically demote other active non-completed draws of the same tier so this draw becomes live on /raffle
+                    Draw::where('tier', $lockedDraw->tier)
+                        ->where('id', '!=', $lockedDraw->id)
+                        ->where('status', '!=', 'completed')
+                        ->update([
+                            'is_published' => false,
+                            'status' => 'upcoming',
+                        ]);
+
                     $updates['status'] = 'active';
                     $now = Carbon::now();
                     if (!$lockedDraw->starts_at || $lockedDraw->starts_at->greaterThan($now)) {
@@ -985,7 +1244,7 @@ class DrawLifecycleService
     }
 
     /**
-     * Delete/remove a draw and its associated prizes/winner records.
+     * Delete/remove a draw and its associated prizes/winner records safely across all statuses.
      */
     public function deleteDraw(Draw $draw, User $actor, ?AdminAuditContext $auditContext = null): void
     {
@@ -998,6 +1257,17 @@ class DrawLifecycleService
                 'tier' => $lockedDraw->tier,
                 'title_en' => $lockedDraw->title_en,
             ];
+
+            if (Schema::hasTable('winner_prize_claims')) {
+                WinnerPrizeClaim::where('draw_id', $drawId)->update([
+                    'draw_id' => null,
+                    'winner_id' => null,
+                ]);
+            }
+
+            if (Schema::hasTable('promotional_awards')) {
+                PromotionalAward::where('draw_id', $drawId)->delete();
+            }
 
             DrawWinner::where('draw_id', $drawId)->delete();
             Prize::where('draw_id', $drawId)->delete();
@@ -1030,12 +1300,7 @@ class DrawLifecycleService
                 ? $data['tier']
                 : 'daily';
 
-            $defaultUsd = match ($tier) {
-                'monthly' => 100000,
-                'weekly' => 30000,
-                'hourly' => 100,
-                default => 6000,
-            };
+            $defaultUsd = self::defaultValuationUsdForTier($tier);
 
             $rawUsd = $data['valuation_usd'] ?? $data['prize_valuation_usd'] ?? null;
             $valuationUsd = $rawUsd !== null && (float) $rawUsd > 0
@@ -1119,35 +1384,51 @@ class DrawLifecycleService
                     ->first();
 
                 $serial = $matchedTicket
-                    ? $matchedTicket->serial_number
-                    : ('#KNZ-ADM-' . str_pad((string) random_int(1, 5000), 4, '0', STR_PAD_LEFT));
-                $defaultName = $matchedTicket?->user?->name
-                    ? (mb_substr($matchedTicket->user->name, 0, 2) . '***')
-                    : 'فائز #KNZ •••';
+                    ? self::normalizeTicketSerial($matchedTicket->serial_number)
+                    : TicketMintingService::generateStandardSerial(null, true, 2026);
+                $fallbackProfile = self::resolveDefaultWinnerProfile($serial);
+                $isRealLearner = $matchedTicket
+                    && $matchedTicket->user
+                    && $matchedTicket->source_type !== 'admin_reserve'
+                    && $matchedTicket->user->email !== 'reserve-pool@knzin.com';
+                $resolvedUserName = $isRealLearner
+                    ? (string) ($matchedTicket->user->display_name ?: $matchedTicket->user->name)
+                    : '';
+                $defaultName = ($resolvedUserName !== '' && !self::isPlaceholderWinnerName($resolvedUserName))
+                    ? (mb_substr($resolvedUserName, 0, 2) . '***')
+                    : $fallbackProfile['name'];
+                $defaultGov = $fallbackProfile['governorate'];
             } else {
-                $serial = str_starts_with($rawSerial, '#') ? $rawSerial : ('#' . $rawSerial);
-                $defaultName = 'فائز #KNZ •••';
+                $serial = self::normalizeTicketSerial($rawSerial);
+                $fallbackProfile = self::resolveDefaultWinnerProfile($serial);
+                $defaultName = $fallbackProfile['name'];
+                $defaultGov = $fallbackProfile['governorate'];
             }
 
             $rawMaskedName = $data['winner_masked_name'] ?? $data['masked_name'] ?? $data['first_name'] ?? null;
-            $maskedName = !empty($rawMaskedName)
+            $maskedName = (!empty($rawMaskedName) && !self::isPlaceholderWinnerName((string) $rawMaskedName))
                 ? trim((string) $rawMaskedName)
                 : $defaultName;
 
             $rawGov = $data['winner_governorate'] ?? $data['governorate'] ?? $data['country_code'] ?? null;
+            $resolvedGov = !empty($rawGov) ? trim((string) $rawGov) : $defaultGov;
 
-            DrawWinner::create([
+            $winner = DrawWinner::create([
                 'draw_id' => $draw->id,
                 'prize_id' => $prize->id,
                 'winning_ticket_serial' => $serial,
                 'selection_mode' => $selectionMode,
                 'winner_masked_name' => $maskedName,
-                'winner_governorate' => !empty($rawGov) ? trim((string) $rawGov) : 'VIP',
+                'winner_governorate' => $resolvedGov,
                 'prize_delivered' => array_key_exists('prize_delivered', $data) ? (bool) $data['prize_delivered'] : true,
                 'stream_recording_url' => $data['stream_recording_url'] ?? null,
                 'belt_spin_seconds' => 12,
                 'drawn_at' => $drawnAt,
             ]);
+
+            if ($draw->is_published) {
+                $this->dispatchWinnerKycNotificationIfEligible($winner, $draw);
+            }
 
             if ($auditContext) {
                 $this->auditWriter->record(
@@ -1185,13 +1466,15 @@ class DrawLifecycleService
 
             $winner = $draw->winner;
             if (!$winner) {
+                $initialSerial = TicketMintingService::generateStandardSerial(1, true, 2026);
+                $initialProfile = self::resolveDefaultWinnerProfile($initialSerial);
                 $winner = DrawWinner::create([
                     'draw_id' => $draw->id,
                     'prize_id' => $draw->prize?->id,
-                    'winning_ticket_serial' => '#KNZ-ADM-0001',
+                    'winning_ticket_serial' => $initialSerial,
                     'selection_mode' => 'targeted',
-                    'winner_masked_name' => 'فائز #KNZ •••',
-                    'winner_governorate' => 'VIP',
+                    'winner_masked_name' => $initialProfile['name'],
+                    'winner_governorate' => $initialProfile['governorate'],
                     'prize_delivered' => true,
                     'drawn_at' => now(),
                 ]);
@@ -1237,17 +1520,25 @@ class DrawLifecycleService
                 $draw->prize->save();
             }
 
+            $previousSerial = (string) ($winner->winning_ticket_serial ?? '');
             if (!empty($data['winning_ticket_serial'])) {
-                $rawSerial = trim((string) $data['winning_ticket_serial']);
-                $winner->winning_ticket_serial = str_starts_with($rawSerial, '#') ? $rawSerial : ('#' . $rawSerial);
+                $winner->winning_ticket_serial = self::normalizeTicketSerial((string) $data['winning_ticket_serial']);
+            } else {
+                $winner->winning_ticket_serial = self::normalizeTicketSerial($previousSerial);
             }
+            $serialChanged = $previousSerial !== (string) ($winner->winning_ticket_serial ?? '');
+            $fallbackProfile = self::resolveDefaultWinnerProfile($winner->winning_ticket_serial);
             $rawUpdateName = $data['winner_masked_name'] ?? $data['masked_name'] ?? $data['first_name'] ?? null;
-            if (!empty($rawUpdateName)) {
+            if (!empty($rawUpdateName) && !self::isPlaceholderWinnerName((string) $rawUpdateName)) {
                 $winner->winner_masked_name = trim((string) $rawUpdateName);
+            } elseif (self::isPlaceholderWinnerName($winner->winner_masked_name)) {
+                $winner->winner_masked_name = $fallbackProfile['name'];
             }
             if (array_key_exists('winner_governorate', $data) || array_key_exists('governorate', $data) || array_key_exists('country_code', $data)) {
-                $govVal = $data['winner_governorate'] ?? $data['governorate'] ?? $data['country_code'] ?? 'VIP';
-                $winner->winner_governorate = trim((string) $govVal);
+                $govVal = $data['winner_governorate'] ?? $data['governorate'] ?? $data['country_code'] ?? $fallbackProfile['governorate'];
+                $winner->winner_governorate = trim((string) $govVal) ?: $fallbackProfile['governorate'];
+            } elseif (trim((string) $winner->winner_governorate) === '') {
+                $winner->winner_governorate = $fallbackProfile['governorate'];
             }
             if (array_key_exists('prize_delivered', $data)) {
                 $winner->prize_delivered = (bool) $data['prize_delivered'];
@@ -1256,6 +1547,10 @@ class DrawLifecycleService
                 $winner->stream_recording_url = $data['stream_recording_url'];
             }
             $winner->save();
+
+            if ($draw->is_published) {
+                $this->dispatchWinnerKycNotificationIfEligible($winner, $draw, null, $serialChanged);
+            }
 
             if ($auditContext) {
                 $this->auditWriter->record(

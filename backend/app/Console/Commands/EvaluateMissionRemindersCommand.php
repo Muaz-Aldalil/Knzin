@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
 use App\Models\CourseEntitlement;
@@ -40,13 +42,17 @@ class EvaluateMissionRemindersCommand extends Command
 
         CourseEntitlement::query()
             ->where('status', 'active')
-            ->with(['course', 'user'])
+            ->with(['course', 'user.notificationPreferences'])
             ->chunkById(250, function ($entitlements) use ($inactivityCutoff, $cooldownCutoff, &$coursePartsCache, &$processedPairs, &$dispatchedCount) {
                 foreach ($entitlements as $entitlement) {
                     $user = $entitlement->user;
                     $course = $entitlement->course;
 
                     if (!$user || !$course) {
+                        continue;
+                    }
+
+                    if (method_exists($user, 'allowsNotificationCategory') && !$user->allowsNotificationCategory('course_updates')) {
                         continue;
                     }
 

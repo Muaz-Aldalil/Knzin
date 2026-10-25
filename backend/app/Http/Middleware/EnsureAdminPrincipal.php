@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use App\Models\User;
@@ -28,8 +30,8 @@ class EnsureAdminPrincipal
         }
 
         // Safety guard: unsafe mock configuration outside local or testing
-        $isMock = config('services.google.mock', false);
-        $allowDemoAdmin = (bool) env('KNZIN_ALLOW_DEMO_ADMIN', false) || (bool) env('KNZIN_EXPOSE_DEV_OTP', false);
+        $isMock = (bool) config('services.google.mock', false);
+        $allowDemoAdmin = !app()->isProduction() && (bool) config('knzin.auth.allow_demo_admin', false);
         if ($isMock && !$allowDemoAdmin && !app()->environment(['local', 'testing'])) {
             return response()->json([
                 'status' => 'error',
@@ -38,14 +40,27 @@ class EnsureAdminPrincipal
             ], Response::HTTP_SERVICE_UNAVAILABLE);
         }
 
-        // Validate Sanctum token type and session age
-        $token = $user->currentAccessToken();
-        if ($token instanceof PersonalAccessToken) {
-            if ($token->name === 'guest_session_token') {
+        // Production guard: immediately purge and block any demonstration administrator accounts or capabilities
+        if (app()->isProduction()) {
+            app(\App\Services\Admin\AdminAuthService::class)->purgeDemoPrivilegesInProduction();
+            $normalizedEmail = strtolower(trim((string) $user->email));
+            if (in_array($normalizedEmail, \App\Services\Admin\AdminAuthService::DEMO_EMAILS, true)) {
                 return response()->json([
                     'status' => 'fail',
                     'code' => 'ERR_FORBIDDEN',
-                    'message' => 'Guest tokens are not authorized for administrative access.',
+                    'message' => 'Demonstration accounts are permanently disabled in production.',
+                ], Response::HTTP_FORBIDDEN);
+            }
+        }
+
+        // Validate Sanctum token type and session age
+        $token = $user->currentAccessToken();
+        if ($token instanceof PersonalAccessToken) {
+            if (in_array($token->name, ['guest_session_token', 'learner_session_token', 'learner_remember_token', 'google_auth_token', 'admin_challenge_token'], true)) {
+                return response()->json([
+                    'status' => 'fail',
+                    'code' => 'ERR_FORBIDDEN',
+                    'message' => 'Guest or learner tokens are not authorized for administrative access. Please sign in via the Admin Portal.',
                 ], Response::HTTP_FORBIDDEN);
             }
 

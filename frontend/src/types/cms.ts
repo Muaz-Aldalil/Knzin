@@ -190,6 +190,7 @@ export interface DrawContentSectionContent {
 export interface TickerAnnouncementItem {
   id: string;
   type: string;
+  country_code?: string | null;
   highlight_label_ar: string;
   highlight_label_en: string;
   text_ar: string;
@@ -209,6 +210,7 @@ export interface HowItWorksStepItem {
 export interface SiteShellSectionContent {
   ticker_enabled: boolean;
   ticker_speed: string;
+  ticker_include_live_feed?: boolean;
   ticker_announcements: TickerAnnouncementItem[];
   whatsapp_enabled: boolean;
   whatsapp_url: string;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Models\User;
@@ -97,6 +99,8 @@ class GoogleAuthService
             $this->failGoogleNotConfigured();
         }
 
+        app(OtpAuthService::class)->assertNotAdminOnPublicAuth($email);
+
         // Find or create Google authenticated user
         $googleUser = User::where('email', $email)
             ->where('auth_provider', 'google')
@@ -155,7 +159,7 @@ class GoogleAuthService
         $mergeStats = $this->mergeService->mergeGuestIntoGoogle($googleUser);
 
         // Issue Sanctum API token
-        $token = $googleUser->createToken('google_auth_token')->plainTextToken;
+        $token = $googleUser->createToken('google_auth_token', ['learner:access'])->plainTextToken;
 
         return [
             'user' => $googleUser,
@@ -223,6 +227,8 @@ class GoogleAuthService
             $avatarUrl = $payload['picture'] ?? null;
         }
 
+        app(OtpAuthService::class)->assertNotAdminOnPublicAuth($email);
+
         // 3. Find or create user
         $user = User::where('email', $email)->first();
 
@@ -280,7 +286,7 @@ class GoogleAuthService
         $mergeStats = $this->mergeService->mergeGuestIntoGoogle($user);
 
         // 5. Issue Sanctum API token
-        $token = $user->createToken('google_auth_token')->plainTextToken;
+        $token = $user->createToken('google_auth_token', ['learner:access'])->plainTextToken;
 
         return [
             'user' => $user,

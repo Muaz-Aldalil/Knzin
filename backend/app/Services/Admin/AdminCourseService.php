@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Admin;
 
 use App\Models\Course;
@@ -358,8 +360,10 @@ class AdminCourseService
 
             $hasLearnerChanges = $part->wasChanged([
                 'title_ar', 'title_en', 'syllabus_ar', 'syllabus_en',
+                'preview_summary_ar', 'preview_summary_en',
                 'resource_types', 'duration_minutes', 'is_active', 'is_free',
-                'video_url', 'pdf_url', 'pdf_title_ar', 'pdf_title_en', 'part_number'
+                'video_url', 'audio_url', 'audio_title_ar', 'audio_title_en',
+                'pdf_url', 'pdf_title_ar', 'pdf_title_en', 'part_number'
             ]);
 
             $this->auditWriter->record(
@@ -474,6 +478,11 @@ class AdminCourseService
             );
 
             $this->clearCatalogCache();
+
+            $parentCourse = Course::find($part->course_id);
+            if ($parentCourse) {
+                $this->notifyEntitledLearners($parentCourse);
+            }
 
             return $part->fresh();
         });
@@ -593,29 +602,32 @@ class AdminCourseService
                 return;
             }
 
-            User::whereIn('id', $userIds)->where('status', 'active')->chunkById(250, function ($users) use ($course, $version) {
-                $expectedIds = [];
-                foreach ($users as $u) {
-                    $expectedIds[$u->id] = \Ramsey\Uuid\Uuid::uuid5(
-                        \Ramsey\Uuid\Uuid::NAMESPACE_OID,
-                        "admin_update:course:{$course->id}:v{$version}:{$u->id}"
-                    )->toString();
-                }
-
-                $existingIds = array_flip(
-                    DB::table('notifications')
-                        ->whereIn('id', array_values($expectedIds))
-                        ->pluck('id')
-                        ->all()
-                );
-
-                foreach ($users as $user) {
-                    $notificationId = $expectedIds[$user->id];
-                    if (!isset($existingIds[$notificationId])) {
-                        $user->notify(new CourseContentUpdatedNotification($course, $version, $user));
+            User::whereIn('id', $userIds)
+                ->where('status', 'active')
+                ->with('notificationPreferences')
+                ->chunkById(250, function ($users) use ($course, $version) {
+                    $expectedIds = [];
+                    foreach ($users as $u) {
+                        $expectedIds[$u->id] = \Ramsey\Uuid\Uuid::uuid5(
+                            \Ramsey\Uuid\Uuid::NAMESPACE_OID,
+                            "admin_update:course:{$course->id}:v{$version}:{$u->id}"
+                        )->toString();
                     }
-                }
-            });
+
+                    $existingIds = array_flip(
+                        DB::table('notifications')
+                            ->whereIn('id', array_values($expectedIds))
+                            ->pluck('id')
+                            ->all()
+                    );
+
+                    foreach ($users as $user) {
+                        $notificationId = $expectedIds[$user->id];
+                        if (!isset($existingIds[$notificationId]) && $user->allowsNotificationCategory('course_updates')) {
+                            $user->notify(new CourseContentUpdatedNotification($course, $version, $user));
+                        }
+                    }
+                });
         });
     }
 

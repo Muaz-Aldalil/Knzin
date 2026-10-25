@@ -24,19 +24,26 @@ class AdminDrawController extends ApiController
      */
     public function index(Request $request): JsonResponse
     {
-        $perPage = min(50, max(1, (int) $request->query('per_page', 25)));
+        $perPage = min(100, max(1, (int) $request->query('per_page', 50)));
         $cursor = $request->query('cursor');
         $published = $request->query('published');
         $status = $request->query('status');
 
-        $query = Draw::with(['prizes', 'winner'])->orderBy('id', 'desc');
+        $query = Draw::with(['prizes', 'winner'])
+            ->orderByRaw("CASE WHEN is_published = 1 AND status != 'completed' THEN 0 WHEN status != 'completed' THEN 1 ELSE 2 END ASC")
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc');
 
         if ($published !== null) {
             $query->where('is_published', filter_var($published, FILTER_VALIDATE_BOOLEAN));
         }
 
         if ($status) {
-            $query->where('status', $status);
+            if ($status === 'active') {
+                $query->where('is_published', true)->where('status', '!=', 'completed');
+            } else {
+                $query->where('status', $status);
+            }
         }
 
         if ($cursor) {

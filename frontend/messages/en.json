@@ -11,7 +11,10 @@
     "loading": "Loading...",
     "errorOccurred": "An unexpected error occurred. Please try again.",
     "retry": "Retry",
-    "emptyState": "No items available at the moment."
+    "emptyState": "No items available at the moment.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit"
   },
   "nav": {
     "courses": "Vocational Courses",
@@ -371,8 +374,10 @@
   },
   "admin": {
     "navBroadcasts": "Broadcasts & Email Subscribers",
+    "navAnalytics": "Financial & Platform Analytics",
     "nav": {
       "dashboard": "Dashboard",
+      "analytics": "Financial & Platform Analytics",
       "settings": "Platform Settings",
       "affiliates": "Affiliate Oversight",
       "payouts": "Payout Settlements",

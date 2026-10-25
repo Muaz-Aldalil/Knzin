@@ -135,4 +135,61 @@ class AdminDrawsSwitchboardAndWinnersTest extends TestCase
         $concludedRes2->assertStatus(200);
         $this->assertCount(0, $concludedRes2->json('data.draws'));
     }
+
+    public function test_admin_can_delete_any_draw_and_normalizes_adm_serials_and_blocks_fake_image_uploads(): void
+    {
+        $headers = $this->createAdminHeaders();
+
+        // 1. Create an active draw and verify it appears first in GET /api/v1/admin/draws
+        $createRes = $this->withHeaders($headers)->postJson('/api/v1/admin/draws', [
+            'tier' => 'daily',
+            'execution_type' => 'live_broadcast',
+            'title_ar' => 'سحب يومي قابل للحذف',
+            'title_en' => 'Deletable Daily Draw',
+            'starts_at' => Carbon::now()->toIso8601String(),
+            'ends_at' => Carbon::now()->addDays(2)->toIso8601String(),
+            'activate_immediately' => true,
+            'prize_valuation_usd' => 6000,
+        ]);
+        $createRes->assertStatus(201);
+        $drawId = $createRes->json('data.id');
+
+        // Assign a legacy #KNZ-ADM-3166 serial and verify it is normalized to #KNZ-26-XXXX-YYYY (never ADM)
+        $winnerRes = $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$drawId}/winner", [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => '#KNZ-ADM-3166',
+        ]);
+        $winnerRes->assertStatus(200);
+        $normalizedSerial = $winnerRes->json('data.winning_ticket_serial');
+        $this->assertStringStartsWith('#KNZ-26-', $normalizedSerial);
+        $this->assertStringNotContainsString('ADM', $normalizedSerial);
+        $this->assertNotEmpty($winnerRes->json('data.winner_masked_name'));
+        $this->assertNotEquals('KNZiN', $winnerRes->json('data.winner_masked_name'));
+
+        // 2. Delete the active draw with associated prize and winner via DELETE /api/v1/admin/draws/{id}
+        $delRes = $this->withHeaders($headers)->deleteJson("/api/v1/admin/draws/{$drawId}");
+        $delRes->assertStatus(200)->assertJsonPath('data.deleted', true);
+        $this->assertDatabaseMissing('draws', ['id' => $drawId]);
+
+        // 3. Verify image upload security rejects a non-image file disguised as .png
+        $fakePdfDisguisedAsPng = \Illuminate\Http\UploadedFile::fake()->createWithContent(
+            'malicious.png',
+            "%PDF-1.5\n%Fake PDF disguised as PNG image"
+        );
+        $badUploadRes = $this->withHeaders($headers)->postJson('/api/v1/admin/media/upload-image', [
+            'image' => $fakePdfDisguisedAsPng,
+            'folder' => 'prizes',
+        ]);
+        $badUploadRes->assertStatus(422);
+
+        // 4. Verify valid binary PNG image upload succeeds without requiring GD extension
+        $validPngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $validPng = \Illuminate\Http\UploadedFile::fake()->createWithContent('prize.png', $validPngBytes);
+        $goodUploadRes = $this->withHeaders($headers)->postJson('/api/v1/admin/media/upload-image', [
+            'image' => $validPng,
+            'folder' => 'prizes',
+        ]);
+        $goodUploadRes->assertStatus(200);
+        $this->assertStringContainsString('/storage/prizes/', $goodUploadRes->json('data.url'));
+    }
 }

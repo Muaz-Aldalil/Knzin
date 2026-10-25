@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Resources\ActivityEventResource;
@@ -103,7 +105,7 @@ class ActivityController extends ApiController
     }
 
     /**
-     * Curated platform educational and legal transparency bulletins.
+     * Curated platform activity and transparency bulletins used when no live DB orders exist.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -111,36 +113,69 @@ class ActivityController extends ApiController
     {
         return [
             [
-                'key' => 'bulletin_vocational_hours',
-                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_vocational_hours'), 0, 12),
+                'key' => 'bulletin_winner_daily_8492',
+                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_winner_daily_8492'), 0, 12),
                 'type' => 'bulletin',
                 'country_code' => 'SA',
-                'text_ar' => 'أكثر من 1,200 ساعة تدريبية مهنية مكتملة هذا الأسبوع في كَنزين!',
-                'text_en' => 'Over 1,200 vocational training hours completed this week on KNZiN!',
-                'highlight_label_ar' => 'إعلان تعليمي',
-                'highlight_label_en' => 'Platform Bulletin',
+                'text_ar' => 'أحمد م. فاز بجائزة $6,000 كاش في السحب اليومي المباشر — تذكرة #KNZ-8492',
+                'text_en' => 'Ahmed M. won the $6,000 Daily Cash Prize — Ticket #KNZ-8492',
+                'highlight_label_ar' => 'فائز بالسحب',
+                'highlight_label_en' => 'Prize Winner',
                 'timestamp' => $now->copy()->startOfDay()->toIso8601String(),
             ],
             [
-                'key' => 'bulletin_pricing_tickets',
-                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_pricing_tickets'), 0, 12),
+                'key' => 'bulletin_enrolled_phone_repair',
+                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_enrolled_phone_repair'), 0, 12),
                 'type' => 'bulletin',
                 'country_code' => 'AE',
-                'text_ar' => 'كل جزء مهني بقيمة 2$ أو باقة 10$ يتضمن تذاكر سحب مرفقة رسمية (6 تذاكر للباقة الكاملة).',
-                'text_en' => 'Every vocational course part ($2 or $10 bundle) includes official draw tickets (6 tickets per bundle).',
-                'highlight_label_ar' => 'شفافية',
-                'highlight_label_en' => 'Transparency',
+                'text_ar' => 'سارة ع. اشتركت في الباقة الكاملة لدورة صيانة الهواتف الذكية وحصلت على 12 تذكرة سحب',
+                'text_en' => 'Sara A. enrolled in the full Smartphones Hardware Repair bundle & received 12 draw tickets',
+                'highlight_label_ar' => 'اشتراك بدورة',
+                'highlight_label_en' => 'Course Enrolled',
                 'timestamp' => $now->copy()->startOfDay()->toIso8601String(),
             ],
             [
-                'key' => 'bulletin_provable_fairness',
-                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_provable_fairness'), 0, 12),
+                'key' => 'bulletin_member_joined_qa',
+                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_member_joined_qa'), 0, 12),
                 'type' => 'bulletin',
                 'country_code' => 'QA',
-                'text_ar' => 'سحوبات نقدية وجوائز كبرى تُبث مباشرة على يوتيوب بنزاهة رقمية معلنة.',
-                'text_en' => 'Cash draws and grand prizes broadcast live on YouTube with provable fairness.',
-                'highlight_label_ar' => 'نزاهة معلنة',
-                'highlight_label_en' => 'Fairness',
+                'text_ar' => 'انضمام عبد الله ق. إلى مجتمع متدربي كَنزين وبدء الجزء المجاني الأول',
+                'text_en' => 'Abdullah Q. joined the KNZiN learner community and started Free Part 1',
+                'highlight_label_ar' => 'انضمام جديد',
+                'highlight_label_en' => 'New Member',
+                'timestamp' => $now->copy()->startOfDay()->toIso8601String(),
+            ],
+            [
+                'key' => 'bulletin_winner_weekly_3910',
+                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_winner_weekly_3910'), 0, 12),
+                'type' => 'bulletin',
+                'country_code' => 'KW',
+                'text_ar' => 'فاطمة خ. ربحت جائزة $30,000 كاش في السحب الأسبوعي — تذكرة #KNZ-3910',
+                'text_en' => 'Fatima K. won the $30,000 Weekly Cash Draw — Ticket #KNZ-3910',
+                'highlight_label_ar' => 'فائز بالسحب',
+                'highlight_label_en' => 'Prize Winner',
+                'timestamp' => $now->copy()->startOfDay()->toIso8601String(),
+            ],
+            [
+                'key' => 'bulletin_enrolled_auto_detailing',
+                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_enrolled_auto_detailing'), 0, 12),
+                'type' => 'bulletin',
+                'country_code' => 'IQ',
+                'text_ar' => 'يوسف ن. سجل في دورة العناية المتقدمة بالسيارات وحماية النانو سيراميك (+12 تذكرة سحب)',
+                'text_en' => 'Youssef N. enrolled in Advanced Auto Detailing & Nano-Ceramic Protection (+12 draw tickets)',
+                'highlight_label_ar' => 'اشتراك بدورة',
+                'highlight_label_en' => 'Course Enrolled',
+                'timestamp' => $now->copy()->startOfDay()->toIso8601String(),
+            ],
+            [
+                'key' => 'bulletin_member_joined_jo',
+                'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_member_joined_jo'), 0, 12),
+                'type' => 'bulletin',
+                'country_code' => 'JO',
+                'text_ar' => 'انضمام ريم ح. وتفعيل حسابها في برنامج شركاء الـ 40%',
+                'text_en' => 'Reem H. joined KNZiN and activated her 40% Partner referral link',
+                'highlight_label_ar' => 'انضمام جديد',
+                'highlight_label_en' => 'New Member',
                 'timestamp' => $now->copy()->startOfDay()->toIso8601String(),
             ],
         ];

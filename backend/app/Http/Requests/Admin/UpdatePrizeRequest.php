@@ -11,10 +11,11 @@ class UpdatePrizeRequest extends AdminFormRequest
             'title_en' => ['sometimes', 'string', 'max:255'],
             'description_ar' => ['nullable', 'string'],
             'description_en' => ['nullable', 'string'],
-            'category' => ['sometimes', 'string', 'in:grand,major,minor,consolation'],
+            'category' => ['sometimes', 'string', 'in:cash,merchandise,grand,major,minor,consolation'],
             'valuation_usd_cents' => ['sometimes', 'integer', 'min:0'],
+            'retail_value_usd_cents' => ['sometimes', 'integer', 'min:0'],
             'display_iqd_label' => ['nullable', 'string', 'max:255'],
-            'image_url' => ['nullable', 'url', 'max:500'],
+            'image_url' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

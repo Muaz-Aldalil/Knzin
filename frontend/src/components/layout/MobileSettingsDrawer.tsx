@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Link, usePathname, useRouter } from '@/i18n/routing';
+import { Link, usePathname, useRouter, saveScrollForLocaleSwitch } from '@/i18n/routing';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -139,8 +139,9 @@ export function MobileSettingsDrawer({
         setIsSavingSettings(false);
       }
     }
+    saveScrollForLocaleSwitch();
     onClose();
-    router.replace(pathname, { locale: nextLocale });
+    router.replace(pathname, { locale: nextLocale, scroll: false });
   };
 
   const handleToggleNotifPref = (key: keyof NotificationPreferences) => {
@@ -421,4 +422,14 @@ export function MobileSettingsDrawer({
                   )}
                   <span className="text-sm font-bold">
                     {isLoggingOut ? tNav('loggingOut') : tNav('logout')}
-                 
+                  </span>
+                </div>
+                <ChevronIcon className="w-4 h-4 opacity-70 shrink-0" />
+              </button>
+            </div>
+          )}
+        </div>
+      </DrawerContent>
+    </Drawer>
+  );
+}

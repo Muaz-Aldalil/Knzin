@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Admin;
 
 use App\Models\Draw;
 use App\Models\PromotionalAward;
 use App\Models\User;
+use App\Notifications\PromotionalAwardGrantedNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -60,6 +63,12 @@ class PromotionalAwardService
                     ]
                 );
             }
+
+            DB::afterCommit(function () use ($recipient, $award) {
+                if ($recipient->status === 'active') {
+                    $recipient->notify(new PromotionalAwardGrantedNotification($award));
+                }
+            });
 
             return $award;
         });

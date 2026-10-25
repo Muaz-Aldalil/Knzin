@@ -51,12 +51,23 @@ describe('Feature 018 — Draw Tracks, Unified /profile & Financial Analytics In
     assert.ok(!concludedContent.includes('winner.governorate'), 'ConcludedDrawsList must not display winner governorate/country');
   });
 
-  it('4. Admin Overview page renders Period Filter Bar, 4 Summary Cards, Daily Breakdown, and Last 10 Winners Audit Table (FR-007)', () => {
+  it('4. Dedicated Admin Analytics page (/admin/analytics) renders Period Filter Bar, 4 Summary Cards, Interactive Trend Line Chart, Daily Breakdown, and Last 10 Winners Audit Table while Admin Overview links to /admin/analytics (Feature 018 FR-007 & Feature 030)', () => {
     const adminOverviewPath = path.resolve(frontendRoot, 'src/app/[locale]/admin/page.tsx');
-    const adminContent = fs.readFileSync(adminOverviewPath, 'utf8');
+    const adminAnalyticsPath = path.resolve(frontendRoot, 'src/app/[locale]/admin/analytics/page.tsx');
+    const trendChartPath = path.resolve(frontendRoot, 'src/components/admin/AnalyticsTrendLineChart.tsx');
+    const adminOverviewContent = fs.readFileSync(adminOverviewPath, 'utf8');
+    const adminAnalyticsContent = fs.readFileSync(adminAnalyticsPath, 'utf8');
+    const trendChartContent = fs.readFileSync(trendChartPath, 'utf8');
 
-    assert.ok(adminContent.includes('daily_series'), 'Admin Overview must render daily_series breakdown table');
-    assert.ok(adminContent.includes('last_10_winners'), 'Admin Overview must render last_10_winners audit table');
-    assert.ok(adminContent.includes('periodOptions'), 'Admin Overview must render period filter options');
+    assert.ok(!adminOverviewContent.includes('admin-financial-command-center'), 'Admin Overview must separate inline financial analytics out of /admin');
+    assert.ok(adminOverviewContent.includes('/admin/analytics'), 'Admin Overview must link to dedicated /admin/analytics tab');
+    assert.ok(adminAnalyticsContent.includes('AnalyticsTrendLineChart'), 'Admin Analytics must mount AnalyticsTrendLineChart');
+    assert.ok(adminAnalyticsContent.includes('daily_series'), 'Admin Analytics must render daily_series breakdown table');
+    assert.ok(adminAnalyticsContent.includes('last_10_winners'), 'Admin Analytics must render last_10_winners audit table');
+    assert.ok(adminAnalyticsContent.includes('periodOptions'), 'Admin Analytics must render period filter options');
+    assert.ok(trendChartContent.includes('data-testid="analytics-main-line-chart"'), 'AnalyticsTrendLineChart must render main SVG line chart container');
+    assert.ok(trendChartContent.includes('data-testid="analytics-executive-takeaway"'), 'AnalyticsTrendLineChart must render plain-language executive takeaway');
+    assert.ok(trendChartContent.includes('data-testid="chart-mode-financial"') && trendChartContent.includes('data-testid="chart-mode-activity"'), 'AnalyticsTrendLineChart must support both Financial ($) and Activity (Visitors/Orders/Tickets) modes');
+    assert.ok(trendChartContent.includes('[...dailySeries].reverse()'), 'AnalyticsTrendLineChart must sort daily_series chronologically left-to-right');
   });
 });

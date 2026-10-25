@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import { saveScrollForLocaleSwitch } from '@/i18n/routing';
 import { useAdminSession } from '@/hooks/admin/useAdminSession';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/components/providers/ThemeProvider';
@@ -51,14 +52,14 @@ export function AdminShell({ children }: AdminShellProps) {
   const { resolvedTheme, toggleTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
-  // Session expiration handler: Auto-save client draft, clear session, and cleanly redirect to login
+  // Session expiration handler: Auto-save client draft, clear session, and cleanly redirect to dedicated Admin login
   useEffect(() => {
     if (!isExpired) return;
 
     if (typeof window !== 'undefined') {
       saveCurrentPageDraft(window.location.pathname);
       void logout().then(() => {
-        const redirectUrl = `/${locale}/auth/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+        const redirectUrl = `/${locale}/admin/login?expired=1&redirect=${encodeURIComponent(window.location.pathname)}`;
         window.location.href = redirectUrl;
       });
     }
@@ -111,6 +112,7 @@ export function AdminShell({ children }: AdminShellProps) {
   const toggleLocale = () => {
     const nextLocale = isAr ? 'en' : 'ar';
     const newPath = window.location.pathname.replace(`/${locale}`, `/${nextLocale}`);
+    saveScrollForLocaleSwitch();
     window.location.href = newPath;
   };
 
@@ -122,7 +124,7 @@ export function AdminShell({ children }: AdminShellProps) {
     try {
       await logout();
     } finally {
-      window.location.href = `/${locale}/auth/login?logged_out=1`;
+      window.location.href = `/${locale}/admin/login?logged_out=1`;
     }
   };
 

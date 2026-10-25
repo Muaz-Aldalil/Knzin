@@ -68,7 +68,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { query, sort, distinctId, sessionId } = parseResult.data;
+    const { query, sort, locale, distinctId, sessionId } = parseResult.data;
+    const resolvedLocale = locale === 'en' ? 'en' : 'ar';
 
     let response;
 
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
           const parsed = JSON.parse(content || '{}');
           const hits = Array.isArray(parsed) ? parsed : parsed.hits || parsed.results || [];
           if (hits.length > 0) {
-            response = groundHits(query, hits, sort);
+            response = groundHits(query, hits, sort, resolvedLocale);
           }
         }
       } catch (err) {
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
 
     // Fallback or default: High-speed deterministic catalog matcher
     if (!response) {
-      response = searchCatalog(query, sort);
+      response = searchCatalog(query, sort, resolvedLocale);
     }
 
     // Telemetry: Capture search_performed on server with flush

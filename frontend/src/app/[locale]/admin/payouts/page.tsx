@@ -6,20 +6,29 @@ import { useAdminPayouts } from '@/hooks/admin/useAdminPayouts';
 import { PayoutRecord } from '@/types/admin';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { DataTable, Column } from '@/components/admin/DataTable';
+import {
+  useSlidingTabIndicator,
+  AdminSlidingPill,
+} from '@/components/admin/AdminAnimatedTabs';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { MoneyText } from '@/components/admin/MoneyText';
 import { PayoutSettleDialog } from '@/components/admin/PayoutSettleDialog';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
+import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { formatDate } from '@/lib/admin/format';
-import { BadgeDollarSign, CheckCircle2, XCircle, ShieldCheck, Filter } from 'lucide-react';
+import { BadgeDollarSign, CheckCircle2, XCircle } from 'lucide-react';
 
 export default function AdminPayoutsPage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [statusFilter, setStatusFilter] = useState('all');
   const [settlingPayout, setSettlingPayout] = useState<PayoutRecord | null>(null);
   const [rejectingPayout, setRejectingPayout] = useState<PayoutRecord | null>(null);
+
+  const { trackRef: statusTrackRef, sliderMetrics: statusSlider } =
+    useSlidingTabIndicator<HTMLDivElement>(statusFilter, isAr);
 
   const {
     payouts,
@@ -28,26 +37,45 @@ export default function AdminPayoutsPage() {
     isSettling,
     rejectPayout,
     isRejecting,
-    refetch,
   } = useAdminPayouts(statusFilter);
 
   const handleSettle = async (referenceNumber?: string, receiptFile?: File | null, notes?: string) => {
     if (!settlingPayout) return;
-    await settlePayout({
-      payoutNumber: settlingPayout.payout_number,
-      referenceNumber,
-      receiptFile,
-      notes,
-    });
+    try {
+      await settlePayout({
+        payoutNumber: settlingPayout.payout_number,
+        referenceNumber,
+        receiptFile,
+        notes,
+      });
+      showSuccess(
+        isAr
+          ? `تم حفظ وتسوية طلب السحب (${settlingPayout.payout_number}) بنجاح.`
+          : `Payout (${settlingPayout.payout_number}) settled and saved successfully.`
+      );
+    } catch (err) {
+      showError(err);
+      throw err;
+    }
   };
 
   const handleReject = async (reason: string) => {
     if (!rejectingPayout) return;
-    await rejectPayout({
-      payoutNumber: rejectingPayout.payout_number,
-      reason,
-    });
-    setRejectingPayout(null);
+    try {
+      const targetNum = rejectingPayout.payout_number;
+      await rejectPayout({
+        payoutNumber: targetNum,
+        reason,
+      });
+      setRejectingPayout(null);
+      showSuccess(
+        isAr
+          ? `تم رفض طلب السحب (${targetNum}) وإعادة الرصيد بنجاح.`
+          : `Payout (${targetNum}) rejected and balance restored successfully.`
+      );
+    } catch (err) {
+      showError(err);
+    }
   };
 
   const columns: Column<PayoutRecord>[] = [
@@ -240,26 +268,46 @@ export default function AdminPayoutsPage() {
           </div>
 
           {/* Status Filter Tabs */}
-          <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs max-w-full overflow-x-auto scrollbar-none self-start sm:self-auto">
+          <div
+            ref={statusTrackRef}
+            role="tablist"
+            className="relative flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs max-w-full overflow-x-auto scrollbar-none self-start sm:self-auto"
+            data-testid="admin-payouts-status-tabs"
+          >
+            <AdminSlidingPill
+              sliderMetrics={statusSlider}
+              variant="primary"
+              roundedClassName="rounded-lg"
+              data-testid="admin-payouts-status-sliding-pill"
+            />
             {[
               { id: 'all', ar: 'الكل', en: 'All' },
               { id: 'requested', ar: 'جديدة (مطلوبة)', en: 'Requested' },
               { id: 'processing', ar: 'قيد التنفيذ', en: 'Processing' },
               { id: 'completed', ar: 'مكتملة', en: 'Completed' },
               { id: 'rejected', ar: 'مرفوضة', en: 'Rejected' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  statusFilter === tab.id
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-content-secondary hover:text-content-primary'
-                }`}
-              >
-                {isAr ? tab.ar : tab.en}
-              </button>
-            ))}
+            ].map((tab) => {
+              const isActive = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  data-active-tab={isActive ? 'true' : 'false'}
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`relative z-20 px-3 py-1.5 rounded-lg font-semibold transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? statusSlider.ready
+                        ? 'bg-transparent text-white'
+                        : 'bg-primary text-white shadow-xs'
+                      : 'text-content-secondary hover:text-content-primary'
+                  }`}
+                >
+                  {isAr ? tab.ar : tab.en}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -271,6 +319,7 @@ export default function AdminPayoutsPage() {
           isLoading={isLoading}
           emptyMessage={isAr ? 'لا توجد طلبات سحب مطابقة.' : 'No payout requests found.'}
           mobileRenderer={renderPayoutMobileCard}
+          transitionKey={statusFilter}
         />
 
         {/* Settlement Dialog */}

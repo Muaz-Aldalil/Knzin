@@ -183,6 +183,16 @@ class AdminBroadcastAndPreferencesTest extends TestCase
             }
         );
 
+        // Sending administrator SHOULD also receive a copy of the broadcast notification
+        Notification::assertSentTo(
+            $this->admin,
+            AdminBroadcastNotification::class,
+            function (AdminBroadcastNotification $notification) use ($broadcast) {
+                return $notification->broadcast->id === $broadcast->id
+                    && $notification->id === Uuid::uuid5(Uuid::NAMESPACE_OID, "broadcast:{$broadcast->id}:{$this->admin->id}")->toString();
+            }
+        );
+
         // Opted-out user MUST NOT receive notification
         Notification::assertNotSentTo(
             $this->optedOutUser,

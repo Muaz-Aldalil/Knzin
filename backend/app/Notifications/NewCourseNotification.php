@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\Course;
@@ -38,16 +40,21 @@ class NewCourseNotification extends Notification implements ShouldQueue
             "course_pub:{$this->course->id}:{$notifiable->id}"
         )->toString();
 
-        // Check user marketing preferences for course_announcements
+        // Check user marketing preferences for course_announcements per channel
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
-            if (!$notifiable->allowsNotificationCategory('course_announcements')) {
-                return [];
+            $channels = [];
+            if ($notifiable->allowsNotificationCategory('course_announcements', false, 'database')) {
+                $channels[] = 'database';
             }
-        } else {
-            $prefs = $notifiable->notificationPreferences;
-            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->course_announcements === false)) {
-                return [];
+            if ($notifiable->allowsNotificationCategory('course_announcements', false, 'mail')) {
+                $channels[] = 'mail';
             }
+            return $channels;
+        }
+
+        $prefs = $notifiable->notificationPreferences;
+        if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->course_announcements === false)) {
+            return [];
         }
 
         return ['database', 'mail'];
@@ -59,7 +66,7 @@ class NewCourseNotification extends Notification implements ShouldQueue
     public function shouldSend(object $notifiable, string $channel): bool
     {
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
-            return $notifiable->allowsNotificationCategory('course_announcements', refresh: true);
+            return $notifiable->allowsNotificationCategory('course_announcements', refresh: true, channel: $channel);
         }
 
         return true;
@@ -76,19 +83,23 @@ class NewCourseNotification extends Notification implements ShouldQueue
             'user' => $notifiable->id,
             'category' => 'course_announcements',
         ]);
+        $priceUsd = '$' . number_format(((int) ($this->course->bundle_price_cents ?: 1000)) / 100, 2) . ' USD';
 
-        $mail = (new MailMessage)
+        return (new MailMessage)
             ->subject("دورة تدريبية جديدة متاحة الآن: {$courseTitle} | New Vocational Course")
             ->greeting("مرحباً {$notifiable->display_name}")
             ->line("يسرنا الإعلان عن إطلاق دورة مهنية جديدة: {$courseTitle}.")
             ->line("طوّر مهاراتك العملية واستفد من المحتوى التدريبي الشامل مع حجز التذاكر الترويجية للسحوبات.")
             ->action('استكشاف الدورة التدريبية / Explore Course', $courseUrl)
             ->line("تعلّم مهارة حقيقية وافتح آفاقاً جديدة لمستقبلك المهني.")
-            ->line("لإلغاء الاشتراك من إشعارات الدورات التدريبية الجديدة: {$unsubscribeUrl}");
-
-        $mail->viewData['unsubscribeUrl'] = $unsubscribeUrl;
-
-        return $mail;
+            ->line("لإلغاء الاشتراك من إشعارات الدورات التدريبية الجديدة: {$unsubscribeUrl}")
+            ->view('emails.layout', [
+                'badgeLabel' => 'NEW VOCATIONAL COURSE',
+                'calloutLabel' => 'دورة مهنية جديدة متاحة الآن على منصة كنزين',
+                'calloutValue' => $courseTitle,
+                'calloutMeta' => "باقة الدورة الكاملة: {$priceUsd}",
+                'unsubscribeUrl' => $unsubscribeUrl,
+            ]);
     }
 
     /**

@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Support\AdminCapabilities;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +19,8 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, HasUuids, Notifiable;
 
+    public const PROTECTED_OWNER_EMAIL = AdminCapabilities::PROTECTED_OWNER_EMAIL;
+
     /**
      * The attributes that are mass assignable.
      *
@@ -22,6 +28,8 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'email',
+        'password',
+        'password_set_at',
         'learner_code',
         'display_name',
         'auth_provider',
@@ -45,6 +53,7 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $hidden = [
+        'password',
         'remember_token',
     ];
 
@@ -57,6 +66,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'password_set_at' => 'datetime',
             'interest_answers_json' => 'array',
             'interest_quiz_completed_at' => 'datetime',
         ];
@@ -72,6 +82,44 @@ class User extends Authenticatable
                 $user->learner_code = static::generateUniqueLearnerCode();
             }
         });
+
+        static::deleting(function (User $user) {
+            $originalEmail = (string) ($user->getOriginal('email') ?: $user->email);
+            if ($user->isProtectedOwner() || AdminCapabilities::isProtectedOwnerEmail($originalEmail)) {
+                throw new AuthorizationException('Protected system owner account (muazaldalil@gmail.com) cannot be deleted.');
+            }
+        });
+
+        static::updating(function (User $user) {
+            $originalEmail = (string) $user->getOriginal('email');
+            if (!AdminCapabilities::isProtectedOwnerEmail($originalEmail)) {
+                return;
+            }
+
+            if ($user->isDirty('email') && !AdminCapabilities::isProtectedOwnerEmail((string) $user->email)) {
+                throw new AuthorizationException('Protected system owner email (muazaldalil@gmail.com) cannot be changed.');
+            }
+
+            if ($user->isDirty('status') && $user->status !== 'active') {
+                throw new AuthorizationException('Protected system owner account (muazaldalil@gmail.com) cannot be deactivated or suspended.');
+            }
+
+            if ($user->isDirty('merged_into_user_id') && $user->merged_into_user_id !== null) {
+                throw new AuthorizationException('Protected system owner account (muazaldalil@gmail.com) cannot be merged into another account.');
+            }
+
+            if ($user->isDirty('email_verified_at') && $user->getOriginal('email_verified_at') !== null && $user->email_verified_at === null) {
+                throw new AuthorizationException('Protected system owner verification status cannot be revoked.');
+            }
+        });
+    }
+
+    /**
+     * Determine whether this user account is the permanently protected system owner.
+     */
+    public function isProtectedOwner(): bool
+    {
+        return AdminCapabilities::isProtectedOwnerEmail($this->email);
     }
 
     /**
@@ -129,10 +177,10 @@ class User extends Authenticatable
     }
 
     /**
-     * Authoritative check whether this user allows a given marketing notification category.
+     * Authoritative check whether this user allows a given notification category (and optional channel).
      * When $refresh is true (e.g. inside a queued worker's shouldSend check), reloads preferences from DB.
      */
-    public function allowsNotificationCategory(string $category, bool $refresh = false): bool
+    public function allowsNotificationCategory(string $category, bool $refresh = false, ?string $channel = null): bool
     {
         if ($refresh) {
             $this->unsetRelation('notificationPreferences');
@@ -143,7 +191,7 @@ class User extends Authenticatable
             return true;
         }
 
-        return $prefs->allowsCategory($category);
+        return $prefs->allowsCategory($category, $channel);
     }
 
     /**
@@ -211,6 +259,30 @@ class User extends Authenticatable
     }
 
     /**
+     * Check if user has a password configured.
+     */
+    public function hasPassword(): bool
+    {
+        return !empty($this->password);
+    }
+
+    /**
+     * Admin security questions configured for this user.
+     */
+    public function adminSecurityQuestions(): HasMany
+    {
+        return $this->hasMany(AdminSecurityQuestion::class)->orderBy('question_index');
+    }
+
+    /**
+     * Admin trusted devices recorded for this user.
+     */
+    public function adminTrustedDevices(): HasMany
+    {
+        return $this->hasMany(AdminTrustedDevice::class);
+    }
+
+    /**
      * Admin capabilities persistently granted to this user.
      */
     public function adminCapabilities(): HasMany
@@ -228,6 +300,10 @@ class User extends Authenticatable
      */
     public function hasCapability(string $capability): bool
     {
+        if ($this->isProtectedOwner() && in_array($capability, AdminCapabilities::ALL, true)) {
+            return true;
+        }
+
         return $this->adminCapabilities()
             ->active()
             ->where('capability', $capability)
@@ -239,6 +315,10 @@ class User extends Authenticatable
      */
     public function isAdmin(): bool
     {
+        if ($this->isProtectedOwner()) {
+            return true;
+        }
+
         return $this->adminCapabilities()->active()->exists();
     }
 
@@ -285,6 +365,10 @@ class User extends Authenticatable
         ?User $revokedBy = null,
         ?string $reason = null
     ): bool {
+        if ($this->isProtectedOwner()) {
+            throw new AuthorizationException('Cannot revoke administrative capabilities from the protected system owner (muazaldalil@gmail.com).');
+        }
+
         $existing = $this->adminCapabilities()
             ->where('capability', $capability)
             ->where('status', 'active')

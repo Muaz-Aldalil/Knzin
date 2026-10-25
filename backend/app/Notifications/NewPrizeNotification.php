@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\Draw;
@@ -39,16 +41,21 @@ class NewPrizeNotification extends Notification implements ShouldQueue
             "prize_pub:{$this->prize->id}:{$notifiable->id}"
         )->toString();
 
-        // Check user marketing preferences for prize_draw_promotions
+        // Check user marketing preferences for prize_draw_promotions per channel
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
-            if (!$notifiable->allowsNotificationCategory('prize_draw_promotions')) {
-                return [];
+            $channels = [];
+            if ($notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'database')) {
+                $channels[] = 'database';
             }
-        } else {
-            $prefs = $notifiable->notificationPreferences;
-            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
-                return [];
+            if ($notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'mail')) {
+                $channels[] = 'mail';
             }
+            return $channels;
+        }
+
+        $prefs = $notifiable->notificationPreferences;
+        if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
+            return [];
         }
 
         return ['database', 'mail'];
@@ -60,7 +67,7 @@ class NewPrizeNotification extends Notification implements ShouldQueue
     public function shouldSend(object $notifiable, string $channel): bool
     {
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
-            return $notifiable->allowsNotificationCategory('prize_draw_promotions', refresh: true);
+            return $notifiable->allowsNotificationCategory('prize_draw_promotions', refresh: true, channel: $channel);
         }
 
         return true;
@@ -78,7 +85,7 @@ class NewPrizeNotification extends Notification implements ShouldQueue
             'category' => 'prize_draw_promotions',
         ]);
 
-        $mail = (new MailMessage)
+        return (new MailMessage)
             ->subject("جائزة جديدة بانتظارك: {$prizeTitle} | New Prize Announced")
             ->greeting("مرحباً {$notifiable->display_name}")
             ->line("يسعدنا الإعلان عن إطلاق جائزة وسحب ترويجي جديد: {$prizeTitle}.")
@@ -86,11 +93,14 @@ class NewPrizeNotification extends Notification implements ShouldQueue
             ->line("احصل على تذاكرك الترويجية مع كل باقة دورات تدريبية تشترك بها.")
             ->action('عرض تفاصيل الجائزة والسحب / View Prize Details', $drawUrl)
             ->line("مع تحيات فريق منصة كنزين.")
-            ->line("لإلغاء الاشتراك من عروض السحوبات والجوائز: {$unsubscribeUrl}");
-
-        $mail->viewData['unsubscribeUrl'] = $unsubscribeUrl;
-
-        return $mail;
+            ->line("لإلغاء الاشتراك من عروض السحوبات والجوائز: {$unsubscribeUrl}")
+            ->view('emails.layout', [
+                'badgeLabel' => 'NEW PRIZE ANNOUNCED',
+                'calloutLabel' => 'جائزة سحب ترويجي جديدة متاحة الآن',
+                'calloutValue' => $prizeTitle,
+                'calloutMeta' => "القيمة التقديرية: {$this->prize->display_iqd_label}",
+                'unsubscribeUrl' => $unsubscribeUrl,
+            ]);
     }
 
     /**

@@ -2,11 +2,11 @@
 
 import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
-import { UserItem } from '@/hooks/admin/useAdminUsers';
+import { UserItem, isProtectedOwnerUser } from '@/hooks/admin/useAdminUsers';
 import { AdminCapability } from '@/types/admin';
 import { ReasonDialog } from './ReasonDialog';
 import { useAdminFeedback } from './AdminFeedbackContext';
-import { Shield, ShieldCheck, ShieldAlert, X, Plus, Trash2, Loader2 } from 'lucide-react';
+import { Shield, ShieldCheck, ShieldAlert, X, Plus, Trash2, Loader2, Lock } from 'lucide-react';
 
 const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string; descAr: string; descEn: string }[] = [
   {
@@ -77,8 +77,11 @@ export function CapabilityManager({
   const [isLoading, setIsLoading] = useState(false);
 
   const isSelf = currentUserId === user.id || (!!currentUserId && String(currentUserId) === String(user.id));
+  const isProtectedOwner = isProtectedOwnerUser(user);
+  const isLockedTarget = isSelf || isProtectedOwner;
 
   const handleGrant = async (capKey: string) => {
+    if (isLockedTarget) return;
     try {
       setIsLoading(true);
       await onGrant(capKey);
@@ -94,7 +97,7 @@ export function CapabilityManager({
   };
 
   const handleRevokeConfirm = async (reason: string) => {
-    if (!revokingCap) return;
+    if (!revokingCap || isLockedTarget) return;
     try {
       setIsLoading(true);
       await onRevoke(revokingCap, reason);
@@ -134,7 +137,16 @@ export function CapabilityManager({
           </button>
         </div>
 
-        {isSelf && (
+        {isProtectedOwner ? (
+          <div className="p-3.5 rounded-xl bg-surface-secondary text-content-secondary text-xs flex items-center gap-2">
+            <Lock className="w-4 h-4 text-primary shrink-0" />
+            <span>
+              {isAr
+                ? 'حساب المالك الأساسي للمنصة محمي بشكل دائم ولا يمكن لأي مشرف تعديل أو سحب صلاحياته.'
+                : 'Protected System Owner invariant: This account and its capabilities are permanently locked and cannot be revoked.'}
+            </span>
+          </div>
+        ) : isSelf ? (
           <div className="p-3.5 rounded-xl bg-surface-secondary text-content-secondary text-xs flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
             <span>
@@ -143,13 +155,13 @@ export function CapabilityManager({
                 : 'Anti-self-elevation invariant: You cannot modify your own administrative capabilities.'}
             </span>
           </div>
-        )}
+        ) : null}
 
         {/* Capabilities Grid */}
         <div className="space-y-2.5 max-h-[60vh] overflow-y-auto px-1">
           {ALL_CAPABILITIES.map((cap) => {
             const userCaps = user.capabilities || user.active_capabilities || [];
-            const hasCap = userCaps.includes(cap.key);
+            const hasCap = isProtectedOwner || userCaps.includes(cap.key);
 
             return (
               <div
@@ -173,10 +185,15 @@ export function CapabilityManager({
                 </div>
 
                 <div className="shrink-0 self-end sm:self-start pt-1">
-                  {hasCap ? (
+                  {isProtectedOwner ? (
+                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface text-content-muted text-xs font-bold select-none">
+                      <Lock className="w-3.5 h-3.5 text-primary" />
+                      <span>{isAr ? 'محمي' : 'Protected'}</span>
+                    </span>
+                  ) : hasCap ? (
                     <button
                       type="button"
-                      disabled={isSelf || isLoading}
+                      disabled={isLockedTarget || isLoading}
                       onClick={() => setRevokingCap(cap.key)}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-border-subtle text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       data-testid={`revoke-cap-${cap.key}`}
@@ -187,7 +204,7 @@ export function CapabilityManager({
                   ) : (
                     <button
                       type="button"
-                      disabled={isSelf || isLoading}
+                      disabled={isLockedTarget || isLoading}
                       onClick={() => handleGrant(cap.key)}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       data-testid={`grant-cap-${cap.key}`}
@@ -204,7 +221,7 @@ export function CapabilityManager({
 
         {/* Revoke Reason Dialog */}
         <ReasonDialog
-          isOpen={!!revokingCap}
+          isOpen={!!revokingCap && !isProtectedOwner}
           title={isAr ? 'سحب الصلاحية الإدارية' : 'Revoke Administrative Capability'}
           description={
             isAr

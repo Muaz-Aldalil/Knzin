@@ -17,6 +17,8 @@ export interface AuthUser {
   auth_provider?: string;
   isVerified?: boolean;
   is_verified?: boolean;
+  hasPassword?: boolean;
+  has_password?: boolean;
   country_code?: string | null;
   preferred_locale?: 'ar' | 'en' | null;
   preferredLocale?: 'ar' | 'en' | null;
@@ -34,13 +36,79 @@ export interface SendOtpResult {
   dev_code?: string | null;
 }
 
+export interface PasswordLoginResult {
+  requires_otp?: boolean;
+  reason?: string;
+  message?: string;
+  email?: string;
+  expires_in_seconds?: number;
+  dev_code?: string | null;
+  token?: string;
+  remember_token?: string | null;
+  user?: AuthUser;
+  merge_stats?: {
+    merged_orders_count: number;
+    deactivated_guests_count: number;
+  };
+}
+
+export interface RegisterResult {
+  requires_otp: boolean;
+  reason: string;
+  message: string;
+  email: string;
+  expires_in_seconds: number;
+  dev_code?: string | null;
+}
+
 export interface VerifyOtpResult {
   token: string;
+  remember_token?: string | null;
   user: AuthUser;
   merge_stats?: {
     merged_orders_count: number;
     deactivated_guests_count: number;
   };
+}
+
+export interface RememberedAccount {
+  id: string;
+  email: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
+  rememberToken: string;
+  savedAt: number;
+}
+
+const REMEMBERED_ACCOUNTS_STORAGE_KEY = 'knzin_remembered_accounts';
+const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+function readRememberedAccountsFromStorage(): RememberedAccount[] {
+  if (typeof window === 'undefined') return [];
+  const raw = localStorage.getItem(REMEMBERED_ACCOUNTS_STORAGE_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    return parsed.filter(
+      (item): item is RememberedAccount =>
+        Boolean(item?.email && item?.rememberToken) &&
+        typeof item.savedAt === 'number' &&
+        now - item.savedAt < REMEMBER_TTL_MS
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeRememberedAccountsToStorage(accounts: RememberedAccount[]): void {
+  if (typeof window === 'undefined') return;
+  if (accounts.length === 0) {
+    localStorage.removeItem(REMEMBERED_ACCOUNTS_STORAGE_KEY);
+  } else {
+    localStorage.setItem(REMEMBERED_ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts.slice(0, 5)));
+  }
 }
 
 let inFlightMePromise: Promise<AuthUser | null> | null = null;
@@ -52,6 +120,7 @@ function normalizeAuthUser(raw: AuthUser): AuthUser {
   const learnerCode = raw.learnerCode ?? raw.learner_code ?? null;
   const authProvider = raw.authProvider ?? raw.auth_provider;
   const isVerified = raw.isVerified ?? raw.is_verified;
+  const hasPassword = raw.hasPassword ?? raw.has_password;
   const preferredLocale = raw.preferredLocale ?? raw.preferred_locale ?? null;
   const preferredTheme = raw.preferredTheme ?? raw.preferred_theme ?? null;
 
@@ -67,6 +136,7 @@ function normalizeAuthUser(raw: AuthUser): AuthUser {
     ...(preferredTheme !== null ? { preferredTheme, preferred_theme: preferredTheme } : {}),
     ...(authProvider !== undefined ? { authProvider, auth_provider: authProvider } : {}),
     ...(isVerified !== undefined ? { isVerified, is_verified: isVerified } : {}),
+    ...(hasPassword !== undefined ? { hasPassword, has_password: hasPassword } : {}),
   };
 }
 
@@ -74,6 +144,7 @@ export function useAuth() {
   const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [rememberedAccounts, setRememberedAccounts] = useState<RememberedAccount[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Sync auth state from localStorage
@@ -84,6 +155,7 @@ export function useAuth() {
     const savedUser = localStorage.getItem('knzin_user');
 
     setToken(savedToken);
+    setRememberedAccounts(readRememberedAccountsFromStorage());
 
     if (savedUser) {
       try {
@@ -96,6 +168,50 @@ export function useAuth() {
     }
 
     setIsLoading(false);
+  }, []);
+
+  const persistRememberedAccount = useCallback((accountUser: AuthUser, rememberToken: string) => {
+    if (typeof window === 'undefined' || !rememberToken) return;
+    const normalized = normalizeAuthUser(accountUser);
+    const cleanEmail = normalized.email.trim().toLowerCase();
+    const current = readRememberedAccountsFromStorage().filter(
+      (item) => item.email.trim().toLowerCase() !== cleanEmail
+    );
+    const next: RememberedAccount[] = [
+      {
+        id: normalized.id,
+        email: cleanEmail,
+        displayName: normalized.displayName ?? normalized.display_name ?? null,
+        avatarUrl: normalized.avatarUrl ?? normalized.avatar_url ?? null,
+        rememberToken,
+        savedAt: Date.now(),
+      },
+      ...current,
+    ].slice(0, 5);
+    writeRememberedAccountsToStorage(next);
+    setRememberedAccounts(next);
+  }, []);
+
+  const removeRememberedAccount = useCallback(async (emailToRemove: string) => {
+    if (typeof window === 'undefined') return;
+    const cleanEmail = emailToRemove.trim().toLowerCase();
+    const current = readRememberedAccountsFromStorage();
+    const target = current.find((item) => item.email.trim().toLowerCase() === cleanEmail);
+    const next = current.filter((item) => item.email.trim().toLowerCase() !== cleanEmail);
+    writeRememberedAccountsToStorage(next);
+    setRememberedAccounts(next);
+    window.dispatchEvent(new Event('storage'));
+
+    if (target?.rememberToken) {
+      try {
+        await apiClient('/auth/remembered/revoke', {
+          method: 'POST',
+          body: JSON.stringify({ remember_token: target.rememberToken }),
+        });
+      } catch {
+        // Ignore network errors when revoking local remembered account
+      }
+    }
   }, []);
 
   const updateUser = useCallback((nextUser: AuthUser) => {
@@ -196,22 +312,110 @@ export function useAuth() {
     }
   }, [queryClient]);
 
-  const sendOtp = useCallback(async (email: string): Promise<SendOtpResult> => {
-    const res = await apiClient<SendOtpResult>('/auth/otp/send', {
+  const loginWithPassword = useCallback(async (
+    email: string,
+    password: string,
+    rememberMe = false
+  ): Promise<PasswordLoginResult> => {
+    const { getReferralData } = await import('@/lib/referral-cookie');
+    const referralCode = getReferralData().referralCode;
+    const cleanEmail = email.trim().toLowerCase();
+    const res = await apiClient<PasswordLoginResult>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: cleanEmail,
+        password,
+        remember_me: rememberMe,
+        ...(referralCode ? { referral_code: referralCode } : {}),
+      }),
+    });
+
+    if (!res.requires_otp && res.token && res.user) {
+      if (rememberMe && res.remember_token) {
+        persistRememberedAccount(res.user, res.remember_token);
+      } else if (!rememberMe) {
+        void removeRememberedAccount(cleanEmail);
+      }
+      login(res.token, res.user);
+    }
+
+    return res;
+  }, [login, persistRememberedAccount, removeRememberedAccount]);
+
+  const loginWithRememberedAccount = useCallback(async (email: string): Promise<VerifyOtpResult> => {
+    const cleanEmail = email.trim().toLowerCase();
+    const current = readRememberedAccountsFromStorage();
+    const target = current.find((item) => item.email.trim().toLowerCase() === cleanEmail);
+
+    if (!target?.rememberToken) {
+      throw new Error('REMEMBERED_ACCOUNT_NOT_FOUND');
+    }
+
+    const { getReferralData } = await import('@/lib/referral-cookie');
+    const referralCode = getReferralData().referralCode;
+
+    try {
+      const res = await apiClient<VerifyOtpResult>('/auth/login/remembered', {
+        method: 'POST',
+        body: JSON.stringify({
+          remember_token: target.rememberToken,
+          ...(referralCode ? { referral_code: referralCode } : {}),
+        }),
+      });
+
+      if (res.token && res.user) {
+        persistRememberedAccount(res.user, target.rememberToken);
+        login(res.token, res.user);
+      }
+
+      return res;
+    } catch (err) {
+      const next = current.filter((item) => item.email.trim().toLowerCase() !== cleanEmail);
+      writeRememberedAccountsToStorage(next);
+      setRememberedAccounts(next);
+      throw err;
+    }
+  }, [login, persistRememberedAccount]);
+
+  const registerWithPassword = useCallback(async (
+    email: string,
+    password: string,
+    passwordConfirmation: string,
+    displayName?: string
+  ): Promise<RegisterResult> => {
+    return await apiClient<RegisterResult>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        password,
+        password_confirmation: passwordConfirmation,
+        ...(displayName ? { display_name: displayName.trim() } : {}),
+      }),
+    });
+  }, []);
+
+  const requestPasswordReset = useCallback(async (email: string): Promise<SendOtpResult> => {
+    return await apiClient<SendOtpResult>('/auth/password/forgot', {
       method: 'POST',
       body: JSON.stringify({ email: email.trim().toLowerCase() }),
     });
-    return res;
   }, []);
 
-  const verifyOtp = useCallback(async (email: string, code: string): Promise<VerifyOtpResult> => {
+  const resetPasswordWithOtp = useCallback(async (
+    email: string,
+    code: string,
+    password: string,
+    passwordConfirmation: string
+  ): Promise<VerifyOtpResult> => {
     const { getReferralData } = await import('@/lib/referral-cookie');
     const referralCode = getReferralData().referralCode;
-    const res = await apiClient<VerifyOtpResult>('/auth/otp/verify', {
+    const res = await apiClient<VerifyOtpResult>('/auth/password/reset', {
       method: 'POST',
       body: JSON.stringify({
         email: email.trim().toLowerCase(),
         code: code.trim(),
+        password,
+        password_confirmation: passwordConfirmation,
         ...(referralCode ? { referral_code: referralCode } : {}),
       }),
     });
@@ -222,6 +426,46 @@ export function useAuth() {
 
     return res;
   }, [login]);
+
+  const sendOtp = useCallback(async (email: string, password?: string): Promise<SendOtpResult> => {
+    const res = await apiClient<SendOtpResult>('/auth/otp/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        ...(password ? { password } : {}),
+      }),
+    });
+    return res;
+  }, []);
+
+  const verifyOtp = useCallback(async (
+    email: string,
+    code: string,
+    password?: string,
+    rememberMe = false
+  ): Promise<VerifyOtpResult> => {
+    const { getReferralData } = await import('@/lib/referral-cookie');
+    const referralCode = getReferralData().referralCode;
+    const res = await apiClient<VerifyOtpResult>('/auth/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        code: code.trim(),
+        remember_me: rememberMe,
+        ...(password ? { password } : {}),
+        ...(referralCode ? { referral_code: referralCode } : {}),
+      }),
+    });
+
+    if (res.token && res.user) {
+      if (rememberMe && res.remember_token) {
+        persistRememberedAccount(res.user, res.remember_token);
+      }
+      login(res.token, res.user);
+    }
+
+    return res;
+  }, [login, persistRememberedAccount]);
 
   const verifyGoogleCredential = useCallback(async (credential: string): Promise<VerifyOtpResult> => {
     const { getReferralData } = await import('@/lib/referral-cookie');
@@ -244,10 +488,17 @@ export function useAuth() {
   return {
     token,
     user,
+    rememberedAccounts,
     isLoggedIn: !!token && !!user,
     isLoading,
     login,
     logout,
+    loginWithPassword,
+    loginWithRememberedAccount,
+    removeRememberedAccount,
+    registerWithPassword,
+    requestPasswordReset,
+    resetPasswordWithOtp,
     updateUser,
     refreshUser,
     sendOtp,

@@ -136,17 +136,29 @@ class PaymentMultiUserConcurrencyTest extends TestCase
     {
         $guestOrder = $this->createGuestOrder('guest_buyer@example.com', 'part');
 
-        // Anonymous request can initiate payment on guest order
+        // Anonymous request WITHOUT email is rejected (fail-closed)
+        $this->postJson("/api/v1/checkout/orders/{$guestOrder->order_number}/pay", [
+            'gateway' => 'simulator',
+            'locale' => 'ar',
+        ])->assertStatus(403)
+            ->assertJsonPath('error.code', 'ERR_FORBIDDEN');
+
+        $this->getJson("/api/v1/checkout/orders/{$guestOrder->order_number}/payment-status")
+            ->assertStatus(403)
+            ->assertJsonPath('error.code', 'ERR_FORBIDDEN');
+
+        // Anonymous request WITH matching email can initiate payment on guest order
         $payResponse = $this->postJson("/api/v1/checkout/orders/{$guestOrder->order_number}/pay", [
             'gateway' => 'simulator',
             'locale' => 'ar',
+            'email' => 'guest_buyer@example.com',
         ]);
 
         $payResponse->assertStatus(200)
             ->assertJsonPath('success', true);
 
-        // Anonymous request can poll status on guest order
-        $statusResponse = $this->getJson("/api/v1/checkout/orders/{$guestOrder->order_number}/payment-status");
+        // Anonymous request WITH matching email can poll status on guest order
+        $statusResponse = $this->getJson("/api/v1/checkout/orders/{$guestOrder->order_number}/payment-status?email=guest_buyer@example.com");
         $statusResponse->assertStatus(200)
             ->assertJsonPath('data.order_number', $guestOrder->order_number);
     }
@@ -206,6 +218,7 @@ class PaymentMultiUserConcurrencyTest extends TestCase
             $payResp = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
                 'gateway' => 'simulator',
                 'locale' => 'ar',
+                'email' => $user->email,
             ]);
 
             $payResp->assertStatus(200);

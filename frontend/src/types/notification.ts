@@ -6,6 +6,7 @@
 export type NotificationCategory =
   | 'transactional'
   | 'course_announcements'
+  | 'course_updates'
   | 'prize_draw_promotions'
   | 'admin_broadcasts'
   | 'admin_sales'
@@ -38,8 +39,17 @@ export interface NotificationItem {
 
 export interface NotificationPreferences {
   course_announcements: boolean;
+  course_updates?: boolean;
   prize_draw_promotions: boolean;
   admin_broadcasts: boolean;
+  course_announcements_in_app?: boolean;
+  course_announcements_email?: boolean;
+  course_updates_in_app?: boolean;
+  course_updates_email?: boolean;
+  prize_draw_promotions_in_app?: boolean;
+  prize_draw_promotions_email?: boolean;
+  admin_broadcasts_in_app?: boolean;
+  admin_broadcasts_email?: boolean;
   is_unsubscribed_from_all?: boolean;
 }
 

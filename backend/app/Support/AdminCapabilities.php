@@ -1,11 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Support;
 
 use App\Models\User;
 
 class AdminCapabilities
 {
+    public const PROTECTED_OWNER_EMAIL = 'muazaldalil@gmail.com';
+
     public const MANAGE_ADMIN_CAPABILITIES = 'manage_admin_capabilities';
     public const MANAGE_PLATFORM_SETTINGS = 'manage_platform_settings';
     public const ADJUDICATE_AFFILIATE_COPRIZE = 'adjudicate_affiliate_coprize';
@@ -21,6 +25,18 @@ class AdminCapabilities
         self::ISSUE_DRAW_AUDIT_APPROVAL,
         self::SETTLE_AFFILIATE_PAYOUT,
     ];
+
+    /**
+     * Determines whether the given email address belongs to the permanently protected system owner.
+     */
+    public static function isProtectedOwnerEmail(?string $email): bool
+    {
+        if ($email === null || $email === '') {
+            return false;
+        }
+
+        return strtolower(trim($email)) === self::PROTECTED_OWNER_EMAIL;
+    }
 
     /**
      * Determines whether the given administrator is authorized to view full recipient financial details.

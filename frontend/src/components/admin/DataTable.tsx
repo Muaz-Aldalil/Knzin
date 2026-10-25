@@ -23,6 +23,7 @@ interface DataTableProps<T> {
   mobileRenderer?: (item: T) => React.ReactNode;
   breakpoint?: 'sm' | 'md' | 'lg' | 'xl';
   minWidth?: string;
+  transitionKey?: string | number;
 }
 
 export function DataTable<T>({
@@ -37,9 +38,22 @@ export function DataTable<T>({
   mobileRenderer,
   breakpoint = 'lg',
   minWidth = 'min-w-[780px]',
+  transitionKey,
 }: DataTableProps<T>) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+
+  const firstKey = data.length > 0 ? String(keyExtractor(data[0])) : 'empty';
+  const lastKey = data.length > 0 ? String(keyExtractor(data[data.length - 1])) : 'empty';
+  const computedTransitionKey = `${transitionKey ?? 'default'}::${isLoading ? 'loading' : 'ready'}::${currentPage ?? 1}::${data.length}::${firstKey}::${lastKey}`;
+
+  const enterAnimationStyle = {
+    '--tw-enter-opacity': '0',
+    '--tw-enter-translate-x': isAr ? '-18px' : '18px',
+    '--tw-enter-translate-y': '6px',
+    '--tw-enter-scale': '0.994',
+    '--tw-duration': '360ms',
+  } as React.CSSProperties;
 
   const mobileHiddenClass =
     breakpoint === 'lg'
@@ -60,10 +74,17 @@ export function DataTable<T>({
       : 'hidden md:block';
 
   return (
-    <div className="bg-surface-card border border-border-subtle rounded-2xl overflow-hidden shadow-xs">
+    <div
+      data-testid="admin-data-table"
+      className="bg-surface-card border border-border-subtle rounded-2xl overflow-hidden shadow-xs"
+    >
       {/* Mobile Responsive Cards View when mobileRenderer is supplied */}
       {mobileRenderer && (
-        <div className={mobileHiddenClass}>
+        <div
+          key={`mobile-${computedTransitionKey}`}
+          className={`${mobileHiddenClass} animate-in fade-in motion-reduce:animate-none`}
+          style={enterAnimationStyle}
+        >
           {isLoading ? (
             <div className="px-6 py-12 text-center text-content-secondary">
               <div className="flex items-center justify-center gap-2">
@@ -99,7 +120,11 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border-subtle">
+          <tbody
+            key={`desktop-${computedTransitionKey}`}
+            className="divide-y divide-border-subtle animate-in fade-in motion-reduce:animate-none"
+            style={enterAnimationStyle}
+          >
             {isLoading ? (
               <tr>
                 <td colSpan={columns.length} className="px-6 py-12 text-center text-content-secondary">

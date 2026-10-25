@@ -8,6 +8,7 @@ import { routing } from '@/i18n/routing';
 import QueryProvider from '@/components/providers/QueryProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import NavigationProgressBar from '@/components/layout/NavigationProgressBar';
+import { AnalyticsTracker } from '@/components/analytics/AnalyticsTracker';
 import { TourProvider } from '@/components/tour/TourProvider';
 import { SiteFrame } from '@/components/layout/SiteFrame';
 import { Toaster } from '@/components/ui/sonner';
@@ -107,6 +108,7 @@ export default async function LocaleLayout({
               <PwaProvider>
                 <TourProvider>
                   <NavigationProgressBar />
+                  <AnalyticsTracker />
                   <Toaster dir={isRtl ? 'rtl' : 'ltr'} position="top-center" />
                   <TopInstallPromptBanner />
                   <InstallPwaModal />

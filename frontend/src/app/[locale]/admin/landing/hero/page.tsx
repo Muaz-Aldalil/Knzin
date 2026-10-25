@@ -246,45 +246,6 @@ export default function AdminHeroCmsPage() {
                 />
               </div>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-              <div>
-                <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'الزر الثانوي (عربي - اختياري)' : 'Secondary CTA Label (AR - Optional)'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.secondary_cta_label_ar || ''}
-                  onChange={(e) => handleChange('secondary_cta_label_ar', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
-                  dir="rtl"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'الزر الثانوي (إنجليزي - اختياري)' : 'Secondary CTA Label (EN - Optional)'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.secondary_cta_label_en || ''}
-                  onChange={(e) => handleChange('secondary_cta_label_en', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
-                  dir="ltr"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'رابط الزر الثانوي' : 'Secondary CTA Link/Anchor'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.secondary_cta_url || ''}
-                  onChange={(e) => handleChange('secondary_cta_url', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none"
-                  dir="ltr"
-                />
-              </div>
-            </div>
           </div>
 
           {/* Interactive Draw Countdown Card Settings */}

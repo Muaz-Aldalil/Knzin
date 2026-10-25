@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
     /*
     |--------------------------------------------------------------------------
@@ -45,7 +47,12 @@ return [
     |--------------------------------------------------------------------------
     */
     'auth' => [
-        'expose_dev_otp' => filter_var(env('KNZIN_EXPOSE_DEV_OTP', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
+        'expose_dev_otp' => env('APP_ENV') === 'production'
+            ? false
+            : filter_var(env('KNZIN_EXPOSE_DEV_OTP', false), FILTER_VALIDATE_BOOLEAN),
+        'allow_demo_admin' => env('APP_ENV') === 'production'
+            ? false
+            : filter_var(env('KNZIN_ALLOW_DEMO_ADMIN', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     /*

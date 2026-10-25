@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Exceptions\AlreadyEntitledException;
@@ -235,8 +237,16 @@ class OrderService
                     $userAgent
                 );
 
-                // Permanently bind referred_by_user_id on buyer account if not yet set so all future purchases also credit the promoter
-                if ($attribution && empty($user->referred_by_user_id) && !empty($attribution->referrer_user_id) && $attribution->referrer_user_id !== $user->id) {
+                // Permanently bind referred_by_user_id on buyer account if not yet set and caller is verified owner or guest account
+                $authUserId = auth('sanctum')->id() ?? auth()->id();
+                $canBindImmediately = $user->auth_provider === 'guest' || ($authUserId !== null && (string) $authUserId === (string) $user->id);
+                if (
+                    $canBindImmediately
+                    && $attribution
+                    && empty($user->referred_by_user_id)
+                    && !empty($attribution->referrer_user_id)
+                    && $attribution->referrer_user_id !== $user->id
+                ) {
                     $user->update(['referred_by_user_id' => $attribution->referrer_user_id]);
                 }
             }
@@ -254,12 +264,24 @@ class OrderService
     public function fulfillOrder(Order $order): Order
     {
         return DB::transaction(function () use ($order) {
-            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
+            $lockedOrder = Order::with(['user', 'referralAttribution'])->where('id', $order->id)->lockForUpdate()->firstOrFail();
 
             if ($lockedOrder->status !== 'completed') {
                 $lockedOrder->update([
                     'status' => 'completed',
                     'tickets_status' => 'pending',
+                ]);
+            }
+
+            if (
+                $lockedOrder->user
+                && empty($lockedOrder->user->referred_by_user_id)
+                && $lockedOrder->referralAttribution
+                && !empty($lockedOrder->referralAttribution->referrer_user_id)
+                && $lockedOrder->referralAttribution->referrer_user_id !== $lockedOrder->user->id
+            ) {
+                $lockedOrder->user->update([
+                    'referred_by_user_id' => $lockedOrder->referralAttribution->referrer_user_id,
                 ]);
             }
 
@@ -292,10 +314,11 @@ class OrderService
                 $adminRecipients = User::query()
                     ->where('status', 'active')
                     ->whereHas('capabilities', function ($query) {
-                        $query->whereIn('capability', [
-                            AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
-                            AdminCapabilities::SETTLE_AFFILIATE_PAYOUT,
-                        ]);
+                        $query->where('status', 'active')
+                            ->whereIn('capability', [
+                                AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
+                                AdminCapabilities::SETTLE_AFFILIATE_PAYOUT,
+                            ]);
                     })
                     ->get();
 

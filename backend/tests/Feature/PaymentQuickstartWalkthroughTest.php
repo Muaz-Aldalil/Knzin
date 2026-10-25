@@ -67,6 +67,7 @@ class PaymentQuickstartWalkthroughTest extends TestCase
         $payResponse = $this->postJson("/api/v1/checkout/orders/{$orderNumber}/pay", [
             'gateway' => 'simulator',
             'locale' => 'ar',
+            'email' => 'learner@example.com',
         ]);
 
         $payResponse->assertStatus(200)
@@ -100,7 +101,7 @@ class PaymentQuickstartWalkthroughTest extends TestCase
         // -------------------------------------------------------------------------
         // SCENARIO 1 - STEP 4: Verify Order Fulfillment & Polling Status
         // -------------------------------------------------------------------------
-        $statusResponse = $this->getJson("/api/v1/checkout/orders/{$orderNumber}/payment-status");
+        $statusResponse = $this->getJson("/api/v1/checkout/orders/{$orderNumber}/payment-status?email=learner@example.com");
         $statusResponse->assertStatus(200)
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.tickets_status', 'minted')

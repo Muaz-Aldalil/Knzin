@@ -23,15 +23,17 @@ describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search 
         'LatestThreeWinnersRow must slice exactly 3 latest winners'
       );
       assert.ok(
-        winnersSrc.includes('grid-cols-1 sm:grid-cols-3 lg:grid-cols-1'),
-        'LatestThreeWinnersRow must stack vertically on desktop (lg:grid-cols-1) and horizontally on tablet (sm:grid-cols-3)'
+        winnersSrc.includes('data-testid="latest-winners-horizontal-box"') &&
+          winnersSrc.includes('data-testid="latest-winners-horizontal-track"'),
+        'LatestThreeWinnersRow must render a single horizontal box at a time'
       );
       assert.ok(
-        winnersSrc.includes('data-testid={`latest-winner-card-${index + 1}`}') &&
-          winnersSrc.includes('data-testid={`latest-winner-avatar-${index + 1}`}') &&
-          winnersSrc.includes('data-testid={`latest-winner-first-name-${index + 1}`}') &&
-          winnersSrc.includes('data-testid={`latest-winner-prize-${index + 1}`}'),
-        'Each winner card must expose avatar, first-name, and prize test IDs'
+        winnersSrc.includes('latest-winner-card-') &&
+          winnersSrc.includes('latest-winner-avatar-') &&
+          winnersSrc.includes('latest-winner-first-name-') &&
+          winnersSrc.includes('latest-winner-prize-') &&
+          winnersSrc.includes('translateX(-${safeIndex * 100}%)'),
+        'Each winner card must expose avatar, first-name, and prize test IDs inside the horizontal single-box slider'
       );
     });
 

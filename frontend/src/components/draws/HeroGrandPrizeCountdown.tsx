@@ -11,7 +11,7 @@ import { DrawItem, DrawTier } from '@/types/draws';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { SeedCommitmentBadge } from './SeedCommitmentBadge';
-import { ArrowRight, Gift, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
@@ -216,7 +216,7 @@ export function HeroGrandPrizeCountdown() {
           {/* Start Column: Copy, Valuation & Call to Action */}
           <div className="lg:col-span-7 space-y-4 text-start">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-brand-gold">
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
                 {(isAr
                   ? heroCms?.countdown_badge_ar || raffleCms?.hero_badge_ar
                   : heroCms?.countdown_badge_en || raffleCms?.hero_badge_en) ||
@@ -278,24 +278,21 @@ export function HeroGrandPrizeCountdown() {
             </div>
 
             {/* Action CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-row items-center gap-2.5 sm:gap-3 pt-1">
               <Link
                 href="/raffle"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-gold hover:bg-brand-gold-hover text-brand-navy-dark text-xs sm:text-sm font-bold transition-colors"
+                className="inline-flex items-center justify-center whitespace-nowrap px-4 sm:px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-colors"
               >
-                <span className="w-2 h-2 rounded-full bg-brand-navy-dark shrink-0" />
                 <span>
                   {(isAr ? heroCms?.countdown_watch_cta_ar : heroCms?.countdown_watch_cta_en) ||
                     (isAr ? 'مشاهدة السحوبات المباشرة' : 'Watch Live Draws')}
                 </span>
-                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
               </Link>
 
               <Link
                 href="/#catalog"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs sm:text-sm font-semibold transition-colors"
+                className="inline-flex items-center justify-center whitespace-nowrap px-4 sm:px-5 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs sm:text-sm font-semibold transition-colors"
               >
-                <Gift className="h-4 w-4 text-accent" />
                 <span>
                   {(isAr ? heroCms?.countdown_browse_cta_ar : heroCms?.countdown_browse_cta_en) ||
                     t('browseCoursesToEnter')}
@@ -374,16 +371,16 @@ export function HeroGrandPrizeCountdown() {
         </div>
       </div>
 
-      {/* Polymarket-Style Bottom Control Bar: 3 Progress Dots (Start) + 2 Draw Buttons (End: Left in AR / Right in EN) */}
+      {/* Polymarket-Style Bottom Control Bar: Progress Dots (Start) + 2 Draw Buttons (End: Left in AR / Right in EN) */}
       <div
         data-testid="hero-draw-controls"
-        className="flex items-center justify-between gap-3 px-1"
+        className="flex items-center justify-between gap-2 sm:gap-3 px-1"
       >
-        {/* Start Side: 3 Progress Indicator Pills/Dots */}
+        {/* Start Side: Progress Indicator Dots */}
         <div
           role="tablist"
           aria-label={isAr ? 'بطاقات السحوبات' : 'Draw Cards'}
-          className="flex items-center gap-2"
+          className="flex items-center gap-1.5 sm:gap-2 shrink-0"
         >
           {threeDrawCards.map((card, idx) => {
             const isCurrent = idx === safeIndex;
@@ -397,29 +394,23 @@ export function HeroGrandPrizeCountdown() {
                 aria-label={label}
                 data-testid={`hero-draw-dot-${idx}`}
                 onClick={() => setActiveIndex(idx)}
-                className={`relative h-2 rounded-full overflow-hidden transition-all duration-300 cursor-pointer ${
+                className={`relative rounded-full transition-all duration-300 cursor-pointer shrink-0 ${
                   isCurrent
-                    ? 'w-10 bg-content-muted/25'
-                    : 'w-2 bg-content-muted/35 hover:bg-content-muted/60'
+                    ? 'w-2.5 h-2.5 bg-primary'
+                    : 'w-2 h-2 bg-content-muted/35 hover:bg-content-muted/60'
                 }`}
-              >
-                {isCurrent && (
-                  <span
-                    className="block h-full w-full bg-primary rounded-full origin-left rtl:origin-right transition-transform duration-300"
-                  />
-                )}
-              </button>
+              />
             );
           })}
         </div>
 
         {/* End Side (Right in EN LTR / Left in AR RTL): 2 Adjacent Draw Navigation Buttons */}
-        <div className="ms-auto flex items-center gap-2">
+        <div className="ms-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             data-testid="hero-draw-prev-btn"
             onClick={handlePrevCard}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-xs font-bold text-content-secondary hover:text-content-primary transition-colors cursor-pointer select-none"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-[11px] sm:text-xs font-bold text-content-secondary hover:text-content-primary whitespace-nowrap shrink-0 transition-colors cursor-pointer select-none"
           >
             <ChevronLeft className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" />
             <span>{prevDrawName}</span>
@@ -429,7 +420,7 @@ export function HeroGrandPrizeCountdown() {
             type="button"
             data-testid="hero-draw-next-btn"
             onClick={handleNextCard}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-xs font-bold text-content-secondary hover:text-content-primary transition-colors cursor-pointer select-none"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-[11px] sm:text-xs font-bold text-content-secondary hover:text-content-primary whitespace-nowrap shrink-0 transition-colors cursor-pointer select-none"
           >
             <span>{nextDrawName}</span>
             <ChevronRight className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" />

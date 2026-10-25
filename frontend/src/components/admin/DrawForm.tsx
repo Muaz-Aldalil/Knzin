@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import { DrawRecord } from '@/types/admin';
 import { CreateDrawPayload, UpdateDrawPayload } from '@/hooks/admin/useAdminDraws';
-import { Sparkles, Loader2, Gift, Zap } from 'lucide-react';
+import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
+import { uploadAdminImage, validateLocalImageFile } from '@/lib/api/media';
+import { Sparkles, Loader2, Gift, Zap, Upload, ImageIcon, X, Link2 } from 'lucide-react';
 
 interface DrawFormProps {
   initialDraw?: DrawRecord;
@@ -15,6 +17,7 @@ interface DrawFormProps {
 export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const { showSuccess, showError, showWarning } = useAdminFeedback();
 
   const isEditing = !!initialDraw;
   const isCompleted =
@@ -38,12 +41,41 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
       : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 16)
   );
 
-  // 1-Step Live Countdown Activation & Prize Fields (for new draws)
-  const [activateImmediately, setActivateImmediately] = useState(false);
+  // 1-Step Live Countdown Activation & Always-Visible Prize + Local Image Upload Fields
+  const [activateImmediately, setActivateImmediately] = useState(true);
   const [prizeValuationUsd, setPrizeValuationUsd] = useState<string>('10000');
   const [prizeTitleAr, setPrizeTitleAr] = useState('');
   const [prizeTitleEn, setPrizeTitleEn] = useState('');
   const [prizeImageUrl, setPrizeImageUrl] = useState('');
+  const [imageMode, setImageMode] = useState<'upload' | 'url'>('upload');
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const check = validateLocalImageFile(file, isAr);
+    if (!check.valid) {
+      showWarning(check.error || (isAr ? 'يرجى اختيار ملف صورة صالح.' : 'Please select a valid image file.'));
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      const uploaded = await uploadAdminImage(file, 'draws');
+      if (uploaded?.url) {
+        setPrizeImageUrl(uploaded.url);
+        showSuccess(isAr ? 'تم رفع صورة الجائزة بنجاح.' : 'Prize image uploaded successfully.');
+      }
+    } catch (err: any) {
+      showError(err?.message || (isAr ? 'فشل رفع الصورة. تأكد من أن الملف صورة صالحة.' : 'Failed to upload image.'));
+    } finally {
+      setIsUploadingImage(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,13 +89,11 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
     if (!isEditing) {
       payload.tier = tier;
       payload.execution_type = executionType;
-      if (activateImmediately) {
-        payload.activate_immediately = true;
-        payload.prize_valuation_usd = Math.max(1, Number(prizeValuationUsd) || 1000);
-        if (prizeTitleAr.trim()) payload.prize_title_ar = prizeTitleAr.trim();
-        if (prizeTitleEn.trim()) payload.prize_title_en = prizeTitleEn.trim();
-        if (prizeImageUrl.trim()) payload.prize_image_url = prizeImageUrl.trim();
-      }
+      payload.activate_immediately = activateImmediately;
+      payload.prize_valuation_usd = Math.max(1, Number(prizeValuationUsd) || 1000);
+      if (prizeTitleAr.trim()) payload.prize_title_ar = prizeTitleAr.trim();
+      if (prizeTitleEn.trim()) payload.prize_title_en = prizeTitleEn.trim();
+      if (prizeImageUrl.trim()) payload.prize_image_url = prizeImageUrl.trim();
     }
 
     await onSubmit(payload);
@@ -189,12 +219,12 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
         </div>
       </div>
 
-      {/* 1-Step Live Countdown Activation & Inline Prize Builder */}
+      {/* Prize Details & Local Device Image Upload (Always Visible on New Draw) */}
       {!isEditing && (
-        <div className="p-4 rounded-2xl bg-surface-elevated/60 border border-border-subtle space-y-4">
-          <div className="flex items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl bg-surface-elevated/60 border border-border-subtle space-y-4">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-border-subtle">
             <div className="flex items-start gap-2.5">
-              <Zap className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+              <Zap className="w-4 h-4 text-primary mt-0.5 shrink-0" />
               <div>
                 <label
                   htmlFor="activate-draw-immediately"
@@ -206,8 +236,8 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
                 </label>
                 <span className="text-[11px] text-content-secondary">
                   {isAr
-                    ? 'يقوم بتوليد البذرة التشفيرية وإضافة الجائزة وإظهار السحب مباشرة في العداد التنازلي بصفحة السحوبات والرئيسية.'
-                    : 'Automatically commits cryptographic seed, attaches the prize, and displays the draw on the live countdown.'}
+                    ? 'يظهر السحب مباشرة في العداد التنازلي بصفحة السحوبات وأعلى جدول إدارة السحوبات.'
+                    : 'Immediately displays the draw on the live countdown on /raffle and at the top of Draw Management.'}
                 </span>
               </div>
             </div>
@@ -217,67 +247,168 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
               checked={activateImmediately}
               onChange={(e) => setActivateImmediately(e.target.checked)}
               data-testid="checkbox-activate-immediately"
-              className="w-5 h-5 rounded text-primary focus:ring-primary cursor-pointer"
+              className="w-5 h-5 rounded accent-primary text-primary focus:ring-primary cursor-pointer"
             />
           </div>
 
-          {activateImmediately && (
-            <div className="pt-3 border-t border-border-subtle grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-bold text-content-primary block mb-1 flex items-center gap-1">
-                  <Gift className="w-3.5 h-3.5 text-brand-gold" />
-                  <span>{isAr ? 'قيمة الجائزة بالدولار ($ USD):' : 'Prize Valuation ($ USD):'}</span>
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={prizeValuationUsd}
-                  onChange={(e) => setPrizeValuationUsd(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary font-mono text-sm"
-                  data-testid="input-draw-prize-usd"
-                />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="text-xs font-bold text-content-primary block mb-1 flex items-center gap-1">
+                <Gift className="w-3.5 h-3.5 text-brand-gold" />
+                <span>{isAr ? 'قيمة الجائزة بالدولار ($ USD):' : 'Prize Valuation ($ USD):'}</span>
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={prizeValuationUsd}
+                onChange={(e) => setPrizeValuationUsd(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden"
+                data-testid="input-draw-prize-usd"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-content-primary block mb-1">
+                {isAr ? 'عنوان الجائزة (عربي - اختياري):' : 'Prize Title (AR - Optional):'}
+              </label>
+              <input
+                type="text"
+                value={prizeTitleAr}
+                onChange={(e) => setPrizeTitleAr(e.target.value)}
+                placeholder="مثال: $10,000 جائزة نقدية كاش"
+                dir="rtl"
+                className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm focus:border-primary focus:outline-hidden"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-content-primary block mb-1">
+                {isAr ? 'عنوان الجائزة (إنجليزي - اختياري):' : 'Prize Title (EN - Optional):'}
+              </label>
+              <input
+                type="text"
+                value={prizeTitleEn}
+                onChange={(e) => setPrizeTitleEn(e.target.value)}
+                placeholder="e.g. $10,000 Cash Prize"
+                dir="ltr"
+                className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm focus:border-primary focus:outline-hidden"
+              />
+            </div>
+          </div>
+
+          {/* Local Image Upload + Optional URL Fallback */}
+          <div className="pt-2 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-primary" />
+                <span>{isAr ? 'صورة الجائزة (رفع من الجهاز أو رابط):' : 'Prize Image (Device Upload or URL):'}</span>
+              </label>
+              <div className="inline-flex rounded-xl bg-surface p-0.5 border border-border-subtle">
+                <button
+                  type="button"
+                  onClick={() => setImageMode('upload')}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                    imageMode === 'upload'
+                      ? 'bg-primary text-white'
+                      : 'text-content-secondary hover:text-content-primary'
+                  }`}
+                >
+                  {isAr ? 'رفع من الجهاز' : 'Upload from Device'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageMode('url')}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                    imageMode === 'url'
+                      ? 'bg-primary text-white'
+                      : 'text-content-secondary hover:text-content-primary'
+                  }`}
+                >
+                  {isAr ? 'رابط خارجي (اختياري)' : 'External URL'}
+                </button>
               </div>
-              <div>
-                <label className="text-xs font-bold text-content-primary block mb-1">
-                  {isAr ? 'صورة الجائزة (URL - اختياري):' : 'Prize Image URL (Optional):'}
-                </label>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.avif,.bmp,.gif,.heic,.heif,.ico,.jfif,.jpeg,.jpg,.png,.svg,.tif,.tiff,.webp"
+              onChange={handleImageFileSelect}
+              className="hidden"
+              data-testid="input-draw-prize-image-file"
+            />
+
+            {imageMode === 'upload' ? (
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <button
+                  type="button"
+                  disabled={isUploadingImage}
+                  onClick={() => fileInputRef.current?.click()}
+                  data-testid="button-upload-draw-image"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isUploadingImage ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Upload className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isUploadingImage
+                      ? isAr
+                        ? 'جاري فحص ورفع الصورة...'
+                        : 'Verifying & Uploading...'
+                      : isAr
+                        ? 'اختر صورة من جهازك (جميع صيغ الصور مدعومة)'
+                        : 'Choose Image from Device (All Image Formats)'}
+                  </span>
+                </button>
+                <span className="text-[11px] text-content-muted">
+                  {isAr
+                    ? 'يدعم PNG, JPG, WEBP, GIF, AVIF, SVG, BMP, ICO, TIFF, HEIC (يتم فحص الملف أمنياً لمنع غير الصور).'
+                    : 'Supports all image formats with binary security validation against non-image files.'}
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-content-muted shrink-0" />
                 <input
                   type="text"
                   value={prizeImageUrl}
                   onChange={(e) => setPrizeImageUrl(e.target.value)}
                   placeholder="https://images.unsplash.com/..."
                   dir="ltr"
-                  className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary font-mono text-sm"
+                  className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary font-mono text-xs focus:border-primary focus:outline-hidden"
+                  data-testid="input-draw-prize-image-url"
                 />
               </div>
-              <div>
-                <label className="text-xs font-bold text-content-primary block mb-1">
-                  {isAr ? 'عنوان الجائزة (عربي - اختياري):' : 'Prize Title (AR - Optional):'}
-                </label>
-                <input
-                  type="text"
-                  value={prizeTitleAr}
-                  onChange={(e) => setPrizeTitleAr(e.target.value)}
-                  placeholder="مثال: $10,000 جائزة نقدية كاش"
-                  dir="rtl"
-                  className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm"
-                />
+            )}
+
+            {prizeImageUrl && (
+              <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-surface border border-border-subtle">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={prizeImageUrl}
+                    alt="Prize preview"
+                    className="w-14 h-10 rounded-lg object-cover border border-border-subtle shrink-0 bg-surface-elevated"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-emerald-400">
+                      {isAr ? 'تم إرفاق صورة الجائزة بنجاح' : 'Prize image attached'}
+                    </p>
+                    <p className="text-[11px] font-mono text-content-muted truncate" dir="ltr">
+                      {prizeImageUrl}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPrizeImageUrl('')}
+                  className="p-1.5 rounded-lg text-content-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                  title={isAr ? 'إزالة الصورة' : 'Remove image'}
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <div>
-                <label className="text-xs font-bold text-content-primary block mb-1">
-                  {isAr ? 'عنوان الجائزة (إنجليزي - اختياري):' : 'Prize Title (EN - Optional):'}
-                </label>
-                <input
-                  type="text"
-                  value={prizeTitleEn}
-                  onChange={(e) => setPrizeTitleEn(e.target.value)}
-                  placeholder="e.g. $10,000 Cash Prize"
-                  dir="ltr"
-                  className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm"
-                />
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
 

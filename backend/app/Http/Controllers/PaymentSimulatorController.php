@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Models\AffiliateLedgerEntry;
@@ -34,7 +36,7 @@ class PaymentSimulatorController extends ApiController
      */
     protected function ensureSimulatorAllowed(): ?JsonResponse
     {
-        if (app()->environment('production') && !config('payments.simulator_enabled', false)) {
+        if (app()->isProduction() || !app()->environment('local', 'testing') || !config('payments.simulator_enabled', false)) {
             return $this->failResponse(
                 'ERR_SIMULATOR_DISABLED',
                 'محاكي الدفع معطل في بيئة الإنتاج',
@@ -205,8 +207,11 @@ class PaymentSimulatorController extends ApiController
         }
 
         $transaction = PaymentTransaction::with('order')
-            ->where('gateway_transaction_id', $transactionRef)
-            ->orWhere('id', $transactionRef)
+            ->where('gateway', 'simulator')
+            ->where(function ($q) use ($transactionRef) {
+                $q->where('gateway_transaction_id', $transactionRef)
+                    ->orWhere('id', $transactionRef);
+            })
             ->first();
 
         if (!$transaction || !$transaction->order) {
@@ -260,8 +265,11 @@ class PaymentSimulatorController extends ApiController
         }
 
         $transaction = PaymentTransaction::with('order')
-            ->where('gateway_transaction_id', $transactionRef)
-            ->orWhere('id', $transactionRef)
+            ->where('gateway', 'simulator')
+            ->where(function ($q) use ($transactionRef) {
+                $q->where('gateway_transaction_id', $transactionRef)
+                    ->orWhere('id', $transactionRef);
+            })
             ->first();
 
         if (!$transaction || !$transaction->order) {

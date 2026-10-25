@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Models\PlatformSetting;
@@ -104,7 +106,7 @@ class LandingCmsService
                 $key = "landing.{$section}";
                 $setting = $settings->get($key);
                 $default = $this->getDefaults($section);
-                $content = $setting && is_array($setting->value) ? array_merge($default, $setting->value) : $default;
+                $content = $this->mergeSectionWithDefaults($section, $default, $setting && is_array($setting->value) ? $setting->value : null);
 
                 $result[$section] = [
                     'section' => $section,
@@ -132,7 +134,7 @@ class LandingCmsService
         $key = "landing.{$section}";
         $setting = PlatformSetting::where('key', $key)->first();
         $default = $this->getDefaults($section);
-        $content = $setting && is_array($setting->value) ? array_merge($default, $setting->value) : $default;
+        $content = $this->mergeSectionWithDefaults($section, $default, $setting && is_array($setting->value) ? $setting->value : null);
 
         return [
             'section' => $section,
@@ -140,6 +142,37 @@ class LandingCmsService
             'updated_at' => $setting?->updated_at?->toIso8601String(),
             'updated_by_user_id' => $setting?->updated_by_user_id,
         ];
+    }
+
+    /**
+     * Merge stored section values over canonical defaults and auto-upgrade legacy 3-item ticker placeholders.
+     */
+    protected function mergeSectionWithDefaults(string $section, array $default, ?array $stored): array
+    {
+        if (!$stored) {
+            return $default;
+        }
+
+        $merged = array_merge($default, $stored);
+
+        if ($section === 'site_shell' && isset($stored['ticker_announcements']) && is_array($stored['ticker_announcements'])) {
+            $items = $stored['ticker_announcements'];
+            $ids = array_values(array_filter(array_map(fn ($i) => is_array($i) ? ($i['id'] ?? '') : '', $items)));
+            $firstTextAr = is_array($items[0] ?? null) ? ($items[0]['text_ar'] ?? '') : '';
+
+            if (
+                $ids === ['ticker-1', 'ticker-2', 'ticker-3'] &&
+                str_contains($firstTextAr, 'مشترك جديد انضم إلى الكورس الكامل ($10)')
+            ) {
+                $merged['ticker_announcements'] = $default['ticker_announcements'];
+            }
+        }
+
+        if ($section === 'raffle_arena' && isset($merged['hero_title_ar']) && is_string($merged['hero_title_ar'])) {
+            $merged['hero_title_ar'] = trim((string) preg_replace('/\s*—\s*/u', ' ', $merged['hero_title_ar']));
+        }
+
+        return $merged;
     }
 
     /**
@@ -442,30 +475,142 @@ class LandingCmsService
             'site_shell' => [
                 'ticker_enabled' => true,
                 'ticker_speed' => 'normal',
+                'ticker_include_live_feed' => true,
                 'ticker_announcements' => [
                     [
-                        'id' => 'ticker-1',
+                        'id' => 'ticker-win-1',
+                        'type' => 'winner',
+                        'country_code' => 'SA',
+                        'highlight_label_ar' => 'فائز بالسحب',
+                        'highlight_label_en' => 'Prize Winner',
+                        'text_ar' => 'أحمد م. فاز بجائزة $6,000 كاش في السحب اليومي المباشر — تذكرة #KNZ-8492',
+                        'text_en' => 'Ahmed M. won the $6,000 Daily Cash Prize — Ticket #KNZ-8492',
+                    ],
+                    [
+                        'id' => 'ticker-enr-1',
                         'type' => 'enrollment',
+                        'country_code' => 'AE',
+                        'highlight_label_ar' => 'اشتراك بدورة',
+                        'highlight_label_en' => 'Course Enrolled',
+                        'text_ar' => 'سارة ع. اشتركت في الباقة الكاملة لدورة صيانة الهواتف الذكية وحصلت على 12 تذكرة سحب',
+                        'text_en' => 'Sara A. enrolled in the full Smartphones Hardware Repair bundle & received 12 draw tickets',
+                    ],
+                    [
+                        'id' => 'ticker-join-1',
+                        'type' => 'joined',
+                        'country_code' => 'QA',
                         'highlight_label_ar' => 'انضمام جديد',
-                        'highlight_label_en' => 'New Learner',
-                        'text_ar' => 'مشترك جديد انضم إلى الكورس الكامل ($10) وحصل على 12 تذكرة سحب فورية',
-                        'text_en' => 'A new learner enrolled in the full 6-part course ($10) & received 12 instant draw tickets',
+                        'highlight_label_en' => 'New Member',
+                        'text_ar' => 'انضمام عبد الله ق. إلى مجتمع متدربي كَنزين وبدء الجزء المجاني الأول',
+                        'text_en' => 'Abdullah Q. joined the KNZiN learner community and started Free Part 1',
                     ],
                     [
-                        'id' => 'ticker-2',
-                        'type' => 'countdown_alert',
-                        'highlight_label_ar' => 'السحوبات النقدية',
-                        'highlight_label_en' => 'Cash Draws',
-                        'text_ar' => 'سحوبات نقدية مستمرة: $6,000 يومياً | $30,000 أسبوعياً | $100,000 شهرياً',
-                        'text_en' => 'Active USD Cash Draws: $6,000 Daily | $30,000 Weekly | $100,000 Monthly',
+                        'id' => 'ticker-win-2',
+                        'type' => 'winner',
+                        'country_code' => 'KW',
+                        'highlight_label_ar' => 'فائز بالسحب',
+                        'highlight_label_en' => 'Prize Winner',
+                        'text_ar' => 'فاطمة خ. ربحت جائزة $30,000 كاش في السحب الأسبوعي — تذكرة #KNZ-3910',
+                        'text_en' => 'Fatima K. won the $30,000 Weekly Cash Draw — Ticket #KNZ-3910',
                     ],
                     [
-                        'id' => 'ticker-3',
-                        'type' => 'bulletin',
-                        'highlight_label_ar' => 'شركاء الـ 40%',
-                        'highlight_label_en' => '40% Partners',
-                        'text_ar' => 'شارك رابط الإحالة واكسب 40% عمولة نقدية فورية ($4 عن كل باقة $10)',
-                        'text_en' => 'Share your referral link and earn 40% instant commission ($4 per $10 bundle)',
+                        'id' => 'ticker-enr-2',
+                        'type' => 'enrollment',
+                        'country_code' => 'IQ',
+                        'highlight_label_ar' => 'اشتراك بدورة',
+                        'highlight_label_en' => 'Course Enrolled',
+                        'text_ar' => 'يوسف ن. سجل في دورة العناية المتقدمة بالسيارات وحماية النانو سيراميك (+12 تذكرة سحب)',
+                        'text_en' => 'Youssef N. enrolled in Advanced Auto Detailing & Nano-Ceramic Protection (+12 draw tickets)',
+                    ],
+                    [
+                        'id' => 'ticker-join-2',
+                        'type' => 'joined',
+                        'country_code' => 'JO',
+                        'highlight_label_ar' => 'انضمام جديد',
+                        'highlight_label_en' => 'New Member',
+                        'text_ar' => 'انضمام ريم ح. وتفعيل حسابها في برنامج شركاء الـ 40%',
+                        'text_en' => 'Reem H. joined KNZiN and activated her 40% Partner referral link',
+                    ],
+                    [
+                        'id' => 'ticker-win-3',
+                        'type' => 'winner',
+                        'country_code' => 'OM',
+                        'highlight_label_ar' => 'فائز بالسحب',
+                        'highlight_label_en' => 'Prize Winner',
+                        'text_ar' => 'عمر س. فاز بجائزة $6,000 كاش في السحب اليومي — تذكرة #KNZ-6104',
+                        'text_en' => 'Omar S. won $6,000 cash in the Daily Draw — Ticket #KNZ-6104',
+                    ],
+                    [
+                        'id' => 'ticker-enr-3',
+                        'type' => 'enrollment',
+                        'country_code' => 'EG',
+                        'highlight_label_ar' => 'اشتراك بدورة',
+                        'highlight_label_en' => 'Course Enrolled',
+                        'text_ar' => 'نور الهدى م. اشتركت في دورة التصميم الجرافيكي والعمل الحر وحصلت على 12 تذكرة سحب',
+                        'text_en' => 'Noor M. enrolled in Freelance Brand & Graphic Design & earned 12 draw tickets',
+                    ],
+                    [
+                        'id' => 'ticker-join-3',
+                        'type' => 'joined',
+                        'country_code' => 'BH',
+                        'highlight_label_ar' => 'انضمام جديد',
+                        'highlight_label_en' => 'New Member',
+                        'text_ar' => 'انضمام طارق ب. وحصوله على تذكرة سحب إضافية مجانية لدعوة الأصدقاء',
+                        'text_en' => 'Tariq B. joined KNZiN and earned a bonus draw ticket via friend referrals',
+                    ],
+                    [
+                        'id' => 'ticker-enr-4',
+                        'type' => 'enrollment',
+                        'country_code' => 'SA',
+                        'highlight_label_ar' => 'اشتراك بدورة',
+                        'highlight_label_en' => 'Course Enrolled',
+                        'text_ar' => 'حسن ك. اشترك في الباقة الكاملة لدورة منظومات الطاقة الشمسية والإنفرترات (+12 تذكرة)',
+                        'text_en' => 'Hassan K. enrolled in the Hybrid Solar PV Systems & Inverters bundle (+12 tickets)',
+                    ],
+                    [
+                        'id' => 'ticker-win-4',
+                        'type' => 'winner',
+                        'country_code' => 'AE',
+                        'highlight_label_ar' => 'مكافأة الشريك 40%',
+                        'highlight_label_en' => '40% Partner Win',
+                        'text_ar' => 'خالد ر. حصل على مكافأة الشريك ($2,400) لفوز تذكرة صديقه المُحال #KNZ-8492 في السحب اليومي',
+                        'text_en' => 'Khaled R. earned a $2,400 (40% Co-Prize) after his referred learner won with #KNZ-8492',
+                    ],
+                    [
+                        'id' => 'ticker-enr-5',
+                        'type' => 'enrollment',
+                        'country_code' => 'MA',
+                        'highlight_label_ar' => 'اشتراك بدورة',
+                        'highlight_label_en' => 'Course Enrolled',
+                        'text_ar' => 'مريم د. سجلت في دورة إعداد القهوة المختصة والباريستا الاحترافي (+12 تذكرة سحب)',
+                        'text_en' => 'Mariam D. enrolled in Specialty Coffee & Professional Barista Mastery (+12 tickets)',
+                    ],
+                    [
+                        'id' => 'ticker-join-4',
+                        'type' => 'joined',
+                        'country_code' => 'KW',
+                        'highlight_label_ar' => 'انضمام جديد',
+                        'highlight_label_en' => 'New Members',
+                        'text_ar' => 'انضمام ليلى ع. و 18 متدرباً جديداً إلى منصة كَنزين خلال الساعة الماضية',
+                        'text_en' => 'Layla A. and 18 new learners joined KNZiN in the past hour',
+                    ],
+                    [
+                        'id' => 'ticker-win-5',
+                        'type' => 'winner',
+                        'country_code' => 'IQ',
+                        'highlight_label_ar' => 'فائز بالسحب',
+                        'highlight_label_en' => 'Prize Winner',
+                        'text_ar' => 'مروان ج. فاز بجائزة $6,000 كاش في السحب اليومي — تذكرة #KNZ-5219',
+                        'text_en' => 'Marwan J. won $6,000 cash in the Daily Draw — Ticket #KNZ-5219',
+                    ],
+                    [
+                        'id' => 'ticker-enr-6',
+                        'type' => 'enrollment',
+                        'country_code' => 'QA',
+                        'highlight_label_ar' => 'اشتراك بدورة',
+                        'highlight_label_en' => 'Course Enrolled',
+                        'text_ar' => 'زيد ف. اشترك في دورة التبريد والتكييف المركزي وكشف الأعطال (+12 تذكرة سحب)',
+                        'text_en' => 'Zaid F. enrolled in HVAC & Split-Unit Refrigeration Diagnostics (+12 draw tickets)',
                     ],
                 ],
                 'whatsapp_enabled' => true,
@@ -530,7 +675,7 @@ class LandingCmsService
             'raffle_arena' => [
                 'hero_badge_ar' => 'نظام السحوبات القانوني المرخص',
                 'hero_badge_en' => 'Licensed Promotional Draws',
-                'hero_title_ar' => 'مسارات السحب البرمجي المباشر — كَنزين',
+                'hero_title_ar' => 'مسارات السحب البرمجي المباشر كَنزين',
                 'hero_title_en' => 'KNZiN 3-Track Programmatic Draw Arena',
                 'hero_description_ar' => 'تابع تذكرتك مباشرة داخل مسارات السحب الثلاثة: المسار اليومي الأزرق ($6,000)، المسار الأسبوعي الأخضر ($30,000)، والمسار الشهري الذهبي الكبير ($100,000) مع قائمة آخر 10 فائزين.',
                 'hero_description_en' => 'Track your ticket live across the 3 Programmatic Draw Tracks: Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.',

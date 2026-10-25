@@ -1,0 +1,962 @@
+'use client';
+
+import React, { useState, useEffect, Suspense } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useLocale } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth, AuthUser } from '@/hooks/useAuth';
+import { apiClient, ApiError } from '@/lib/api-client';
+import {
+  ShieldCheck,
+  ShieldAlert,
+  Lock,
+  Mail,
+  Eye,
+  EyeOff,
+  KeyRound,
+  HelpCircle,
+  Clock,
+  Smartphone,
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+} from 'lucide-react';
+import { DeveloperAttribution } from '@/components/layout/DeveloperAttribution';
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from '@/components/ui/input-otp';
+
+interface AdminQuestionPrompt {
+  index: number;
+  question_text: string;
+}
+
+interface AdminLoginStep1Response {
+  step: 'security_questions' | 'setup_security_questions';
+  challenge_token: string;
+  email: string;
+  is_new_device: boolean;
+  expires_in_seconds: number;
+  dev_code?: string | null;
+  questions?: AdminQuestionPrompt[];
+  default_questions?: AdminQuestionPrompt[];
+}
+
+interface AdminVerifySessionResponse {
+  token: string;
+  user: AuthUser;
+  capabilities: string[];
+  session: {
+    created_at: string;
+    expires_at: string;
+    remaining_seconds: number;
+    max_age_minutes: number;
+  };
+}
+
+interface AdminForgotPasswordResponse {
+  email: string;
+  message: string;
+  expires_in_seconds: number;
+  dev_code?: string | null;
+  questions: AdminQuestionPrompt[];
+}
+
+type AdminAuthStep =
+  | 'credentials'
+  | 'questions'
+  | 'setup_questions'
+  | 'forgot_request'
+  | 'forgot_reset';
+
+const ADMIN_DEVICE_FP_KEY = 'knzin_admin_device_fingerprint';
+
+function getOrCreateAdminDeviceFingerprint(): string {
+  if (typeof window === 'undefined') return 'server-render';
+  let fp = localStorage.getItem(ADMIN_DEVICE_FP_KEY);
+  if (!fp) {
+    fp =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `adm_dev_${crypto.randomUUID()}`
+        : `adm_dev_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(ADMIN_DEVICE_FP_KEY, fp);
+  }
+  return fp;
+}
+
+function AdminLoginContent() {
+  const locale = useLocale();
+  const isRtl = locale === 'ar';
+  const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const requestedRedirect = searchParams.get('redirect');
+  const isLoggedOut = searchParams.get('logged_out') === '1';
+  const isExpired = searchParams.get('expired') === '1';
+
+  const { login } = useAuth();
+
+  const [step, setStep] = useState<AdminAuthStep>('credentials');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [challengeToken, setChallengeToken] = useState('');
+  const [isNewDevice, setIsNewDevice] = useState(false);
+  const [questions, setQuestions] = useState<AdminQuestionPrompt[]>([
+    { index: 1, question_text: '' },
+    { index: 2, question_text: '' },
+    { index: 3, question_text: '' },
+  ]);
+  const [answers, setAnswers] = useState<Record<number, string>>({
+    1: '',
+    2: '',
+    3: '',
+  });
+  const [otpCode, setOtpCode] = useState('');
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isDemoLoginEnabled =
+    process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' ||
+    process.env.NODE_ENV !== 'production' ||
+    (mounted && (
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname.endsWith('netlify.app')
+    ));
+
+  const completeAdminRedirect = (res: AdminVerifySessionResponse) => {
+    login(res.token, res.user);
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'session'] });
+
+    window.location.href = `/${locale}`;
+  };
+
+  // Step 1: Verify Admin Email + Password
+  const handleStep1Submit = async (e?: React.FormEvent, overrideEmail?: string, overridePassword?: string) => {
+    if (e) e.preventDefault();
+    const targetEmail = (overrideEmail ?? email).trim().toLowerCase();
+    const targetPassword = overridePassword ?? password;
+
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setError(isRtl ? 'يرجى إدخال البريد الإلكتروني الإداري.' : 'Please enter the administrator email.');
+      return;
+    }
+
+    if (targetPassword.length < 6) {
+      setError(isRtl ? 'يرجى إدخال كلمة المرور الإدارية.' : 'Please enter the administrator password.');
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+    setInfoMessage(null);
+
+    try {
+      const deviceFp = getOrCreateAdminDeviceFingerprint();
+      const res = await apiClient<AdminLoginStep1Response>('/admin/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: targetEmail,
+          password: targetPassword,
+          device_fingerprint: deviceFp,
+        }),
+      });
+
+      setEmail(targetEmail);
+      setChallengeToken(res.challenge_token);
+      setIsNewDevice(Boolean(res.is_new_device));
+      setAnswers({ 1: '', 2: '', 3: '' });
+      setOtpCode('');
+
+      if (res.step === 'setup_security_questions') {
+        setQuestions(
+          res.default_questions ?? [
+            { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كَنزين؟' },
+            { index: 2, question_text: 'ما هي مدينة التأسيس الإدارية؟' },
+            { index: 3, question_text: 'ما هو رقم المفتاح الأمني للمشرف؟' },
+          ]
+        );
+        setStep('setup_questions');
+        setInfoMessage(
+          isRtl
+            ? 'الخطوة 2: يرجى إدخال رمز التحقق المرسل لبريدك وإعداد الأسئلة الأمنية الثلاثة للمشرف.'
+            : 'Step 2: Enter the 6-digit email verification code and configure your 3 Admin Security Questions.'
+        );
+      } else {
+        setQuestions(res.questions ?? []);
+        setStep('questions');
+        setInfoMessage(
+          isRtl
+            ? 'الخطوة 2 من 2: تم التحقق من كلمة المرور. يرجى الإجابة على الأسئلة الأمنية الثلاثة لإصدار جلسة الإدارة (8 ساعات).'
+            : 'Step 2 of 2: Password verified. Please answer your 3 security questions to start your 8-hour Admin session.'
+        );
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(
+          err.message ||
+            (isRtl
+              ? 'بيانات الدخول الإدارية غير صحيحة أو الحساب غير مصرح له.'
+              : 'Invalid administrative credentials or unauthorized account.')
+        );
+      } else {
+        setError(isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'Network connection error.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Step 2: Verify the 3 Security Questions
+  const handleStep2Submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const a1 = (answers[1] ?? '').trim();
+    const a2 = (answers[2] ?? '').trim();
+    const a3 = (answers[3] ?? '').trim();
+
+    if (!a1 || !a2 || !a3) {
+      setError(
+        isRtl
+          ? 'يرجى الإجابة على جميع الأسئلة الأمنية الثلاثة للمتابعة.'
+          : 'Please answer all 3 security questions to continue.'
+      );
+      return;
+    }
+
+    if (step === 'setup_questions' && otpCode.trim().length !== 6) {
+      setError(
+        isRtl
+          ? 'يرجى إدخال رمز التحقق المكون من 6 أرقام المرسل إلى بريدك.'
+          : 'Please enter the 6-digit verification code sent to your email.'
+      );
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const deviceFp = getOrCreateAdminDeviceFingerprint();
+      const payload: Record<string, unknown> = {
+        challenge_token: challengeToken,
+        device_fingerprint: deviceFp,
+        answers: [
+          { index: 1, answer: a1, question_text: questions[0]?.question_text },
+          { index: 2, answer: a2, question_text: questions[1]?.question_text },
+          { index: 3, answer: a3, question_text: questions[2]?.question_text },
+        ],
+      };
+
+      if (step === 'setup_questions') {
+        payload.otp_code = otpCode.trim();
+        payload.questions = {
+          1: questions[0]?.question_text,
+          2: questions[1]?.question_text,
+          3: questions[2]?.question_text,
+        };
+      }
+
+      const res = await apiClient<AdminVerifySessionResponse>('/admin/auth/verify-questions', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+
+      completeAdminRedirect(res);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(
+          err.message ||
+            (isRtl
+              ? 'إجابات الأسئلة الأمنية غير صحيحة.'
+              : 'Security question answers are incorrect.')
+        );
+      } else {
+        setError(isRtl ? 'حدث خطأ أثناء التحقق الأمني.' : 'Error during security verification.');
+      }
+      setIsLoading(false);
+    }
+  };
+
+  // Step 3a: Request Admin Password Restore (OTP + Security Questions)
+  const handleForgotRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetEmail = email.trim().toLowerCase();
+
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setError(isRtl ? 'يرجى إدخال البريد الإلكتروني الإداري.' : 'Please enter the administrator email.');
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+    setInfoMessage(null);
+
+    try {
+      const res = await apiClient<AdminForgotPasswordResponse>('/admin/auth/password/forgot', {
+        method: 'POST',
+        body: JSON.stringify({ email: targetEmail }),
+      });
+
+      setEmail(targetEmail);
+      setQuestions(res.questions ?? []);
+      setAnswers({ 1: '', 2: '', 3: '' });
+      setOtpCode('');
+      setPassword('');
+      setPasswordConfirmation('');
+      setStep('forgot_reset');
+      setInfoMessage(
+        res.message ||
+          (isRtl
+            ? `تم إرسال رمز التحقق (6 أرقام) إلى ${targetEmail}. يرجى إدخال الرمز والإجابة على الأسئلة الأمنية الثلاثة.`
+            : `A 6-digit OTP was sent to ${targetEmail}. Please enter the code and answer all 3 security questions.`)
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message || (isRtl ? 'تعذر بدء استعادة كلمة المرور الإدارية.' : 'Failed to initiate admin password recovery.'));
+      } else {
+        setError(isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'Network connection error.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Step 3b: Complete Admin Password Restore (Requires BOTH 6-digit OTP AND 3 Security Questions)
+  const handleForgotResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const a1 = (answers[1] ?? '').trim();
+    const a2 = (answers[2] ?? '').trim();
+    const a3 = (answers[3] ?? '').trim();
+
+    if (otpCode.trim().length !== 6) {
+      setError(isRtl ? 'رمز التحقق يجب أن يتكون من 6 أرقام.' : 'Verification code must be 6 digits.');
+      return;
+    }
+
+    if (!a1 || !a2 || !a3) {
+      setError(isRtl ? 'يرجى الإجابة على جميع الأسئلة الأمنية الثلاثة.' : 'Please answer all 3 security questions.');
+      return;
+    }
+
+    if (password.length < 8) {
+      setError(isRtl ? 'كلمة المرور الإدارية الجديدة يجب أن تتكون من 8 أحرف على الأقل.' : 'New admin password must be at least 8 characters.');
+      return;
+    }
+
+    if (password !== passwordConfirmation) {
+      setError(isRtl ? 'تأكيد كلمة المرور غير مطابق.' : 'Password confirmation does not match.');
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const deviceFp = getOrCreateAdminDeviceFingerprint();
+      const res = await apiClient<AdminVerifySessionResponse>('/admin/auth/password/reset', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          code: otpCode.trim(),
+          answers: [
+            { index: 1, answer: a1 },
+            { index: 2, answer: a2 },
+            { index: 3, answer: a3 },
+          ],
+          password,
+          password_confirmation: passwordConfirmation,
+          device_fingerprint: deviceFp,
+        }),
+      });
+
+      completeAdminRedirect(res);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message || (isRtl ? 'تعذر استعادة كلمة المرور الإدارية.' : 'Failed to reset admin password.'));
+      } else {
+        setError(isRtl ? 'حدث خطأ أثناء حفظ كلمة المرور.' : 'Error resetting password.');
+      }
+      setIsLoading(false);
+    }
+  };
+
+  // DEV Mock Data Autofill for Admin Portal
+  const handleDevAutofillCredentials = async () => {
+    const demoEmail = 'admin@knzin.com';
+    const demoPassword = 'Admin@123456';
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    await handleStep1Submit(undefined, demoEmail, demoPassword);
+  };
+
+  const handleDevAutofillAnswers = () => {
+    setAnswers({
+      1: 'knzin-vault',
+      2: 'baghdad',
+      3: '778899',
+    });
+  };
+
+  return (
+    <div
+      dir={isRtl ? 'rtl' : 'ltr'}
+      className="min-h-screen bg-app-bg text-content-primary flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:px-8"
+    >
+      <div className="w-full max-w-lg bg-surface border border-border-subtle rounded-3xl p-6 sm:p-8 shadow-sm">
+        {/* Dedicated Admin Security Header */}
+        <div className="flex flex-col items-center text-center mb-6">
+          <h1 className="text-2xl font-bold text-content-primary">
+            {step === 'credentials' && (isRtl ? 'تسجيل دخول المشرفين' : 'Administrator Sign In')}
+            {step === 'questions' && (isRtl ? 'التحقق الأمني متعدد الأسئلة' : 'Multi-Question Security Challenge')}
+            {step === 'setup_questions' && (isRtl ? 'إعداد الأسئلة الأمنية للمشرف' : 'Configure Admin Security Questions')}
+            {step === 'forgot_request' && (isRtl ? 'استعادة كلمة مرور المشرف' : 'Admin Password Recovery')}
+            {step === 'forgot_reset' && (isRtl ? 'التحقق المزدوج وتعيين كلمة مرور المشرف' : 'Dual Verification & Admin Password Reset')}
+          </h1>
+          <p className="mt-1.5 text-xs sm:text-sm text-content-secondary max-w-md">
+            {step === 'credentials' &&
+              (isRtl
+                ? 'يتطلب الدخول الإداري التحقق من البريد الإلكتروني وكلمة المرور متبوعاً بالإجابة على الأسئلة الأمنية. تنتهي الجلسة تلقائياً بعد 8 ساعات.'
+                : 'Admin access requires Email + Password followed by your 3 Security Questions. Sessions automatically expire after 8 hours.')}
+            {step === 'questions' &&
+              (isRtl
+                ? 'أجب على الأسئلة الأمنية الثلاثة الخاصة بحسابك الإداري لفتح جلسة عمل لمدة 8 ساعات.'
+                : 'Answer all 3 personal security questions to unlock an 8-hour administrative session.')}
+            {step === 'setup_questions' &&
+              (isRtl
+                ? 'أدخل رمز التحقق المرسل لبريدك وحدد إجاباتك السرية الثلاث (تُحفظ مشفرة في قاعدة البيانات).'
+                : 'Enter the 6-digit email OTP and save your 3 secret answers (stored hashed in the database).')}
+            {step === 'forgot_request' &&
+              (isRtl
+                ? 'أدخل بريد المشرف لإرسال رمز التحقق (OTP) وتحميل الأسئلة الأمنية الثلاثة.'
+                : 'Enter your admin email to receive a 6-digit OTP and load your 3 security questions.')}
+            {step === 'forgot_reset' &&
+              (isRtl
+                ? 'يتطلب استعادة كلمة مرور المشرف إدخال رمز البريد (6 أرقام) + الإجابة على الأسئلة الثلاثة معاً.'
+                : 'Resetting an admin password requires BOTH the 6-digit Email OTP AND all 3 security question answers.')}
+          </p>
+        </div>
+
+        {/* 8-Hour Policy & Device Telemetry Pill */}
+        <div className="mb-6 p-3 rounded-2xl bg-surface-secondary border border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs text-content-secondary">
+          <div className="flex items-center gap-1.5 font-semibold">
+            <Clock className="w-4 h-4 text-primary shrink-0" />
+            <span>{isRtl ? 'مدة الجلسة: 8 ساعات (480 دقيقة)' : 'Session TTL: 8 Hours (480 mins)'}</span>
+          </div>
+          {(step === 'questions' || step === 'setup_questions') && (
+            <div className="flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-400">
+              <Smartphone className="w-4 h-4 shrink-0" />
+              <span>
+                {isNewDevice
+                  ? (isRtl ? 'جهاز جديد — تحقق كامل مطلوب' : 'New Device — Full Challenge Required')
+                  : (isRtl ? 'إعادة مصادقة الجلسة' : 'Session Re-authentication')}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Alerts */}
+        {error && (
+          <div className="mb-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-start gap-3 text-sm text-rose-600 dark:text-rose-400">
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {infoMessage && (
+          <div className="mb-6 p-4 rounded-2xl bg-primary/10 border border-primary/20 flex items-start gap-3 text-sm text-primary">
+            <span>{infoMessage}</span>
+          </div>
+        )}
+
+        {isLoggedOut && !infoMessage && !error && (
+          <div
+            data-testid="admin-auth-logout-alert"
+            className="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3 text-sm text-emerald-700 dark:text-emerald-400"
+          >
+            <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+            <div className="space-y-0.5">
+              <p className="font-bold text-sm text-emerald-800 dark:text-emerald-300">
+                {isRtl ? 'تم إنهاء جلسة الإدارة بأمان' : 'Admin Session Closed Securely'}
+              </p>
+              <p className="text-xs text-content-secondary">
+                {isRtl
+                  ? 'يتطلب الدخول مجدداً إدخال البريد الإلكتروني وكلمة المرور والإجابة على الأسئلة الأمنية.'
+                  : 'Re-entering requires your email, password, and security question verification.'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {isExpired && !infoMessage && !error && (
+          <div
+            data-testid="admin-auth-expired-alert"
+            className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 text-sm text-amber-700 dark:text-amber-400"
+          >
+            <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <div className="space-y-0.5">
+              <p className="font-bold text-sm text-amber-800 dark:text-amber-300">
+                {isRtl ? 'انتهت جلسة الـ 8 ساعات الإدارية' : '8-Hour Admin Session Expired'}
+              </p>
+              <p className="text-xs text-content-secondary">
+                {isRtl
+                  ? 'تم حفظ مسوداتك تلقائياً. يرجى إدخال البريد الإلكتروني وكلمة المرور والإجابة على الأسئلة الأمنية للمتابعة.'
+                  : 'Your drafts were saved automatically. Please enter your email, password, and security questions to resume.'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 1: ADMIN EMAIL & PASSWORD */}
+        {step === 'credentials' && (
+          <form onSubmit={handleStep1Submit} className="space-y-4">
+            <div>
+              <label htmlFor="admin-email" className="block text-xs font-semibold text-content-secondary mb-2">
+                {isRtl ? 'البريد الإلكتروني الإداري' : 'Administrator Email'}
+              </label>
+              <div className="relative" dir="ltr">
+                <Mail className="absolute start-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-content-muted pointer-events-none" />
+                <input
+                  id="admin-email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@knzin.com"
+                  dir="ltr"
+                  className="w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label htmlFor="admin-password" className="block text-xs font-semibold text-content-secondary">
+                  {isRtl ? 'كلمة المرور الإدارية' : 'Administrator Password'}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('forgot_request');
+                    setError(null);
+                    setInfoMessage(null);
+                  }}
+                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  {isRtl ? 'استعادة كلمة مرور المشرف؟' : 'Restore Admin Password?'}
+                </button>
+              </div>
+              <div className="relative" dir="ltr">
+                <Lock className="absolute start-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-content-muted pointer-events-none" />
+                <input
+                  id="admin-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  dir="ltr"
+                  className="w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute end-3 top-1/2 -translate-y-1/2 p-1 text-content-muted hover:text-content-primary cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{isRtl ? 'جارِ التحقق من الهوية...' : 'Verifying credentials...'}</span>
+                </>
+              ) : (
+                <>
+                  <span>{isRtl ? 'المتابعة إلى الأسئلة الأمنية' : 'Continue to Security Questions'}</span>
+                  {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+                </>
+              )}
+            </button>
+
+            {/* DEV Mock Data Autofill for Admin Step 1 */}
+            {isDemoLoginEnabled && (
+              <div className="mt-5 pt-4 border-t border-border-subtle">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>{isRtl ? 'بيانات المشرف التجريبية (Mock Data)' : 'Admin Mock Data Autofill'}</span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded-md">
+                    DEV
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDevAutofillCredentials}
+                  disabled={isLoading}
+                  data-testid="dev-mock-admin-step1"
+                  className="w-full py-2.5 px-3 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle hover:border-primary/40 text-xs font-semibold text-content-primary flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
+                >
+                  <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                  <span>
+                    {isRtl
+                      ? 'تعبئة بيانات المشرف والانتقال للأسئلة (admin@knzin.com)'
+                      : 'Autofill Admin Email & Password (admin@knzin.com)'}
+                  </span>
+                </button>
+              </div>
+            )}
+          </form>
+        )}
+
+        {/* STEP 2: 3 SECURITY QUESTIONS CHALLENGE (OR FIRST-TIME SETUP) */}
+        {(step === 'questions' || step === 'setup_questions') && (
+          <form onSubmit={handleStep2Submit} className="space-y-4">
+            {step === 'setup_questions' && (
+              <div className="space-y-2.5 pb-2 border-b border-border-subtle">
+                <label htmlFor="admin-setup-otp" className="block text-xs font-semibold text-content-secondary text-center">
+                  {isRtl ? 'رمز التحقق المرسل للبريد (6 أرقام — يدعم اللصق)' : '6-Digit Email OTP (Supports Paste)'}
+                </label>
+                <div className="flex justify-center" dir="ltr">
+                  <InputOTP
+                    id="admin-setup-otp"
+                    maxLength={6}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="one-time-code"
+                    value={otpCode}
+                    onChange={(val) => setOtpCode(val.replace(/\D/g, ''))}
+                  >
+                    <InputOTPGroup>
+                      <InputOTPSlot index={0} />
+                      <InputOTPSlot index={1} />
+                      <InputOTPSlot index={2} />
+                    </InputOTPGroup>
+                    <InputOTPSeparator />
+                    <InputOTPGroup>
+                      <InputOTPSlot index={3} />
+                      <InputOTPSlot index={4} />
+                      <InputOTPSlot index={5} />
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+              </div>
+            )}
+
+            {questions.map((q, idx) => {
+              const qIndex = q.index || idx + 1;
+              return (
+                <div key={qIndex} className="p-3.5 rounded-2xl bg-surface-secondary/60 border border-border-subtle space-y-2">
+                  <div className="flex items-start gap-2">
+                    <HelpCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <label
+                      htmlFor={`admin-q-${qIndex}`}
+                      className="block text-xs font-bold text-content-primary leading-relaxed"
+                    >
+                      {isRtl ? `السؤال (${qIndex}): ` : `Question #${qIndex}: `}
+                      <span className="font-semibold text-content-secondary">{q.question_text}</span>
+                    </label>
+                  </div>
+                  <input
+                    id={`admin-q-${qIndex}`}
+                    type="text"
+                    required
+                    autoComplete="off"
+                    value={answers[qIndex] ?? ''}
+                    onChange={(e) =>
+                      setAnswers((prev) => ({
+                        ...prev,
+                        [qIndex]: e.target.value,
+                      }))
+                    }
+                    placeholder={isRtl ? 'أدخل الإجابة السرية هنا...' : 'Enter secret answer...'}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                  />
+                </div>
+              );
+            })}
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{isRtl ? 'جارِ التحقق وفتح الجلسة...' : 'Verifying & opening session...'}</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{isRtl ? 'تأكيد الإجابات والدخول للوحة الإدارة' : 'Verify Answers & Enter Admin Portal'}</span>
+                </>
+              )}
+            </button>
+
+            {/* DEV Mock Data Autofill for Admin Step 2 Security Answers */}
+            {isDemoLoginEnabled && email === 'admin@knzin.com' && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleDevAutofillAnswers}
+                  data-testid="dev-mock-admin-step2"
+                  className="w-full py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-bold text-amber-700 dark:text-amber-300 flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>
+                    {isRtl
+                      ? 'تعبئة الإجابات الأمنية التجريبية (DEV Mock Answers)'
+                      : 'Autofill Demo Security Answers (DEV)'}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('credentials');
+                  setError(null);
+                  setInfoMessage(null);
+                }}
+                className="text-xs font-semibold text-content-secondary hover:text-content-primary cursor-pointer"
+              >
+                {isRtl ? 'العودة إلى إدخال البريد وكلمة المرور' : 'Back to Email & Password'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* STEP 3A: ADMIN FORGOT PASSWORD REQUEST */}
+        {step === 'forgot_request' && (
+          <form onSubmit={handleForgotRequest} className="space-y-4">
+            <div>
+              <label htmlFor="admin-forgot-email" className="block text-xs font-semibold text-content-secondary mb-2">
+                {isRtl ? 'البريد الإلكتروني للمشرف' : 'Administrator Email'}
+              </label>
+              <div className="relative" dir="ltr">
+                <Mail className="absolute start-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-content-muted pointer-events-none" />
+                <input
+                  id="admin-forgot-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@knzin.com"
+                  dir="ltr"
+                  className="w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{isRtl ? 'جارِ إرسال الرمز...' : 'Sending recovery code...'}</span>
+                </>
+              ) : (
+                <>
+                  <span>{isRtl ? 'إرسال رمز التحقق وتحميل الأسئلة الأمنية' : 'Send OTP & Load Security Questions'}</span>
+                  {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+                </>
+              )}
+            </button>
+
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('credentials');
+                  setError(null);
+                  setInfoMessage(null);
+                }}
+                className="text-xs font-semibold text-content-secondary hover:text-content-primary cursor-pointer"
+              >
+                {isRtl ? 'العودة لتسجيل دخول المشرف' : 'Back to Admin Sign In'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* STEP 3B: ADMIN FORGOT PASSWORD RESET (OTP + 3 QUESTIONS + NEW PASSWORD) */}
+        {step === 'forgot_reset' && (
+          <form onSubmit={handleForgotResetSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <label htmlFor="admin-reset-otp" className="block text-xs font-semibold text-content-secondary text-center">
+                {isRtl ? '1. رمز الاستعادة المرسل للبريد (6 أرقام — يدعم اللصق)' : '1. 6-Digit Email OTP (Supports Paste)'}
+              </label>
+              <div className="flex justify-center" dir="ltr">
+                <InputOTP
+                  id="admin-reset-otp"
+                  maxLength={6}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="one-time-code"
+                  value={otpCode}
+                  onChange={(val) => setOtpCode(val.replace(/\D/g, ''))}
+                >
+                  <InputOTPGroup>
+                    <InputOTPSlot index={0} />
+                    <InputOTPSlot index={1} />
+                    <InputOTPSlot index={2} />
+                  </InputOTPGroup>
+                  <InputOTPSeparator />
+                  <InputOTPGroup>
+                    <InputOTPSlot index={3} />
+                    <InputOTPSlot index={4} />
+                    <InputOTPSlot index={5} />
+                  </InputOTPGroup>
+                </InputOTP>
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-border-subtle">
+              <p className="text-xs font-bold text-content-primary">
+                {isRtl ? '2. أجب على الأسئلة الأمنية الثلاثة للمشرف:' : '2. Answer all 3 Admin Security Questions:'}
+              </p>
+              {questions.map((q, idx) => {
+                const qIndex = q.index || idx + 1;
+                return (
+                  <div key={qIndex} className="p-3 rounded-2xl bg-surface-secondary/60 border border-border-subtle space-y-1.5">
+                    <label htmlFor={`reset-q-${qIndex}`} className="block text-xs font-semibold text-content-secondary">
+                      {qIndex}. {q.question_text}
+                    </label>
+                    <input
+                      id={`reset-q-${qIndex}`}
+                      type="text"
+                      required
+                      autoComplete="off"
+                      value={answers[qIndex] ?? ''}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [qIndex]: e.target.value,
+                        }))
+                      }
+                      placeholder={isRtl ? 'الإجابة السرية...' : 'Secret answer...'}
+                      className="w-full px-3 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-border-subtle">
+              <div>
+                <label htmlFor="admin-new-pwd" className="block text-xs font-semibold text-content-secondary mb-1.5">
+                  {isRtl ? '3. كلمة المرور الإدارية الجديدة (8 أحرف على الأقل)' : '3. New Admin Password (Min 8 chars)'}
+                </label>
+                <input
+                  id="admin-new-pwd"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  dir="ltr"
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="admin-new-pwd-confirm" className="block text-xs font-semibold text-content-secondary mb-1.5">
+                  {isRtl ? 'تأكيد كلمة المرور الإدارية الجديدة' : 'Confirm New Admin Password'}
+                </label>
+                <input
+                  id="admin-new-pwd-confirm"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={passwordConfirmation}
+                  onChange={(e) => setPasswordConfirmation(e.target.value)}
+                  placeholder="••••••••"
+                  dir="ltr"
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading || otpCode.trim().length !== 6}
+              className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{isRtl ? 'جارِ التحقق وتحديث كلمة المرور...' : 'Verifying & resetting password...'}</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{isRtl ? 'تحديث كلمة مرور المشرف والدخول' : 'Reset Admin Password & Enter Portal'}</span>
+                </>
+              )}
+            </button>
+          </form>
+        )}
+
+        {/* Footer Navigation Back to Public Platform */}
+        <div className="mt-6 pt-5 border-t border-border-subtle flex items-center justify-between text-xs text-content-secondary">
+          <Link href={`/${locale}`} className="hover:text-content-primary font-semibold transition-colors">
+            {isRtl ? 'العودة للمنصة العامة' : 'Return to Public Platform'}
+          </Link>
+          <Link href={`/${locale}/auth/login`} className="hover:text-primary font-semibold transition-colors">
+            {isRtl ? 'دخول المتدربين' : 'Learner Sign In'}
+          </Link>
+        </div>
+
+        <div className="w-full border-t border-border-subtle mt-6 pt-6">
+          <DeveloperAttribution logoSize={52} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      }
+    >
+      <AdminLoginContent />
+    </Suspense>
+  );
+}

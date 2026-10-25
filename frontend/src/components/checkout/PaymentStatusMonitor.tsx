@@ -100,6 +100,12 @@ export default function PaymentStatusMonitor({
       setIsRetrying(true);
       setRetryError(null);
 
+      let emailParam = '';
+      if (typeof window !== 'undefined') {
+        const searchParams = new URLSearchParams(window.location.search);
+        emailParam = searchParams.get('email') || localStorage.getItem('knzin_guest_email') || '';
+      }
+
       const payData = await apiClient<{
         checkout_url?: string;
         gateway_transaction_id?: string;
@@ -112,6 +118,7 @@ export default function PaymentStatusMonitor({
         body: JSON.stringify({
           gateway: gatewayChoice,
           locale,
+          ...(emailParam ? { email: emailParam } : {}),
         }),
       });
 

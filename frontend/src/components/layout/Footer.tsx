@@ -15,15 +15,17 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import {
-  ShieldCheck,
   Scale,
   MapPin,
-  BookOpen,
-  Trophy,
-  Ticket,
-  Users,
   Sparkles,
 } from 'lucide-react';
+import {
+  HairlineShieldIcon as ShieldCheck,
+  HairlineBookOpenIcon as BookOpen,
+  HairlineTrophyIcon as Trophy,
+  HairlineTicketIcon as Ticket,
+  HairlineUsersIcon as Users,
+} from '@/components/ui/hairline-icons';
 
 /* =========================================================================
    SOCIAL MEDIA ICONS (High-fidelity SVGs)

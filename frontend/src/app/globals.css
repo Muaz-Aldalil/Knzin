@@ -159,7 +159,7 @@
   --ring: #3b82f6;
 
   /* KNZiN Treasure Chest SVG Icon Tokens (Dark Mode) */
-  --knzin-chest-stroke: #38bdf8;
+  --knzin-chest-stroke: #ffffff;
   --knzin-coin-rim: #fde68a;
   --knzin-coin-core: #f59e0b;
   --knzin-keyhole-fill: #fde047;
@@ -236,23 +236,54 @@ summary,
 
 /* Marquee animation */
 @keyframes marquee {
-  0% { transform: translateX(0%); }
-  100% { transform: translateX(-50%); }
+  0% { transform: translate3d(0%, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
 }
 
 @keyframes marquee-rtl {
-  0% { transform: translateX(0%); }
-  100% { transform: translateX(-50%); }
+  0% { transform: translate3d(0%, 0, 0); }
+  100% { transform: translate3d(50%, 0, 0); }
 }
 
 .animate-marquee {
-  display: inline-flex;
+  display: flex;
+  width: max-content;
   white-space: nowrap;
-  animation: marquee 30s linear infinite;
+  will-change: transform;
+  animation: marquee var(--ticker-duration, 95s) linear infinite;
 }
 
 [dir="rtl"] .animate-marquee {
-  animation: marquee-rtl 30s linear infinite;
+  animation: marquee-rtl var(--ticker-duration, 95s) linear infinite;
+}
+
+.animate-marquee:hover,
+.animate-marquee:focus,
+.animate-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+@keyframes marquee-vertical {
+  0% { transform: translateY(0%); }
+  100% { transform: translateY(-50%); }
+}
+
+.animate-marquee-vertical {
+  display: flex;
+  flex-direction: column;
+  animation: marquee-vertical 16s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-vertical:hover,
+.animate-marquee-vertical:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee-vertical {
+    animation: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

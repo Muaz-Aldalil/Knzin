@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Link, usePathname, useRouter } from '@/i18n/routing';
+import { Link, usePathname, useRouter, saveScrollForLocaleSwitch } from '@/i18n/routing';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { usePwa } from '@/components/pwa/PwaProvider';
 import { useAuth } from '@/hooks/useAuth';
@@ -260,7 +260,8 @@ export default function ProfilePage() {
         })
         .catch(() => {});
     }
-    router.replace(pathname, { locale: nextLocale });
+    saveScrollForLocaleSwitch();
+    router.replace(pathname, { locale: nextLocale, scroll: false });
   };
 
   const handleLogout = async () => {

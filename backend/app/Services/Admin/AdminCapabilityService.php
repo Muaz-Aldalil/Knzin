@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Admin;
 
 use App\Exceptions\LastAdminLockoutException;
@@ -99,6 +101,10 @@ class AdminCapabilityService
         }
 
         $user = is_string($target) ? $this->resolveUser($target) : $target;
+
+        if ($user->isProtectedOwner()) {
+            throw new AuthorizationException('The primary system owner account (muazaldalil@gmail.com) is permanently protected and its administrative capabilities cannot be revoked.');
+        }
 
         DB::transaction(function () use ($user, $capability, $actor, $reason, $auditContext) {
             // Lock target row and assess last-admin lockout

@@ -21,7 +21,9 @@ return [
     | SimulatorDriver without making external telco network calls.
     |
     */
-    'simulator_enabled' => (bool) env('KNZIN_PAYMENT_SIMULATOR', false),
+    'simulator_enabled' => env('APP_ENV') === 'production'
+        ? false
+        : filter_var(env('KNZIN_PAYMENT_SIMULATOR', in_array(env('APP_ENV'), ['local', 'testing'], true)), FILTER_VALIDATE_BOOLEAN),
 
     /*
     |--------------------------------------------------------------------------

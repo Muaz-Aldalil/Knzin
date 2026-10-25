@@ -187,4 +187,10 @@ export function MobileMoreDrawer({
                 </p>
               </div>
             </div>
-            <ChevronIcon className="w-4 h-4 text-content-mu
+            <ChevronIcon className="w-4 h-4 text-content-muted group-hover:text-primary transition-colors shrink-0" />
+          </Link>
+        </div>
+      </DrawerContent>
+    </Drawer>
+  );
+}

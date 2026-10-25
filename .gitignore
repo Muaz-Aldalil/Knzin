@@ -64,3 +64,13 @@ tools/
 # Never commit these: the repository is public.
 Ali/
 
+
+# Root scratch reference media & local design cache
+/*.mp4
+/hero_arabic_*.png
+/login ref.png
+/image to icon.jpeg
+/noun_treasurebox_8096576.svg
+/client-overview-demo.html
+.context/
+.stitch/

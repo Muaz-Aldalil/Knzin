@@ -17,6 +17,13 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: 'LayoutDashboard',
   },
   {
+    id: 'analytics',
+    path: '/admin/analytics',
+    labelKey: 'admin.nav.analytics',
+    icon: 'BarChart3',
+    requiredCapabilities: ['manage_platform_settings'],
+  },
+  {
     id: 'settings',
     path: '/admin/settings',
     labelKey: 'admin.nav.settings',
@@ -97,6 +104,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
 
 export const ADMIN_NAV_LABELS: Record<string, { ar: string; en: string }> = {
   dashboard: { ar: 'لوحة التحكم الإدارية', en: 'Dashboard' },
+  analytics: { ar: 'التحليلات المالية والمنصة', en: 'Financial & Platform Analytics' },
   settings: { ar: 'إعدادات المنصة', en: 'Platform Settings' },
   affiliates: { ar: 'دليل المسوقين', en: 'Affiliate Oversight' },
   payouts: { ar: 'طلبات السحب', en: 'Payout Settlements' },
@@ -153,6 +161,14 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
     labelEn: 'Dashboard',
     icon: 'LayoutDashboard',
     path: '/admin',
+  },
+  {
+    id: 'analytics',
+    labelAr: 'التحليلات المالية والمنصة',
+    labelEn: 'Financial & Platform Analytics',
+    icon: 'BarChart3',
+    path: '/admin/analytics',
+    requiredCapabilities: ['manage_platform_settings'],
   },
   {
     id: 'users',
@@ -277,14 +293,23 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
     labelAr: 'إدارة السحوبات والنتائج',
     labelEn: 'Draw Management',
     icon: 'Sparkles',
-    requiredCapabilities: ['manage_platform_settings'],
+    requiredCapabilities: ['manage_platform_settings', 'issue_kyc_approval'],
     subItems: [
+      {
+        id: 'winner_claims',
+        path: '/admin/winner-claims',
+        labelAr: 'طلبات الفائزين والردود والسحب الآلي',
+        labelEn: 'Winner Claims, Responses & Auto-Draw',
+        icon: 'ShieldCheck',
+        requiredCapabilities: ['manage_platform_settings', 'issue_kyc_approval'],
+      },
       {
         id: 'draws_prizes',
         path: '/admin/draws',
         labelAr: 'السحوبات والجوائز (التحكم الحي)',
         labelEn: 'Draws & Prizes Switchboard',
         icon: 'Sparkles',
+        requiredCapabilities: ['manage_platform_settings'],
       },
       {
         id: 'hall_of_fame',
@@ -292,6 +317,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
         labelAr: 'إدارة آخر 10 فائزين ولوحة الشرف',
         labelEn: 'Last 10 Winners & Hall of Fame',
         icon: 'Trophy',
+        requiredCapabilities: ['manage_platform_settings'],
       },
       {
         id: 'draws_media',
@@ -299,6 +325,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
         labelAr: 'البودكاست والبث المباشر',
         labelEn: 'Watch Live & Podcast',
         icon: 'Globe',
+        requiredCapabilities: ['manage_platform_settings'],
       },
     ],
   },

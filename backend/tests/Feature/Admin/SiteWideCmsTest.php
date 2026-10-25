@@ -53,6 +53,13 @@ class SiteWideCmsTest extends TestCase
 
         // Check defaults
         $this->assertTrue($sections['site_shell']['ticker_enabled']);
+        $this->assertEquals('normal', $sections['site_shell']['ticker_speed']);
+        $this->assertTrue($sections['site_shell']['ticker_include_live_feed']);
+        $this->assertCount(15, $sections['site_shell']['ticker_announcements']);
+        $tickerTypes = array_unique(array_column($sections['site_shell']['ticker_announcements'], 'type'));
+        $this->assertContains('winner', $tickerTypes);
+        $this->assertContains('enrollment', $tickerTypes);
+        $this->assertContains('joined', $tickerTypes);
         $this->assertCount(4, $sections['site_shell']['how_it_works_steps']);
         $this->assertEquals('40% Partners — Instant Cash Commission', $sections['site_shell']['how_it_works_steps'][3]['title_en']);
         $this->assertEquals('Licensed Promotional Draws', $sections['raffle_arena']['hero_badge_en']);

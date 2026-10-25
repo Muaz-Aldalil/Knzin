@@ -72,6 +72,22 @@ export function resolveNotificationDestination(notification: NotificationItemTyp
     return qs ? `/account/kyc?${qs}` : '/account/kyc';
   }
 
+  // 3b. Admin Winner Claim Notification -> deep-link to specific claim in /admin/winner-claims
+  if (notification.entity_type === 'winner_claim' && rawUrl.startsWith('/admin/winner-claims')) {
+    if (rawUrl.includes('?claim=')) {
+      return rawUrl;
+    }
+    if (notification.entity_id) {
+      return `/admin/winner-claims?claim=${encodeURIComponent(notification.entity_id)}`;
+    }
+    return '/admin/winner-claims';
+  }
+
+  // 3c. Admin Affiliate Payout Request Notification -> route directly to /admin/payouts
+  if (notification.entity_type === 'payout' && notification.category === 'admin_ops') {
+    return '/admin/payouts';
+  }
+
   // 4. Admin Broadcast -> highlight the broadcast on /notifications
   if (notification.category === 'admin_broadcasts' && rawUrl === '/notifications') {
     return `/notifications?highlight=${encodeURIComponent(notification.id)}`;
@@ -102,6 +118,13 @@ export function getNotificationCategoryVisual(category: string) {
         bg: 'bg-blue-500/10',
         badgeAr: 'دورة جديدة',
         badgeEn: 'New Course',
+      };
+    case 'course_updates':
+      return {
+        icon: <RefreshCw className="w-4 h-4 text-sky-600 dark:text-sky-400" />,
+        bg: 'bg-sky-500/10',
+        badgeAr: 'تحديث دورة',
+        badgeEn: 'Course Update',
       };
     case 'prize_draw_promotions':
       return {
@@ -266,6 +289,12 @@ export function NotificationItem({
   const actionCtaLabel = (() => {
     if (category === 'admin_sales') {
       return isRtl ? 'عرض إيصال البيع والطلب' : 'View Sale & Order Receipt';
+    }
+    if (notification.entity_type === 'winner_claim') {
+      return isRtl ? 'مراجعة طلب الفائز والرد عليه' : 'Review Winner Claim & Respond';
+    }
+    if (notification.entity_type === 'winner_claim_response') {
+      return isRtl ? 'عرض رد الإدارة وحالة الجائزة' : 'View Admin Response & Prize Status';
     }
     if (category === 'admin_ops') {
       return isRtl ? 'مراجعة الطلب في الإدارة' : 'Review in Admin Portal';

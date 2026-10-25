@@ -14,17 +14,18 @@ export default function NewDrawPage() {
   const locale = useLocale();
   const router = useRouter();
   const isAr = locale === 'ar';
-  const { showError } = useAdminFeedback();
+  const { showSuccess, showError } = useAdminFeedback();
   const ArrowIcon = isAr ? ArrowRight : ArrowLeft;
 
   const { createDraw, isCreating } = useAdminDraws();
 
   const handleCreate = async (payload: any) => {
     try {
-      const created = await createDraw(payload as CreateDrawPayload);
-      router.push(`/${locale}/admin/draws/${created.id}`);
+      await createDraw(payload as CreateDrawPayload);
+      showSuccess(isAr ? 'تم إنشاء السحب وحفظه بنجاح.' : 'Draw created and saved successfully.');
+      router.push(`/${locale}/admin/draws`);
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل إنشاء السحب.' : 'Failed to create draw.'));
+      showError(err);
     }
   };
 
@@ -41,12 +42,12 @@ export default function NewDrawPage() {
           <div>
             <h1 className="text-2xl font-bold text-content-primary flex items-center gap-2">
               <Sparkles className="w-6 h-6 text-primary" />
-              <span>{isAr ? 'إنشاء مسودة سحب جديدة' : 'Create New Draw Draft'}</span>
+              <span>{isAr ? 'إنشاء سحب جديد' : 'Create New Draw'}</span>
             </h1>
             <p className="text-xs text-content-secondary mt-0.5">
               {isAr
-                ? 'يتم إنشاء السحب كمسودة خاصة أولاً، ثم يمكنك إضافة الجوائز ونشره للجمهور.'
-                : 'Draws are initially created as private drafts, allowing you to attach prizes before publication.'}
+                ? 'أدخل بيانات السحب، حدد قيمة وصورة الجائزة من جهازك، وقم بتفعيله مباشرة في العداد التنازلي أو حفظه كمسودة.'
+                : 'Configure draw details, upload the prize image from your device, and activate immediately or save as draft.'}
             </p>
           </div>
         </div>

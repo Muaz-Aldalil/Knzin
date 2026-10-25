@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AffiliateDashboardController;
 use App\Http\Controllers\AffiliatePayoutController;
@@ -48,6 +50,12 @@ Route::prefix('v1')->group(function () {
 
     // Auth Endpoints (US3) - Throttled 60 req/min (DEF-02G)
     Route::post('/auth/guest', [AuthController::class, 'guest'])->middleware('throttle:60,1');
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:15,1');
+    Route::post('/auth/login/remembered', [AuthController::class, 'loginRemembered'])->middleware('throttle:15,1');
+    Route::post('/auth/remembered/revoke', [AuthController::class, 'revokeRemembered'])->middleware('throttle:30,1');
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+    Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:10,1');
+    Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:15,1');
     Route::post('/auth/otp/send', [AuthController::class, 'sendOtp'])->middleware('throttle:10,1');
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:15,1');
     Route::get('/auth/google/redirect', [AuthController::class, 'googleRedirect'])->middleware('throttle:30,1');
@@ -55,6 +63,14 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/google/verify', [AuthController::class, 'googleVerifyToken'])->middleware('throttle:30,1');
     Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
     Route::get('/auth/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
+
+    // Dedicated Isolated Admin Portal Authentication Endpoints
+    Route::prefix('admin/auth')->group(function () {
+        Route::post('/login', [\App\Http\Controllers\Admin\AdminAuthController::class, 'login'])->middleware('throttle:15,1');
+        Route::post('/verify-questions', [\App\Http\Controllers\Admin\AdminAuthController::class, 'verifyQuestions'])->middleware('throttle:15,1');
+        Route::post('/password/forgot', [\App\Http\Controllers\Admin\AdminAuthController::class, 'forgotPassword'])->middleware('throttle:10,1');
+        Route::post('/password/reset', [\App\Http\Controllers\Admin\AdminAuthController::class, 'resetPassword'])->middleware('throttle:15,1');
+    });
 
     // Catalog Endpoints (US2) - Throttled 120 req/min (PROD-029)
     Route::get('/catalog/courses', [CatalogController::class, 'index'])->middleware('throttle:120,1');
@@ -70,6 +86,9 @@ Route::prefix('v1')->group(function () {
     // Public Landing & Site-Wide CMS Content - Throttled 120 req/min (PROD-029)
     Route::get('/content/landing', [\App\Http\Controllers\PublicLandingCmsController::class, 'index'])->middleware('throttle:120,1');
     Route::get('/content/site-wide', [\App\Http\Controllers\PublicLandingCmsController::class, 'siteWide'])->middleware('throttle:120,1');
+
+    // First-Party Privacy-Safe Analytics Telemetry Ingestion (Feature 030)
+    Route::post('/analytics/event', [\App\Http\Controllers\AnalyticsEventController::class, 'store'])->middleware('throttle:120,1');
 
     // Referral Resolution Endpoints (Feature 006 - US1)
     Route::get('/referrals/resolve/{codeOrSlug}', [ReferralController::class, 'resolve'])->middleware('throttle:60,1');
@@ -103,6 +122,8 @@ Route::prefix('v1')->group(function () {
 
     // Learner Hub, Profile Management & Ticket Ledger (Feature 005 & Feature 017)
     Route::get('/user/dashboard', [DashboardController::class, 'index'])->middleware('auth:sanctum');
+    Route::get('/user/kyc-claims', [\App\Http\Controllers\WinnerClaimController::class, 'index'])->middleware('auth:sanctum');
+    Route::post('/user/kyc-claims', [\App\Http\Controllers\WinnerClaimController::class, 'store'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::patch('/user/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::patch('/user/settings', [\App\Http\Controllers\ProfileController::class, 'updateSettings'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::post('/user/profile/avatar', [\App\Http\Controllers\ProfileController::class, 'uploadAvatar'])->middleware(['auth:sanctum', 'throttle:30,1']);
@@ -320,10 +341,14 @@ Route::prefix('v1')->group(function () {
         Route::get('/me', [\App\Http\Controllers\Admin\AdminSessionController::class, 'me']);
         Route::post('/session/extend', [\App\Http\Controllers\Admin\AdminSessionController::class, 'extend']);
 
-        // Platform settings (manage_platform_settings)
+        // Platform settings & Financial/Platform Analytics (manage_platform_settings)
         Route::middleware('admin.capability:manage_platform_settings')->group(function () {
             Route::get('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'show']);
             Route::patch('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'update']);
+
+            // Dedicated Financial, Course, Ticket, Draw & Traffic Analytics (Feature 030)
+            Route::get('/analytics', [\App\Http\Controllers\Admin\AdminAnalyticsController::class, 'index']);
+            Route::get('/analytics/export', [\App\Http\Controllers\Admin\AdminAnalyticsController::class, 'exportCsv']);
 
             // Landing Page CMS Management
             Route::get('/cms/landing', [\App\Http\Controllers\Admin\AdminLandingCmsController::class, 'index']);
@@ -367,6 +392,14 @@ Route::prefix('v1')->group(function () {
             ->middleware('admin.capability:issue_draw_audit_approval');
         Route::post('/approvals/{approvalId}/revoke', [\App\Http\Controllers\Admin\AdminApprovalController::class, 'revoke'])
             ->middleware('admin.capability:issue_kyc_approval,issue_draw_audit_approval');
+
+        // Winner Prize Claims, Responses & Automated Draw Engine (manage_platform_settings OR issue_kyc_approval)
+        Route::middleware('admin.capability:manage_platform_settings,issue_kyc_approval')->group(function () {
+            Route::get('/winner-claims', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'index']);
+            Route::post('/winner-claims/{id}/respond', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'respond']);
+            Route::post('/winner-claims/resend-kyc/{winnerId}', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'resendKycNotification']);
+            Route::post('/winner-claims/automated-draws/execute', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'executeAutomatedDraw']);
+        });
 
         // Draws, prizes, winner metadata, and promotional awards (manage_platform_settings)
         Route::middleware('admin.capability:manage_platform_settings')->group(function () {
