@@ -342,17 +342,9 @@ function LoginContent() {
     }
   }, [isLoggedIn, goToDestination]);
 
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   const isGoogleAuthEnabled =
     process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH !== 'false' ||
-    process.env.NODE_ENV !== 'production' ||
-    (mounted &&
-      (window.location.hostname.endsWith('onrender.com') ||
-        window.location.hostname.endsWith('netlify.app')));
+    process.env.NODE_ENV !== 'production';
 
   const handleApiError = (err: unknown, fallbackAr: string, fallbackEn: string) => {
     if (err instanceof ApiError) {
@@ -1226,27 +1218,6 @@ function LoginContent() {
                   </>
                 )}
               </button>
-
-              {/* Social Divider & Google Identity Services Button */}
-              {isGoogleAuthEnabled && (
-                <>
-                  <div className="relative my-6 text-center">
-                    <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-border-subtle" />
-                    </div>
-                    <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
-                      {isRtl ? 'أو الدخول عبر' : 'OR CONTINUE WITH'}
-                    </span>
-                  </div>
-
-                  <GoogleIdentityButton
-                    redirectUrl={requestedRedirect || undefined}
-                    onSuccess={handleGoogleLogin}
-                    onAdminChallenge={(challenge) => activateAdminChallenge(challenge)}
-                    onError={(err) => setError(err)}
-                  />
-                </>
-              )}
             </form>
           )}
 
@@ -1366,28 +1337,28 @@ function LoginContent() {
                   </>
                 )}
               </button>
-
-              {/* Social Divider & Google Identity Services Button on Sign-Up Tab */}
-              {isGoogleAuthEnabled && (
-                <>
-                  <div className="relative my-6 text-center">
-                    <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-border-subtle" />
-                    </div>
-                    <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
-                      {isRtl ? 'أو التسجيل السريع عبر' : 'OR SIGN UP WITH'}
-                    </span>
-                  </div>
-
-                  <GoogleIdentityButton
-                    redirectUrl={requestedRedirect || undefined}
-                    onSuccess={handleGoogleLogin}
-                    onAdminChallenge={(challenge) => activateAdminChallenge(challenge)}
-                    onError={(err) => setError(err)}
-                  />
-                </>
-              )}
             </form>
+          )}
+
+          {/* Shared Social Divider & Google Identity Services Button (Sign In & Sign Up) */}
+          {isGoogleAuthEnabled && (mode === 'signin' || mode === 'signup') && (
+            <div className="pt-2">
+              <div className="relative my-6 text-center">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-border-subtle" />
+                </div>
+                <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
+                  {isRtl ? 'أو الدخول عبر' : 'OR CONTINUE WITH'}
+                </span>
+              </div>
+
+              <GoogleIdentityButton
+                redirectUrl={requestedRedirect || undefined}
+                onSuccess={handleGoogleLogin}
+                onAdminChallenge={(challenge) => activateAdminChallenge(challenge)}
+                onError={(err) => setError(err)}
+              />
+            </div>
           )}
 
           {/* MODE 3: FORGOT / RESTORE PASSWORD (EMAIL STEP) */}

@@ -130,17 +130,7 @@ export default function GoogleIdentityButton({
       locale: locale,
     });
 
-    // Only hide the fallback button if Google's GSI iframe actually mounts and renders with non-zero height.
-    // If the host domain (e.g. *.onrender.com) is not yet listed in Google Cloud Console's Authorized
-    // JavaScript Origins or is blocked, keep the custom fallback button visible.
     setIsGsiLoaded(true);
-    window.setTimeout(() => {
-      if (!containerRef.current) return;
-      const iframe = containerRef.current.querySelector('iframe');
-      if (!iframe || iframe.clientHeight < 20) {
-        setIsGsiLoaded(false);
-      }
-    }, 900);
   }, [locale]);
 
   // Initialize Google Identity Services (skip iframe on local/tunnel origins where redirect_uri OAuth2 flow is used)
