@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale } from 'next-intl';
 import {
   Dialog,
@@ -10,7 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Clock, ShieldAlert, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { Clock, Loader2, LogOut, RefreshCw } from 'lucide-react';
 
 interface AdminSessionTimeoutModalProps {
   isOpen: boolean;

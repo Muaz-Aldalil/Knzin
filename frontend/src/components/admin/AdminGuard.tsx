@@ -14,7 +14,7 @@ interface AdminGuardProps {
 
 export function AdminGuard({ children, requiredCapability }: AdminGuardProps) {
   const [isMounted, setIsMounted] = useState(false);
-  const { session, capabilities, isLoading, isUnauthenticated, isForbidden, can } = useAdminSession();
+  const { capabilities, isLoading, isUnauthenticated, isForbidden, can } = useAdminSession();
   const locale = useLocale();
   const isAr = locale === 'ar';
 

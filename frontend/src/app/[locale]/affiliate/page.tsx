@@ -1,4 +1,3 @@
-import React from 'react';
 import { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { AffiliateDashboardView } from '@/components/affiliate/AffiliateDashboardView';

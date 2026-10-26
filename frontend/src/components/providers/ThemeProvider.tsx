@@ -19,7 +19,6 @@ const THEME_STORAGE_KEY = 'knzin_theme';
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('light');
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('light');
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     // 1. Read stored preference, defaulting to 'light'
@@ -52,7 +51,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
 
     applyTheme(initialTheme);
-    setMounted(true);
 
     // 2. Listen to system preference change if in 'system' mode
     const handleSystemChange = () => {

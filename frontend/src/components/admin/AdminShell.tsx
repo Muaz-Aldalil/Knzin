@@ -11,6 +11,7 @@ import { AdminNav } from './AdminNav';
 import { AdminSessionTimeoutModal } from './AdminSessionTimeoutModal';
 import { DraftRestoreBanner } from './DraftRestoreBanner';
 import { saveCurrentPageDraft } from '@/lib/admin/draft-preservation';
+import { markAsAdminDevice } from '@/lib/admin/device';
 import { AdminFeedbackProvider } from './AdminFeedbackContext';
 import {
   Menu,
@@ -111,7 +112,10 @@ export function AdminShell({ children }: AdminShellProps) {
 
   const toggleLocale = () => {
     const nextLocale = isAr ? 'en' : 'ar';
-    const newPath = window.location.pathname.replace(`/${locale}`, `/${nextLocale}`);
+    const newPath = window.location.pathname.replace(
+      new RegExp(`^/${locale}(?=/|$)`),
+      `/${nextLocale}`
+    );
     saveScrollForLocaleSwitch();
     window.location.href = newPath;
   };
@@ -121,6 +125,7 @@ export function AdminShell({ children }: AdminShellProps) {
   const handleLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
+    markAsAdminDevice({ adminEmail: user?.email });
     try {
       await logout();
     } finally {
@@ -132,7 +137,7 @@ export function AdminShell({ children }: AdminShellProps) {
     <AdminFeedbackProvider>
       <div className="min-h-screen bg-app-bg text-content-primary flex flex-col md:flex-row scroll-pt-16 md:scroll-pt-20" dir={isAr ? 'rtl' : 'ltr'}>
       {/* Desktop Sidebar */}
-      <aside data-tour="admin-sidebar" className="hidden md:flex flex-col w-64 lg:w-72 bg-surface border-e border-border-subtle shrink-0 sticky top-0 h-screen z-20">
+      <aside data-tour="admin-sidebar" className="hidden md:flex flex-col w-64 lg:w-72 bg-surface border-e border-border-subtle shrink-0 sticky top-0 h-dvh z-20">
         <div className="p-6 border-b border-border-subtle flex items-center justify-between">
           <Link href={`/${locale}/admin`} className="flex items-center gap-2.5">
             <KnzinTreasureIcon className="w-8 h-8 shrink-0" />

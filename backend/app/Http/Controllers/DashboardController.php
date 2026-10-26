@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Course;
 use App\Models\CourseEntitlement;
-use App\Models\CoursePart;
 use App\Models\LessonProgress;
 use App\Models\Ticket;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +38,14 @@ class DashboardController extends ApiController
         // Group entitlements by course
         $groupedByCourse = $activeEntitlements->groupBy('course_id');
 
+        // Preload all lesson progress records for enrolled courses in a single query (prevents N+1)
+        $allProgressByCourse = $groupedByCourse->isNotEmpty()
+            ? LessonProgress::where('user_id', $user->id)
+                ->whereIn('course_id', $groupedByCourse->keys()->all())
+                ->get()
+                ->groupBy('course_id')
+            : collect();
+
         foreach ($groupedByCourse as $courseId => $entitlements) {
             $course = $entitlements->first()->course;
             if (!$course || !$course->is_active) {
@@ -68,10 +74,8 @@ class DashboardController extends ApiController
                 ->values()
                 ->all();
 
-            // Fetch progress for this course and user
-            $progressRecords = LessonProgress::where('user_id', $user->id)
-                ->where('course_id', $course->id)
-                ->get();
+            // Use preloaded progress for this course and user
+            $progressRecords = $allProgressByCourse->get($course->id, collect());
 
             $latestCourseProgress = $progressRecords
                 ->whereIn('course_part_id', $ownedPartIds)
@@ -93,7 +97,9 @@ class DashboardController extends ApiController
                 ->count();
 
             // Total completed active parts across curriculum
+            $activePartIds = $activeParts->pluck('id')->all();
             $completedTotalPartsCount = $progressRecords
+                ->whereIn('course_part_id', $activePartIds)
                 ->where('is_completed', true)
                 ->count();
 

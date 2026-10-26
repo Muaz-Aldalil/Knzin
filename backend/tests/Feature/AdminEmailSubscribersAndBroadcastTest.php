@@ -306,4 +306,46 @@ class AdminEmailSubscribersAndBroadcastTest extends TestCase
                 ->count()
         );
     }
+
+    public function test_smtp_mode_excludes_synthetic_non_routable_emails_from_subscribers_and_broadcasts(): void
+    {
+        Notification::fake();
+        config(['mail.default' => 'smtp']);
+
+        $realLearner = User::factory()->create([
+            'email' => 'real.learner@gmail.com',
+            'display_name' => 'Real Gmail Learner',
+            'status' => 'active',
+        ]);
+
+        $perfBot = User::factory()->create([
+            'email' => 'guest_perf_123@knzin-perf.test',
+            'display_name' => 'Perf Bot',
+            'status' => 'active',
+        ]);
+
+        Sanctum::actingAs($this->admin);
+
+        $subRes = $this->getJson('/api/v1/admin/notifications/subscribers?segment=all_learners');
+        $subRes->assertStatus(200)
+            ->assertJsonPath('data.segment_counts.all_learners', 1)
+            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.subscribers.0.email', 'real.learner@gmail.com');
+
+        $broadcastRes = $this->postJson('/api/v1/admin/notifications/broadcast', [
+            'title_ar' => 'رسالة حقيقية',
+            'title_en' => 'Real Broadcast',
+            'body_ar' => 'محتوى للمشتركين الحقيقيين فقط',
+            'body_en' => 'Content for real subscribers only',
+            'channels' => ['in_app', 'email'],
+            'target_segment' => 'all_learners',
+        ]);
+
+        $broadcastRes->assertStatus(201)
+            ->assertJsonPath('data.sent_count', 1);
+
+        Notification::assertSentTo($realLearner, AdminBroadcastNotification::class);
+        Notification::assertNotSentTo($this->regularLearner, AdminBroadcastNotification::class);
+        Notification::assertNotSentTo($perfBot, AdminBroadcastNotification::class);
+    }
 }

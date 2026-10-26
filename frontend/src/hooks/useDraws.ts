@@ -4,7 +4,8 @@ import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { ActiveDrawsData, ConcludedDrawsData, ConcludedDrawItem } from '@/types/draws';
-import { MOCK_ACTIVE_DRAWS, MOCK_CONCLUDED_DRAWS, getMockServerTimeUtc } from '@/data/mock-draws';
+import { getMockServerTimeUtc } from '@/data/mock-draws';
+import { recordAuthoritativeServerTime } from '@/hooks/useCountdown';
 
 export function useActiveDraws(initialData?: ActiveDrawsData) {
   const query = useQuery<ActiveDrawsData>({
@@ -13,18 +14,23 @@ export function useActiveDraws(initialData?: ActiveDrawsData) {
       try {
         const result = await apiClient<ActiveDrawsData>('/draws/active');
         if (result && Array.isArray(result.draws)) {
+          recordAuthoritativeServerTime(result.server_time_utc);
           return result;
         }
-        return { server_time_utc: getMockServerTimeUtc(), draws: MOCK_ACTIVE_DRAWS };
+        const fallbackUtc = getMockServerTimeUtc();
+        recordAuthoritativeServerTime(fallbackUtc);
+        return { server_time_utc: fallbackUtc, draws: [] };
       } catch (err) {
-        console.warn('Backend active draws endpoint unreachable, using offline fallback', err);
+        console.warn('Backend active draws endpoint unreachable, returning empty draws list', err);
+        const fallbackUtc = getMockServerTimeUtc();
+        recordAuthoritativeServerTime(fallbackUtc);
         return {
-          server_time_utc: getMockServerTimeUtc(),
-          draws: MOCK_ACTIVE_DRAWS,
+          server_time_utc: fallbackUtc,
+          draws: [],
         };
       }
     },
-    initialData: initialData ?? { server_time_utc: getMockServerTimeUtc(), draws: MOCK_ACTIVE_DRAWS },
+    initialData: initialData ?? { server_time_utc: getMockServerTimeUtc(), draws: [] },
     initialDataUpdatedAt: initialData ? undefined : 0,
     staleTime: 30 * 1000,
     refetchInterval: 2 * 60 * 1000,
@@ -32,7 +38,7 @@ export function useActiveDraws(initialData?: ActiveDrawsData) {
   });
 
   const serverTimeUtc = query.data?.server_time_utc ?? getMockServerTimeUtc();
-  const draws = query.data?.draws ?? MOCK_ACTIVE_DRAWS;
+  const draws = query.data?.draws ?? [];
 
   return {
     draws,
@@ -54,23 +60,23 @@ export function useConcludedDraws(initialData?: ConcludedDrawsData) {
         if (result && Array.isArray(result.draws)) {
           return result;
         }
-        return { draws: MOCK_CONCLUDED_DRAWS };
+        return { draws: [] };
       } catch (err) {
-        console.warn('Backend concluded draws endpoint unreachable, using offline fallback', err);
-        return { draws: MOCK_CONCLUDED_DRAWS };
+        console.warn('Backend concluded draws endpoint unreachable, returning empty concluded list', err);
+        return { draws: [] };
       }
     },
-    initialData: initialData ?? { draws: MOCK_CONCLUDED_DRAWS },
+    initialData: initialData ?? { draws: [] },
     initialDataUpdatedAt: initialData ? undefined : 0,
     staleTime: 30 * 1000,
   });
 
-  const draws = query.data?.draws ?? MOCK_CONCLUDED_DRAWS;
+  const draws = query.data?.draws ?? [];
 
   const prependConcludedWinner = useCallback(
     (newWinnerDraw: ConcludedDrawItem) => {
       queryClient.setQueryData<ConcludedDrawsData>(['draws', 'concluded'], (prev) => {
-        const currentList = prev?.draws ?? MOCK_CONCLUDED_DRAWS;
+        const currentList = prev?.draws ?? [];
         const filtered = currentList.filter(
           (item) =>
             item.id !== newWinnerDraw.id &&

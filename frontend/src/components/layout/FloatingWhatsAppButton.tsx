@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
+import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { WhatsAppFallbackDialog } from '@/components/layout/WhatsAppFallbackDialog';
 
 export function FloatingWhatsAppButton() {
@@ -25,12 +26,13 @@ export function FloatingWhatsAppButton() {
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
 
-    const configuredUrl =
+    const rawConfiguredUrl =
       customUrl && customUrl.length > 0
         ? customUrl
         : process.env.NEXT_PUBLIC_WHATSAPP_SUPPORT_URL;
+    const configuredUrl = sanitizeCtaUrl(rawConfiguredUrl, '');
 
-    if (!configuredUrl || configuredUrl.trim() === '') {
+    if (!configuredUrl || !/^https?:\/\//i.test(configuredUrl)) {
       setIsFallbackOpen(true);
       return;
     }

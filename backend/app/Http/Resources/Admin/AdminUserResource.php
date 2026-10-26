@@ -22,6 +22,9 @@ class AdminUserResource extends JsonResource
                 ? $this->adminCapabilities->where('status', 'active')->pluck('capability')->values()->all()
                 : []);
 
+        $questionsCount = (int) ($this->admin_security_questions_count ?? $this->resource->adminSecurityQuestions()->count());
+        $isAdmin = $isProtectedOwner || count($activeCapabilities) > 0;
+
         return [
             'id' => $this->id,
             'email' => $this->email,
@@ -33,6 +36,9 @@ class AdminUserResource extends JsonResource
             'is_verified' => method_exists($this->resource, 'isVerified') ? $this->resource->isVerified() : !is_null($this->email_verified_at),
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'orders_count' => $this->orders_count ?? 0,
+            'security_questions_count' => $questionsCount,
+            'has_security_questions' => $questionsCount >= 3,
+            'can_remake_security_questions' => $isAdmin,
             'active_capabilities' => $activeCapabilities,
             'capabilities' => $activeCapabilities,
             'created_at' => $this->created_at?->toIso8601String(),

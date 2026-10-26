@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { HairlineBellIcon } from '@/components/ui/hairline-icons';
 import { useLocale } from 'next-intl';
 

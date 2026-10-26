@@ -122,35 +122,45 @@ class PaymentInitiationTest extends TestCase
             ->assertJsonPath('error.code', 'ERR_ALREADY_ENTITLED');
     }
 
-    public function test_checkout_pay_initiates_zaincash_session_and_returns_checkout_url(): void
+    public function test_checkout_pay_rejects_removed_digital_wallets_and_initiates_stripe_session(): void
     {
-        $initUrl = config('payments.gateways.zaincash.init_url');
+        config(['payments.gateways.stripe.secret' => 'sk_test_mock_key']);
+        $stripeSessionUrl = config('payments.gateways.stripe.checkout_session_url', 'https://api.stripe.com/v1/checkout/sessions');
         Http::fake([
-            $initUrl => Http::response(['id' => 'zc_test_op_12345'], 200),
+            $stripeSessionUrl => Http::response([
+                'id' => 'cs_test_stripe_12345',
+                'url' => 'https://checkout.stripe.com/c/pay/cs_test_stripe_12345',
+            ], 200),
         ]);
 
         $order = $this->createPendingOrder('bundle');
 
+        // Digital wallets (zaincash, asiahawala) must be rejected with 422
+        foreach (['zaincash', 'asiahawala'] as $removedWallet) {
+            $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
+                'gateway' => $removedWallet,
+                'locale' => 'ar',
+                'email' => $order->user->email,
+            ])->assertStatus(422)
+              ->assertJsonPath('error.code', 'ERR_INVALID_GATEWAY');
+        }
+
+        // Stripe session initiates cleanly
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
-            'gateway' => 'zaincash',
+            'gateway' => 'stripe',
             'locale' => 'ar',
             'email' => $order->user->email,
         ]);
 
         $response->assertStatus(200)
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.gateway', 'zaincash')
-            ->assertJsonPath('data.amount_iqd', 13000)
-            ->assertJsonPath('data.gateway_transaction_id', 'zc_test_op_12345');
-
-        $checkoutUrl = $response->json('data.checkout_url');
-        $this->assertStringContainsString('id=zc_test_op_12345', $checkoutUrl);
+            ->assertJsonPath('data.gateway', 'stripe')
+            ->assertJsonPath('data.gateway_transaction_id', 'cs_test_stripe_12345');
 
         $this->assertDatabaseHas('payment_transactions', [
             'order_id' => $order->id,
-            'gateway' => 'zaincash',
-            'gateway_transaction_id' => 'zc_test_op_12345',
-            'amount_iqd' => 13000,
+            'gateway' => 'stripe',
+            'gateway_transaction_id' => 'cs_test_stripe_12345',
             'status' => 'initiated',
             'attempt_number' => 1,
         ]);
@@ -158,15 +168,16 @@ class PaymentInitiationTest extends TestCase
 
     public function test_checkout_pay_handles_gateway_outage_gracefully(): void
     {
-        $initUrl = config('payments.gateways.zaincash.init_url');
+        config(['payments.gateways.stripe.secret' => 'sk_test_mock_key']);
+        $stripeSessionUrl = config('payments.gateways.stripe.checkout_session_url', 'https://api.stripe.com/v1/checkout/sessions');
         Http::fake([
-            $initUrl => Http::response(['error' => 'Gateway unavailable'], 503),
+            $stripeSessionUrl => Http::response(['error' => ['message' => 'Gateway unavailable']], 503),
         ]);
 
         $order = $this->createPendingOrder('part');
 
         $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
-            'gateway' => 'zaincash',
+            'gateway' => 'stripe',
             'locale' => 'ar',
             'email' => $order->user->email,
         ]);

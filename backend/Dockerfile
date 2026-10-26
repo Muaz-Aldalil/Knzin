@@ -73,7 +73,7 @@ RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/fra
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# Render injects $PORT; entrypoint rewires Apache to it.
+# Default container port; entrypoint rewires Apache to $PORT.
 EXPOSE 10000
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["apache2-foreground"]

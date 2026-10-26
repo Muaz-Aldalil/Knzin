@@ -41,13 +41,16 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
 
         // Check marketing preference for admin_broadcasts per channel
         $selected = (array) ($this->broadcast->channels ?? ['in_app', 'email']);
+        $email = strtolower(trim((string) ($notifiable->email ?? '')));
+        $canSendSmtp = config('mail.default') !== 'smtp'
+            || ($email !== '' && !self::isNonRoutableSyntheticEmail($email));
 
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
             $channels = [];
             if (in_array('in_app', $selected, true) && $notifiable->allowsNotificationCategory('admin_broadcasts', false, 'database')) {
                 $channels[] = 'database';
             }
-            if (in_array('email', $selected, true) && $notifiable->allowsNotificationCategory('admin_broadcasts', false, 'mail')) {
+            if ($canSendSmtp && in_array('email', $selected, true) && $notifiable->allowsNotificationCategory('admin_broadcasts', false, 'mail')) {
                 $channels[] = 'mail';
             }
             return $channels;
@@ -62,7 +65,7 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
         if (in_array('in_app', $selected, true)) {
             $channels[] = 'database';
         }
-        if (in_array('email', $selected, true)) {
+        if ($canSendSmtp && in_array('email', $selected, true)) {
             $channels[] = 'mail';
         }
 
@@ -74,11 +77,46 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
      */
     public function shouldSend(object $notifiable, string $channel): bool
     {
+        if ($channel === 'mail' && config('mail.default') === 'smtp') {
+            $email = strtolower(trim((string) ($notifiable->email ?? '')));
+            if ($email === '' || self::isNonRoutableSyntheticEmail($email)) {
+                return false;
+            }
+        }
+
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
             return $notifiable->allowsNotificationCategory('admin_broadcasts', refresh: true, channel: $channel);
         }
 
         return true;
+    }
+
+    public const NON_ROUTABLE_EMAIL_SUFFIXES = [
+        '@example.com',
+        '@example.org',
+        '@example.net',
+        '.test',
+        '.invalid',
+        '.local',
+        '@localhost',
+        '@knzin.com',
+        '@test.knzin.com',
+    ];
+
+    /**
+     * Detect RFC-2606 / synthetic local benchmark addresses that must not be dispatched over live SMTP.
+     */
+    public static function isNonRoutableSyntheticEmail(string $email): bool
+    {
+        $normalized = strtolower(trim($email));
+
+        foreach (self::NON_ROUTABLE_EMAIL_SUFFIXES as $suffix) {
+            if (str_ends_with($normalized, $suffix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

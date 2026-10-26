@@ -1,19 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { Badge } from '@/components/ui/badge';
 import {
   Clock,
   Bookmark,
   ChevronRight,
-  Sparkles,
   Share2,
   Check,
-  CheckCircle2,
-  Play,
-  Award
 } from 'lucide-react';
 
 interface LessonHeaderProps {
@@ -34,11 +30,9 @@ export function LessonHeader({
   partTitle,
   summary,
   durationMinutes,
-  promotionalTickets,
   isUnlocked = false,
 }: LessonHeaderProps) {
   const locale = useLocale();
-  const isRtl = locale === 'ar';
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -81,7 +75,9 @@ export function LessonHeader({
             <Badge variant={isUnlocked ? 'success' : 'ticket'}>
               {isUnlocked
                 ? (locale === 'ar' ? 'متاح للمشاهدة' : 'Unlocked')
-                : (locale === 'ar' ? 'معاينة مجانية' : 'Free Preview')}
+                : partNumber === 1
+                  ? (locale === 'ar' ? 'معاينة مجانية' : 'Free Preview')
+                  : (locale === 'ar' ? 'مغلق • يتطلب الشراء' : 'Locked')}
             </Badge>
 
             <span className="flex items-center gap-1 text-xs text-content-muted font-medium tabular-nums">

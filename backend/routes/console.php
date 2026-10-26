@@ -16,8 +16,9 @@ Schedule::command('orders:expire-pending')->hourly()->withoutOverlapping(30);
 // Feature 005: Scheduled reconciliation for asynchronous ticket generation
 Schedule::command('knzin:reconcile-ticket-generation')->everyFiveMinutes()->withoutOverlapping(10);
 
-// Feature 006: Scheduled hourly maturation for affiliate sales commissions
+// Feature 006: Scheduled hourly maturation & reconciliation for affiliate sales commissions
 Schedule::command('knzin:mature-commissions')->hourly()->withoutOverlapping(30);
+Schedule::command('knzin:reconcile-commissions')->hourly()->withoutOverlapping(30);
 
 // Feature 007: Scheduled reconciliation for dropped payment transactions
 Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping(10);
@@ -36,5 +37,15 @@ Schedule::command('notifications:prune-read')->dailyAt('03:00')->withoutOverlapp
 
 // Feature 031: Scheduled automated electronic draw execution & winner KYC notification dispatch
 Schedule::command('draws:execute-automated')->everyMinute()->withoutOverlapping(5);
+
+// Hostinger Cloud/Business hPanel Cron Mode:
+// When QUEUE_WORK_VIA_SCHEDULER=true (no Supervisor daemon available), `schedule:run`
+// drains queued jobs every minute safely without overlapping.
+if (filter_var(config('queue.work_via_scheduler', false), FILTER_VALIDATE_BOOLEAN)) {
+    Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
+        ->everyMinute()
+        ->withoutOverlapping(2);
+}
+
 
 

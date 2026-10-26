@@ -204,7 +204,7 @@ class AdminWinnerClaimController extends ApiController
         /** @var User $admin */
         $admin = $request->user();
 
-        $updatedClaim = DB::transaction(function () use ($id, $validated, $admin) {
+        $updatedClaim = DB::transaction(function () use ($request, $id, $validated, $admin) {
             /** @var WinnerPrizeClaim $claim */
             $claim = WinnerPrizeClaim::where('id', $id)->lockForUpdate()->firstOrFail();
 
@@ -261,7 +261,11 @@ class AdminWinnerClaimController extends ApiController
                     subjectId: (string) $claim->user_id,
                     status: $approvalStatus,
                     source: 'admin_panel',
-                    authorizer: $admin
+                    authorizer: $admin,
+                    auditContext: \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+                        $request,
+                        AdminCapabilities::ISSUE_KYC_APPROVAL
+                    )
                 );
             }
 

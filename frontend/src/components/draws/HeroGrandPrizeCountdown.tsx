@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import { Link } from '@/i18n/routing';
 import { useTranslations, useLocale } from 'next-intl';
 import { useActiveDraws, useGrandPrizeDraw } from '@/hooks/useDraws';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
-import { MOCK_ACTIVE_DRAWS } from '@/data/mock-draws';
 import { DrawItem, DrawTier } from '@/types/draws';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
@@ -14,7 +13,9 @@ import { SeedCommitmentBadge } from './SeedCommitmentBadge';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { apiClient } from '@/lib/api-client';
 
+const SHOWCASE_TIERS: DrawTier[] = ['monthly', 'weekly', 'daily'];
 const TIER_PRIORITY: Record<DrawTier, number> = {
   monthly: 1,
   weekly: 2,
@@ -107,21 +108,47 @@ export function HeroGrandPrizeCountdown() {
   }, [serverTimeUtc]);
 
   // Build ordered active draw deck from authoritative backend draws (supports adding, disabling, and alternating draws)
+  // When any draw is under the 3-hour timer (or locked/about to start), only render that draw and keep it active on the homepage
   const threeDrawCards = useMemo<DrawItem[]>(() => {
     if (!draws || draws.length === 0) {
       return [];
     }
-    const withPrizes = draws.filter((d): d is DrawItem => Boolean(d && d.prize));
+    const withPrizes = draws.filter((d): d is DrawItem => {
+      if (!d || !d.prize || d.status === 'completed') return false;
+      if (d.disappears_at) {
+        const disappearsMs = new Date(d.disappears_at).getTime();
+        if (Number.isFinite(disappearsMs) && nowMs >= disappearsMs) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const imminentDraws = withPrizes
+      .filter((d) => {
+        const remainingMs = new Date(d.ends_at).getTime() - nowMs;
+        return (
+          d.status === 'locked' ||
+          Boolean(lockedDrawIds[d.id]) ||
+          (Number.isFinite(remainingMs) && remainingMs <= DRAW_IMMINENT_WINDOW_MS)
+        );
+      })
+      .sort((a, b) => new Date(a.ends_at).getTime() - new Date(b.ends_at).getTime());
+
+    if (imminentDraws.length > 0) {
+      return [imminentDraws[0]];
+    }
+
     // If all 4 default mock draws are present, show the 3 main showcase tiers (Monthly, Weekly, Daily) by default
     const allAreMock = withPrizes.every((d) => String(d.id).startsWith('draw-'));
     const filtered = allAreMock
-      ? withPrizes.filter((d) => d.tier !== 'hourly')
+      ? withPrizes.filter((d) => SHOWCASE_TIERS.includes(d.tier))
       : withPrizes;
 
     return [...filtered].sort(
       (a, b) => (TIER_PRIORITY[a.tier] ?? 99) - (TIER_PRIORITY[b.tier] ?? 99)
     );
-  }, [draws]);
+  }, [draws, nowMs, lockedDrawIds]);
 
   // Auto-advance across the 3 draw cards (pauses when user hovers/focuses)
   useEffect(() => {
@@ -133,12 +160,18 @@ export function HeroGrandPrizeCountdown() {
   }, [isPaused, threeDrawCards.length]);
 
   // Notify users once per draw when any active draw enters the 3-hour countdown window
+  // and sync expired automated_electronic draws with the backend (throttled per draw)
+  const lastLifecycleSyncAtRef = useRef<Record<string, number>>({});
   useEffect(() => {
     if (typeof window === 'undefined' || threeDrawCards.length === 0) return;
 
+    let shouldSyncLifecycle = false;
+
     for (const draw of threeDrawCards) {
       if (draw.status === 'completed') continue;
+      const isMockDraw = String(draw.id).startsWith('draw-');
       const remainingMs = new Date(draw.ends_at).getTime() - nowMs;
+
       if (Number.isFinite(remainingMs) && remainingMs > 0 && remainingMs <= DRAW_IMMINENT_WINDOW_MS) {
         const storageKey = `knzin_draw_3h_notified_${draw.id}`;
         try {
@@ -150,12 +183,36 @@ export function HeroGrandPrizeCountdown() {
                 ? `تنبيه: تبقّى أقل من 3 ساعات على ${headline}!`
                 : `Alert: Less than 3 hours left until ${headline}!`
             );
-            queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            if (!isMockDraw) {
+              shouldSyncLifecycle = true;
+            }
           }
         } catch {
           // Ignore storage restrictions
         }
+      } else if (
+        !isMockDraw &&
+        draw.execution_type === 'automated_electronic' &&
+        Number.isFinite(remainingMs) &&
+        remainingMs <= 0
+      ) {
+        const lastSync = lastLifecycleSyncAtRef.current[String(draw.id)] || 0;
+        if (nowMs - lastSync >= 30_000) {
+          lastLifecycleSyncAtRef.current[String(draw.id)] = nowMs;
+          shouldSyncLifecycle = true;
+        }
       }
+    }
+
+    if (shouldSyncLifecycle) {
+      apiClient('/draws/sync-lifecycle', { method: 'POST' })
+        .catch(() => null)
+        .finally(() => {
+          queryClient.invalidateQueries({ queryKey: ['draws', 'active'] });
+          queryClient.invalidateQueries({ queryKey: ['draws', 'concluded'] });
+          queryClient.invalidateQueries({ queryKey: ['notifications'] });
+          queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+        });
     }
   }, [threeDrawCards, nowMs, isAr, queryClient]);
 
@@ -181,9 +238,10 @@ export function HeroGrandPrizeCountdown() {
   const activeRemainingMs = new Date(activeDraw.ends_at).getTime() - nowMs;
   const isDrawAboutToStart =
     activeDraw.status !== 'completed' &&
-    Number.isFinite(activeRemainingMs) &&
-    activeRemainingMs > 0 &&
-    activeRemainingMs <= DRAW_IMMINENT_WINDOW_MS;
+    (isLocked ||
+      (Number.isFinite(activeRemainingMs) &&
+        activeRemainingMs > 0 &&
+        activeRemainingMs <= DRAW_IMMINENT_WINDOW_MS));
 
   const activeDrawName = getDrawNameByTier(activeDraw.tier, isAr, activeDraw.title);
   const prevDrawName = getDrawNameByTier(prevDraw.tier, isAr, prevDraw.title);
@@ -208,13 +266,13 @@ export function HeroGrandPrizeCountdown() {
         data-testid="hero-grand-prize-card"
         data-active-draw-tier={activeDraw.tier}
         data-imminent={isDrawAboutToStart ? 'true' : 'false'}
-        className={`relative overflow-hidden rounded-2xl bg-surface p-5 sm:p-8 transition-all duration-300 ${
+        className={`relative overflow-hidden rounded-2xl bg-surface p-5 sm:p-7 lg:p-6 xl:p-7 transition-all duration-300 ${
           isDrawAboutToStart ? 'draw-card-animated-border' : 'border border-border-subtle'
         }`}
       >
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-center">
           {/* Start Column: Copy, Valuation & Call to Action */}
-          <div className="lg:col-span-7 space-y-4 text-start">
+          <div className="lg:col-span-7 min-w-0 space-y-4 text-start">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
                 {(isAr
@@ -278,10 +336,10 @@ export function HeroGrandPrizeCountdown() {
             </div>
 
             {/* Action CTAs */}
-            <div className="flex flex-row items-center gap-2.5 sm:gap-3 pt-1">
+            <div className="flex flex-row flex-wrap sm:flex-nowrap lg:flex-wrap xl:flex-nowrap items-center gap-2 sm:gap-2.5 pt-1 w-full">
               <Link
                 href="/raffle"
-                className="inline-flex items-center justify-center whitespace-nowrap px-4 sm:px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center text-center whitespace-nowrap px-3 sm:px-4 lg:px-3.5 xl:px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm lg:text-xs xl:text-[13px] font-bold transition-colors"
               >
                 <span>
                   {(isAr ? heroCms?.countdown_watch_cta_ar : heroCms?.countdown_watch_cta_en) ||
@@ -291,7 +349,7 @@ export function HeroGrandPrizeCountdown() {
 
               <Link
                 href="/#catalog"
-                className="inline-flex items-center justify-center whitespace-nowrap px-4 sm:px-5 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs sm:text-sm font-semibold transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center text-center whitespace-nowrap px-3 sm:px-4 lg:px-3.5 xl:px-4 py-2.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs sm:text-sm lg:text-xs xl:text-[13px] font-semibold transition-colors"
               >
                 <span>
                   {(isAr ? heroCms?.countdown_browse_cta_ar : heroCms?.countdown_browse_cta_en) ||
@@ -302,7 +360,7 @@ export function HeroGrandPrizeCountdown() {
           </div>
 
           {/* End Column: Active Draw Prize Image with In-Image License & Live Countdown Overlay */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center">
+          <div className="lg:col-span-5 min-w-0 flex flex-col items-center justify-center">
             <div
               data-testid="hero-draw-image-timer-overlay"
               className="group relative aspect-16/10 min-h-[215px] sm:min-h-[235px] w-full max-w-md rounded-xl overflow-hidden border border-border-subtle flex flex-col justify-between p-3.5 sm:p-4"
@@ -348,12 +406,29 @@ export function HeroGrandPrizeCountdown() {
                       key={activeDraw.id}
                       targetDate={activeDraw.ends_at}
                       serverTimeUtc={serverTimeUtc}
-                      onExpire={() =>
+                      onExpire={() => {
                         setLockedDrawIds((prev) => ({
                           ...prev,
                           [activeDraw.id]: true,
-                        }))
-                      }
+                        }));
+                        if (
+                          !String(activeDraw.id).startsWith('draw-') &&
+                          activeDraw.execution_type === 'automated_electronic'
+                        ) {
+                          apiClient('/draws/sync-lifecycle', { method: 'POST' })
+                            .catch(() => null)
+                            .finally(() => {
+                              setLockedDrawIds((prev) => ({
+                                ...prev,
+                                [activeDraw.id]: false,
+                              }));
+                              queryClient.invalidateQueries({ queryKey: ['draws', 'active'] });
+                              queryClient.invalidateQueries({ queryKey: ['draws', 'concluded'] });
+                              queryClient.invalidateQueries({ queryKey: ['notifications'] });
+                              queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+                            });
+                        }
+                      }}
                       size="md"
                       showDays={true}
                       variant="overlay"
@@ -372,61 +447,63 @@ export function HeroGrandPrizeCountdown() {
       </div>
 
       {/* Polymarket-Style Bottom Control Bar: Progress Dots (Start) + 2 Draw Buttons (End: Left in AR / Right in EN) */}
-      <div
-        data-testid="hero-draw-controls"
-        className="flex items-center justify-between gap-2 sm:gap-3 px-1"
-      >
-        {/* Start Side: Progress Indicator Dots */}
+      {threeDrawCards.length > 1 && (
         <div
-          role="tablist"
-          aria-label={isAr ? 'بطاقات السحوبات' : 'Draw Cards'}
-          className="flex items-center gap-1.5 sm:gap-2 shrink-0"
+          data-testid="hero-draw-controls"
+          className="flex items-center justify-between gap-2 sm:gap-3 px-1"
         >
-          {threeDrawCards.map((card, idx) => {
-            const isCurrent = idx === safeIndex;
-            const label = getDrawNameByTier(card.tier, isAr);
-            return (
-              <button
-                key={card.id}
-                type="button"
-                role="tab"
-                aria-selected={isCurrent}
-                aria-label={label}
-                data-testid={`hero-draw-dot-${idx}`}
-                onClick={() => setActiveIndex(idx)}
-                className={`relative rounded-full transition-all duration-300 cursor-pointer shrink-0 ${
-                  isCurrent
-                    ? 'w-2.5 h-2.5 bg-primary'
-                    : 'w-2 h-2 bg-content-muted/35 hover:bg-content-muted/60'
-                }`}
-              />
-            );
-          })}
-        </div>
-
-        {/* End Side (Right in EN LTR / Left in AR RTL): 2 Adjacent Draw Navigation Buttons */}
-        <div className="ms-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            data-testid="hero-draw-prev-btn"
-            onClick={handlePrevCard}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-[11px] sm:text-xs font-bold text-content-secondary hover:text-content-primary whitespace-nowrap shrink-0 transition-colors cursor-pointer select-none"
+          {/* Start Side: Progress Indicator Dots */}
+          <div
+            role="tablist"
+            aria-label={isAr ? 'بطاقات السحوبات' : 'Draw Cards'}
+            className="flex items-center gap-1.5 sm:gap-2 shrink-0"
           >
-            <ChevronLeft className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" />
-            <span>{prevDrawName}</span>
-          </button>
+            {threeDrawCards.map((card, idx) => {
+              const isCurrent = idx === safeIndex;
+              const label = getDrawNameByTier(card.tier, isAr);
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isCurrent}
+                  aria-label={label}
+                  data-testid={`hero-draw-dot-${idx}`}
+                  onClick={() => setActiveIndex(idx)}
+                  className={`relative rounded-full transition-all duration-300 cursor-pointer shrink-0 ${
+                    isCurrent
+                      ? 'w-2.5 h-2.5 bg-primary'
+                      : 'w-2 h-2 bg-content-muted/35 hover:bg-content-muted/60'
+                  }`}
+                />
+              );
+            })}
+          </div>
 
-          <button
-            type="button"
-            data-testid="hero-draw-next-btn"
-            onClick={handleNextCard}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-[11px] sm:text-xs font-bold text-content-secondary hover:text-content-primary whitespace-nowrap shrink-0 transition-colors cursor-pointer select-none"
-          >
-            <span>{nextDrawName}</span>
-            <ChevronRight className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" />
-          </button>
+          {/* End Side (Right in EN LTR / Left in AR RTL): 2 Adjacent Draw Navigation Buttons */}
+          <div className="ms-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="hero-draw-prev-btn"
+              onClick={handlePrevCard}
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-[11px] sm:text-xs font-bold text-content-secondary hover:text-content-primary whitespace-nowrap shrink-0 transition-colors cursor-pointer select-none"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" />
+              <span>{prevDrawName}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="hero-draw-next-btn"
+              onClick={handleNextCard}
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-[11px] sm:text-xs font-bold text-content-secondary hover:text-content-primary whitespace-nowrap shrink-0 transition-colors cursor-pointer select-none"
+            >
+              <span>{nextDrawName}</span>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Dynamic Section Heading ("All markets" slot in Polymarket -> Active Draw Name) */}
       <div className="pt-2 text-start px-1">

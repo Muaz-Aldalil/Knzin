@@ -94,14 +94,20 @@ class AffiliateDashboardController extends Controller
             ->limit(5)
             ->get();
 
-        $recentConversions = $recentAttributions->map(function (ReferralAttribution $attr) {
+        $recentOrderIds = $recentAttributions->pluck('order_id')->filter()->values()->all();
+        $commissionEntriesByOrder = !empty($recentOrderIds)
+            ? AffiliateLedgerEntry::whereIn('order_id', $recentOrderIds)
+                ->where('entry_type', 'sales_commission')
+                ->get()
+                ->keyBy('order_id')
+            : collect();
+
+        $recentConversions = $recentAttributions->map(function (ReferralAttribution $attr) use ($commissionEntriesByOrder) {
             $order = $attr->order;
             $firstItem = $order?->items?->first();
             $course = $firstItem?->course;
 
-            $commissionEntry = AffiliateLedgerEntry::where('order_id', $order?->id)
-                ->where('entry_type', 'sales_commission')
-                ->first();
+            $commissionEntry = $order ? $commissionEntriesByOrder->get($order->id) : null;
 
             $commissionCents = $commissionEntry ? $commissionEntry->amount_cents : 0;
 
@@ -127,6 +133,8 @@ class AffiliateDashboardController extends Controller
             ];
         });
 
+        $exchangeRate = (int) $this->settingsService->get('platform.iqd_exchange_rate', 1310);
+
         return response()->json([
             'status' => 'success',
             'data' => [
@@ -140,7 +148,7 @@ class AffiliateDashboardController extends Controller
                 'kpis' => [
                     'unpaid_available_cents' => $unpaidAvailableCents,
                     'unpaid_available_formatted' => sprintf('$%.2f', $unpaidAvailableCents / 100),
-                    'unpaid_available_iqd' => intdiv($unpaidAvailableCents * 131, 10),
+                    'unpaid_available_iqd' => intdiv($unpaidAvailableCents * $exchangeRate, 100),
                     'unpaid_pending_cents' => $unpaidPendingCents,
                     'unpaid_pending_formatted' => sprintf('$%.2f', $unpaidPendingCents / 100),
                     'total_earned_cents' => $totalEarnedCents,
@@ -182,7 +190,7 @@ class AffiliateDashboardController extends Controller
         $type = $request->query('type', 'all');
 
         $query = AffiliateLedgerEntry::where('user_id', $user->id)
-            ->with(['order', 'payout'])
+            ->with(['order.referralAttribution', 'payout'])
             ->orderBy('id', 'desc');
 
         if ($type !== 'all' && in_array($type, ['sales_commission', 'co_prize_credit', 'payout_debit', 'reversal_debit', 'reversal_credit'], true)) {
@@ -236,7 +244,8 @@ class AffiliateDashboardController extends Controller
         switch ($entry->entry_type) {
             case 'sales_commission':
                 $orderNum = $entry->order?->order_number ?? '';
-                $attribution = $entry->order_id ? \App\Models\ReferralAttribution::where('order_id', $entry->order_id)->first() : null;
+                $attribution = $entry->order?->referralAttribution
+                    ?? ($entry->order_id ? \App\Models\ReferralAttribution::where('order_id', $entry->order_id)->first() : null);
                 if ($attribution && $attribution->commission_rate_bps !== null) {
                     $percent = rtrim(rtrim(number_format($attribution->commission_rate_bps / 100, 2), '0'), '.');
                     return [

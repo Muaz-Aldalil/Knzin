@@ -7,10 +7,10 @@ return [
     | Default Payment Gateway Driver
     |--------------------------------------------------------------------------
     |
-    | Supported: "simulator", "zaincash", "asiahawala", "stripe"
+    | Supported: "stripe", "simulator"
     |
     */
-    'default' => env('PAYMENT_DEFAULT_GATEWAY', 'simulator'),
+    'default' => env('PAYMENT_DEFAULT_GATEWAY', 'stripe'),
 
     /*
     |--------------------------------------------------------------------------
@@ -58,40 +58,6 @@ return [
     |--------------------------------------------------------------------------
     */
     'gateways' => [
-        'zaincash' => [
-            'msisdn' => env('ZAINCASH_MSISDN', '9647833000000'),
-            'secret' => env('ZAINCASH_SECRET', env('APP_ENV') === 'production' ? null : 'test_secret_key_change_in_production'),
-            'merchant_id' => env('ZAINCASH_MERCHANT_ID', '5ff8561dad82562d9502e614'),
-            'is_production' => (bool) env('ZAINCASH_IS_PRODUCTION', false),
-            'init_url' => env(
-                'ZAINCASH_INIT_URL',
-                env('ZAINCASH_IS_PRODUCTION', false)
-                    ? 'https://api.zaincash.iq/transaction/init'
-                    : 'https://test.zaincash.iq/transaction/init'
-            ),
-            'checkout_base_url' => env(
-                'ZAINCASH_CHECKOUT_BASE_URL',
-                env('ZAINCASH_IS_PRODUCTION', false)
-                    ? 'https://api.zaincash.iq/transaction/pay'
-                    : 'https://test.zaincash.iq/transaction/pay'
-            ),
-            'status_url' => env(
-                'ZAINCASH_STATUS_URL',
-                env('ZAINCASH_IS_PRODUCTION', false)
-                    ? 'https://api.zaincash.iq/transaction/get'
-                    : 'https://test.zaincash.iq/transaction/get'
-            ),
-            'callback_url' => env('ZAINCASH_CALLBACK_URL', 'http://127.0.0.1:8000/api/v1/payments/webhooks/zaincash'),
-        ],
-
-        'asiahawala' => [
-            'merchant_id' => env('ASIAHAWALA_MERCHANT_ID', 'AH_TEST_MERCHANT_01'),
-            'api_key' => env('ASIAHAWALA_API_KEY', 'ah_test_api_key_12345'),
-            'secret_key' => env('ASIAHAWALA_SECRET_KEY', env('APP_ENV') === 'production' ? null : 'ah_test_secret_key_67890'),
-            'endpoint' => env('ASIAHAWALA_ENDPOINT', 'https://sandbox.asiahawala.iq'),
-            'callback_url' => env('ASIAHAWALA_CALLBACK_URL', 'http://127.0.0.1:8000/api/v1/payments/webhooks/asiahawala'),
-        ],
-
         'simulator' => [
             'name' => 'KNZiN Deterministic Payment Sandbox Simulator',
             'callback_url' => 'http://127.0.0.1:8000/api/v1/payments/webhooks/simulator',

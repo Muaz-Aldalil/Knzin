@@ -79,13 +79,3 @@ export function formatTimestamp(seconds: number): string {
   }
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
-
-/**
- * Formats minutes or seconds into a localized human readable duration
- */
-export function formatDurationLabel(minutes: number, locale = 'ar'): string {
-  if (locale === 'ar') {
-    return `${minutes} دقيقة`;
-  }
-  return `${minutes} min`;
-}

@@ -248,6 +248,34 @@ class AdminMediaController extends ApiController
         ]);
 
         $file = $request->file('audio');
+        $realPath = $file->getRealPath();
+        if ($realPath && is_readable($realPath)) {
+            $handle = @fopen($realPath, 'rb');
+            $headerBytes = $handle ? (string) @fread($handle, 512) : '';
+            if ($handle) {
+                @fclose($handle);
+            }
+            $lowerHeader = strtolower(ltrim($headerBytes));
+            foreach (['<?php', '<?=', '<script', '<html', '<!doctype', '#!/'] as $forbiddenSig) {
+                if (str_starts_with($lowerHeader, $forbiddenSig) || str_contains($lowerHeader, '<?php')) {
+                    return $this->failResponse(
+                        'ERR_INVALID_AUDIO_BINARY',
+                        'Uploaded file contains executable or script content and is not a valid audio asset.',
+                        ['audio' => ['The uploaded file is not a valid audio file.']],
+                        422
+                    );
+                }
+            }
+            if (str_starts_with($headerBytes, "MZ\x90\x00") || str_starts_with($headerBytes, "\x7fELF")) {
+                return $this->failResponse(
+                    'ERR_INVALID_AUDIO_BINARY',
+                    'Executable binaries cannot be uploaded as audio.',
+                    ['audio' => ['The uploaded file is not a valid audio file.']],
+                    422
+                );
+            }
+        }
+
         $extension = strtolower($file->getClientOriginalExtension() ?: 'mp3');
         if (!in_array($extension, ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'webm'], true)) {
             $extension = 'mp3';

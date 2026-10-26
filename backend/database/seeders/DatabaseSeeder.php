@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
@@ -13,7 +15,6 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             CourseCatalogSeeder::class,
-            PromotionalDrawSeeder::class,
             AdminReserveTicketSeeder::class,
         ]);
     }

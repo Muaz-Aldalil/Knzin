@@ -57,7 +57,9 @@
     "purchasedCount": "Purchased {count}+ times",
     "allCategories": "All Courses",
     "noCoursesInCategory": "No courses are currently listed under this category.",
-    "resetCategoryFilter": "Show All Courses"
+    "resetCategoryFilter": "Show All Courses",
+    "moreCourses": "More",
+    "collapseCourses": "Collapse"
   },
   "checkout": {
     "title": "Complete Your Order",

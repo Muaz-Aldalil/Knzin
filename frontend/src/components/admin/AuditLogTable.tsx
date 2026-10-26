@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { AuditLogItem } from '@/hooks/admin/useAdminAuditLogs';
 import { formatDate } from '@/lib/admin/format';
-import { ShieldCheck, CheckCircle2, AlertCircle, ChevronDown, ChevronUp, Code } from 'lucide-react';
+import { ChevronDown, ChevronUp, Code } from 'lucide-react';
 
 interface AuditLogTableProps {
   logs: AuditLogItem[];

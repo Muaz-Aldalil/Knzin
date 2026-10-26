@@ -5,8 +5,15 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAuth, AuthUser } from '@/hooks/useAuth';
+import { useAuth, AuthUser, VerifyOtpResult } from '@/hooks/useAuth';
 import { apiClient, ApiError } from '@/lib/api-client';
+import {
+  getOrCreateAdminDeviceFingerprint,
+  markAsAdminDevice,
+  getAdminDeviceRecord,
+} from '@/lib/admin/device';
+import { resolvePostLoginDestination } from '@/lib/auth-redirect';
+import GoogleIdentityButton from '@/components/auth/GoogleIdentityButton';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -14,7 +21,6 @@ import {
   Mail,
   Eye,
   EyeOff,
-  KeyRound,
   HelpCircle,
   Clock,
   Smartphone,
@@ -42,6 +48,8 @@ interface AdminLoginStep1Response {
   challenge_token: string;
   email: string;
   is_new_device: boolean;
+  ip_address?: string | null;
+  device_fingerprint?: string | null;
   expires_in_seconds: number;
   dev_code?: string | null;
   questions?: AdminQuestionPrompt[];
@@ -57,6 +65,8 @@ interface AdminVerifySessionResponse {
     expires_at: string;
     remaining_seconds: number;
     max_age_minutes: number;
+    ip_address?: string | null;
+    device_fingerprint?: string | null;
   };
 }
 
@@ -75,27 +85,11 @@ type AdminAuthStep =
   | 'forgot_request'
   | 'forgot_reset';
 
-const ADMIN_DEVICE_FP_KEY = 'knzin_admin_device_fingerprint';
-
-function getOrCreateAdminDeviceFingerprint(): string {
-  if (typeof window === 'undefined') return 'server-render';
-  let fp = localStorage.getItem(ADMIN_DEVICE_FP_KEY);
-  if (!fp) {
-    fp =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? `adm_dev_${crypto.randomUUID()}`
-        : `adm_dev_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
-    localStorage.setItem(ADMIN_DEVICE_FP_KEY, fp);
-  }
-  return fp;
-}
-
 function AdminLoginContent() {
   const locale = useLocale();
   const isRtl = locale === 'ar';
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
-  const requestedRedirect = searchParams.get('redirect');
   const isLoggedOut = searchParams.get('logged_out') === '1';
   const isExpired = searchParams.get('expired') === '1';
 
@@ -124,25 +118,155 @@ function AdminLoginContent() {
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    const savedDevice = getAdminDeviceRecord();
+    if (savedDevice?.adminEmail && !email) {
+      setEmail(savedDevice.adminEmail);
+    }
 
-  const isDemoLoginEnabled =
-    process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' ||
-    process.env.NODE_ENV !== 'production' ||
-    (mounted && (
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname.endsWith('netlify.app')
-    ));
+    const urlChallenge = searchParams.get('admin_challenge');
+    if (urlChallenge) {
+      const urlStep = searchParams.get('step');
+      const urlEmail = searchParams.get('email') || '';
+      const qB64 = searchParams.get('questions_b64');
+      let parsedQuestions: AdminQuestionPrompt[] = [];
+      if (qB64) {
+        try {
+          parsedQuestions = JSON.parse(atob(qB64));
+        } catch {
+          parsedQuestions = [];
+        }
+      }
+      markAsAdminDevice({ adminEmail: urlEmail || undefined });
+      setEmail(urlEmail);
+      setChallengeToken(urlChallenge);
+      if (urlStep === 'setup_security_questions') {
+        setQuestions(
+          parsedQuestions.length === 3
+            ? parsedQuestions
+            : [
+                { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كَنزين؟' },
+                { index: 2, question_text: 'ما هي مدينة التأسيس الإدارية؟' },
+                { index: 3, question_text: 'ما هو رقم المفتاح الأمني للمشرف؟' },
+              ]
+        );
+        setStep('setup_questions');
+      } else {
+        setQuestions(parsedQuestions);
+        setStep('questions');
+      }
+    }
+  }, [searchParams]);
 
   const completeAdminRedirect = (res: AdminVerifySessionResponse) => {
+    markAsAdminDevice({
+      adminEmail: res.user?.email || email,
+      ipAddress: res.session?.ip_address ?? null,
+      deviceFingerprint: res.session?.device_fingerprint ?? getOrCreateAdminDeviceFingerprint(),
+    });
     login(res.token, res.user);
     void queryClient.invalidateQueries({ queryKey: ['admin', 'session'] });
 
-    window.location.href = `/${locale}`;
+    const dest = resolvePostLoginDestination({
+      redirect: searchParams.get('redirect'),
+      isAdmin: true,
+    });
+    window.location.href = dest === '/' ? `/${locale}` : `/${locale}${dest}`;
+  };
+
+  const handleAdminGoogleChallenge = (challenge: VerifyOtpResult) => {
+    markAsAdminDevice({
+      adminEmail: challenge.email || email,
+      deviceFingerprint: getOrCreateAdminDeviceFingerprint(),
+    });
+
+    if (!challenge.challenge_token) {
+      if (challenge.token && challenge.user) {
+        login(challenge.token, challenge.user);
+        const dest = resolvePostLoginDestination({
+          redirect: searchParams.get('redirect'),
+          isAdmin: true,
+        });
+        window.location.href = dest === '/' ? `/${locale}` : `/${locale}${dest}`;
+      }
+      return;
+    }
+
+    setEmail(challenge.email || email);
+    setChallengeToken(challenge.challenge_token);
+    setIsNewDevice(Boolean(challenge.is_new_device));
+    setAnswers({ 1: '', 2: '', 3: '' });
+    setOtpCode('');
+    setError(null);
+
+    if (challenge.step === 'setup_security_questions') {
+      setQuestions(
+        challenge.default_questions && challenge.default_questions.length === 3
+          ? challenge.default_questions
+          : [
+              { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كَنزين؟' },
+              { index: 2, question_text: 'ما هي مدينة التأسيس الإدارية؟' },
+              { index: 3, question_text: 'ما هو رقم المفتاح الأمني للمشرف؟' },
+            ]
+      );
+      setStep('setup_questions');
+      setInfoMessage(
+        isRtl
+          ? 'تم التحقق من حساب Google. يرجى إدخال رمز التأكيد المرسل لبريدك وإعداد الأسئلة الأمنية الثلاثة للمشرف.'
+          : 'Google account verified. Enter the 6-digit email verification code and configure your 3 Admin Security Questions.'
+      );
+    } else {
+      setQuestions(challenge.questions ?? challenge.default_questions ?? []);
+      setStep('questions');
+      setInfoMessage(
+        isRtl
+          ? 'تم التحقق من حساب Google. يرجى الإجابة على الأسئلة الأمنية الثلاثة لفتح الجلسة.'
+          : 'Google account verified. Please answer your 3 security questions to start your session.'
+      );
+    }
+  };
+
+  const handleRequestQuestionsResetOtp = async () => {
+    if (!challengeToken) return;
+    setIsLoading(true);
+    setError(null);
+    setInfoMessage(null);
+
+    try {
+      const res = await apiClient<AdminLoginStep1Response & { message?: string }>(
+        '/admin/auth/questions/send-reset-otp',
+        {
+          method: 'POST',
+          body: JSON.stringify({ challenge_token: challengeToken }),
+        }
+      );
+
+      setChallengeToken(res.challenge_token || challengeToken);
+      if (res.default_questions && res.default_questions.length === 3) {
+        setQuestions(res.default_questions);
+      }
+      setAnswers({ 1: '', 2: '', 3: '' });
+      setOtpCode('');
+      setStep('setup_questions');
+      setInfoMessage(
+        res.message ||
+          (isRtl
+            ? `تم إرسال رمز التأكيد المكون من 6 أرقام إلى ${res.email || email} لإعادة تعيين الأسئلة الأمنية.`
+            : `A 6-digit confirmation code was sent to ${res.email || email} to remake your security questions.`)
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError(
+          isRtl
+            ? 'تعذر إرسال رمز إعادة تعيين الأسئلة الأمنية.'
+            : 'Failed to send security questions reset code.'
+        );
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Step 1: Verify Admin Email + Password
@@ -174,6 +298,12 @@ function AdminLoginContent() {
           password: targetPassword,
           device_fingerprint: deviceFp,
         }),
+      });
+
+      markAsAdminDevice({
+        adminEmail: targetEmail,
+        ipAddress: res.ip_address ?? null,
+        deviceFingerprint: res.device_fingerprint ?? deviceFp,
       });
 
       setEmail(targetEmail);
@@ -396,23 +526,6 @@ function AdminLoginContent() {
     }
   };
 
-  // DEV Mock Data Autofill for Admin Portal
-  const handleDevAutofillCredentials = async () => {
-    const demoEmail = 'admin@knzin.com';
-    const demoPassword = 'Admin@123456';
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    await handleStep1Submit(undefined, demoEmail, demoPassword);
-  };
-
-  const handleDevAutofillAnswers = () => {
-    setAnswers({
-      1: 'knzin-vault',
-      2: 'baghdad',
-      3: '778899',
-    });
-  };
-
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
@@ -604,38 +717,28 @@ function AdminLoginContent() {
               )}
             </button>
 
-            {/* DEV Mock Data Autofill for Admin Step 1 */}
-            {isDemoLoginEnabled && (
-              <div className="mt-5 pt-4 border-t border-border-subtle">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>{isRtl ? 'بيانات المشرف التجريبية (Mock Data)' : 'Admin Mock Data Autofill'}</span>
-                  </div>
-                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded-md">
-                    DEV
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleDevAutofillCredentials}
-                  disabled={isLoading}
-                  data-testid="dev-mock-admin-step1"
-                  className="w-full py-2.5 px-3 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle hover:border-primary/40 text-xs font-semibold text-content-primary flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
-                >
-                  <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-                  <span>
-                    {isRtl
-                      ? 'تعبئة بيانات المشرف والانتقال للأسئلة (admin@knzin.com)'
-                      : 'Autofill Admin Email & Password (admin@knzin.com)'}
-                  </span>
-                </button>
+            <div className="relative my-5 text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-border-subtle" />
               </div>
-            )}
+              <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
+                {isRtl ? 'أو دخول المشرفين عبر Google' : 'OR ADMIN SIGN IN WITH GOOGLE'}
+              </span>
+            </div>
+
+            <GoogleIdentityButton
+              onAdminChallenge={handleAdminGoogleChallenge}
+              onSuccess={(res) => {
+                if (res) {
+                  handleAdminGoogleChallenge(res);
+                }
+              }}
+              onError={(err) => setError(err)}
+            />
           </form>
         )}
 
-        {/* STEP 2: 3 SECURITY QUESTIONS CHALLENGE (OR FIRST-TIME SETUP) */}
+        {/* STEP 2: 3 SECURITY QUESTIONS CHALLENGE (OR FIRST-TIME SETUP / REMAKE) */}
         {(step === 'questions' || step === 'setup_questions') && (
           <form onSubmit={handleStep2Submit} className="space-y-4">
             {step === 'setup_questions' && (
@@ -673,16 +776,46 @@ function AdminLoginContent() {
               const qIndex = q.index || idx + 1;
               return (
                 <div key={qIndex} className="p-3.5 rounded-2xl bg-surface-secondary/60 border border-border-subtle space-y-2">
-                  <div className="flex items-start gap-2">
-                    <HelpCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                    <label
-                      htmlFor={`admin-q-${qIndex}`}
-                      className="block text-xs font-bold text-content-primary leading-relaxed"
-                    >
-                      {isRtl ? `السؤال (${qIndex}): ` : `Question #${qIndex}: `}
-                      <span className="font-semibold text-content-secondary">{q.question_text}</span>
-                    </label>
-                  </div>
+                  {step === 'setup_questions' ? (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor={`admin-qtext-${qIndex}`}
+                        className="block text-xs font-bold text-content-primary"
+                      >
+                        {isRtl
+                          ? `نص السؤال الأمني (${qIndex}) — يمكنك تعديله أو إبقاء السؤال المقترح:`
+                          : `Security Question #${qIndex} (Editable):`}
+                      </label>
+                      <input
+                        id={`admin-qtext-${qIndex}`}
+                        type="text"
+                        required
+                        value={q.question_text}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setQuestions((prev) =>
+                            prev.map((item, i) =>
+                              (item.index || i + 1) === qIndex
+                                ? { ...item, question_text: val }
+                                : item
+                            )
+                          );
+                        }}
+                        className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-2">
+                      <HelpCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <label
+                        htmlFor={`admin-q-${qIndex}`}
+                        className="block text-xs font-bold text-content-primary leading-relaxed"
+                      >
+                        {isRtl ? `السؤال (${qIndex}): ` : `Question #${qIndex}: `}
+                        <span className="font-semibold text-content-secondary">{q.question_text}</span>
+                      </label>
+                    </div>
+                  )}
                   <input
                     id={`admin-q-${qIndex}`}
                     type="text"
@@ -715,31 +848,16 @@ function AdminLoginContent() {
               ) : (
                 <>
                   <ShieldCheck className="w-4 h-4" />
-                  <span>{isRtl ? 'تأكيد الإجابات والدخول للوحة الإدارة' : 'Verify Answers & Enter Admin Portal'}</span>
+                  <span>
+                    {step === 'setup_questions'
+                      ? (isRtl ? 'تأكيد الرمز وحفظ الأسئلة الأمنية والدخول' : 'Confirm Code, Save Security Questions & Enter')
+                      : (isRtl ? 'تأكيد الإجابات والدخول للوحة الإدارة' : 'Verify Answers & Enter Admin Portal')}
+                  </span>
                 </>
               )}
             </button>
 
-            {/* DEV Mock Data Autofill for Admin Step 2 Security Answers */}
-            {isDemoLoginEnabled && email === 'admin@knzin.com' && (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={handleDevAutofillAnswers}
-                  data-testid="dev-mock-admin-step2"
-                  className="w-full py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-bold text-amber-700 dark:text-amber-300 flex items-center justify-center gap-2 cursor-pointer transition-all"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>
-                    {isRtl
-                      ? 'تعبئة الإجابات الأمنية التجريبية (DEV Mock Answers)'
-                      : 'Autofill Demo Security Answers (DEV)'}
-                  </span>
-                </button>
-              </div>
-            )}
-
-            <div className="text-center pt-1">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -747,9 +865,21 @@ function AdminLoginContent() {
                   setError(null);
                   setInfoMessage(null);
                 }}
-                className="text-xs font-semibold text-content-secondary hover:text-content-primary cursor-pointer"
+                className="font-semibold text-content-secondary hover:text-content-primary cursor-pointer"
               >
                 {isRtl ? 'العودة إلى إدخال البريد وكلمة المرور' : 'Back to Email & Password'}
+              </button>
+
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={handleRequestQuestionsResetOtp}
+                data-testid="admin-login-remake-questions-btn"
+                className="font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+              >
+                {step === 'setup_questions'
+                  ? (isRtl ? 'إعادة إرسال رمز التأكيد للبريد' : 'Resend Confirmation Code')
+                  : (isRtl ? 'نسيت الإجابات أو ترغب بإعادة تعيين الأسئلة عبر البريد؟' : 'Forgot answers or remake security questions via email?')}
               </button>
             </div>
           </form>
@@ -934,7 +1064,11 @@ function AdminLoginContent() {
           <Link href={`/${locale}`} className="hover:text-content-primary font-semibold transition-colors">
             {isRtl ? 'العودة للمنصة العامة' : 'Return to Public Platform'}
           </Link>
-          <Link href={`/${locale}/auth/login`} className="hover:text-primary font-semibold transition-colors">
+          <Link
+            href={`/${locale}/auth/login?mode=learner`}
+            data-testid="admin-login-switch-to-learner"
+            className="hover:text-primary font-semibold transition-colors"
+          >
             {isRtl ? 'دخول المتدربين' : 'Learner Sign In'}
           </Link>
         </div>

@@ -31,6 +31,11 @@ class SeedAffiliateScenariosCommand extends Command
      */
     public function handle(): int
     {
+        if (app()->environment('production')) {
+            $this->error('Seeding test affiliate scenarios is strictly prohibited in production environments.');
+            return self::FAILURE;
+        }
+
         $this->info('Seeding canonical Feature 006 affiliate scenarios...');
 
         DB::transaction(function () {

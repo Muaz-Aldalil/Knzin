@@ -56,6 +56,7 @@ interface MobileNavSheetProps {
   onOpenChange: (open: boolean) => void;
   user: AuthUser | null;
   isAdmin?: boolean;
+  loginHref?: '/admin/login' | '/auth/login';
   adminCapabilities?: AdminCapability[];
   totalTickets?: number;
   onOpenTickets?: () => void;
@@ -70,7 +71,7 @@ export default function MobileNavSheet({
   onOpenChange,
   user,
   isAdmin = false,
-  adminCapabilities = [],
+  loginHref = '/auth/login',
   totalTickets = 0,
   onOpenTickets,
   onLogout,
@@ -340,7 +341,7 @@ export default function MobileNavSheet({
             ) : (
               <div className="pt-2 space-y-2">
                 <Link
-                  href="/auth/login"
+                  href={loginHref}
                   onClick={close}
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                 >

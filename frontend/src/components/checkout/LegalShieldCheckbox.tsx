@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale } from 'next-intl';
 import { ShieldCheck, AlertCircle } from 'lucide-react';
 

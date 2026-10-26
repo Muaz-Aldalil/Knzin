@@ -147,4 +147,79 @@ class GoogleIdentityAuthTest extends TestCase
         $order = Order::where('order_number', 'ORD-GUEST-001')->first();
         $this->assertEquals($updatedUser->id, $order->user_id);
     }
+
+    public function test_google_verify_issues_admin_session_token_for_administrator_account(): void
+    {
+        $adminUser = User::factory()->create([
+            'email' => 'muazaldalil@gmail.com',
+            'display_name' => 'Muaz Aldalil',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $adminUser->grantCapability(\App\Support\AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'bootstrap');
+
+        Http::fake([
+            'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'iss' => 'https://accounts.google.com',
+                'aud' => $this->clientId,
+                'sub' => 'google_sub_muaz_admin',
+                'email' => 'muazaldalil@gmail.com',
+                'email_verified' => 'true',
+                'name' => 'Muaz Aldalil',
+            ], 200),
+        ]);
+
+        // 1. First Google Sign-In when admin has 0 security questions -> triggers setup_security_questions challenge
+        $response = $this->postJson('/api/v1/auth/google/verify', [
+            'credential' => 'valid_admin_google_token',
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('data.requires_admin_questions', true)
+            ->assertJsonPath('data.step', 'setup_security_questions');
+
+        $challengeToken = $response->json('data.challenge_token');
+        $devOtp = $response->json('data.dev_code');
+        $this->assertNotEmpty($challengeToken);
+        $this->assertNotEmpty($devOtp);
+
+        // 2. Complete first-time 3 security questions setup using the email OTP
+        $verifySetupRes = $this->postJson('/api/v1/admin/auth/verify-questions', [
+            'challenge_token' => $challengeToken,
+            'otp_code' => $devOtp,
+            'questions' => [
+                ['index' => 1, 'question_text' => 'What was my first production app?'],
+                ['index' => 2, 'question_text' => 'What is my favorite programming language?'],
+                ['index' => 3, 'question_text' => 'Which city was I born in?'],
+            ],
+            'answers' => [
+                ['index' => 1, 'answer' => 'KNZiN Platform'],
+                ['index' => 2, 'answer' => 'TypeScript'],
+                ['index' => 3, 'answer' => 'Khartoum'],
+            ],
+        ]);
+
+        $verifySetupRes->assertStatus(200);
+        $token = $verifySetupRes->json('data.token');
+        $this->assertNotEmpty($token);
+
+        // Verify the issued token passes EnsureAdminPrincipal on /api/v1/admin/me
+        $meResponse = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/admin/me');
+
+        $meResponse->assertStatus(200)
+            ->assertJsonPath('data.user.email', 'muazaldalil@gmail.com')
+            ->assertJsonFragment([\App\Support\AdminCapabilities::MANAGE_PLATFORM_SETTINGS]);
+
+        // 3. Subsequent Google Sign-In prompts for the 3 configured security questions
+        $secondGoogleRes = $this->postJson('/api/v1/auth/google/verify', [
+            'credential' => 'valid_admin_google_token',
+        ]);
+
+        $secondGoogleRes->assertStatus(200)
+            ->assertJsonPath('data.requires_admin_questions', true)
+            ->assertJsonPath('data.step', 'security_questions')
+            ->assertJsonCount(3, 'data.questions');
+    }
 }

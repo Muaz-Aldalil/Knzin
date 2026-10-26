@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Link } from '@/i18n/routing';
 import { useLocale, useTranslations } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
 import { DrawItem } from '@/types/draws';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
+import { apiClient } from '@/lib/api-client';
+import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { DrawTermsAccordion } from './DrawTermsAccordion';
-import { ShieldCheck, Sparkles, Gift } from 'lucide-react';
+import { ShieldCheck, Sparkles, Gift, CheckCircle2 } from 'lucide-react';
 
 interface DrawCardProps {
   draw: DrawItem;
@@ -29,11 +32,41 @@ export function DrawCard({
   const t = useTranslations('draws');
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const queryClient = useQueryClient();
   const { data: cmsData } = usePublicLandingCms();
   const raffleCms = cmsData?.sections?.raffle_arena;
   const [isLocallyLocked, setIsLocallyLocked] = useState(draw.status === 'locked');
+  const isConcluded = draw.status === 'completed' || Boolean(draw.concluded_at);
+  const isLocked = !isConcluded && (isLocallyLocked || draw.status === 'locked');
 
-  const isLocked = isLocallyLocked || draw.status === 'locked';
+  useEffect(() => {
+    const endsAtMs = new Date(draw.ends_at).getTime();
+    if (draw.status === 'active' && Number.isFinite(endsAtMs) && endsAtMs > Date.now()) {
+      setIsLocallyLocked(false);
+    }
+  }, [draw.ends_at, draw.status]);
+
+  useEffect(() => {
+    const isMockDraw = String(draw.id).startsWith('draw-');
+    if (!isLocked || isConcluded || isMockDraw || draw.execution_type !== 'automated_electronic') {
+      return;
+    }
+
+    let cancelled = false;
+    apiClient('/draws/sync-lifecycle', { method: 'POST' })
+      .catch(() => null)
+      .finally(() => {
+        if (cancelled) return;
+        queryClient.invalidateQueries({ queryKey: ['draws', 'active'] });
+        queryClient.invalidateQueries({ queryKey: ['draws', 'concluded'] });
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLocked, isConcluded, draw.id, draw.execution_type, queryClient]);
 
   // Tier color styling
   const tierColorBadge =
@@ -87,7 +120,7 @@ export function DrawCard({
 
   const ctaLabel =
     (isAr ? raffleCms?.cta_label_ar : raffleCms?.cta_label_en) || t('browseCoursesToEnter');
-  const ctaUrl = raffleCms?.cta_url || '/#catalog';
+  const ctaUrl = sanitizeCtaUrl(raffleCms?.cta_url, '/#catalog');
 
   const valuationUsd =
     draw.prize?.valuation_usd ??
@@ -169,9 +202,31 @@ export function DrawCard({
             </p>
           </div>
 
-          {/* Countdown or Locked State */}
+          {/* Countdown, Locked, or 5-Minute Concluded Showcase State */}
           <div className="p-3 rounded-xl bg-surface-secondary/70 border border-border-subtle">
-            {isLocked ? (
+            {isConcluded ? (
+              <div
+                data-testid={`draw-card-concluded-state-${draw.tier}`}
+                className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-emerald-600 dark:text-emerald-400"
+              >
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-500" />
+                  <div className="text-start">
+                    <p className="font-bold text-xs sm:text-sm leading-tight">
+                      {isAr ? 'تم إجراء السحب وإعلان الفائز' : 'Draw Concluded — Winner Announced'}
+                    </p>
+                    {(draw.winner_summary?.winning_ticket_serial || draw.track_config?.pointer_target_serial) && (
+                      <p className="text-[11px] text-content-secondary mt-0.5 font-mono">
+                        <bdi dir="ltr">
+                          {draw.winner_summary?.winning_ticket_serial || draw.track_config?.pointer_target_serial}
+                        </bdi>
+                        {draw.winner_summary?.masked_name ? ` • ${draw.winner_summary.masked_name}` : ''}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : isLocked ? (
               <PulsatingLockBadge
                 executionType={draw.execution_type}
                 broadcastUrl={draw.broadcast_url}

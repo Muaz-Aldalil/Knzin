@@ -81,8 +81,8 @@ class EntitlementService
      */
     public function hasAccess(?User $user, Course $course, CoursePart $part): bool
     {
-        // Part 1 is free introductory preview for all visitors
-        if ((int) $part->part_number === 1) {
+        // Part 1 or any part explicitly marked is_free is accessible for all visitors
+        if ((bool) $part->is_free || (int) $part->part_number === 1) {
             return true;
         }
 

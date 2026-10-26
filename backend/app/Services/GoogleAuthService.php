@@ -99,7 +99,7 @@ class GoogleAuthService
             $this->failGoogleNotConfigured();
         }
 
-        app(OtpAuthService::class)->assertNotAdminOnPublicAuth($email);
+        app(OtpAuthService::class)->assertNotAdminOnPublicAuth($email, true);
 
         // Find or create Google authenticated user
         $googleUser = User::where('email', $email)
@@ -158,8 +158,25 @@ class GoogleAuthService
         // Execute one-way merge: re-attribute all unverified guest orders to this verified account
         $mergeStats = $this->mergeService->mergeGuestIntoGoogle($googleUser);
 
-        // Issue Sanctum API token
-        $token = $googleUser->createToken('google_auth_token', ['learner:access'])->plainTextToken;
+        if ($googleUser->isAdmin()) {
+            $challenge = app(\App\Services\Admin\AdminAuthService::class)->createChallengeForAdmin(
+                $googleUser,
+                $request->header('X-Device-Fingerprint'),
+                $request->ip()
+            );
+
+            return array_merge($challenge, [
+                'user' => $googleUser,
+                'token' => null,
+                'merge_stats' => $mergeStats,
+            ]);
+        }
+
+        // Issue Sanctum API token for learners
+        $token = $googleUser->createToken(
+            'google_auth_token',
+            ['learner:access']
+        )->plainTextToken;
 
         return [
             'user' => $googleUser,
@@ -227,7 +244,7 @@ class GoogleAuthService
             $avatarUrl = $payload['picture'] ?? null;
         }
 
-        app(OtpAuthService::class)->assertNotAdminOnPublicAuth($email);
+        app(OtpAuthService::class)->assertNotAdminOnPublicAuth($email, true);
 
         // 3. Find or create user
         $user = User::where('email', $email)->first();
@@ -285,8 +302,25 @@ class GoogleAuthService
         // 4. One-way merge: re-attribute all unverified guest orders to this verified account
         $mergeStats = $this->mergeService->mergeGuestIntoGoogle($user);
 
-        // 5. Issue Sanctum API token
-        $token = $user->createToken('google_auth_token', ['learner:access'])->plainTextToken;
+        if ($user->isAdmin()) {
+            $challenge = app(\App\Services\Admin\AdminAuthService::class)->createChallengeForAdmin(
+                $user,
+                request()->header('X-Device-Fingerprint'),
+                request()->ip()
+            );
+
+            return array_merge($challenge, [
+                'user' => $user,
+                'token' => null,
+                'merge_stats' => $mergeStats,
+            ]);
+        }
+
+        // 5. Issue Sanctum API token for learners
+        $token = $user->createToken(
+            'google_auth_token',
+            ['learner:access']
+        )->plainTextToken;
 
         return [
             'user' => $user,

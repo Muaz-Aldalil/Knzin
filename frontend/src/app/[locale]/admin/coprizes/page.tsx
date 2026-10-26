@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useAdminCoPrizes, CoPrizeItem } from '@/hooks/admin/useAdminCoPrizes';
 import { AdminGuard } from '@/components/admin/AdminGuard';
@@ -10,7 +10,7 @@ import { MoneyText } from '@/components/admin/MoneyText';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { formatDate } from '@/lib/admin/format';
-import { Trophy, CheckCircle2, AlertCircle, XCircle, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Trophy, CheckCircle2, XCircle } from 'lucide-react';
 
 export default function AdminCoPrizesPage() {
   const locale = useLocale();
@@ -26,7 +26,6 @@ export default function AdminCoPrizesPage() {
     isReleasing,
     revokeCoPrize,
     isRevoking,
-    refetch,
   } = useAdminCoPrizes();
 
   const handleRelease = async (serial: string) => {

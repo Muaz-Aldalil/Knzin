@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { UserItem, isProtectedOwnerUser } from '@/hooks/admin/useAdminUsers';
 import { AdminCapability } from '@/types/admin';
 import { ReasonDialog } from './ReasonDialog';
 import { useAdminFeedback } from './AdminFeedbackContext';
-import { Shield, ShieldCheck, ShieldAlert, X, Plus, Trash2, Loader2, Lock } from 'lucide-react';
+import { Shield, ShieldAlert, X, Plus, Trash2, Lock } from 'lucide-react';
 
 const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string; descAr: string; descEn: string }[] = [
   {
@@ -73,7 +73,6 @@ export function CapabilityManager({
   const { showSuccess, showError } = useAdminFeedback();
 
   const [revokingCap, setRevokingCap] = useState<string | null>(null);
-  const [grantingCap, setGrantingCap] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const isSelf = currentUserId === user.id || (!!currentUserId && String(currentUserId) === String(user.id));
@@ -156,6 +155,27 @@ export function CapabilityManager({
             </span>
           </div>
         ) : null}
+
+        {/* Admin Google Auth & Profile Security Questions Remake Status Banner */}
+        <div className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle text-xs space-y-1.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="font-bold text-content-primary">
+              {isAr
+                ? 'مصادقة Google والأسئلة الأمنية في الملف الشخصي'
+                : 'Profile Google Auth & Security Questions Permission'}
+            </span>
+            <span className="font-bold text-emerald-500">
+              {isAr
+                ? `الأسئلة الأمنية: ${user.security_questions_count ?? 0}/3`
+                : `Security Questions: ${user.security_questions_count ?? 0}/3`}
+            </span>
+          </div>
+          <p className="text-[11px] text-content-secondary leading-relaxed">
+            {isAr
+              ? 'يُمنح كل مشرف تلقائياً ميزة الدخول عبر Google وصلاحية إعداد أو إعادة تعيين أسئلته الأمنية الثلاثة من ملفه الشخصي (/profile) بعد تأكيد رمز البريد الإلكتروني.'
+              : 'Every admin automatically receives Google Sign-In in their profile and permission to set up or remake their 3 security questions from /profile via email OTP confirmation.'}
+          </p>
+        </div>
 
         {/* Capabilities Grid */}
         <div className="space-y-2.5 max-h-[60vh] overflow-y-auto px-1">

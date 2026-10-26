@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DrawTier } from '@/types/draws';
 import { ChevronDown, ShieldAlert, Sparkles, Clock, Calendar } from 'lucide-react';

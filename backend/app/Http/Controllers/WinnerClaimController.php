@@ -25,6 +25,15 @@ class WinnerClaimController extends ApiController
         /** @var User $user */
         $user = $request->user();
 
+        if (($user->auth_provider === 'guest' && $user->email_verified_at === null) || in_array($user->currentAccessToken()?->name, ['guest_session_token', 'learner_remember_token'], true)) {
+            return $this->failResponse(
+                'ERR_FORBIDDEN',
+                'يرجى تسجيل الدخول الكامل للوصول إلى بيانات استلام الجوائز.',
+                [],
+                403
+            );
+        }
+
         $claims = WinnerPrizeClaim::where('user_id', $user->id)
             ->orderByDesc('updated_at')
             ->get();
@@ -77,6 +86,18 @@ class WinnerClaimController extends ApiController
      */
     public function store(Request $request): JsonResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (($user->auth_provider === 'guest' && $user->email_verified_at === null) || in_array($user->currentAccessToken()?->name, ['guest_session_token', 'learner_remember_token'], true)) {
+            return $this->failResponse(
+                'ERR_FORBIDDEN',
+                'يرجى تسجيل الدخول الكامل لتقديم طلب استلام الجائزة.',
+                [],
+                403
+            );
+        }
+
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:180'],
             'national_id' => ['required', 'string', 'max:100'],
@@ -88,9 +109,6 @@ class WinnerClaimController extends ApiController
             'prize_title_en' => ['nullable', 'string', 'max:255'],
             'prize_valuation_usd' => ['nullable', 'integer', 'min:0'],
         ]);
-
-        /** @var User $user */
-        $user = $request->user();
 
         $userSerials = Ticket::where('user_id', $user->id)
             ->pluck('serial_number')
@@ -240,7 +258,21 @@ class WinnerClaimController extends ApiController
                 foreach ($adminRecipients as $admin) {
                     $notifId = $expectedIds[$admin->id];
                     if (!isset($existingIds[$notifId])) {
-                        $admin->notify(new WinnerClaimSubmittedAdminNotification($claim, $admin, $versionKey));
+                        $notification = new WinnerClaimSubmittedAdminNotification($claim, $admin, $versionKey);
+                        try {
+                            $admin->notify($notification);
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::warning('WinnerClaimSubmittedAdminNotification mail delivery failed; persisting in-app notification', [
+                                'claim_id' => $claim->id,
+                                'admin_id' => $admin->id,
+                                'error' => $e->getMessage(),
+                            ]);
+                            try {
+                                $admin->notifyNow($notification, ['database']);
+                            } catch (\Throwable $inner) {
+                                // Ignore secondary failure so learner KYC submission succeeds
+                            }
+                        }
                     }
                 }
             });

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale } from 'next-intl';
 import { Wrench, ShieldCheck, Sparkles, Layers, Cpu, Palette, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';

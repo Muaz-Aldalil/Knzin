@@ -1,67 +1,69 @@
-version: "1"
-
+# ==============================================================================
+# KNZiN — Render Free Single-Hoster Blueprint (Frontend + Backend + MySQL DB)
+# Deploys the entire stack under ONE single domain (https://knzin-test.onrender.com)
+# on Render's Free Tier for the 1–2 day test phase.
+# ==============================================================================
 services:
-  # Main Backend Web API Service (Laravel 13 / PHP 8.4.27 & Apache + Embedded Worker & Scheduler)
   - type: web
-    name: knzin-backend
+    name: knzin-test
     runtime: docker
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     plan: free
     healthCheckPath: /up
     envVars:
       - key: APP_NAME
         value: KNZiN
       - key: APP_ENV
-        value: production
+        value: staging
       - key: APP_DEBUG
         value: "false"
       - key: APP_KEY
         generateValue: true
-      - key: LOG_CHANNEL
-        value: stderr
-      - key: LOG_LEVEL
-        value: info
+      # Single-Domain Mode: entrypoint automatically detects RENDER_EXTERNAL_URL
+      - key: NEXT_PUBLIC_API_URL
+        value: /api/v1
+      - key: BACKEND_API_URL
+        value: http://127.0.0.1:8000
+      # Embedded MySQL/MariaDB inside the same container (or override with external DB_HOST)
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        value: 127.0.0.1
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_DATABASE
+        value: knzin
+      - key: DB_USERNAME
+        value: knzin
+      - key: DB_PASSWORD
+        generateValue: true
+      - key: SEED_TEST_DATA
+        value: "true"
+      - key: KNZIN_ALLOW_DEMO_ADMIN
+        value: "true"
+      - key: KNZIN_EXPOSE_DEV_OTP
+        value: "true"
+      # Queue & Session
       - key: QUEUE_CONNECTION
         value: database
       - key: SESSION_DRIVER
         value: file
-      - key: SESSION_SECURE_COOKIE
-        value: "true"
       - key: CACHE_STORE
         value: file
-      - key: DB_CONNECTION
-        value: mysql
-      - key: DB_HOST
-        value: knzin-db-muazaldalil-f095.c.aivencloud.com
-      - key: DB_PORT
-        value: "15503"
-      - key: DB_DATABASE
-        value: defaultdb
-      - key: DB_USERNAME
-        value: avnadmin
+      # Payment Simulator enabled by default for the 1-2 day test phase
+      - key: PAYMENT_DEFAULT_GATEWAY
+        value: simulator
+      - key: KNZIN_PAYMENT_SIMULATOR
+        value: "true"
+      # Optional: Set your Google OAuth & SMTP keys in Render Dashboard -> Environment
       - key: GOOGLE_AUTH_MOCK
         value: "false"
       - key: GOOGLE_CLIENT_ID
-        value: 118096304294-3vikmbr2diolhadj2q6lbo4647umueav.apps.googleusercontent.com
-      - key: KNZIN_ALLOW_DEMO_ADMIN
-        value: "false"
-      - key: KNZIN_PAYMENT_SIMULATOR
-        value: "false"
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
+        sync: false
       - key: MAIL_MAILER
         value: log
-      - key: MAIL_FROM_ADDRESS
-        value: onboarding@resend.dev
-      - key: MAIL_FROM_NAME
-        value: "كَنزين | KNZiN"
-      - key: KNZIN_EXPOSE_DEV_OTP
-        value: "false"
-      # Prompted in Render UI (Secrets & Deployment URLs):
-      - key: RESEND_API_KEY
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
-      - key: MYSQL_SSL_CA_CONTENT
-        sync: false
-      - key: FRONTEND_URL
-        sync: false

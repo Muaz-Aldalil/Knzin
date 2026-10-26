@@ -8,6 +8,7 @@ use App\Models\PaymentTransaction;
 use App\Services\Payments\PaymentGatewayManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -26,7 +27,7 @@ class PaymentController extends ApiController
     public function pay(Request $request, string $orderNumber): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'gateway' => 'required|string|in:zaincash,asiahawala,simulator,stripe',
+            'gateway' => 'required|string|in:stripe,simulator',
             'locale' => 'nullable|string|in:ar,en',
         ]);
 
@@ -58,48 +59,56 @@ class PaymentController extends ApiController
             ], Response::HTTP_FORBIDDEN);
         }
 
-        return DB::transaction(function () use ($request, $orderNumber, $gateway, $locale) {
+        // Phase A: Short ACID transaction (< 5ms) to lock order, enforce invariants, and reserve PaymentTransaction
+        // without holding MySQL row locks or connections across external gateway HTTP requests.
+        $reservation = DB::transaction(function () use ($request, $orderNumber, $gateway) {
             /** @var Order|null $order */
             $order = Order::with(['user', 'items'])->where('order_number', $orderNumber)->lockForUpdate()->first();
 
             if (!$order) {
-                return response()->json([
-                    'success' => false,
-                    'status' => 'fail',
-                    'error' => [
-                        'code' => 'ERR_ORDER_NOT_FOUND',
-                        'message' => 'الطلب غير موجود',
-                        'message_en' => 'Order not found',
-                    ],
-                ], Response::HTTP_NOT_FOUND);
+                return [
+                    'early_response' => response()->json([
+                        'success' => false,
+                        'status' => 'fail',
+                        'error' => [
+                            'code' => 'ERR_ORDER_NOT_FOUND',
+                            'message' => 'الطلب غير موجود',
+                            'message_en' => 'Order not found',
+                        ],
+                    ], Response::HTTP_NOT_FOUND),
+                ];
             }
 
             if ($authError = $this->authorizeOrderAccess($request, $order)) {
-                return $authError;
+                return ['early_response' => $authError];
             }
 
             if ($order->status === 'completed') {
-                return response()->json([
-                    'success' => false,
-                    'status' => 'fail',
-                    'error' => [
-                        'code' => 'ERR_ORDER_ALREADY_COMPLETED',
-                        'message' => 'تم إتمام هذا الطلب مسبقاً بنجاح',
-                        'message_en' => 'This order has already been completed',
-                    ],
-                ], Response::HTTP_CONFLICT);
+                return [
+                    'early_response' => response()->json([
+                        'success' => false,
+                        'status' => 'fail',
+                        'error' => [
+                            'code' => 'ERR_ORDER_ALREADY_COMPLETED',
+                            'message' => 'تم إتمام هذا الطلب مسبقاً بنجاح',
+                            'message_en' => 'This order has already been completed',
+                        ],
+                    ], Response::HTTP_CONFLICT),
+                ];
             }
 
             if ($order->isExpired() || ($order->expires_at && $order->expires_at->isPast())) {
-                return response()->json([
-                    'success' => false,
-                    'status' => 'fail',
-                    'error' => [
-                        'code' => 'ERR_ORDER_EXPIRED',
-                        'message' => 'انتهت صلاحية هذا الطلب',
-                        'message_en' => 'This order has expired',
-                    ],
-                ], Response::HTTP_CONFLICT);
+                return [
+                    'early_response' => response()->json([
+                        'success' => false,
+                        'status' => 'fail',
+                        'error' => [
+                            'code' => 'ERR_ORDER_EXPIRED',
+                            'message' => 'انتهت صلاحية هذا الطلب',
+                            'message_en' => 'This order has expired',
+                        ],
+                    ], Response::HTTP_CONFLICT),
+                ];
             }
 
             // Pre-payment Entitlement Guard: prevent charging if user already became entitled via another order
@@ -109,18 +118,20 @@ class PaymentController extends ApiController
                     $msgAr = 'أنت تمتلك هذه الدورة أو هذا الجزء بالفعل ولا داعي لإعادة الدفع.';
                     $msgEn = 'You already own this course or lesson part.';
 
-                    return response()->json([
-                        'success' => false,
-                        'status' => 'fail',
-                        'code' => 'ERR_ALREADY_ENTITLED',
-                        'message' => $msgAr,
-                        'message_en' => $msgEn,
-                        'error' => [
+                    return [
+                        'early_response' => response()->json([
+                            'success' => false,
+                            'status' => 'fail',
                             'code' => 'ERR_ALREADY_ENTITLED',
                             'message' => $msgAr,
                             'message_en' => $msgEn,
-                        ],
-                    ], Response::HTTP_CONFLICT);
+                            'error' => [
+                                'code' => 'ERR_ALREADY_ENTITLED',
+                                'message' => $msgAr,
+                                'message_en' => $msgEn,
+                            ],
+                        ], Response::HTTP_CONFLICT),
+                    ];
                 }
             }
 
@@ -138,21 +149,41 @@ class PaymentController extends ApiController
                 ->first();
 
             if ($existingTransaction) {
-                return response()->json([
-                    'success' => true,
-                    'status' => 'success',
-                    'data' => [
-                        'transaction_id' => $existingTransaction->id,
-                        'gateway' => $existingTransaction->gateway,
-                        'gateway_transaction_id' => $existingTransaction->gateway_transaction_id,
-                        'checkout_url' => $existingTransaction->checkout_url,
-                        'amount_iqd' => (int) $existingTransaction->amount_iqd,
-                        'amount_cents' => $existingTransaction->amount_cents ? (int) $existingTransaction->amount_cents : null,
-                        'currency' => $existingTransaction->currency,
-                        'expires_at' => $existingTransaction->expires_at?->toIso8601String(),
-                        'is_duplicate' => true,
-                    ],
-                ], Response::HTTP_OK);
+                return [
+                    'early_response' => response()->json([
+                        'success' => true,
+                        'status' => 'success',
+                        'data' => [
+                            'transaction_id' => $existingTransaction->id,
+                            'gateway' => $existingTransaction->gateway,
+                            'gateway_transaction_id' => $existingTransaction->gateway_transaction_id,
+                            'checkout_url' => $existingTransaction->checkout_url,
+                            'amount_iqd' => (int) $existingTransaction->amount_iqd,
+                            'amount_cents' => $existingTransaction->amount_cents ? (int) $existingTransaction->amount_cents : null,
+                            'currency' => $existingTransaction->currency,
+                            'expires_at' => $existingTransaction->expires_at?->toIso8601String(),
+                            'is_duplicate' => true,
+                        ],
+                    ], Response::HTTP_OK),
+                ];
+            }
+
+            // Concurrency Guard: if an in-flight initiated transaction was reserved within the last 30s, reuse it
+            $inFlightTransaction = PaymentTransaction::where('order_id', $order->id)
+                ->where('gateway', $gateway)
+                ->where('status', 'initiated')
+                ->whereNull('checkout_url')
+                ->where('created_at', '>=', now()->subSeconds(30))
+                ->lockForUpdate()
+                ->latest()
+                ->first();
+
+            if ($inFlightTransaction) {
+                return [
+                    'order' => $order,
+                    'transaction' => $inFlightTransaction,
+                    'is_reused_inflight' => true,
+                ];
             }
 
             $lastAttempt = PaymentTransaction::where('order_id', $order->id)->max('attempt_number') ?? 0;
@@ -173,52 +204,70 @@ class PaymentController extends ApiController
                 'expires_at' => now()->addMinutes(config('payments.session_ttl_minutes', 30)),
             ]);
 
-            try {
-                $driver = $this->paymentManager->driver($gateway);
-                $initResult = $driver->initiatePayment($order, $transaction, $locale);
-
-                $transaction->update([
-                    'gateway_transaction_id' => $initResult['gateway_transaction_id'] ?? null,
-                    'checkout_url' => $initResult['checkout_url'] ?? null,
-                    'gateway_response' => $initResult,
-                ]);
-
-                return response()->json([
-                    'success' => true,
-                    'status' => 'success',
-                    'data' => [
-                        'transaction_id' => $transaction->id,
-                        'gateway' => $transaction->gateway,
-                        'gateway_transaction_id' => $transaction->gateway_transaction_id,
-                        'checkout_url' => $transaction->checkout_url,
-                        'amount_iqd' => (int) $transaction->amount_iqd,
-                        'amount_cents' => $transaction->amount_cents ? (int) $transaction->amount_cents : null,
-                        'currency' => $transaction->currency,
-                        'expires_at' => $transaction->expires_at->toIso8601String(),
-                        'is_duplicate' => false,
-                    ],
-                ], Response::HTTP_OK);
-            } catch (\Throwable $e) {
-                Log::error("Payment initiation failed for order {$orderNumber} on {$gateway}: " . $e->getMessage(), [
-                    'exception' => $e,
-                ]);
-
-                $transaction->update([
-                    'status' => 'failed',
-                    'gateway_response' => ['error' => $e->getMessage()],
-                ]);
-
-                return response()->json([
-                    'success' => false,
-                    'status' => 'error',
-                    'error' => [
-                        'code' => 'ERR_GATEWAY_UNAVAILABLE',
-                        'message' => 'خدمة الدفع غير متوفرة حالياً، يرجى المحاولة بعد قليل',
-                        'message_en' => 'Payment gateway is temporarily unavailable. Please try again shortly.',
-                    ],
-                ], Response::HTTP_SERVICE_UNAVAILABLE);
-            }
+            return [
+                'order' => $order,
+                'transaction' => $transaction,
+                'is_reused_inflight' => false,
+            ];
         });
+
+        if (isset($reservation['early_response'])) {
+            return $reservation['early_response'];
+        }
+
+        /** @var Order $order */
+        $order = $reservation['order'];
+        /** @var PaymentTransaction $transaction */
+        $transaction = $reservation['transaction'];
+        $isReusedInFlight = (bool) ($reservation['is_reused_inflight'] ?? false);
+
+        // Phase B: Outbound gateway HTTP call executes outside DB transaction so MySQL locks/connections are never held during network I/O
+        try {
+            $driver = $this->paymentManager->driver($gateway);
+            $initResult = $driver->initiatePayment($order, $transaction, $locale);
+
+            // Phase C: Persist gateway session identifiers
+            $transaction->update([
+                'gateway_transaction_id' => $initResult['gateway_transaction_id'] ?? null,
+                'checkout_url' => $initResult['checkout_url'] ?? null,
+                'gateway_response' => $initResult,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'status' => 'success',
+                'data' => [
+                    'transaction_id' => $transaction->id,
+                    'gateway' => $transaction->gateway,
+                    'gateway_transaction_id' => $transaction->gateway_transaction_id,
+                    'checkout_url' => $transaction->checkout_url,
+                    'amount_iqd' => (int) $transaction->amount_iqd,
+                    'amount_cents' => $transaction->amount_cents ? (int) $transaction->amount_cents : null,
+                    'currency' => $transaction->currency,
+                    'expires_at' => $transaction->expires_at->toIso8601String(),
+                    'is_duplicate' => $isReusedInFlight,
+                ],
+            ], Response::HTTP_OK);
+        } catch (\Throwable $e) {
+            Log::error("Payment initiation failed for order {$orderNumber} on {$gateway}: " . $e->getMessage(), [
+                'exception' => $e,
+            ]);
+
+            $transaction->update([
+                'status' => 'failed',
+                'gateway_response' => ['error' => $e->getMessage()],
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'status' => 'error',
+                'error' => [
+                    'code' => 'ERR_GATEWAY_UNAVAILABLE',
+                    'message' => 'خدمة الدفع غير متوفرة حالياً، يرجى المحاولة بعد قليل',
+                    'message_en' => 'Payment gateway is temporarily unavailable. Please try again shortly.',
+                ],
+            ], Response::HTTP_SERVICE_UNAVAILABLE);
+        }
     }
 
     /**
@@ -249,44 +298,54 @@ class PaymentController extends ApiController
 
         // Active Reconciliation / Auto-check with gateway if order is pending and has an initiated transaction
         if ($order->status === 'pending' && $latestTxn && $latestTxn->status === 'initiated' && $latestTxn->gateway_transaction_id) {
-            try {
-                $driver = $this->paymentManager->driver($latestTxn->gateway);
-                $remoteStatus = $driver->checkStatus($latestTxn);
+            $providedSessionId = trim((string) $request->query('session_id', ''));
+            $isDirectSessionReturn = $providedSessionId !== '' && hash_equals((string) $latestTxn->gateway_transaction_id, $providedSessionId);
+            $canPollGatewayNow = $isDirectSessionReturn
+                || app()->environment('testing')
+                || Cache::add("payment_status_poll_lock:{$latestTxn->id}", 1, 5);
 
-                if ($remoteStatus === 'success') {
-                    DB::transaction(function () use ($order, $latestTxn) {
-                        /** @var Order $lockedOrder */
-                        $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
-                        /** @var PaymentTransaction $lockedTxn */
-                        $lockedTxn = PaymentTransaction::where('id', $latestTxn->id)->lockForUpdate()->firstOrFail();
+            if ($canPollGatewayNow) {
+                try {
+                    $driver = $this->paymentManager->driver($latestTxn->gateway);
+                    $remoteStatus = $driver->checkStatus($latestTxn);
 
-                        if ($lockedOrder->status === 'completed') {
+                    if ($remoteStatus === 'success') {
+                        DB::transaction(function () use ($order, $latestTxn) {
+                            /** @var Order $lockedOrder */
+                            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
+                            /** @var PaymentTransaction $lockedTxn */
+                            $lockedTxn = PaymentTransaction::where('id', $latestTxn->id)->lockForUpdate()->firstOrFail();
+
+                            if ($lockedOrder->status === 'completed') {
+                                if ($lockedTxn->status !== 'success') {
+                                    $lockedTxn->update([
+                                        'status' => 'duplicate_charge_flagged',
+                                        'paid_at' => now(),
+                                    ]);
+                                }
+                                return;
+                            }
+
                             $lockedTxn->update([
-                                'status' => 'duplicate_charge_flagged',
+                                'status' => 'success',
                                 'paid_at' => now(),
                             ]);
-                            return;
-                        }
 
-                        $lockedTxn->update([
-                            'status' => 'success',
-                            'paid_at' => now(),
-                        ]);
+                            $this->orderService->fulfillOrder($lockedOrder);
+                        });
 
-                        $this->orderService->fulfillOrder($lockedOrder);
-                    });
-
-                    $order->refresh();
-                    $latestTxn->refresh();
-                } elseif (in_array($remoteStatus, ['failed', 'canceled', 'cancelled'], true)) {
-                    $latestTxn->update(['status' => 'failed']);
-                    $latestTxn->refresh();
-                } elseif ($remoteStatus === 'expired') {
-                    $latestTxn->update(['status' => 'expired']);
-                    $latestTxn->refresh();
+                        $order->refresh();
+                        $latestTxn->refresh();
+                    } elseif (in_array($remoteStatus, ['failed', 'canceled', 'cancelled'], true)) {
+                        $latestTxn->update(['status' => 'failed']);
+                        $latestTxn->refresh();
+                    } elseif ($remoteStatus === 'expired') {
+                        $latestTxn->update(['status' => 'expired']);
+                        $latestTxn->refresh();
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning("paymentStatus active check failed for order {$orderNumber}: " . $e->getMessage());
                 }
-            } catch (\Throwable $e) {
-                Log::warning("paymentStatus active check failed for order {$orderNumber}: " . $e->getMessage());
             }
         }
 
@@ -298,8 +357,9 @@ class PaymentController extends ApiController
                 'status' => $order->status,
                 'tickets_status' => $order->status === 'completed' ? 'minted' : 'pending',
                 'promotional_tickets_granted' => (int) $order->promotional_tickets_granted,
+                'total_amount_cents' => (int) $order->total_amount_cents,
                 'paid_amount_gateway' => (int) $order->paid_amount_gateway,
-                'currency' => 'IQD',
+                'currency' => $order->currency ?: 'USD',
                 'latest_transaction' => $latestTxn ? [
                     'id' => $latestTxn->id,
                     'gateway' => $latestTxn->gateway,

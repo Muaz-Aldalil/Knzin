@@ -373,4 +373,232 @@ class PasswordAndAdminSecurityAuthTest extends TestCase
         $expiredOneClick->assertStatus(401)
             ->assertJsonPath('code', 'AUTH_REMEMBER_TOKEN_INVALID');
     }
+
+    public function test_admin_login_via_public_login_and_forgotten_questions_email_remake_flow(): void
+    {
+        $owner = User::factory()->create([
+            'email' => 'muazaldalil@gmail.com',
+            'display_name' => 'Muaz Aldalil',
+            'password' => Hash::make('OwnerPass#2026'),
+            'password_set_at' => now(),
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $owner->grantCapability(AdminCapabilities::MANAGE_ADMIN_CAPABILITIES, null, 'bootstrap');
+
+        // 1. Public learner login with an Admin account is blocked with 403 AUTH_ADMIN_PORTAL_REQUIRED -> redirect_to /admin/login
+        $publicBlockedRes = $this->postJson('/api/v1/auth/login', [
+            'email' => 'muazaldalil@gmail.com',
+            'password' => 'OwnerPass#2026',
+        ]);
+        $publicBlockedRes->assertStatus(403)
+            ->assertJsonPath('code', 'AUTH_ADMIN_PORTAL_REQUIRED')
+            ->assertJsonPath('redirect_to', '/admin/login');
+
+        // 2. Owner signs in via /api/v1/admin/auth/login with 0 security questions -> receives setup_security_questions challenge + device/IP telemetry
+        $loginRes = $this->postJson('/api/v1/admin/auth/login', [
+            'email' => 'muazaldalil@gmail.com',
+            'password' => 'OwnerPass#2026',
+            'device_fingerprint' => 'adm_dev_owner_workstation',
+        ]);
+
+        $loginRes->assertStatus(200)
+            ->assertJsonPath('data.step', 'setup_security_questions')
+            ->assertJsonPath('data.device_fingerprint', 'adm_dev_owner_workstation');
+
+        $challengeToken = $loginRes->json('data.challenge_token');
+        $devOtp = $loginRes->json('data.dev_code');
+        $this->assertNotEmpty($challengeToken);
+        $this->assertNotEmpty($devOtp);
+        $this->assertNotEmpty($loginRes->json('data.ip_address'));
+
+        // 3. Owner sets up 3 custom security questions + answers with the 6-digit email OTP
+        $setupRes = $this->postJson('/api/v1/admin/auth/verify-questions', [
+            'challenge_token' => $challengeToken,
+            'otp_code' => $devOtp,
+            'device_fingerprint' => 'adm_dev_owner_workstation',
+            'questions' => [
+                ['index' => 1, 'question_text' => 'What is my favorite architecture pattern?'],
+                ['index' => 2, 'question_text' => 'What was my first mentor name?'],
+                ['index' => 3, 'question_text' => 'What year did I launch KNZiN?'],
+            ],
+            'answers' => [
+                ['index' => 1, 'answer' => 'Clean Hexagonal'],
+                ['index' => 2, 'answer' => 'Uncle Bob'],
+                ['index' => 3, 'answer' => '2026'],
+            ],
+        ]);
+
+        $setupRes->assertStatus(200)
+            ->assertJsonPath('data.user.email', 'muazaldalil@gmail.com')
+            ->assertJsonPath('data.session.device_fingerprint', 'adm_dev_owner_workstation');
+        $this->assertNotEmpty($setupRes->json('data.token'));
+        $this->assertNotEmpty($setupRes->json('data.session.ip_address'));
+
+        // 4. On next login on /api/v1/admin/auth/login, Owner is prompted for the 3 security questions, forgets answers, and requests email remake OTP
+        $nextLoginRes = $this->postJson('/api/v1/admin/auth/login', [
+            'email' => 'muazaldalil@gmail.com',
+            'password' => 'OwnerPass#2026',
+            'device_fingerprint' => 'adm_dev_owner_workstation',
+        ]);
+
+        $nextLoginRes->assertStatus(200)
+            ->assertJsonPath('data.step', 'security_questions');
+
+        $nextChallengeToken = $nextLoginRes->json('data.challenge_token');
+
+        $resetOtpRes = $this->postJson('/api/v1/admin/auth/questions/send-reset-otp', [
+            'challenge_token' => $nextChallengeToken,
+        ]);
+
+        $resetOtpRes->assertStatus(200)
+            ->assertJsonPath('data.step', 'setup_security_questions');
+
+        $remakeOtp = $resetOtpRes->json('data.dev_code');
+        $this->assertNotEmpty($remakeOtp);
+
+        // 4. Owner remakes the 3 security questions using the email confirmation OTP and receives admin_session_token
+        $remakeVerifyRes = $this->postJson('/api/v1/admin/auth/verify-questions', [
+            'challenge_token' => $nextChallengeToken,
+            'otp_code' => $remakeOtp,
+            'questions' => [
+                ['index' => 1, 'question_text' => 'Remade Question One?'],
+                ['index' => 2, 'question_text' => 'Remade Question Two?'],
+                ['index' => 3, 'question_text' => 'Remade Question Three?'],
+            ],
+            'answers' => [
+                ['index' => 1, 'answer' => 'NewAnswerOne'],
+                ['index' => 2, 'answer' => 'NewAnswerTwo'],
+                ['index' => 3, 'answer' => 'NewAnswerThree'],
+            ],
+        ]);
+
+        $remakeVerifyRes->assertStatus(200)
+            ->assertJsonPath('data.user.email', 'muazaldalil@gmail.com');
+        $this->assertNotEmpty($remakeVerifyRes->json('data.token'));
+    }
+
+    public function test_admin_profile_security_questions_management_and_remake_with_email_otp(): void
+    {
+        $owner = User::factory()->create([
+            'email' => 'muazaldalil@gmail.com',
+            'display_name' => 'Muaz Aldalil',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $owner->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'bootstrap');
+
+        $adminToken = $owner->createToken('admin_session_token', ['admin:access', 'learner:access'])->plainTextToken;
+
+        // 1. GET /api/v1/user/security-questions returns initial status (0/3 configured) + remake permission
+        $statusRes = $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->getJson('/api/v1/user/security-questions');
+
+        $statusRes->assertStatus(200)
+            ->assertJsonPath('data.is_admin', true)
+            ->assertJsonPath('data.can_remake_questions', true)
+            ->assertJsonPath('data.google_auth_enabled', true)
+            ->assertJsonPath('data.configured_count', 0)
+            ->assertJsonPath('data.is_configured', false)
+            ->assertJsonCount(3, 'data.default_questions');
+
+        // 2a. POST /api/v1/user/security-questions/send-otp is rejected (422) if the 3 security questions & answers are not filled first
+        $incompleteSendOtpRes = $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->postJson('/api/v1/user/security-questions/send-otp', [
+                'questions' => [
+                    ['question_order' => 1, 'question_text' => 'What was my first startup project?', 'answer' => ''],
+                    ['question_order' => 2, 'question_text' => 'Which book shaped my engineering mindset?', 'answer' => ''],
+                    ['question_order' => 3, 'question_text' => 'Which city do I call home?', 'answer' => 'Khartoum'],
+                ],
+            ]);
+
+        $incompleteSendOtpRes->assertStatus(422)
+            ->assertJsonValidationErrors(['answers']);
+
+        // 2b. POST /api/v1/user/security-questions/send-otp succeeds once all 3 security questions & answers are filled
+        $sendOtpRes = $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->postJson('/api/v1/user/security-questions/send-otp', [
+                'questions' => [
+                    ['question_order' => 1, 'question_text' => 'What was my first startup project?', 'answer' => 'KNZiN Academy'],
+                    ['question_order' => 2, 'question_text' => 'Which book shaped my engineering mindset?', 'answer' => 'Clean Architecture'],
+                    ['question_order' => 3, 'question_text' => 'Which city do I call home?', 'answer' => 'Khartoum'],
+                ],
+                'answers' => [
+                    ['question_order' => 1, 'answer' => 'KNZiN Academy'],
+                    ['question_order' => 2, 'answer' => 'Clean Architecture'],
+                    ['question_order' => 3, 'answer' => 'Khartoum'],
+                ],
+                'password' => 'MuazAdmin#2026',
+                'password_confirmation' => 'MuazAdmin#2026',
+            ]);
+
+        $sendOtpRes->assertStatus(200)
+            ->assertJsonPath('data.email', 'muazaldalil@gmail.com');
+
+        $otpCode = $sendOtpRes->json('data.dev_code');
+        $this->assertNotEmpty($otpCode);
+
+        // 3. PUT /api/v1/user/security-questions with invalid OTP is rejected
+        $badOtpRes = $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->putJson('/api/v1/user/security-questions', [
+                'otp_code' => '000000',
+                'questions' => [
+                    ['question_order' => 1, 'question_text' => 'Custom Q1 text here?'],
+                    ['question_order' => 2, 'question_text' => 'Custom Q2 text here?'],
+                    ['question_order' => 3, 'question_text' => 'Custom Q3 text here?'],
+                ],
+                'answers' => [
+                    ['question_order' => 1, 'answer' => 'SecretOne'],
+                    ['question_order' => 2, 'answer' => 'SecretTwo'],
+                    ['question_order' => 3, 'answer' => 'SecretThree'],
+                ],
+            ]);
+
+        $badOtpRes->assertStatus(422)
+            ->assertJsonValidationErrors(['code']);
+
+        // 4. PUT /api/v1/user/security-questions with valid OTP saves custom questions, hashes answers, and sets password
+        $updateRes = $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->putJson('/api/v1/user/security-questions', [
+                'otp_code' => $otpCode,
+                'questions' => [
+                    ['question_order' => 1, 'question_text' => 'What was my first startup project?'],
+                    ['question_order' => 2, 'question_text' => 'Which book shaped my engineering mindset?'],
+                    ['question_order' => 3, 'question_text' => 'Which city do I call home?'],
+                ],
+                'answers' => [
+                    ['question_order' => 1, 'answer' => 'KNZiN Academy'],
+                    ['question_order' => 2, 'answer' => 'Clean Architecture'],
+                    ['question_order' => 3, 'answer' => 'Khartoum'],
+                ],
+                'password' => 'MuazAdmin#2026',
+                'password_confirmation' => 'MuazAdmin#2026',
+            ]);
+
+        $updateRes->assertStatus(200)
+            ->assertJsonPath('data.configured_count', 3)
+            ->assertJsonPath('data.is_configured', true)
+            ->assertJsonPath('data.has_password', true)
+            ->assertJsonPath('data.questions.0.question_text', 'What was my first startup project?');
+
+        $owner->refresh();
+        $this->assertEquals(3, $owner->adminSecurityQuestions()->count());
+        $this->assertTrue(Hash::check('MuazAdmin#2026', (string) $owner->password));
+
+        // 5. Non-admin learner is forbidden from accessing /api/v1/user/security-questions
+        $learner = User::factory()->create([
+            'email' => 'regular_learner@example.com',
+            'status' => 'active',
+        ]);
+        $learnerToken = $learner->createToken('learner_session_token', ['learner:access'])->plainTextToken;
+
+        $this->app['auth']->forgetGuards();
+
+        $forbiddenRes = $this->withHeader('Authorization', 'Bearer ' . $learnerToken)
+            ->getJson('/api/v1/user/security-questions');
+
+        $forbiddenRes->assertStatus(403);
+    }
 }

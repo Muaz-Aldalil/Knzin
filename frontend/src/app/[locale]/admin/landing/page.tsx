@@ -13,9 +13,7 @@ import {
   Globe,
   Sparkles,
   BookOpen,
-  Gift,
   Users,
-  ShieldCheck,
   ScrollText,
   ArrowRight,
   ArrowLeft,
@@ -26,10 +24,6 @@ import {
   Search,
   AlertTriangle,
   Sliders,
-  Eye,
-  EyeOff,
-  RotateCw,
-  ExternalLink,
 } from 'lucide-react';
 
 interface CmsHubSection {
@@ -279,10 +273,6 @@ export default function AdminLandingCmsHubPage() {
   const isAr = locale === 'ar';
   const Arrow = isAr ? ArrowLeft : ArrowRight;
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [showLivePreview, setShowLivePreview] = useState<boolean>(false);
-  const [previewPath, setPreviewPath] = useState<'/' | '/draws' | '/affiliate'>('/');
-  const [previewLocale, setPreviewLocale] = useState<'ar' | 'en'>(isAr ? 'ar' : 'en');
-  const [refreshKey, setRefreshKey] = useState(0);
 
   const categoryIds = CATEGORIES.map((c) => c.id);
   const { trackRef: categoryTrackRef, sliderMetrics: categorySlider } =
@@ -292,8 +282,6 @@ export default function AdminLandingCmsHubPage() {
     selectedCategory === 'all'
       ? ALL_CMS_SECTIONS
       : ALL_CMS_SECTIONS.filter((sec) => sec.category === selectedCategory);
-
-  const livePreviewUrl = `/${previewLocale}${previewPath === '/' ? '' : previewPath}`;
 
   return (
     <AdminGuard requiredCapability="manage_platform_settings">
@@ -305,8 +293,8 @@ export default function AdminLandingCmsHubPage() {
                 <Globe className="w-7 h-7 text-primary" />
                 <span>
                   {isAr
-                    ? 'استوديو التحكم الشامل في الصفحات الثلاث (CMS & Live Preview)'
-                    : 'Unified 3-Page CMS & Live Operations Studio'}
+                    ? 'استوديو التحكم الشامل في الصفحات الثلاث (CMS)'
+                    : 'Unified 3-Page CMS Operations Studio'}
                 </span>
               </h1>
               <p className="text-sm text-content-secondary mt-1">
@@ -316,29 +304,6 @@ export default function AdminLandingCmsHubPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => setShowLivePreview((prev) => !prev)}
-                data-testid="hub-toggle-live-preview-btn"
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                  showLivePreview
-                    ? 'bg-primary text-white border-primary shadow-sm'
-                    : 'bg-surface border-border-subtle hover:border-primary/50 text-content-primary'
-                }`}
-              >
-                {showLivePreview ? (
-                  <>
-                    <EyeOff className="w-4 h-4" />
-                    <span>{isAr ? 'إخفاء المعاينة الحية' : 'Hide Live Preview'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Eye className="w-4 h-4 text-primary" />
-                    <span>{isAr ? 'معاينة الصفحات الثلاث حياً' : 'Preview All 3 Pages Live'}</span>
-                  </>
-                )}
-              </button>
-
               <div className="flex items-center gap-1.5 text-primary text-xs font-semibold px-3 py-2 rounded-xl bg-surface border border-border-subtle">
                 <Sliders className="w-4 h-4" />
                 <span>
@@ -385,107 +350,6 @@ export default function AdminLandingCmsHubPage() {
             })}
           </div>
         </div>
-
-        {/* Interactive 3-Page Live Preview Dock */}
-        {showLivePreview && (
-          <div
-            data-testid="hub-live-preview-dock"
-            className="rounded-2xl bg-surface border-2 border-primary/30 shadow-xl overflow-hidden"
-          >
-            <div className="p-3.5 bg-surface-elevated border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPreviewPath('/')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    previewPath === '/'
-                      ? 'bg-primary text-white'
-                      : 'bg-surface text-content-secondary hover:text-content-primary border border-border-subtle'
-                  }`}
-                >
-                  {isAr ? '1. الرئيسية والدورات (/)' : '1. Courses & Home (/)'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewPath('/draws')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    previewPath === '/draws'
-                      ? 'bg-primary text-white'
-                      : 'bg-surface text-content-secondary hover:text-content-primary border border-border-subtle'
-                  }`}
-                >
-                  {isAr ? '2. السحوبات والجوائز (/draws)' : '2. Draws & Prizes (/draws)'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewPath('/affiliate')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    previewPath === '/affiliate'
-                      ? 'bg-primary text-white'
-                      : 'bg-surface text-content-secondary hover:text-content-primary border border-border-subtle'
-                  }`}
-                >
-                  {isAr ? '3. الشركاء 40% (/affiliate)' : '3. 40% Partners (/affiliate)'}
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="inline-flex items-center rounded-xl bg-surface border border-border-subtle p-0.5 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewLocale('ar')}
-                    className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                      previewLocale === 'ar'
-                        ? 'bg-primary text-white'
-                        : 'text-content-secondary hover:text-content-primary'
-                    }`}
-                  >
-                    العربية
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewLocale('en')}
-                    className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                      previewLocale === 'en'
-                        ? 'bg-primary text-white'
-                        : 'text-content-secondary hover:text-content-primary'
-                    }`}
-                  >
-                    English
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setRefreshKey((k) => k + 1)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-secondary border border-border-subtle text-xs font-bold text-content-primary cursor-pointer"
-                >
-                  <RotateCw className="w-3.5 h-3.5 text-primary" />
-                  <span>{isAr ? 'تحديث' : 'Refresh'}</span>
-                </button>
-
-                <Link
-                  href={livePreviewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-secondary border border-border-subtle text-xs font-bold text-primary"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'فتح بنافذة كاملة' : 'Full Tab'}</span>
-                </Link>
-              </div>
-            </div>
-
-            <div className="h-[580px] w-full bg-background">
-              <iframe
-                key={`${livePreviewUrl}-${refreshKey}`}
-                src={livePreviewUrl}
-                title="Live Page Preview"
-                className="w-full h-full border-0"
-              />
-            </div>
-          </div>
-        )}
 
         <AdminAnimatedContent
           activeKey={selectedCategory}

@@ -2,9 +2,6 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Services\LandingCmsService;
-use Illuminate\Validation\Rule;
-
 class UpdateLandingCmsRequest extends AdminFormRequest
 {
     public function rules(): array

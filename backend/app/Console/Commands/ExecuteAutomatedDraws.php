@@ -29,6 +29,7 @@ class ExecuteAutomatedDraws extends Command
         $dueDraws = Draw::with(['prize', 'winner.ticket.user'])
             ->where('is_published', true)
             ->where('status', '!=', 'completed')
+            ->whereNull('seed_revealed_at')
             ->where('execution_type', 'automated_electronic')
             ->where('ends_at', '<=', now())
             ->get();
@@ -37,7 +38,7 @@ class ExecuteAutomatedDraws extends Command
 
         foreach ($dueDraws as $draw) {
             $drawLifecycle->executeAutomatedDraw($draw, [
-                'rollover_window' => true,
+                'rollover_window' => false,
             ]);
             $executedCount++;
         }

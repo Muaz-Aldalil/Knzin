@@ -25,10 +25,6 @@ if [ -n "$DB_USERNAME" ]; then
     DB_USERNAME="$(printf '%s' "$DB_USERNAME" | tr -d '\r\n')"
     export DB_USERNAME
 fi
-if [ -n "$RESEND_API_KEY" ]; then
-    RESEND_API_KEY="$(printf '%s' "$RESEND_API_KEY" | tr -d '\r\n ')"
-    export RESEND_API_KEY
-fi
 
 # Support SSL CA certificate injection via environment variable
 if [ -n "$MYSQL_SSL_CA_CONTENT" ]; then
@@ -44,7 +40,7 @@ if [ "$1" = "php" ] && [ "$2" = "artisan" ]; then
     exec "$@"
 fi
 
-# Configure Apache listening port (Render dynamically injects $PORT)
+# Configure Apache listening port
 PORT="${PORT:-10000}"
 sed -ri "s/Listen 80/Listen ${PORT}/" /etc/apache2/ports.conf
 sed -ri "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
@@ -76,11 +72,11 @@ if [ "$APP_ENV" = "production" ]; then
     php artisan tinker --execute="app(\App\Services\Admin\AdminAuthService::class)->purgeDemoPrivilegesInProduction();" || true
 fi
 
-# Start background queue worker inside the container (Processes ticket minting for free)
-echo "[entrypoint] Starting embedded queue worker in background..."
-php artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=120 &
+# Start supervised background queue worker loop inside the container
+echo "[entrypoint] Starting supervised embedded queue worker in background..."
+(while true; do php artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=120 --max-time=3600 > /dev/null 2>&1; sleep 3; done) &
 
-# Start lightweight cron loop inside the container (Runs scheduled tasks every minute for free)
+# Start lightweight cron loop inside the container (Runs scheduled tasks every minute)
 echo "[entrypoint] Starting embedded cron scheduler loop in background..."
 (while true; do php artisan schedule:run --no-interaction > /dev/null 2>&1; sleep 60; done) &
 

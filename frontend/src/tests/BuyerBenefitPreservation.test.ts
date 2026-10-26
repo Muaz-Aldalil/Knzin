@@ -8,9 +8,6 @@ import assert from 'node:assert/strict';
 
 describe('Buyer Benefit Preservation Invariants (Feature 006)', () => {
   it('canonical ticket grants are strictly preserved: $2 part = 1 ticket, $10 bundle = 12 tickets', () => {
-    const partPriceCents = 200; // $2.00
-    const bundlePriceCents = 1000; // $10.00
-
     const canonicalPartTickets = 1;
     const canonicalBundleTickets = 12;
 

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale } from 'next-intl';
 import { useAdminSettings } from '@/hooks/admin/useAdminSettings';
 import { SettingsForm } from '@/components/admin/SettingsForm';

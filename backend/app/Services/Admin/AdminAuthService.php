@@ -59,9 +59,8 @@ class AdminAuthService
             return false;
         }
 
-        return app()->environment('local', 'testing')
-            || (bool) config('knzin.auth.allow_demo_admin', false)
-            || (bool) config('knzin.auth.expose_dev_otp', false);
+        return app()->environment('testing')
+            || (bool) config('knzin.auth.allow_demo_admin', false);
     }
 
     /**
@@ -294,6 +293,47 @@ class AdminAuthService
             $pendingPasswordHash = Hash::make($password);
         }
 
+        return $this->createChallengeForAdmin($user, $deviceFingerprint, $ipAddress, $pendingPasswordHash);
+    }
+
+    /**
+     * Build the default/current 3 security question prompts for setup or remake forms.
+     *
+     * @return array<int, array{index: int, question_text: string}>
+     */
+    public function formatDefaultQuestions(User $user): array
+    {
+        $existing = $user->adminSecurityQuestions()
+            ->orderBy('question_index')
+            ->get()
+            ->keyBy('question_index');
+
+        $list = [];
+        for ($idx = 1; $idx <= 3; $idx++) {
+            $existingText = $existing->get($idx)?->question_text;
+            $list[] = [
+                'index' => $idx,
+                'question_order' => $idx,
+                'question_text' => !empty($existingText)
+                    ? $existingText
+                    : self::DEFAULT_DEMO_QUESTIONS[$idx]['question_text'],
+            ];
+        }
+
+        return $list;
+    }
+
+    /**
+     * Create a short-lived Admin Security Questions challenge for any authenticated admin entrypoint
+     * (Admin login, Public Email+Password login, Remembered Account, or Google Sign-In).
+     */
+    public function createChallengeForAdmin(
+        User $user,
+        ?string $deviceFingerprint = null,
+        ?string $ipAddress = null,
+        ?string $pendingPasswordHash = null
+    ): array {
+        $normalizedEmail = strtolower(trim((string) $user->email));
         $questions = $user->adminSecurityQuestions()->orderBy('question_index')->get();
         $challengeToken = Str::random(64);
         $challengeCacheKey = 'admin_challenge:' . hash('sha256', $challengeToken);
@@ -306,6 +346,8 @@ class AdminAuthService
                 ->where('expires_at', '>', now())
                 ->exists();
         }
+
+        $defaultQuestions = $this->formatDefaultQuestions($user);
 
         if ($questions->count() < 3 || $pendingPasswordHash !== null) {
             $otpResult = $this->otpAuthService->sendOtp(
@@ -326,26 +368,16 @@ class AdminAuthService
             ], self::CHALLENGE_TTL_SECONDS);
 
             return [
+                'requires_admin_questions' => true,
                 'step' => 'setup_security_questions',
                 'challenge_token' => $challengeToken,
                 'email' => $normalizedEmail,
                 'is_new_device' => !$isRecognizedDevice,
+                'ip_address' => $ipAddress,
+                'device_fingerprint' => $deviceFingerprint,
                 'expires_in_seconds' => self::CHALLENGE_TTL_SECONDS,
                 'dev_code' => $otpResult['dev_code'],
-                'default_questions' => [
-                    [
-                        'index' => 1,
-                        'question_text' => self::DEFAULT_DEMO_QUESTIONS[1]['question_text'],
-                    ],
-                    [
-                        'index' => 2,
-                        'question_text' => self::DEFAULT_DEMO_QUESTIONS[2]['question_text'],
-                    ],
-                    [
-                        'index' => 3,
-                        'question_text' => self::DEFAULT_DEMO_QUESTIONS[3]['question_text'],
-                    ],
-                ],
+                'default_questions' => $defaultQuestions,
             ];
         }
 
@@ -358,15 +390,79 @@ class AdminAuthService
         ], self::CHALLENGE_TTL_SECONDS);
 
         return [
+            'requires_admin_questions' => true,
             'step' => 'security_questions',
             'challenge_token' => $challengeToken,
             'email' => $normalizedEmail,
             'is_new_device' => !$isRecognizedDevice,
+            'ip_address' => $ipAddress,
+            'device_fingerprint' => $deviceFingerprint,
             'expires_in_seconds' => self::CHALLENGE_TTL_SECONDS,
             'questions' => $questions->map(fn (AdminSecurityQuestion $q) => [
                 'index' => $q->question_index,
                 'question_text' => $q->question_text,
             ])->values()->all(),
+            'default_questions' => $defaultQuestions,
+        ];
+    }
+
+    /**
+     * Allow an admin on the login challenge screen who forgot their security question answers
+     * (or wants to remake them) to request a 6-digit email confirmation code and switch the active
+     * challenge into `setup_security_questions` mode.
+     */
+    public function initiateChallengeResetOtp(string $challengeToken, ?string $ipAddress = null): array
+    {
+        $cleanToken = trim($challengeToken);
+        $challengeCacheKey = 'admin_challenge:' . hash('sha256', $cleanToken);
+        $challenge = Cache::get($challengeCacheKey);
+
+        if (!is_array($challenge) || empty($challenge['user_id']) || empty($challenge['email'])) {
+            throw new HttpResponseException(response()->json([
+                'status' => 'fail',
+                'code' => 'ERR_ADMIN_CHALLENGE_EXPIRED',
+                'message' => 'انتهت صلاحية جلسة التحقق الأمني. يرجى إعادة تسجيل الدخول.',
+                'error' => [
+                    'code' => 'ERR_ADMIN_CHALLENGE_EXPIRED',
+                    'message' => 'انتهت صلاحية جلسة التحقق الأمني. يرجى إعادة تسجيل الدخول.',
+                ],
+            ], 401));
+        }
+
+        $normalizedEmail = (string) $challenge['email'];
+        $this->assertNotLockedOut($normalizedEmail);
+
+        /** @var User|null $user */
+        $user = User::where('id', $challenge['user_id'])
+            ->where('status', 'active')
+            ->whereNull('merged_into_user_id')
+            ->first();
+
+        if (!$user || !$user->isVerified() || !$user->isAdmin()) {
+            Cache::forget($challengeCacheKey);
+            $this->throwInvalidCredentials(0);
+        }
+
+        $otpResult = $this->otpAuthService->sendOtp(
+            $normalizedEmail,
+            $ipAddress,
+            null,
+            null,
+            true
+        );
+
+        $challenge['mode'] = 'setup_security_questions';
+        Cache::put($challengeCacheKey, $challenge, self::CHALLENGE_TTL_SECONDS);
+
+        return [
+            'requires_admin_questions' => true,
+            'step' => 'setup_security_questions',
+            'challenge_token' => $cleanToken,
+            'email' => $normalizedEmail,
+            'message' => 'تم إرسال رمز التأكيد المكون من 6 أرقام إلى بريدك الإلكتروني لإعادة تعيين الأسئلة الأمنية.',
+            'expires_in_seconds' => self::CHALLENGE_TTL_SECONDS,
+            'dev_code' => $otpResult['dev_code'],
+            'default_questions' => $this->formatDefaultQuestions($user),
         ];
     }
 
@@ -439,11 +535,13 @@ class AdminAuthService
                     ]);
                 }
 
+                $answerMap = $this->extractIndexedAnswers($answers);
+                $questionMap = $this->extractIndexedQuestions($customQuestions, $answers);
+
                 for ($idx = 1; $idx <= 3; $idx++) {
-                    $ansText = trim((string) ($answers[$idx] ?? $answers[$idx - 1]['answer'] ?? ''));
+                    $ansText = trim((string) ($answerMap[$idx] ?? ''));
                     $qText = trim((string) (
-                        $customQuestions[$idx]
-                        ?? $answers[$idx - 1]['question_text']
+                        $questionMap[$idx]
                         ?? self::DEFAULT_DEMO_QUESTIONS[$idx]['question_text']
                     ));
 
@@ -540,11 +638,8 @@ class AdminAuthService
         }
 
         $questions = $user->adminSecurityQuestions()->orderBy('question_index')->get();
-        if ($questions->count() < 3) {
-            throw ValidationException::withMessages([
-                'email' => ['هذا الحساب الإداري لم يقم بإعداد الأسئلة الأمنية بعد. يرجى التواصل مع مالك النظام.'],
-            ]);
-        }
+        $requiresQuestionsSetup = $questions->count() < 3;
+        $defaultQuestions = $this->formatDefaultQuestions($user);
 
         $otpResult = $this->otpAuthService->sendOtp(
             $normalizedEmail,
@@ -556,19 +651,26 @@ class AdminAuthService
 
         return [
             'email' => $normalizedEmail,
-            'message' => 'تم إرسال رمز التحقق (6 أرقام) إلى بريد المشرف. يرجى إدخال الرمز والإجابة على الأسئلة الأمنية الثلاثة لتعيين كلمة مرور جديدة.',
+            'requires_questions_setup' => $requiresQuestionsSetup,
+            'message' => $requiresQuestionsSetup
+                ? 'تم إرسال رمز التحقق (6 أرقام) إلى بريد المشرف. يرجى إدخال الرمز وإعداد الأسئلة الأمنية الثلاثة وكلمة المرور الجديدة.'
+                : 'تم إرسال رمز التحقق (6 أرقام) إلى بريد المشرف. يرجى إدخال الرمز والإجابة على الأسئلة الأمنية الثلاثة لتعيين كلمة مرور جديدة.',
             'expires_in_seconds' => $otpResult['expires_in_seconds'],
             'dev_code' => $otpResult['dev_code'],
-            'questions' => $questions->map(fn (AdminSecurityQuestion $q) => [
-                'index' => $q->question_index,
-                'question_text' => $q->question_text,
-            ])->values()->all(),
+            'questions' => $requiresQuestionsSetup
+                ? $defaultQuestions
+                : $questions->map(fn (AdminSecurityQuestion $q) => [
+                    'index' => $q->question_index,
+                    'question_text' => $q->question_text,
+                ])->values()->all(),
+            'default_questions' => $defaultQuestions,
         ];
     }
 
     /**
      * Complete Admin Password Restore: verifies BOTH the 6-digit Email OTP AND all 3 Security Questions
-     * before updating the admin password, revoking old sessions, and issuing a new 8-hour admin session.
+     * (or sets up the 3 Security Questions if none exist yet) before updating the admin password,
+     * revoking old sessions, and issuing a new 8-hour admin session.
      */
     public function completePasswordReset(
         string $email,
@@ -577,7 +679,8 @@ class AdminAuthService
         string $newPassword,
         ?string $deviceFingerprint = null,
         ?string $ipAddress = null,
-        ?string $userAgent = null
+        ?string $userAgent = null,
+        ?array $customQuestions = null
     ): array {
         $normalizedEmail = strtolower(trim($email));
         $this->assertNotLockedOut($normalizedEmail);
@@ -602,50 +705,85 @@ class AdminAuthService
         }
 
         $storedQuestions = $user->adminSecurityQuestions()->orderBy('question_index')->get();
+
         if ($storedQuestions->count() < 3) {
-            throw ValidationException::withMessages([
-                'answers' => ['الأسئلة الأمنية غير مهيأة لهذا الحساب.'],
-            ]);
-        }
+            // Admin has < 3 questions: verify 6-digit Email OTP first, then persist the 3 questions & answers
+            $this->otpAuthService->consumeAndValidateOtpCode($normalizedEmail, $otpCode);
 
-        $normalizedMap = $this->extractIndexedAnswers($answers);
-        $allPassed = true;
+            DB::transaction(function () use ($user, $answers, $customQuestions, $newPassword) {
+                $answerMap = $this->extractIndexedAnswers($answers);
+                $questionMap = $this->extractIndexedQuestions($customQuestions, $answers);
 
-        foreach ($storedQuestions as $question) {
-            $candidate = (string) ($normalizedMap[$question->question_index] ?? '');
-            if ($candidate === '' || !$question->verifyAnswer($candidate)) {
-                $allPassed = false;
+                for ($idx = 1; $idx <= 3; $idx++) {
+                    $ansText = trim((string) ($answerMap[$idx] ?? ''));
+                    $qText = trim((string) (
+                        $questionMap[$idx]
+                        ?? self::DEFAULT_DEMO_QUESTIONS[$idx]['question_text']
+                    ));
+
+                    if ($ansText === '' || $qText === '') {
+                        throw ValidationException::withMessages([
+                            'answers' => ["يرجى إدخال السؤال والإجابة رقم {$idx} بشكل كامل."],
+                        ]);
+                    }
+
+                    AdminSecurityQuestion::updateOrCreate(
+                        [
+                            'user_id' => $user->id,
+                            'question_index' => $idx,
+                        ],
+                        [
+                            'question_text' => $qText,
+                            'answer_hash' => AdminSecurityQuestion::hashAnswer($ansText),
+                        ]
+                    );
+                }
+
+                $user->update([
+                    'password' => Hash::make($newPassword),
+                    'password_set_at' => now(),
+                ]);
+            });
+        } else {
+            $normalizedMap = $this->extractIndexedAnswers($answers);
+            $allPassed = true;
+
+            foreach ($storedQuestions as $question) {
+                $candidate = (string) ($normalizedMap[$question->question_index] ?? '');
+                if ($candidate === '' || !$question->verifyAnswer($candidate)) {
+                    $allPassed = false;
+                }
             }
-        }
 
-        if (!$allPassed) {
-            $remaining = $this->recordFailedAttempt($normalizedEmail);
-            throw new HttpResponseException(response()->json([
-                'status' => 'fail',
-                'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
-                'message' => "إجابات الأسئلة الأمنية غير صحيحة. المحاولات المتبقية: {$remaining}.",
-                'remaining_attempts' => $remaining,
-                'error' => [
+            if (!$allPassed) {
+                $remaining = $this->recordFailedAttempt($normalizedEmail);
+                throw new HttpResponseException(response()->json([
+                    'status' => 'fail',
                     'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
                     'message' => "إجابات الأسئلة الأمنية غير صحيحة. المحاولات المتبقية: {$remaining}.",
                     'remaining_attempts' => $remaining,
-                ],
-            ], 401));
+                    'error' => [
+                        'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
+                        'message' => "إجابات الأسئلة الأمنية غير صحيحة. المحاولات المتبقية: {$remaining}.",
+                        'remaining_attempts' => $remaining,
+                    ],
+                ], 401));
+            }
+
+            // Verify and consume the 6-digit Email OTP after security questions pass
+            $this->otpAuthService->consumeAndValidateOtpCode($normalizedEmail, $otpCode);
+
+            $user->update([
+                'password' => Hash::make($newPassword),
+                'password_set_at' => now(),
+            ]);
         }
-
-        // Verify and consume the 6-digit Email OTP after security questions pass
-        $this->otpAuthService->consumeAndValidateOtpCode($normalizedEmail, $otpCode);
-
-        $user->update([
-            'password' => Hash::make($newPassword),
-            'password_set_at' => now(),
-        ]);
 
         // Revoke all previous tokens on password change
         $user->tokens()->delete();
         $this->clearFailedAttempts($normalizedEmail);
 
-        return $this->issueAdminSession($user, $deviceFingerprint, $ipAddress, $userAgent);
+        return $this->issueAdminSession($user->fresh(), $deviceFingerprint, $ipAddress, $userAgent);
     }
 
     /**
@@ -683,7 +821,7 @@ class AdminAuthService
         // Revoke previous admin_session_token tokens so each login starts a clean 8-hour window
         $user->tokens()->where('name', 'admin_session_token')->delete();
 
-        $token = $user->createToken('admin_session_token', ['admin:access'])->plainTextToken;
+        $token = $user->createToken('admin_session_token', ['admin:access', 'learner:access'])->plainTextToken;
 
         $activeCapabilities = [];
         foreach (AdminCapabilities::ALL as $capability) {
@@ -701,6 +839,8 @@ class AdminAuthService
                 'expires_at' => $expiresAt->toIso8601String(),
                 'remaining_seconds' => $maxAgeMinutes * 60,
                 'max_age_minutes' => $maxAgeMinutes,
+                'ip_address' => $ipAddress,
+                'device_fingerprint' => $deviceFingerprint,
             ],
         ];
     }
@@ -715,8 +855,9 @@ class AdminAuthService
     {
         $map = [];
         foreach ($answers as $key => $value) {
-            if (is_array($value) && isset($value['index'])) {
-                $map[(int) $value['index']] = (string) ($value['answer'] ?? '');
+            if (is_array($value) && (isset($value['index']) || isset($value['question_order']))) {
+                $idx = (int) ($value['index'] ?? $value['question_order']);
+                $map[$idx] = is_scalar($value['answer'] ?? null) ? (string) $value['answer'] : '';
             } elseif (is_numeric($key)) {
                 $numKey = (int) $key;
                 // Support 1-indexed associative `[1 => 'ans1', 2 => 'ans2', 3 => 'ans3']` or 0-indexed list `['ans1', 'ans2', 'ans3']`
@@ -727,6 +868,54 @@ class AdminAuthService
                 }
             }
         }
+        return $map;
+    }
+
+    /**
+     * Extract indexed question texts `[1 => '...', 2 => '...', 3 => '...']` from either `$questions` or `$answers`.
+     *
+     * @param array<int|string, mixed>|null $questions
+     * @param array<int|string, mixed> $answers
+     * @return array<int, string>
+     */
+    protected function extractIndexedQuestions(?array $questions, array $answers): array
+    {
+        $map = [];
+
+        if (is_array($questions)) {
+            foreach ($questions as $key => $value) {
+                if (is_array($value) && (isset($value['index']) || isset($value['question_order']))) {
+                    $idx = (int) ($value['index'] ?? $value['question_order']);
+                    $qText = is_scalar($value['question_text'] ?? null) ? trim((string) $value['question_text']) : '';
+                    if ($qText !== '') {
+                        $map[$idx] = $qText;
+                    }
+                } elseif (is_numeric($key)) {
+                    $numKey = (int) $key;
+                    $idx = (isset($questions[1]) && isset($questions[2]) && isset($questions[3]) && !isset($questions[0]))
+                        ? $numKey
+                        : $numKey + 1;
+                    $qText = is_scalar($value)
+                        ? trim((string) $value)
+                        : (is_array($value) && is_scalar($value['question_text'] ?? null) ? trim((string) $value['question_text']) : '');
+                    if ($qText !== '') {
+                        $map[$idx] = $qText;
+                    }
+                }
+            }
+        }
+
+        // Also allow `question_text` embedded inside `$answers` items
+        foreach ($answers as $key => $value) {
+            if (is_array($value) && is_scalar($value['question_text'] ?? null)) {
+                $idx = (int) ($value['index'] ?? $value['question_order'] ?? ((is_numeric($key) ? (int) $key : 0) + 1));
+                $qText = trim((string) $value['question_text']);
+                if ($qText !== '' && empty($map[$idx])) {
+                    $map[$idx] = $qText;
+                }
+            }
+        }
+
         return $map;
     }
 

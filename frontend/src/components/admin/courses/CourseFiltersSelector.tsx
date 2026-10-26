@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { CourseCategoryEntry } from '@/types/admin';
 import { useAdminCourseFilters } from '@/hooks/admin/useAdminCourses';
 import { Check, Filter, Plus, X } from 'lucide-react';

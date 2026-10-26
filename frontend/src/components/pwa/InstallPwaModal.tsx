@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Smartphone, Share2, PlusSquare, CheckCircle2 } from 'lucide-react';
 import {

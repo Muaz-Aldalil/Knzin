@@ -10,8 +10,6 @@ import {
   fetchUnreadCount,
   markNotificationAsRead,
   markAllNotificationsAsRead,
-  fetchNotificationPreferences,
-  updateNotificationPreferences,
 } from '@/lib/api/notifications';
 import {
   getNotificationCategoryVisual,
@@ -19,7 +17,6 @@ import {
 } from '@/components/notifications/NotificationItem';
 import type {
   NotificationItem,
-  NotificationPreferences,
   NotificationScope,
   PaginatedNotificationsResponse,
   UnreadCountResponse,
@@ -311,7 +308,14 @@ export function useNotifications(
 
   // Phone-style Top Slide-Down Notification Toast when a new unread notification arrives while online
   useEffect(() => {
-    if (!canQuery || unreadCountQuery.isLoading) return;
+    if (!canQuery) {
+      globalBaselineUnreadCount = null;
+      prevUnreadRef.current = null;
+      isCheckingIncomingToast = false;
+      inMemoryToastedIds.clear();
+      return;
+    }
+    if (unreadCountQuery.isLoading) return;
 
     if (globalBaselineUnreadCount === null) {
       globalBaselineUnreadCount = unreadCount;
@@ -441,32 +445,5 @@ export function useNotifications(
     markAllAsRead: markAllReadMutation.mutate,
     isMarkingAllRead: markAllReadMutation.isPending,
     isMarkingAllAsRead: markAllReadMutation.isPending,
-  };
-}
-
-export function useNotificationPreferences(enabled = true) {
-  const queryClient = useQueryClient();
-
-  const preferencesQuery = useQuery({
-    queryKey: ['notifications', 'preferences'],
-    queryFn: fetchNotificationPreferences,
-    enabled,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: (payload: Partial<NotificationPreferences>) =>
-      updateNotificationPreferences(payload),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(['notifications', 'preferences'], updated);
-    },
-  });
-
-  return {
-    preferences: preferencesQuery.data,
-    isLoading: preferencesQuery.isLoading,
-    updatePreferences: updateMutation.mutate,
-    isUpdating: updateMutation.isPending,
   };
 }

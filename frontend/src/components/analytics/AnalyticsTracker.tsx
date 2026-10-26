@@ -10,7 +10,7 @@ const SESSION_STORAGE_KEY = 'knzin_analytics_session_id';
 function getOrCreateSessionId(): string {
   if (typeof window === 'undefined') return '';
   try {
-    let existing = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    const existing = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
     if (existing && /^[0-9a-f-]{36}$/i.test(existing)) {
       return existing;
     }

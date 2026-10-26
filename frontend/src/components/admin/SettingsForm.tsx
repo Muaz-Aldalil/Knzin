@@ -5,7 +5,7 @@ import { useLocale } from 'next-intl';
 import { AdminSettingsData, useAdminSettings } from '@/hooks/admin/useAdminSettings';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useAdminFeedback } from './AdminFeedbackContext';
-import { formatUsd, formatDate } from '@/lib/admin/format';
+import { formatDate } from '@/lib/admin/format';
 import { ShieldCheck, Info, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface SettingsFormProps {

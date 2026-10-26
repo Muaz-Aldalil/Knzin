@@ -1,18 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import {
   FileText,
   Lightbulb,
   CheckCircle2,
   FolderArchive,
-  Save,
-  PenLine,
-  Sparkles,
   ClipboardCheck,
   ShieldCheck,
-  AlertTriangle,
   Loader2,
   ListTodo,
   Plus,
@@ -78,8 +74,10 @@ export function LessonTabs({
         try {
           setCheckedItems(JSON.parse(savedChecklist));
         } catch {
-          // ignore parsing error
+          setCheckedItems({});
         }
+      } else {
+        setCheckedItems({});
       }
 
       const rawNotes = localStorage.getItem(storageKey);
@@ -101,6 +99,8 @@ export function LessonTabs({
                 createdAt: Date.now() - idx * 1000,
               }));
             setTodoItems(migrated);
+          } else {
+            setTodoItems([]);
           }
         } catch {
           // Legacy plain text note in localStorage
@@ -116,8 +116,12 @@ export function LessonTabs({
                 createdAt: Date.now() - idx * 1000,
               }));
             setTodoItems(migrated);
+          } else {
+            setTodoItems([]);
           }
         }
+      } else {
+        setTodoItems([]);
       }
     }
   }, [storageKey, checklistKey]);

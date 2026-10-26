@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { toast } from 'sonner';
 import { AdminGuard } from '@/components/admin/AdminGuard';

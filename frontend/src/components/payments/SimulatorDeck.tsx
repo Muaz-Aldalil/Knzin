@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { 
   CheckCircle2, 
@@ -86,7 +86,7 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
       const tampered = transaction.amount_iqd === 2600 ? 500 : 1000;
       await triggerTamper({ tamperedAmount: tampered });
       setFeedback({ type: 'info', message: 'تم إرسال قيمة غير متطابقة لاختبار درع الأمان.' });
-    } catch (err: any) {
+    } catch {
       setFeedback({ type: 'success', message: 'نجح درع الأمان: تم رفض المبلغ المتلاعب به (HTTP 422 ERR_AMOUNT_MISMATCH).' });
     }
   };

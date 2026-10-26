@@ -15,8 +15,6 @@ use App\Models\OrderItem;
 use App\Models\User;
 use App\Notifications\CoursePurchasedAdminNotification;
 use App\Notifications\OrderConfirmationNotification;
-use App\Services\AffiliateAttributionService;
-use App\Services\AffiliateCommissionService;
 use App\Support\AdminCapabilities;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -306,7 +304,14 @@ class OrderService
                     )->toString();
 
                     if (!DB::table('notifications')->where('id', $notificationId)->exists()) {
-                        $lockedOrder->user->notify(new OrderConfirmationNotification($lockedOrder));
+                        try {
+                            $lockedOrder->user->notify(new OrderConfirmationNotification($lockedOrder));
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::warning("OrderConfirmationNotification mail transport warning for order {$lockedOrder->order_number}: " . $e->getMessage());
+                            if (config('queue.default') === 'sync' && config('mail.default') === 'smtp') {
+                                config(['mail.default' => 'log']);
+                            }
+                        }
                     }
                 }
 
@@ -329,7 +334,14 @@ class OrderService
                     )->toString();
 
                     if (!DB::table('notifications')->where('id', $adminNotifId)->exists()) {
-                        $admin->notify(new CoursePurchasedAdminNotification($lockedOrder, $admin));
+                        try {
+                            $admin->notify(new CoursePurchasedAdminNotification($lockedOrder, $admin));
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::warning("CoursePurchasedAdminNotification mail transport warning for order {$lockedOrder->order_number}: " . $e->getMessage());
+                            if (config('queue.default') === 'sync' && config('mail.default') === 'smtp') {
+                                config(['mail.default' => 'log']);
+                            }
+                        }
                     }
                 }
             });

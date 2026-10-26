@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useAdminDraws, CreateDrawPayload } from '@/hooks/admin/useAdminDraws';

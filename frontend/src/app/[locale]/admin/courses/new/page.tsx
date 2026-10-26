@@ -28,7 +28,10 @@ import {
   X,
   AlertTriangle,
   HelpCircle,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
+import CourseCard from '@/components/catalog/CourseCard';
 import { normalizeImageUrl } from '@/lib/image';
 import { uploadAdminImage } from '@/lib/api/media';
 import { isSafeMediaUrl, sanitizeMediaUrl, validateMediaUrlInput } from '@/lib/safe-url';
@@ -51,6 +54,7 @@ export default function CreateCoursePage() {
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [coverImageError, setCoverImageError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
+  const [isCardPreviewOpen, setIsCardPreviewOpen] = useState(false);
 
   // Local image upload state
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -219,15 +223,61 @@ export default function CreateCoursePage() {
             </div>
           </div>
 
-          <Link
-            href={`/${locale}/admin/courses/guide`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary hover:text-primary-hover transition-colors shadow-2xs shrink-0"
-            data-testid="admin-authoring-guide-link"
-          >
-            <HelpCircle className="w-4 h-4 text-primary" />
-            <span>{isAr ? 'دليل إعداد المناهج' : 'Authoring Guide'}</span>
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsCardPreviewOpen((prev) => !prev)}
+              data-testid="toggle-course-card-preview-btn"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                isCardPreviewOpen
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-surface-elevated border-border-subtle text-content-primary hover:border-primary/40'
+              }`}
+            >
+              {isCardPreviewOpen ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4 text-primary" />}
+              <span>{isAr ? 'معاينة بطاقة الدورة' : 'Course Card Preview'}</span>
+            </button>
+
+            <Link
+              href={`/${locale}/admin/courses/guide`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary hover:text-primary-hover transition-colors shadow-2xs shrink-0"
+              data-testid="admin-authoring-guide-link"
+            >
+              <HelpCircle className="w-4 h-4 text-primary" />
+              <span>{isAr ? 'دليل إعداد المناهج' : 'Authoring Guide'}</span>
+            </Link>
+          </div>
         </div>
+
+        {isCardPreviewOpen && (
+          <div
+            data-testid="course-single-card-preview"
+            className="rounded-2xl bg-surface border-2 border-primary/30 p-5 space-y-3"
+          >
+            <div className="text-xs font-extrabold text-primary">
+              {isAr ? 'معاينة حية لبطاقة الدورة المستهدفة:' : 'Targeted Single-Card Live Preview:'}
+            </div>
+            <div className="max-w-md mx-auto">
+              <CourseCard
+                course={{
+                  id: 'preview-course',
+                  slug: slug.trim() || 'preview-course',
+                  title_ar: titleAr.trim() || 'عنوان الدورة التدريبية',
+                  title_en: titleEn.trim() || 'Course Title Preview',
+                  description_ar: descAr.trim() || 'وصف مختصر للدورة التدريبية يظهر هنا فور الكتابة...',
+                  description_en: descEn.trim() || 'Short course description appears here as you type...',
+                  cover_image_url: coverImageUrl.trim(),
+                  bundle_price_cents: Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)),
+                  bundle_promotional_tickets: Math.max(1, parseInt(promotionalTickets, 10) || 12),
+                  display_price_label: displayPriceLabel.trim() || '$10.00',
+                  parts_count: 6,
+                  categories: selectedCategories,
+                }}
+                onQuickCheckout={() => {}}
+              />
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Card 1: General Info */}

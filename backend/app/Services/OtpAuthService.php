@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Order;
 use App\Models\User;
-use App\Support\AdminCapabilities;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -29,9 +29,10 @@ class OtpAuthService
     ) {}
 
     /**
-     * Assert that an administrative account is not attempting to authenticate through the public learner portal.
+     * Assert that administrative accounts (`admin@knzin.com` or any user with `$user->isAdmin()`)
+     * authenticate exclusively through the dedicated Admin login portal (`/admin/login`).
      */
-    public function assertNotAdminOnPublicAuth(string $email): void
+    public function assertNotAdminOnPublicAuth(string $email, bool $allowGoogleAdmins = false): void
     {
         $normalizedEmail = strtolower(trim($email));
 
@@ -39,11 +40,16 @@ class OtpAuthService
             $this->throwAdminPortalRequired();
         }
 
-        $existing = User::where('email', $normalizedEmail)
+        if ($allowGoogleAdmins) {
+            return;
+        }
+
+        $user = User::where('email', $normalizedEmail)
+            ->where('auth_provider', '!=', 'guest')
             ->where('status', 'active')
             ->first();
 
-        if ($existing && $existing->isAdmin()) {
+        if ($user && $user->isAdmin()) {
             $this->throwAdminPortalRequired();
         }
     }
@@ -53,9 +59,11 @@ class OtpAuthService
         throw new HttpResponseException(response()->json([
             'status' => 'fail',
             'code' => 'AUTH_ADMIN_PORTAL_REQUIRED',
+            'redirect_to' => '/admin/login',
             'message' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
             'error' => [
                 'code' => 'AUTH_ADMIN_PORTAL_REQUIRED',
+                'redirect_to' => '/admin/login',
                 'message' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
             ],
         ], 403));
@@ -70,8 +78,7 @@ class OtpAuthService
             return false;
         }
 
-        return app()->environment('local', 'testing')
-            || (bool) config('knzin.auth.expose_dev_otp', false);
+        return app()->environment('testing');
     }
 
     /**
@@ -167,6 +174,15 @@ class OtpAuthService
                 ]);
             }
 
+            if ($user && $user->isAdmin()) {
+                return app(\App\Services\Admin\AdminAuthService::class)->createChallengeForAdmin(
+                    $user,
+                    request()->header('X-Device-Fingerprint'),
+                    $clientIp,
+                    Hash::make($password)
+                );
+            }
+
             $otpResult = $this->sendOtp($normalizedEmail, $clientIp, $password);
 
             return [
@@ -197,6 +213,23 @@ class OtpAuthService
         }
 
         $mergeStats = $this->mergeService->mergeGuestIntoGoogle($user);
+
+        if ($user->isAdmin()) {
+            $challenge = app(\App\Services\Admin\AdminAuthService::class)->createChallengeForAdmin(
+                $user,
+                request()->header('X-Device-Fingerprint'),
+                $clientIp
+            );
+
+            return array_merge($challenge, [
+                'requires_otp' => false,
+                'user' => $user,
+                'token' => null,
+                'remember_token' => null,
+                'merge_stats' => $mergeStats,
+            ]);
+        }
+
         $token = $user->createToken('learner_session_token', ['learner:access'])->plainTextToken;
         $rememberToken = null;
 
@@ -303,6 +336,21 @@ class OtpAuthService
         }
 
         $mergeStats = $this->mergeService->mergeGuestIntoGoogle($user);
+
+        if ($user->isAdmin()) {
+            $challenge = app(\App\Services\Admin\AdminAuthService::class)->createChallengeForAdmin(
+                $user,
+                request()->header('X-Device-Fingerprint'),
+                request()->ip()
+            );
+
+            return array_merge($challenge, [
+                'user' => $user,
+                'token' => null,
+                'merge_stats' => $mergeStats,
+            ]);
+        }
+
         $sessionToken = $user->createToken('learner_session_token', ['learner:access'])->plainTextToken;
 
         return [
@@ -497,11 +545,8 @@ class OtpAuthService
             ]);
         }
 
-        // Never expose dev_code or dev_otp in production regardless of environment flags
-        $exposeDevCode = !app()->isProduction() && (
-            app()->environment('local', 'testing')
-            || (bool) config('knzin.auth.expose_dev_otp', false)
-        );
+        // Only expose dev_code in automated PHPUnit 'testing' environment; in local and production, OTP is delivered strictly via email
+        $exposeDevCode = app()->environment('testing');
 
         return [
             'email' => $normalizedEmail,
@@ -636,6 +681,10 @@ class OtpAuthService
                     ? $guestUser->display_name
                     : ($normalizedEmail === self::DEMO_STUDENT_EMAIL ? 'طالب كَنزين' : explode('@', $normalizedEmail)[0]));
 
+            $guestHasPaidOrder = $guestUser
+                ? Order::where('user_id', $guestUser->id)->whereIn('status', ['completed', 'paid'])->exists()
+                : false;
+
             $createPayload = [
                 'email' => $normalizedEmail,
                 'display_name' => $displayName,
@@ -644,7 +693,7 @@ class OtpAuthService
                 'provider_id' => 'email_otp_' . md5($normalizedEmail),
                 'status' => 'active',
                 'email_verified_at' => now(),
-                'referred_by_user_id' => $guestUser?->referred_by_user_id,
+                'referred_by_user_id' => $guestHasPaidOrder ? $guestUser?->referred_by_user_id : null,
                 'registration_device_fingerprint' => $cleanFp,
             ];
 
@@ -655,12 +704,15 @@ class OtpAuthService
 
             $user = User::create($createPayload);
         } else {
+            $guestHasPaidOrder = $guestUser
+                ? Order::where('user_id', $guestUser->id)->whereIn('status', ['completed', 'paid'])->exists()
+                : false;
             $hadExistingPassword = $user->hasPassword();
             $updatePayload = [
                 'status' => 'active',
                 'email_verified_at' => $user->email_verified_at ?? now(),
                 'avatar_url' => $user->avatar_url ?? $guestUser?->avatar_url,
-                'referred_by_user_id' => $user->referred_by_user_id ?? $guestUser?->referred_by_user_id,
+                'referred_by_user_id' => $user->referred_by_user_id ?? ($guestHasPaidOrder ? $guestUser?->referred_by_user_id : null),
             ];
 
             if (!empty($pendingDisplayName) && (empty($user->display_name) || $user->display_name === 'ضيف')) {
@@ -747,14 +799,24 @@ class OtpAuthService
                 $course = \App\Models\Course::where('is_active', true)->first();
                 if ($course) {
                     \Illuminate\Support\Facades\DB::transaction(function () use ($user, $course) {
-                        $order = \App\Models\Order::create([
+                        $amountCents = (int) ($course->bundle_price_cents ?? 1000);
+                        $ticketsGranted = (int) ($course->bundle_promotional_tickets ?? 12);
+                        $order = Order::create([
                             'user_id' => $user->id,
                             'order_number' => 'ORD-DEMO-' . strtoupper(\Illuminate\Support\Str::random(6)),
                             'status' => 'completed',
-                            'total_amount_cents' => $course->bundle_price_cents ?? 1000,
+                            'total_amount_cents' => $amountCents,
                             'currency' => 'USD',
-                            'tickets_allocated' => $course->bundle_promotional_tickets ?? 12,
-                            'tickets_minting_status' => 'completed',
+                            'exchange_rate' => 1310,
+                            'paid_amount_gateway' => intdiv($amountCents * 1310, 100),
+                            'display_price_label' => '$' . number_format($amountCents / 100, 2),
+                            'promotional_tickets_granted' => $ticketsGranted,
+                            'tickets_status' => 'pending',
+                            'legal_terms_agreed' => true,
+                            'terms_agreed_ip' => '127.0.0.1',
+                            'terms_agreed_at' => now(),
+                            'expires_at' => now()->addDay(),
+                            'idempotency_key' => 'idem_demo_' . \Illuminate\Support\Str::uuid(),
                         ]);
 
                         \App\Models\OrderItem::create([

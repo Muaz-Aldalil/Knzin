@@ -27,6 +27,17 @@ export function useWatchDepth({
   const lastSavedDepthRef = useRef<number>(0);
 
   useEffect(() => {
+    accumulatedSecondsRef.current = startSeconds;
+    lastTickRef.current = null;
+    reachedMilestonesRef.current = new Set();
+    lastSavedDepthRef.current = 0;
+    const initialDepth =
+      durationSeconds > 0 ? Math.min(100, Math.round((startSeconds / durationSeconds) * 100)) : 0;
+    setDepth(initialDepth);
+    setIsCompleted(initialDepth >= 95);
+  }, [courseSlug, partNumber, startSeconds, durationSeconds]);
+
+  useEffect(() => {
     if (!isPlaying || durationSeconds <= 0) {
       lastTickRef.current = null;
       return;
@@ -80,7 +91,7 @@ export function useWatchDepth({
     return () => {
       clearInterval(interval);
     };
-  }, [isPlaying, durationSeconds, onMilestone]);
+  }, [isPlaying, durationSeconds, onMilestone, courseSlug, partNumber]);
 
   return {
     depth,

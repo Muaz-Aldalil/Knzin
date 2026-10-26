@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { ShieldCheck, Lock } from 'lucide-react';
 
 export const PERSONALIZATION_STAMP_TEXT = "تم تخصيص هذه النسخة المبرمجة حصرياً لبياناتك";

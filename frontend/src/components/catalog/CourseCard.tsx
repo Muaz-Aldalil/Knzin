@@ -92,7 +92,7 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
             <div className="flex items-start gap-3">
               {course.cover_image_url && (
                 <img
-                  src={course.cover_image_url}
+                  src={course.cover_image_url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/storage\//i, '/storage/')}
                   alt=""
                   loading="lazy"
                   className="w-11 h-11 rounded-lg object-cover bg-surface-secondary shrink-0 mt-0.5"

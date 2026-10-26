@@ -6,7 +6,6 @@ namespace App\Http\Controllers;
 
 use App\Models\AffiliateLedgerEntry;
 use App\Models\Course;
-use App\Models\CoursePart;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\Ticket;
@@ -18,7 +17,6 @@ use App\Services\Payments\PaymentGatewayManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 

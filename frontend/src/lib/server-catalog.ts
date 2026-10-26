@@ -1,7 +1,13 @@
 import { CourseData } from '@/components/catalog/CourseCard';
 import { DetailedCourse } from '@/hooks/useCatalog';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
+const rawPublicApiUrl = process.env.NEXT_PUBLIC_API_URL || '';
+const internalBackendOrigin = (process.env.BACKEND_API_URL || 'http://127.0.0.1:8000')
+  .replace(/\/api\/v1\/?$/, '')
+  .replace(/\/+$/, '');
+const API_BASE_URL = rawPublicApiUrl.startsWith('http')
+  ? rawPublicApiUrl
+  : `${internalBackendOrigin}${rawPublicApiUrl.startsWith('/') ? rawPublicApiUrl : '/api/v1'}`;
 
 /**
  * Fetch catalog courses on the server with Next.js Data Cache (revalidate every 5 mins).

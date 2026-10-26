@@ -25,7 +25,55 @@ import {
   Search,
   X,
   Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
+
+export const INITIAL_VISIBLE_COURSES = 20;
+export const COURSES_MORE_STEP = 5;
+
+export interface CatalogPaginationState {
+  visibleCount: number;
+  showButton: boolean;
+  hasMore: boolean;
+  isFullyExpanded: boolean;
+  buttonLabel: string;
+  nextVisibleCount: number;
+}
+
+export function getCatalogPaginationState(
+  totalCourses: number,
+  currentVisibleCount: number,
+  isAr: boolean
+): CatalogPaginationState {
+  const safeTotal = Math.max(0, totalCourses);
+  const clampedVisible = Math.min(
+    Math.max(currentVisibleCount, INITIAL_VISIBLE_COURSES),
+    safeTotal
+  );
+  const showButton = safeTotal > INITIAL_VISIBLE_COURSES;
+  const hasMore = showButton && clampedVisible < safeTotal;
+  const isFullyExpanded = showButton && clampedVisible >= safeTotal;
+  const buttonLabel = hasMore
+    ? isAr
+      ? 'عرض المزيد'
+      : 'More'
+    : isAr
+    ? 'عرض أقل'
+    : 'Collapse';
+  const nextVisibleCount = hasMore
+    ? Math.min(clampedVisible + COURSES_MORE_STEP, safeTotal)
+    : INITIAL_VISIBLE_COURSES;
+
+  return {
+    visibleCount: clampedVisible,
+    showButton,
+    hasMore,
+    isFullyExpanded,
+    buttonLabel,
+    nextVisibleCount,
+  };
+}
 
 interface CatalogClientViewProps {
   initialCourses: CourseData[];
@@ -43,6 +91,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [catalogSearchQuery, setCatalogSearchQuery] = useState<string>('');
+  const [visibleCoursesCount, setVisibleCoursesCount] = useState<number>(INITIAL_VISIBLE_COURSES);
 
   // 1. Course Catalog Data
   const {
@@ -334,6 +383,15 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
     if (!catalogSearchQuery.trim()) return categoryFilteredCourses;
     return catalogSearchState.directMatches.map((entry) => entry.course);
   }, [categoryFilteredCourses, catalogSearchQuery, catalogSearchState]);
+
+  useEffect(() => {
+    setVisibleCoursesCount(INITIAL_VISIBLE_COURSES);
+  }, [effectiveCategory, catalogSearchQuery]);
+
+  const paginationState = useMemo(
+    () => getCatalogPaginationState(filteredCourses.length, visibleCoursesCount, isAr),
+    [filteredCourses.length, visibleCoursesCount, isAr]
+  );
 
   const matchedReasonBySlug = useMemo(() => {
     const map = new Map<string, { matchedTopic?: string; reason: string }>();
@@ -773,7 +831,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
               {filteredCourses.length > 0 ? (
                 <div className="space-y-8">
                   <div id="catalog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {filteredCourses.map((course) => {
+                    {filteredCourses.slice(0, paginationState.visibleCount).map((course) => {
                       const matchMeta = matchedReasonBySlug.get(course.slug);
                       return (
                         <div key={course.id} className="space-y-2">
@@ -798,6 +856,39 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
                       );
                     })}
                   </div>
+
+                  {paginationState.showButton && (
+                    <div
+                      data-testid="catalog-courses-more-container"
+                      className="flex justify-center pt-2"
+                    >
+                      <button
+                        type="button"
+                        data-testid="catalog-courses-more-toggle"
+                        data-state={paginationState.hasMore ? 'more' : 'collapse'}
+                        aria-expanded={paginationState.isFullyExpanded}
+                        aria-controls="catalog-grid"
+                        onClick={() => {
+                          const collapsing = !paginationState.hasMore;
+                          setVisibleCoursesCount(paginationState.nextVisibleCount);
+                          if (collapsing && typeof document !== 'undefined') {
+                            const catalogEl = document.getElementById('catalog');
+                            if (catalogEl && typeof catalogEl.scrollIntoView === 'function') {
+                              catalogEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }
+                          }
+                        }}
+                        className="inline-flex items-center justify-center gap-2 min-h-[44px] px-7 py-2.5 rounded-xl bg-surface hover:bg-surface-secondary border border-border-subtle hover:border-primary/40 text-content-primary hover:text-primary text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer"
+                      >
+                        <span>{paginationState.buttonLabel}</span>
+                        {paginationState.hasMore ? (
+                          <ChevronDown className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <ChevronUp className="w-4 h-4 shrink-0" />
+                        )}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Additional Related Courses when a specific search query is active */}
                   {catalogSearchQuery.trim() && catalogSearchState.relatedMatches.length > 0 && (

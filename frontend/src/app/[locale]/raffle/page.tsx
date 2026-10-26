@@ -1,4 +1,3 @@
-import React from 'react';
 import { setRequestLocale } from 'next-intl/server';
 import { DrawsArena } from '@/components/draws/DrawsArena';
 

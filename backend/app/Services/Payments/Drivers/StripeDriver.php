@@ -34,7 +34,7 @@ class StripeDriver implements PaymentGatewayInterface
         $unitAmount = (int) ($order->total_amount_cents ?: ($transaction->amount_cents ?: 200));
 
         // Course or part title
-        $item = $order->items()->first();
+        $item = $order->relationLoaded('items') ? $order->items->first() : $order->items()->first();
         $title = $item?->item_title ?? ($order->display_price_label ?: 'KNZiN Educational Course');
 
         $params = [
@@ -68,7 +68,12 @@ class StripeDriver implements PaymentGatewayInterface
             $params['customer_email'] = strtolower(trim($order->user->email));
         }
 
+        $idempotencyKey = sprintf('knzin_pay_%s_stripe_%d', $order->id, (int) $transaction->attempt_number);
+
         $httpRequest = Http::withToken($secret)
+            ->withHeaders([
+                'Idempotency-Key' => $idempotencyKey,
+            ])
             ->timeout((int) config('payments.http_timeout_seconds', 10))
             ->retry((int) config('payments.http_retries', 2), 100);
 
@@ -194,13 +199,28 @@ class StripeDriver implements PaymentGatewayInterface
             ];
         }
 
-        $eventType = $event['type'] ?? '';
+        $eventType = (string) ($event['type'] ?? '');
         $session = $event['data']['object'] ?? [];
+        $paymentStatus = (string) ($session['payment_status'] ?? '');
+        $sessionStatus = (string) ($session['status'] ?? '');
 
         $isCheckoutCompleted = ($eventType === 'checkout.session.completed');
-        $isPaid = (($session['payment_status'] ?? '') === 'paid');
+        $isPaid = ($paymentStatus === 'paid');
 
-        $status = ($isCheckoutCompleted && $isPaid) ? 'success' : 'failed';
+        if (($isCheckoutCompleted && $isPaid) || $eventType === 'checkout.session.async_payment_succeeded') {
+            $status = 'success';
+        } elseif ($eventType === 'checkout.session.expired' || $sessionStatus === 'expired') {
+            $status = 'expired';
+        } elseif (
+            in_array($eventType, ['checkout.session.async_payment_failed', 'payment_intent.payment_failed'], true)
+            || ($isCheckoutCompleted && $paymentStatus === 'failed')
+        ) {
+            $status = 'failed';
+        } elseif ($isCheckoutCompleted && $paymentStatus === 'unpaid') {
+            $status = 'pending';
+        } else {
+            $status = 'failed';
+        }
         $transactionId = $session['metadata']['transaction_id'] ?? null;
         $orderNumber = $session['metadata']['order_number'] ?? $session['client_reference_id'] ?? null;
         $amountCents = (int) ($session['amount_total'] ?? 0);

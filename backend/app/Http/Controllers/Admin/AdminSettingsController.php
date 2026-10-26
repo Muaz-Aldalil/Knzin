@@ -48,17 +48,24 @@ class AdminSettingsController extends ApiController
             ];
         }
 
-        $financialAnalytics = $this->buildFinancialAnalytics($request);
+        $includeAnalytics = $request->has('period')
+            || $request->has('month')
+            || $request->boolean('include_analytics');
 
-        return $this->successResponse([
+        $payload = [
             'commission_rate_bps' => $commissionRateBps,
             'commission_rate_percent' => round($commissionRateBps / 100, 2),
             'payout_min_cents' => $payoutMinCents,
             'maturation_hours' => $maturationHours,
             'co_prize_rate_bps' => $coPrizeRateBps,
             'meta' => $meta,
-            'financial_analytics' => $financialAnalytics,
-        ]);
+        ];
+
+        if ($includeAnalytics) {
+            $payload['financial_analytics'] = $this->buildFinancialAnalytics($request);
+        }
+
+        return $this->successResponse($payload);
     }
 
     /**

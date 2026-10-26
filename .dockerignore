@@ -1,0 +1,42 @@
+# Git & IDE metadata
+.git
+.github
+.vscode
+.agents
+.context
+.opencode
+.specify
+.stitch
+docs
+project docs
+Project info
+Project report
+scratch
+specs
+tests
+tools
+Ali
+
+# Node / Frontend artifacts
+frontend/node_modules
+frontend/.next
+frontend/out
+frontend/coverage
+frontend/.env*
+!frontend/.env.example
+
+# PHP / Backend artifacts
+backend/vendor
+backend/node_modules
+backend/storage/logs/*.log
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/.env*
+!backend/.env.example
+
+# Root media/reference files not needed in build context
+*.mp4
+*.png
+*.jpeg
+*.jpg

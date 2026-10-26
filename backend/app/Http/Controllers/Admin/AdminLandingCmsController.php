@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\ApiController;
 use App\Http\Requests\Admin\UpdateLandingCmsRequest;
 use App\Services\LandingCmsService;
-use App\Support\AdminCapabilities;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -51,7 +50,7 @@ class AdminLandingCmsController extends ApiController
             section: $section,
             data: $request->getContentData(),
             actor: $request->user(),
-            auditContext: $request->auditContext()
+            auditContext: $request->auditContext(\App\Support\AdminCapabilities::MANAGE_PLATFORM_SETTINGS)
         );
 
         return $this->successResponse($updated);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useAdminPayouts } from '@/hooks/admin/useAdminPayouts';
 import { PayoutRecord } from '@/types/admin';

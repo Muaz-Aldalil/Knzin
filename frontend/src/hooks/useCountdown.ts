@@ -1,7 +1,18 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { CountdownTimeRemaining } from '@/types/draws';
+
+let lastRecordedServerTimeUtc: string | null = null;
+let lastRecordedServerOffsetMs = 0;
+
+export function recordAuthoritativeServerTime(serverTimeUtc?: string | null): void {
+  if (!serverTimeUtc) return;
+  const serverMs = Date.parse(serverTimeUtc);
+  if (Number.isNaN(serverMs)) return;
+  lastRecordedServerTimeUtc = serverTimeUtc;
+  lastRecordedServerOffsetMs = serverMs - Date.now();
+}
 
 interface UseCountdownOptions {
   targetDate: string; // ISO 8601 string
@@ -21,9 +32,16 @@ export function useCountdown({
   serverTimeUtc,
   onExpire,
 }: UseCountdownOptions): CountdownState {
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
+  const hasExpiredRef = useRef(false);
+
   // Compute initial clock drift offset between client and server reference
   const serverOffsetMs = useMemo(() => {
     if (!serverTimeUtc) return 0;
+    if (serverTimeUtc === lastRecordedServerTimeUtc) {
+      return lastRecordedServerOffsetMs;
+    }
     const serverMs = Date.parse(serverTimeUtc);
     if (isNaN(serverMs)) return 0;
     return serverMs - Date.now();
@@ -71,16 +89,20 @@ export function useCountdown({
     // Initial sync
     const initial = calculateRemaining();
     setRemaining(initial);
-    if (initial.isLocked && onExpire) {
-      onExpire();
+    if (!initial.isLocked) {
+      hasExpiredRef.current = false;
+    } else if (!hasExpiredRef.current) {
+      hasExpiredRef.current = true;
+      onExpireRef.current?.();
     }
 
     const tick = () => {
       const next = calculateRemaining();
       setRemaining(next);
 
-      if (next.isLocked && onExpire) {
-        onExpire();
+      if (next.isLocked && !hasExpiredRef.current) {
+        hasExpiredRef.current = true;
+        onExpireRef.current?.();
       }
     };
 
@@ -102,7 +124,7 @@ export function useCountdown({
       document.removeEventListener('visibilitychange', handleWake);
       window.removeEventListener('focus', handleWake);
     };
-  }, [calculateRemaining, onExpire]);
+  }, [calculateRemaining]);
 
   // Formatted two-digit zero-padded strings
   const formattedDays = useMemo(() => String(remaining.days).padStart(2, '0'), [remaining.days]);

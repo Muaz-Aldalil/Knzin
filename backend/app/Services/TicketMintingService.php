@@ -142,37 +142,43 @@ class TicketMintingService
             }
 
             $year = (int) Carbon::now('UTC')->format('Y');
-            [$start, $end] = $this->allocateSequenceBlock($year, $delta);
+            [$start] = $this->allocateSequenceBlock($year, $delta);
 
             $orderItem = $lockedOrder->items()->first();
             $orderItemId = $orderItem?->id;
             $sourceType = ($orderItem?->item_type === 'bundle' || $hasBundle) ? 'course_bundle' : 'course_part';
 
-            $minted = 0;
+            $nowUtc = now('UTC');
+            $rowsToInsert = [];
+
             for ($index = $existingCount + 1; $index <= $entitledCount; $index++) {
                 $seq = $start + ($index - $existingCount - 1);
                 $permuted = $this->permuteSequence($seq);
                 $serial = $this->formatSerial($year, $permuted);
 
-                try {
-                    Ticket::create([
-                        'user_id' => $lockedOrder->user_id,
-                        'order_id' => $lockedOrder->id,
-                        'order_item_id' => $orderItemId,
-                        'order_ticket_index' => $index,
-                        'serial_number' => $serial,
-                        'source_type' => $sourceType,
-                        'issued_at' => now('UTC'),
-                    ]);
-                    $minted++;
-                } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-                    Log::warning("Ticket insert rejected by unique constraint on index {$index} for order {$lockedOrder->id}");
-                }
+                $rowsToInsert[] = [
+                    'id' => (string) \Illuminate\Support\Str::uuid(),
+                    'user_id' => $lockedOrder->user_id,
+                    'order_id' => $lockedOrder->id,
+                    'order_item_id' => $orderItemId,
+                    'order_ticket_index' => $index,
+                    'serial_number' => $serial,
+                    'source_type' => $sourceType,
+                    'status' => 'active',
+                    'issued_at' => $nowUtc,
+                    'created_at' => $nowUtc,
+                    'updated_at' => $nowUtc,
+                ];
+            }
+
+            $minted = 0;
+            foreach (array_chunk($rowsToInsert, 500) as $chunk) {
+                $minted += DB::table('tickets')->insertOrIgnore($chunk);
             }
 
             $lockedOrder->update([
                 'tickets_status' => 'completed',
-                'tickets_minted_at' => now('UTC'),
+                'tickets_minted_at' => $nowUtc,
             ]);
 
             return $minted;

@@ -34,7 +34,36 @@ class WinnerKycNotification extends Notification implements ShouldQueue
             "winner_kyc:{$this->winner->id}"
         )->toString();
 
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            $channels = [];
+            if ($notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'database')) {
+                $channels[] = 'database';
+            }
+            if ($notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'mail')) {
+                $channels[] = 'mail';
+            }
+
+            return $channels;
+        }
+
+        $prefs = $notifiable->notificationPreferences ?? null;
+        if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
+            return [];
+        }
+
         return ['database', 'mail'];
+    }
+
+    /**
+     * Re-verify user channel preference at worker delivery time.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        if (method_exists($notifiable, 'allowsNotificationCategory')) {
+            return $notifiable->allowsNotificationCategory('prize_draw_promotions', refresh: true, channel: $channel);
+        }
+
+        return true;
     }
 
     /**

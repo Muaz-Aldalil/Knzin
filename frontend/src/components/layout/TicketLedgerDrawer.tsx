@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import {
@@ -20,7 +20,6 @@ import {
 import { useMediaQuery } from '@/hooks/use-media-query';
 import {
   Ticket,
-  Clock,
   CheckCircle2,
   XCircle,
   Lock,
@@ -32,7 +31,7 @@ import {
   HelpCircle,
   LogIn,
 } from 'lucide-react';
-import { useLearnerTickets, TicketItem, ActiveDrawMeta } from '@/hooks/useLearnerTickets';
+import { useLearnerTickets } from '@/hooks/useLearnerTickets';
 
 interface TicketLedgerDrawerProps {
   isOpen?: boolean;

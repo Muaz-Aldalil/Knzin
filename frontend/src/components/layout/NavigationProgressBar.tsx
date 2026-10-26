@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState, useRef, useCallback } from 'react';
+import { Suspense, useEffect, useState, useRef, useCallback } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import {
@@ -8,21 +8,6 @@ import {
   getTransformOrigin,
   getNextTrickleProgress,
 } from '@/lib/navigation/progress-utils';
-
-/**
- * Custom programmatic dispatchers for client-side navigation progress.
- */
-export function startNavigationProgress() {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('knzin:navigate-start'));
-  }
-}
-
-export function completeNavigationProgress() {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('knzin:navigate-complete'));
-  }
-}
 
 function NavigationProgressBarContent() {
   const pathname = usePathname();

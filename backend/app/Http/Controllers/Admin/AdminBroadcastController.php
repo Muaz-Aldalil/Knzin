@@ -39,9 +39,17 @@ class AdminBroadcastController extends ApiController
     private function applySegmentFilter(Builder $query, string $segment): void
     {
         $query->where('status', 'active')
+            ->where('email', '!=', 'reserve-pool@knzin.com')
+            ->where('email', 'not like', '%.test')
             ->whereDoesntHave('adminCapabilities', function (Builder $q) {
                 $q->where('status', 'active');
             });
+
+        if (config('mail.default') === 'smtp' || !app()->environment('testing')) {
+            foreach (AdminBroadcastNotification::NON_ROUTABLE_EMAIL_SUFFIXES as $suffix) {
+                $query->where('email', 'not like', '%' . $suffix);
+            }
+        }
 
         match ($segment) {
             'course_buyers' => $query->whereHas('orders', function (Builder $q) {
@@ -177,7 +185,22 @@ class AdminBroadcastController extends ApiController
                 continue;
             }
 
-            $adminUser->notify(new AdminBroadcastNotification($broadcast, $adminUser));
+            try {
+                $adminUser->notify(new AdminBroadcastNotification($broadcast, $adminUser));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Admin broadcast mail delivery fallback for admin recipient', [
+                    'admin_user_id' => $adminUser->id,
+                    'broadcast_id' => $broadcast->id,
+                    'error' => $e->getMessage(),
+                ]);
+                if (in_array('in_app', (array) $broadcast->channels, true)) {
+                    try {
+                        $adminUser->notifyNow(new AdminBroadcastNotification($broadcast, $adminUser), ['database']);
+                    } catch (\Throwable) {
+                        // Already persisted or ignored
+                    }
+                }
+            }
         }
     }
 
@@ -237,6 +260,10 @@ class AdminBroadcastController extends ApiController
      */
     public function store(Request $request): JsonResponse
     {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
+        }
+
         $validated = $request->validate([
             'title_ar' => 'required|string|max:255',
             'title_en' => 'required|string|max:255',
@@ -302,8 +329,24 @@ class AdminBroadcastController extends ApiController
                         continue;
                     }
 
-                    $recipient->notify(new AdminBroadcastNotification($broadcast, $recipient));
-                    $sentCount++;
+                    try {
+                        $recipient->notify(new AdminBroadcastNotification($broadcast, $recipient));
+                        $sentCount++;
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('Admin broadcast mail delivery fallback for learner recipient', [
+                            'recipient_id' => $recipient->id,
+                            'broadcast_id' => $broadcast->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                        if (in_array('in_app', (array) $broadcast->channels, true)) {
+                            try {
+                                $recipient->notifyNow(new AdminBroadcastNotification($broadcast, $recipient), ['database']);
+                                $sentCount++;
+                            } catch (\Throwable) {
+                                // Ignore duplicate database notification error
+                            }
+                        }
+                    }
                 }
             });
 

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { BookOpen, CheckCircle, Ticket, Sparkles, Loader2, AlertCircle, ArrowUpRight } from 'lucide-react';
+import { BookOpen, CheckCircle, Ticket, Sparkles, AlertCircle, ArrowUpRight } from 'lucide-react';
 import { useLearnerDashboard, EnrolledCourseItem } from '@/hooks/useLearnerDashboard';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { JumpBackInHero } from './JumpBackInHero';

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import { parseVideoUrl, formatTimestamp } from '@/lib/video';
 import { Play, Lock, Sparkles, Ticket, RefreshCw, CheckCircle2, ArrowLeft, ArrowRight } from 'lucide-react';
@@ -86,12 +86,13 @@ export function LessonVideoPlayer({
     onVideoStart?.(startSeconds);
   };
 
-  // Autoplay if startSeconds was provided
+  // Autoplay if startSeconds was provided, and reset completion card on part switch
   useEffect(() => {
+    setDismissCompletionCard(false);
     if (startSeconds > 0 && isUnlocked) {
       setIsPlaying(true);
     }
-  }, [startSeconds, isUnlocked]);
+  }, [partNumber, startSeconds, isUnlocked]);
 
   // Locked State
   if (!isUnlocked) {

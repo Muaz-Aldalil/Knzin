@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { Link } from '@/i18n/routing';
 import { useLocale } from 'next-intl';
 import { Play, ArrowLeft, ArrowRight, Clock } from 'lucide-react';
 import { Card } from '@/components/ui/card';

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { DrawRecord } from '@/types/admin';
 import { StatusBadge } from './StatusBadge';

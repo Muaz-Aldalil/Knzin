@@ -75,13 +75,10 @@ class NotificationController extends ApiController
 
         $unreadQuery = $user->unreadNotifications();
         $totalUnread = (clone $unreadQuery)->count();
-        $adminUnread = $user->isAdmin()
+        $adminUnread = ($user->isAdmin() && $totalUnread > 0)
             ? (clone $unreadQuery)->whereIn('data->category', ['admin_sales', 'admin_ops'])->count()
             : 0;
-        $learnerUnread = (clone $unreadQuery)->where(function ($q) {
-            $q->whereNull('data->category')
-                ->orWhereNotIn('data->category', ['admin_sales', 'admin_ops']);
-        })->count();
+        $learnerUnread = max(0, $totalUnread - $adminUnread);
 
         return response()->json([
             'data' => [

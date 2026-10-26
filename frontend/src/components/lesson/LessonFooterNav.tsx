@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { ArrowLeft, ArrowRight, Clock } from 'lucide-react';

@@ -166,7 +166,7 @@ describe('Client-Side Draft Preservation & Safe Redirection Invariants', () => {
       'AdminShell must save current page draft when session expires'
     );
     assert.ok(
-      adminShell.includes('/auth/login?redirect='),
+      adminShell.includes('/admin/login?expired=1&redirect='),
       'AdminShell must redirect to login with sanitized redirect target on expiry'
     );
   });

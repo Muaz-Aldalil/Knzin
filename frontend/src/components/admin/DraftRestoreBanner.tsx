@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { getStoredPageDraft, applyPageDraft, clearPageDraft } from '@/lib/admin/draft-preservation';

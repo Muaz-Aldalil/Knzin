@@ -5,14 +5,19 @@
 
     RewriteEngine On
 
-    # Handle Authorization Header
+    # Handle Authorization Header (Apache + Hostinger LiteSpeed / FastCGI)
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    RewriteCond %{REDIRECT_HTTP_Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{REDIRECT_HTTP_Authorization}]
 
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
+
+    # Route protected course media storage requests through Front Controller for authorization
+    RewriteRule ^storage/(course-materials|course-audio)/ index.php [L]
 
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { formatUsd } from '@/lib/admin/format';
 
 interface MoneyTextProps {

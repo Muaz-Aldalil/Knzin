@@ -6,6 +6,7 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { AdminSession, AdminCapability } from '@/types/admin';
 import { hasCapability } from '@/lib/admin/capabilities';
 import { extendAdminSession } from '@/lib/admin/access';
+import { markAsAdminDevice } from '@/lib/admin/device';
 
 export const WARNING_THRESHOLD_SECONDS = 60; // 1 minute warning
 export const ADMIN_SESSION_EXTENDED_KEY = 'knzin_admin_session_extended_at';
@@ -37,7 +38,19 @@ export function useAdminSession() {
     if (session?.session?.remaining_seconds !== undefined) {
       setRemainingSeconds(session.session.remaining_seconds);
     }
-  }, [session?.session?.remaining_seconds]);
+    if (session?.user?.email) {
+      markAsAdminDevice({
+        adminEmail: session.user.email,
+        ipAddress: session.session?.ip_address ?? null,
+        deviceFingerprint: session.session?.device_fingerprint ?? null,
+      });
+    }
+  }, [
+    session?.session?.remaining_seconds,
+    session?.session?.ip_address,
+    session?.session?.device_fingerprint,
+    session?.user?.email,
+  ]);
 
   // Live tick-down timer every second
   useEffect(() => {

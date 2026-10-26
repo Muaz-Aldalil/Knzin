@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale } from 'next-intl';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AwardForm } from '@/components/admin/AwardForm';

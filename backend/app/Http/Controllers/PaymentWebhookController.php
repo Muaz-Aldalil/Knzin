@@ -10,7 +10,6 @@ use App\Models\PaymentWebhook;
 use App\Services\OrderService;
 use App\Services\Payments\PaymentGatewayManager;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -47,142 +46,25 @@ class PaymentWebhookController extends ApiController
         $transactionId = $verification['transaction_id'] ?? null;
         $idempotencyKey = 'simulator_' . ($transactionId ?? (string) Str::uuid());
 
-        // Check if exact webhook idempotency record exists
-        $existingWebhook = PaymentWebhook::where('idempotency_key', $idempotencyKey)->first();
-        if ($existingWebhook && $existingWebhook->processed) {
+        $webhookLog = $this->resolveOrCreateWebhookLog(
+            gateway: 'simulator',
+            eventType: 'payment.outcome',
+            idempotencyKey: $idempotencyKey,
+            payload: $request->all(),
+            headers: $request->headers->all(),
+            ipHash: hash('sha256', (string) $request->ip())
+        );
+
+        if ($webhookLog->processed) {
             return response()->json([
                 'status' => 'ok',
                 'message' => 'Duplicate webhook acknowledged',
             ], Response::HTTP_OK);
         }
-
-        $webhookLog = $existingWebhook ?? PaymentWebhook::create([
-            'gateway' => 'simulator',
-            'event_type' => 'payment.outcome',
-            'idempotency_key' => $idempotencyKey,
-            'payload' => $request->all(),
-            'headers' => $request->headers->all(),
-            'signature_verified' => true,
-            'processed' => false,
-            'ip_hash' => hash('sha256', (string) $request->ip()),
-        ]);
 
         return $this->processTransactionFulfillment(
             gateway: 'simulator',
             transactionRef: $transactionId,
-            verification: $verification,
-            webhookLog: $webhookLog
-        );
-    }
-
-    /**
-     * Handle ZainCash dual-mode webhook (S2S IPN and browser redirect).
-     */
-    public function zaincash(Request $request): JsonResponse|RedirectResponse
-    {
-        $driver = $this->paymentManager->driver('zaincash');
-        $verification = $driver->verifyWebhook($request);
-
-        $transactionRef = $verification['transaction_id'] ?? null;
-        $idempotencyKey = 'zaincash_' . ($transactionRef ?? (string) Str::uuid());
-
-        $existingWebhook = PaymentWebhook::where('idempotency_key', $idempotencyKey)->first();
-        if ($existingWebhook && $existingWebhook->processed) {
-            return $this->dualModeResponse($request, $transactionRef, 'Duplicate webhook acknowledged');
-        }
-
-        $webhookLog = $existingWebhook ?? PaymentWebhook::create([
-            'gateway' => 'zaincash',
-            'event_type' => 'transaction.complete',
-            'idempotency_key' => $idempotencyKey,
-            'payload' => $request->all(),
-            'headers' => $request->headers->all(),
-            'signature_verified' => (bool) ($verification['verified'] ?? false),
-            'processed' => false,
-            'ip_hash' => hash('sha256', (string) $request->ip()),
-        ]);
-
-        if (!($verification['verified'] ?? false)) {
-            $webhookLog->update([
-                'processed' => false,
-                'error_message' => 'ERR_SIGNATURE_VERIFICATION_FAILED',
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'status' => 'fail',
-                'error' => [
-                    'code' => 'ERR_SIGNATURE_VERIFICATION_FAILED',
-                    'message' => 'فشل التحقق من التوقيع الرقمي لبوابة زين كاش',
-                    'message_en' => 'ZainCash cryptographic signature verification failed',
-                ],
-            ], Response::HTTP_UNAUTHORIZED);
-        }
-
-        $fulfillmentResponse = $this->processTransactionFulfillment(
-            gateway: 'zaincash',
-            transactionRef: $transactionRef,
-            verification: $verification,
-            webhookLog: $webhookLog
-        );
-
-        if ($fulfillmentResponse->getStatusCode() !== Response::HTTP_OK) {
-            return $fulfillmentResponse;
-        }
-
-        return $this->dualModeResponse($request, $transactionRef, 'Webhook processed successfully');
-    }
-
-    /**
-     * Handle AsiaHawala signed merchant callback.
-     */
-    public function asiahawala(Request $request): JsonResponse
-    {
-        $driver = $this->paymentManager->driver('asiahawala');
-        $verification = $driver->verifyWebhook($request);
-
-        $transactionRef = $verification['transaction_id'] ?? null;
-        $idempotencyKey = 'asiahawala_' . ($transactionRef ?? (string) Str::uuid());
-
-        $existingWebhook = PaymentWebhook::where('idempotency_key', $idempotencyKey)->first();
-        if ($existingWebhook && $existingWebhook->processed) {
-            return response()->json([
-                'status' => 'ok',
-                'message' => 'Duplicate webhook acknowledged',
-            ], Response::HTTP_OK);
-        }
-
-        $webhookLog = $existingWebhook ?? PaymentWebhook::create([
-            'gateway' => 'asiahawala',
-            'event_type' => 'payment.callback',
-            'idempotency_key' => $idempotencyKey,
-            'payload' => $request->all(),
-            'headers' => $request->headers->all(),
-            'signature_verified' => (bool) ($verification['verified'] ?? false),
-            'processed' => false,
-            'ip_hash' => hash('sha256', (string) $request->ip()),
-        ]);
-
-        if (!($verification['verified'] ?? false)) {
-            $webhookLog->update([
-                'processed' => false,
-                'error_message' => 'ERR_SIGNATURE_VERIFICATION_FAILED',
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'status' => 'fail',
-                'error' => [
-                    'code' => 'ERR_SIGNATURE_VERIFICATION_FAILED',
-                    'message' => 'فشل التحقق من التوقيع الرقمي لبوابة آسيا حوالة',
-                    'message_en' => 'AsiaHawala cryptographic signature verification failed',
-                ],
-            ], Response::HTTP_UNAUTHORIZED);
-        }
-
-        return $this->processTransactionFulfillment(
-            gateway: 'asiahawala',
-            transactionRef: $transactionRef,
             verification: $verification,
             webhookLog: $webhookLog
         );
@@ -214,24 +96,21 @@ class PaymentWebhookController extends ApiController
         $idempotencyKey = 'stripe_' . $eventId;
         $transactionRef = $verification['transaction_id'] ?? $verification['gateway_transaction_id'] ?? null;
 
-        $existingWebhook = PaymentWebhook::where('idempotency_key', $idempotencyKey)->first();
-        if ($existingWebhook && $existingWebhook->processed) {
+        $webhookLog = $this->resolveOrCreateWebhookLog(
+            gateway: 'stripe',
+            eventType: (string) ($verification['event_type'] ?? 'checkout.session.completed'),
+            idempotencyKey: $idempotencyKey,
+            payload: $verification['raw_data'] ?? [],
+            headers: $request->headers->all(),
+            ipHash: hash('sha256', (string) $request->ip())
+        );
+
+        if ($webhookLog->processed) {
             return response()->json([
                 'status' => 'ok',
                 'message' => 'Duplicate webhook acknowledged',
             ], Response::HTTP_OK);
         }
-
-        $webhookLog = $existingWebhook ?? PaymentWebhook::create([
-            'gateway' => 'stripe',
-            'event_type' => $verification['event_type'] ?? 'checkout.session.completed',
-            'idempotency_key' => $idempotencyKey,
-            'payload' => $verification['raw_data'] ?? [],
-            'headers' => $request->headers->all(),
-            'signature_verified' => true,
-            'processed' => false,
-            'ip_hash' => hash('sha256', (string) $request->ip()),
-        ]);
 
         return $this->processTransactionFulfillment(
             gateway: 'stripe',
@@ -239,6 +118,38 @@ class PaymentWebhookController extends ApiController
             verification: $verification,
             webhookLog: $webhookLog
         );
+    }
+
+    /**
+     * Atomically resolve or create the PaymentWebhook idempotency record without failing on concurrent race conditions.
+     */
+    protected function resolveOrCreateWebhookLog(
+        string $gateway,
+        string $eventType,
+        string $idempotencyKey,
+        array $payload,
+        array $headers,
+        string $ipHash
+    ): PaymentWebhook {
+        $existingWebhook = PaymentWebhook::where('idempotency_key', $idempotencyKey)->first();
+        if ($existingWebhook) {
+            return $existingWebhook;
+        }
+
+        try {
+            return PaymentWebhook::create([
+                'gateway' => $gateway,
+                'event_type' => $eventType,
+                'idempotency_key' => $idempotencyKey,
+                'payload' => $payload,
+                'headers' => $headers,
+                'signature_verified' => true,
+                'processed' => false,
+                'ip_hash' => $ipHash,
+            ]);
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            return PaymentWebhook::where('idempotency_key', $idempotencyKey)->firstOrFail();
+        }
     }
 
     /**
@@ -252,6 +163,16 @@ class PaymentWebhookController extends ApiController
         PaymentWebhook $webhookLog
     ): JsonResponse {
         return DB::transaction(function () use ($gateway, $transactionRef, $verification, $webhookLog) {
+            /** @var PaymentWebhook $lockedWebhook */
+            $lockedWebhook = PaymentWebhook::where('id', $webhookLog->id)->lockForUpdate()->firstOrFail();
+            if ($lockedWebhook->processed) {
+                return response()->json([
+                    'status' => 'ok',
+                    'message' => 'Duplicate webhook acknowledged',
+                ], Response::HTTP_OK);
+            }
+            $webhookLog = $lockedWebhook;
+
             /** @var PaymentTransaction|null $transaction */
             $transaction = PaymentTransaction::where('gateway', $gateway)
                 ->where(function ($query) use ($transactionRef) {
@@ -389,6 +310,33 @@ class PaymentWebhookController extends ApiController
                 ], Response::HTTP_OK);
             }
 
+            $outcomeStatus = (string) ($verification['status'] ?? 'failed');
+
+            if ($outcomeStatus === 'expired') {
+                if ($transaction->status === 'initiated') {
+                    $transaction->update([
+                        'status' => 'expired',
+                        'gateway_response' => $verification['raw_data'] ?? null,
+                    ]);
+                }
+
+                $webhookLog->update(['processed' => true]);
+
+                return response()->json([
+                    'status' => 'ok',
+                    'message' => 'Transaction marked as expired',
+                ], Response::HTTP_OK);
+            }
+
+            if ($outcomeStatus === 'pending') {
+                $webhookLog->update(['processed' => true]);
+
+                return response()->json([
+                    'status' => 'ok',
+                    'message' => 'Non-terminal webhook acknowledged',
+                ], Response::HTTP_OK);
+            }
+
             // Failed outcome
             $transaction->update([
                 'status' => 'failed',
@@ -402,30 +350,5 @@ class PaymentWebhookController extends ApiController
                 'message' => 'Transaction marked as failed',
             ], Response::HTTP_OK);
         });
-    }
-
-    /**
-     * Resolve dual-mode return: 302 redirect for browser, 200 JSON for server IPN.
-     */
-    protected function dualModeResponse(Request $request, ?string $transactionRef, string $jsonMessage): JsonResponse|RedirectResponse
-    {
-        $isBrowser = $request->isMethod('GET') || str_contains($request->header('Accept', ''), 'text/html');
-
-        if ($isBrowser && $transactionRef) {
-            $transaction = PaymentTransaction::with('order')->where('gateway_transaction_id', $transactionRef)
-                ->orWhere('id', $transactionRef)
-                ->first();
-
-            if ($transaction && $transaction->order) {
-                $locale = 'ar';
-                $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/');
-                return redirect()->away("{$frontendUrl}/{$locale}/order-summary/{$transaction->order->order_number}");
-            }
-        }
-
-        return response()->json([
-            'status' => 'ok',
-            'message' => $jsonMessage,
-        ], Response::HTTP_OK);
     }
 }

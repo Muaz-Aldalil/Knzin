@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
 use App\Models\Draw;
@@ -332,5 +334,64 @@ class AdminMovingBeltDrawTest extends TestCase
         // Verify concluded draw winners appear in the activity feed
         $winnerEvents = $events->filter(fn ($e) => str_contains($e['text_en'], 'won ') && str_contains($e['text_en'], '#KNZ-'));
         $this->assertNotEmpty($winnerEvents, 'Activity feed must include real concluded DrawWinner records from DB.');
+    }
+
+    public function test_saving_winner_on_active_draw_and_spinning_multiple_tickets_publishes_to_last_10_winners(): void
+    {
+        [, $headers] = $this->createAdminWithSettingsCapability();
+
+        $draw = Draw::create([
+            'id' => (string) Str::uuid(),
+            'title_ar' => 'سحب نشط مباشر',
+            'title_en' => 'Active Live Draw',
+            'tier' => 'daily',
+            'execution_type' => 'live_broadcast',
+            'status' => 'active',
+            'is_published' => true,
+            'starts_at' => now()->subHour(),
+            'ends_at' => now()->addHours(10),
+            'total_eligible_tickets' => 500,
+        ]);
+
+        Prize::create([
+            'id' => (string) Str::uuid(),
+            'draw_id' => $draw->id,
+            'title_ar' => '$6,000 كاش',
+            'title_en' => '$6,000 Cash',
+            'category' => 'cash',
+            'valuation_usd_cents' => 600000,
+            'display_iqd_label' => '$6,000 USD',
+            'image_url' => '/images/prizes/cash-daily.webp',
+        ]);
+
+        // 1. Clicking "Save & Confirm Winner" on active draw immediately publishes to Last 10 Winners (#1)
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$draw->id}/winner", [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => '#KNZ-26-9P1V-4GXG',
+            'winner_masked_name' => 'مصطفى ج***',
+            'winner_governorate' => 'كركوك',
+        ])->assertStatus(200);
+
+        $concluded1 = $this->getJson('/api/v1/draws/concluded')->assertStatus(200)->json('data.draws');
+        $this->assertCount(1, $concluded1);
+        $this->assertSame('#KNZ-26-9P1V-4GXG', $concluded1[0]['winner']['winning_ticket_serial']);
+        $this->assertSame('مصطفى ج***', $concluded1[0]['winner']['masked_name']);
+        $this->assertSame('IQ', $concluded1[0]['winner']['country_code']);
+
+        // 2. Spinning a new distinct ticket on the Moving Belt adds it at #1 while keeping the previous winner in Last 10 Winners
+        $this->withHeaders($headers)->postJson("/api/v1/admin/draws/{$draw->id}/execute-live", [
+            'winning_ticket_serial' => '#KNZ-26-8M2K-3R9W',
+            'winner_masked_name' => 'عمر س***',
+            'winner_governorate' => 'الخرطوم',
+            'selection_mode' => 'targeted',
+            'tier' => 'hourly',
+            'prize_valuation_usd' => 100,
+        ])->assertStatus(200);
+
+        $concluded2 = $this->getJson('/api/v1/draws/concluded')->assertStatus(200)->json('data.draws');
+        $this->assertCount(2, $concluded2);
+        $serials = collect($concluded2)->pluck('winner.winning_ticket_serial')->all();
+        $this->assertContains('#KNZ-26-8M2K-3R9W', $serials);
+        $this->assertContains('#KNZ-26-9P1V-4GXG', $serials);
     }
 }

@@ -57,7 +57,9 @@
     "purchasedCount": "تم الشراء {count}+ مرة",
     "allCategories": "جميع الدورات",
     "noCoursesInCategory": "لا توجد دورات مدرجة ضمن هذا التصنيف حالياً.",
-    "resetCategoryFilter": "عرض جميع الدورات"
+    "resetCategoryFilter": "عرض جميع الدورات",
+    "moreCourses": "عرض المزيد",
+    "collapseCourses": "عرض أقل"
   },
   "checkout": {
     "title": "إتمام طلب الشراء",

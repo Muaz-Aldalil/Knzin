@@ -4,7 +4,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ADMIN_HOME,
   USER_HOME,
   isAdminPath,
   resolvePostLoginDestination,

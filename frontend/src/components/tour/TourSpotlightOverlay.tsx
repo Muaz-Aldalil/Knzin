@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import { TourStep, TourPlacement } from '@/lib/tours/types';
 import {

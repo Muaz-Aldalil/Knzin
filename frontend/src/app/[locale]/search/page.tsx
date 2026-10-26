@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale } from 'next-intl';
 import { Link, useRouter } from '@/i18n/routing';
 import {
   Search,
@@ -10,19 +10,14 @@ import {
   Play,
   FileText,
   Clock,
-  Sparkles,
   ArrowRight,
-  ExternalLink,
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Layers,
-  Check
 } from 'lucide-react';
-import { SearchResponse, SearchResult, SortOption } from '@/lib/search/types';
+import { SearchResponse, SortOption } from '@/lib/search/types';
 import { Badge } from '@/components/ui/badge';
 import { SearchInput } from '@/components/ui/search-input';
-import { formatTimestamp } from '@/lib/video';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 
 const SUGGESTED_QUERIES_AR = [
@@ -51,7 +46,6 @@ function SearchResultsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const locale = useLocale();
-  const isRtl = locale === 'ar';
   const isAr = locale === 'ar';
 
   const { data: cmsData } = useSiteWideCms();
@@ -66,7 +60,13 @@ function SearchResultsContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch search results on query or sort change
+  // Sync URL query & sort parameters when navigating via header search dialog
+  useEffect(() => {
+    setQuery(initialQuery);
+    setSort(initialSort);
+  }, [initialQuery, initialSort]);
+
+  // Fetch search results on query, sort, or locale change
   useEffect(() => {
     if (!query.trim()) {
       setData(null);
@@ -80,11 +80,11 @@ function SearchResultsContent() {
     fetch('/api/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, sort }),
+      body: JSON.stringify({ query, sort, locale }),
       signal: controller.signal,
     })
       .then((res) => {
-        if (!res.ok) throw new Error('فشل تحميل نتائج البحث');
+        if (!res.ok) throw new Error(isAr ? 'فشل تحميل نتائج البحث' : 'Failed to load search results');
         return res.json();
       })
       .then((json: SearchResponse) => {
@@ -93,7 +93,7 @@ function SearchResultsContent() {
       })
       .catch((err) => {
         if (err.name !== 'AbortError') {
-          setError(err.message || 'حدث خطأ أثناء البحث');
+          setError(err.message || (isAr ? 'حدث خطأ أثناء البحث' : 'An error occurred while searching'));
           setIsLoading(false);
         }
       });
@@ -101,7 +101,7 @@ function SearchResultsContent() {
     return () => {
       controller.abort();
     };
-  }, [query, sort]);
+  }, [query, sort, locale, isAr]);
 
   const handleSearchSubmit = (newQuery: string) => {
     setQuery(newQuery);
@@ -379,7 +379,7 @@ function SearchResultsContent() {
                 <div className="space-y-2.5 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Badge variant="lesson" icon={<FileText className="w-3.5 h-3.5 shrink-0" />}>
-                      <span>درس مهني</span>
+                      <span>{isAr ? 'درس مهني' : 'Vocational Lesson'}</span>
                     </Badge>
 
                     <span className="text-xs font-bold text-content-primary">
@@ -405,11 +405,11 @@ function SearchResultsContent() {
                   <div className="flex items-center gap-4 text-xs text-content-secondary flex-wrap">
                     <span className="flex items-center gap-1 text-success font-medium">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{result.keyPoints[0] || 'شرح تطبيقي عملي'}</span>
+                      <span>{result.keyPoints[0] || (isAr ? 'شرح تطبيقي عملي' : 'Hands-on practical guide')}</span>
                     </span>
                     <span className="flex items-center gap-1 text-content-muted">
                       <Clock className="w-3 h-3" />
-                      <span>{Math.round(result.durationSeconds / 60)} دقيقة</span>
+                      <span>{Math.round(result.durationSeconds / 60)} {isAr ? 'دقيقة' : 'min'}</span>
                     </span>
                   </div>
                 </div>

@@ -30,13 +30,12 @@ interface PaymentStatusMonitorProps {
 export default function PaymentStatusMonitor({
   orderNumber,
   courseSlug,
-  initialGateway = 'zaincash',
+  initialGateway = 'stripe',
   initialStatus,
   initialPromotionalTickets,
   onGatewayChange,
 }: PaymentStatusMonitorProps) {
   const t = useTranslations('payment');
-  const tOrder = useTranslations('orderSummary');
   const locale = useLocale();
   const router = useRouter();
   const isRtl = locale === 'ar';
@@ -51,7 +50,6 @@ export default function PaymentStatusMonitor({
     process.env.NODE_ENV !== 'production' ||
     process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' ||
     (typeof window !== 'undefined' && (
-      window.location.hostname.includes('netlify.app') ||
       window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1'
     ));
@@ -76,10 +74,9 @@ export default function PaymentStatusMonitor({
 
   const {
     data,
-    isLoading,
     isCompleted: polledIsCompleted,
     isFailed,
-    isPending,
+    isExpired,
     isTimedOut,
     refetch,
   } = usePaymentStatus(orderNumber, initialStatus !== 'completed');
@@ -204,16 +201,20 @@ export default function PaymentStatusMonitor({
     );
   }
 
-  // 2. Failed State: Recovery Actions (Decision D-7)
+  // 2. Failed / Expired / Canceled State: Recovery Actions (Decision D-7)
   const isCanceledParam = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('canceled') === 'true';
 
-  if (isFailed || isCanceledParam) {
+  if (isFailed || isExpired || isCanceledParam) {
     const latestGateway = data?.latest_transaction?.gateway || initialGateway;
     const failureDesc = isCanceledParam && !data?.latest_transaction?.error_message
       ? (isRtl 
           ? 'تم إلغاء جلسة الدفع عبر البطاقة. بيانات طلبك محفوظة، ويمكنك إعادة المحاولة أو تجربة طريقة دفع أخرى.' 
           : 'Payment session was cancelled. Your order is preserved; you can retry below or switch payment methods.')
-      : (data?.latest_transaction?.error_message || t('paymentFailedDesc'));
+      : isExpired && !data?.latest_transaction?.error_message
+        ? (isRtl
+            ? 'انتهت صلاحية جلسة الدفع السابقة. بيانات طلبك محفوظة، ويمكنك بدء جلسة دفع جديدة فوراً.'
+            : 'The previous payment session expired. Your order is preserved; you can start a fresh payment session below.')
+        : (data?.latest_transaction?.error_message || t('paymentFailedDesc'));
 
     return (
       <div className="p-6 rounded-2xl bg-surface-secondary text-center animate-in fade-in duration-200">
@@ -222,7 +223,11 @@ export default function PaymentStatusMonitor({
         </div>
 
         <h3 className="text-lg font-black text-content-primary mb-1">
-          {isCanceledParam ? (isRtl ? 'تم إلغاء عملية الدفع' : 'Payment Cancelled') : t('paymentFailedTitle')}
+          {isCanceledParam
+            ? (isRtl ? 'تم إلغاء عملية الدفع' : 'Payment Cancelled')
+            : isExpired
+              ? (isRtl ? 'انتهت صلاحية جلسة الدفع' : 'Payment Session Expired')
+              : t('paymentFailedTitle')}
         </h3>
 
         <p className="text-xs sm:text-sm text-content-secondary max-w-md mx-auto mb-5">

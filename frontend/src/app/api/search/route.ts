@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SearchRequestSchema } from '@/lib/search/types';
+import { SearchRequestSchema, ModelHitSchema } from '@/lib/search/types';
 import { searchCatalog, groundHits } from '@/lib/search/ground';
 import { SEARCH_SYSTEM_PROMPT } from '@/lib/search/system-prompt';
 import { captureServerEvent } from '@/lib/posthog-server';
@@ -100,9 +100,15 @@ export async function POST(req: NextRequest) {
           const data = await openaiRes.json();
           const content = data.choices?.[0]?.message?.content;
           const parsed = JSON.parse(content || '{}');
-          const hits = Array.isArray(parsed) ? parsed : parsed.hits || parsed.results || [];
-          if (hits.length > 0) {
-            response = groundHits(query, hits, sort, resolvedLocale);
+          const rawHits = Array.isArray(parsed) ? parsed : parsed.hits || parsed.results || [];
+          const validHits = Array.isArray(rawHits)
+            ? rawHits
+                .map((h) => ModelHitSchema.safeParse(h))
+                .filter((r): r is { success: true; data: ReturnType<typeof ModelHitSchema.parse> } => r.success)
+                .map((r) => r.data)
+            : [];
+          if (validHits.length > 0) {
+            response = groundHits(query, validHits, sort, resolvedLocale);
           }
         }
       } catch (err) {

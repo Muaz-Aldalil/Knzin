@@ -1,7 +1,9 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchAdminCapabilities } from '@/lib/admin/access';
+import { markAsAdminDevice } from '@/lib/admin/device';
 import { AdminCapability } from '@/types/admin';
 
 /**
@@ -22,9 +24,16 @@ export function useAdminAccess(token: string | null) {
   });
 
   const capabilities = query.data ?? [];
+  const isAdmin = !!token && capabilities.length > 0;
+
+  useEffect(() => {
+    if (isAdmin) {
+      markAsAdminDevice();
+    }
+  }, [isAdmin]);
 
   return {
-    isAdmin: !!token && capabilities.length > 0,
+    isAdmin,
     capabilities,
     isResolving: !!token && query.isLoading,
   };

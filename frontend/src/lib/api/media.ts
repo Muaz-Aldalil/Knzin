@@ -15,7 +15,6 @@ const ALLOWED_IMAGE_EXTENSIONS = new Set([
   'gif',
   'avif',
   'bmp',
-  'svg',
   'ico',
   'tif',
   'tiff',
@@ -24,6 +23,7 @@ const ALLOWED_IMAGE_EXTENSIONS = new Set([
 ]);
 
 const FORBIDDEN_FILE_EXTENSIONS = new Set([
+  'svg',
   'exe',
   'dll',
   'bat',
@@ -62,7 +62,7 @@ export function validateLocalImageFile(
   const ext = name.includes('.') ? name.split('.').pop() || '' : '';
   const mime = (file.type || '').toLowerCase();
 
-  if (FORBIDDEN_FILE_EXTENSIONS.has(ext) || (mime && !mime.startsWith('image/'))) {
+  if (FORBIDDEN_FILE_EXTENSIONS.has(ext) || mime === 'image/svg+xml' || (mime && !mime.startsWith('image/'))) {
     return {
       valid: false,
       error: isAr

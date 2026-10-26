@@ -1,0 +1,12 @@
+<IfModule mod_rewrite.c>
+    Options -Indexes
+    RewriteEngine On
+
+    # Block direct web access to sensitive dotfiles and internal directories
+    RewriteRule ^(\.env.*|artisan|composer\.(json|lock)|phpunit\.xml|docker-entrypoint\.sh|Dockerfile)$ - [F,L,NC]
+    RewriteRule ^(app|bootstrap|config|database|resources|routes|storage|tests|vendor)(/.*)?$ - [F,L,NC]
+
+    # Forward all requests to the Laravel public/ directory (for Hostinger hPanel public_html)
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L,QSA]
+</IfModule>

@@ -17,7 +17,6 @@ use App\Services\Admin\AdminCourseService;
 use App\Support\AdminCapabilities;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class AdminCourseController extends ApiController
 {

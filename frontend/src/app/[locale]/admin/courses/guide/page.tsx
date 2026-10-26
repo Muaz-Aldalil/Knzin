@@ -24,7 +24,6 @@ import {
   ExternalLink,
   ChevronDown,
   ChevronUp,
-  HelpCircle,
   Clock,
   ListChecks,
 } from 'lucide-react';

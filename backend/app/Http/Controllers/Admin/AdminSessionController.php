@@ -35,7 +35,12 @@ class AdminSessionController extends Controller
                     'displayName' => $user->display_name ?? explode('@', (string) $user->email)[0],
                     'avatar_url' => $user->avatar_url,
                     'avatarUrl' => $user->avatar_url,
+                    'auth_provider' => $user->auth_provider,
                     'status' => $user->status,
+                    'is_admin' => true,
+                    'isAdmin' => true,
+                    'security_questions_count' => $user->adminSecurityQuestions()->count(),
+                    'has_security_questions' => $user->adminSecurityQuestions()->count() >= 3,
                 ],
                 'capabilities' => $activeCapabilities,
                 'session' => $sessionTelemetry,
@@ -88,6 +93,7 @@ class AdminSessionController extends Controller
             'expires_at' => $expiresAt->toIso8601String(),
             'remaining_seconds' => $remainingSeconds,
             'max_age_minutes' => $maxAgeMinutes,
+            'ip_address' => request()->ip(),
         ];
     }
 }

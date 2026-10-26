@@ -23,8 +23,7 @@ return [
 
     'allowed_origins' => array_values(array_unique(array_filter(array_merge(
         [
-            rtrim((string) env('FRONTEND_URL', 'https://knzin.netlify.app'), '/'),
-            'https://knzin.netlify.app',
+            rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/'),
         ],
         env('APP_ENV') !== 'production' ? [
             'http://localhost:3000',
@@ -32,12 +31,15 @@ return [
             'http://localhost:3001',
             'http://127.0.0.1:3001',
         ] : [],
-        array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', '')))
+        array_map(
+            static fn (string $origin): string => rtrim(trim($origin), '/'),
+            explode(',', (string) env('CORS_ALLOWED_ORIGINS', ''))
+        )
     )))),
 
     'allowed_origins_patterns' => array_values(array_filter([
-        env('APP_ENV') !== 'production' ? '#^https://([a-z0-9-]+--)?knzin\.netlify\.app$#' : null,
         env('APP_ENV') !== 'production' ? '#^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$#' : null,
+        env('APP_ENV') !== 'production' ? '#^https://[a-z0-9-]+\.trycloudflare\.com$#i' : null,
     ])),
 
     'allowed_headers' => ['*'],

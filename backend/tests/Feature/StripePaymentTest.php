@@ -339,4 +339,130 @@ class StripePaymentTest extends TestCase
         );
         $res2->assertStatus(200)->assertJsonPath('message', 'Duplicate webhook acknowledged');
     }
+
+    public function test_stripe_session_initiation_sends_deterministic_idempotency_key_header(): void
+    {
+        $order = $this->createPendingOrder('bundle');
+
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions' => Http::response([
+                'id' => 'cs_test_idemp_header_001',
+                'url' => 'https://checkout.stripe.com/c/pay/cs_test_idemp_header_001',
+                'amount_total' => 1000,
+                'currency' => 'usd',
+            ], 200),
+        ]);
+
+        $response = $this->postJson("/api/v1/checkout/orders/{$order->order_number}/pay", [
+            'gateway' => 'stripe',
+            'locale' => 'ar',
+            'email' => $order->user->email,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('data.amount_cents', 1000)
+            ->assertJsonPath('data.currency', 'USD');
+
+        Http::assertSent(function ($request) use ($order) {
+            $expectedKey = sprintf('knzin_pay_%s_stripe_1', $order->id);
+            return $request->url() === 'https://api.stripe.com/v1/checkout/sessions'
+                && $request->hasHeader('Idempotency-Key', $expectedKey);
+        });
+    }
+
+    public function test_stripe_expired_session_webhook_marks_transaction_expired_and_preserves_pending_order(): void
+    {
+        $order = $this->createPendingOrder('part');
+        $transaction = PaymentTransaction::create([
+            'order_id' => $order->id,
+            'gateway' => 'stripe',
+            'gateway_transaction_id' => 'cs_test_expired_session',
+            'amount_iqd' => 2600,
+            'amount_cents' => 200,
+            'currency' => 'USD',
+            'status' => 'initiated',
+            'attempt_number' => 1,
+            'expires_at' => now()->addMinutes(30),
+        ]);
+
+        $payload = [
+            'id' => 'evt_test_expired_123',
+            'type' => 'checkout.session.expired',
+            'data' => [
+                'object' => [
+                    'id' => 'cs_test_expired_session',
+                    'client_reference_id' => $order->order_number,
+                    'status' => 'expired',
+                    'payment_status' => 'unpaid',
+                    'amount_total' => 200,
+                    'currency' => 'usd',
+                    'metadata' => [
+                        'order_number' => $order->order_number,
+                        'transaction_id' => $transaction->id,
+                    ],
+                ],
+            ],
+        ];
+
+        $rawBody = json_encode($payload);
+        $timestamp = time();
+        $signature = hash_hmac('sha256', "{$timestamp}.{$rawBody}", $this->webhookSecret);
+        $stripeHeader = "t={$timestamp},v1={$signature}";
+
+        $res = $this->call(
+            method: 'POST',
+            uri: '/api/v1/payments/webhooks/stripe',
+            server: [
+                'HTTP_STRIPE_SIGNATURE' => $stripeHeader,
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            content: $rawBody
+        );
+
+        $res->assertStatus(200)
+            ->assertJsonPath('message', 'Transaction marked as expired');
+
+        $this->assertEquals('expired', $transaction->fresh()->status);
+        $this->assertEquals('pending', $order->fresh()->status);
+    }
+
+    public function test_payment_status_returns_usd_currency_and_actively_reconciles_paid_stripe_session(): void
+    {
+        $order = $this->createPendingOrder('bundle');
+        $transaction = PaymentTransaction::create([
+            'order_id' => $order->id,
+            'gateway' => 'stripe',
+            'gateway_transaction_id' => 'cs_test_poll_paid_999',
+            'amount_iqd' => 13000,
+            'amount_cents' => 1000,
+            'currency' => 'USD',
+            'status' => 'initiated',
+            'attempt_number' => 1,
+            'expires_at' => now()->addMinutes(30),
+        ]);
+
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions/cs_test_poll_paid_999' => Http::response([
+                'id' => 'cs_test_poll_paid_999',
+                'status' => 'complete',
+                'payment_status' => 'paid',
+                'amount_total' => 1000,
+                'currency' => 'usd',
+            ], 200),
+        ]);
+
+        $res = $this->getJson(
+            "/api/v1/checkout/orders/{$order->order_number}/payment-status?email=" . urlencode($order->user->email) . "&session_id=cs_test_poll_paid_999"
+        );
+
+        $res->assertStatus(200)
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.currency', 'USD')
+            ->assertJsonPath('data.total_amount_cents', 1000)
+            ->assertJsonPath('data.latest_transaction.status', 'success');
+
+        $this->assertEquals('completed', $order->fresh()->status);
+        $this->assertEquals('completed', $order->fresh()->tickets_status);
+        $this->assertEquals(12, \App\Models\Ticket::where('order_id', $order->id)->count());
+    }
 }

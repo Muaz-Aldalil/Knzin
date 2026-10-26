@@ -50,7 +50,7 @@ class SimulateFulfillmentCommand extends Command
         // Resolve course
         $course = Course::where('slug', $courseInput)->orWhere('id', $courseInput)->first();
         if (!$course) {
-            $course = Course::where('is_published', true)->first();
+            $course = Course::where('is_active', true)->first();
         }
 
         if (!$course) {

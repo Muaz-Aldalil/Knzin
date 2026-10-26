@@ -1,39 +1,36 @@
 # Engineering Progress & Working State (KNZiN)
 
 ## 1. Executive Status
-- **Current Milestone**: `032-draw-serial-normalization-image-upload-and-simplified-admin` (Unified `#KNZ-26-XXXX-YYYY` Ticket Serials with Zero `ADM`, Local Device Image Upload Security, `Seed Commit` Removal & Simplified Admin Draw Management)
+- **Current Milestone**: `033-stripe-high-concurrency-hardening-and-e2e-verification` (Stripe 10K–1M Users/Day Scale Hardening, Non-Blocking Initiation, Webhook Concurrency, Bulk Ticket Minting, SMTP Failover & Live Stripe MCP E2E Verification)
 - **Status**: `READY_FOR_ACCEPTANCE`
-- **Last Updated**: 2026-10-25T08:53:00+02:00
+- **Last Updated**: 2026-10-26T06:19:30+02:00
 
 ## 2. Working Tree & Scope State
 - **Target Branch**: `main`
-- **Active Modified / Created Files in Current Milestone (`22` files: `1` Created, `21` Modified)**:
-  - `backend/database/migrations/2026_10_25_083000_normalize_admin_reserve_tickets_and_winners.php` (`CREATED`: Migrated all 5,000 `#KNZ-ADM-...` reserve tickets to `#KNZ-26-XXXX-YYYY`, fixed `KNZiN` placeholder winner names, and backfilled `$0` prizes)
-  - `backend/app/Services/TicketMintingService.php` (`MODIFIED`: Added `generateStandardSerial()` producing `#KNZ-26-XXXX-YYYY`)
-  - `backend/database/seeders/AdminReserveTicketSeeder.php` (`MODIFIED`: Switched reserve ticket seeding to `#KNZ-26-XXXX-YYYY` and realistic masked learner profile)
-  - `backend/app/Services/Admin/DrawLifecycleService.php` (`MODIFIED`: Added `#KNZ-26-XXXX-YYYY` normalization, realistic masked learner name & governorate fallbacks, automatic same-tier active replacement on `createDraft`/`toggleActive`, and full-status `deleteDraw`)
-  - `backend/app/Http/Resources/DrawWinnerResource.php`, `backend/app/Http/Resources/Admin/AdminDrawResource.php` & `backend/app/Http/Controllers/Admin/AdminDrawWinnerController.php` (`MODIFIED`: Normalized serials, ignored synthetic reserve user display name `KNZiN`, and added tier USD prize fallbacks)
-  - `backend/app/Http/Controllers/Admin/AdminDrawController.php` (`MODIFIED`: Sorted active published draws first then `created_at DESC`, added `status=active` filter, and raised default `per_page` to `50`)
-  - `backend/app/Http/Controllers/Admin/AdminMediaController.php`, `StorePrizeRequest.php`, `UpdatePrizeRequest.php` & `PrizeService.php` (`MODIFIED`: 3-layer binary magic-byte/MIME/header validation for all image formats and relative `/storage/uploads/...` URL support)
-  - `frontend/src/components/draws/DrawCard.tsx` (`MODIFIED`: Removed `SeedCommitmentBadge` / `Pre-Committed Seed` and added `unoptimized` to `<Image>`)
-  - `frontend/src/lib/api/media.ts` (`MODIFIED`: Added `validateLocalImageFile()` blocking non-image extensions/MIMEs client-side)
-  - `frontend/src/components/admin/DrawForm.tsx`, `frontend/src/app/[locale]/admin/draws/new/page.tsx`, `frontend/src/components/admin/DrawLifecyclePanel.tsx` & `frontend/src/components/admin/PrizeEditor.tsx` (`MODIFIED`: Always-visible Prize & Local Device Image Upload, removed Seed Commit UI, fixed `valuation_usd_cents`, and routed `/admin/draws/new` to `/admin/draws`)
-  - `frontend/src/components/admin/WinnerMetadataForm.tsx`, `frontend/src/components/draws/AdminMovingBeltStudio.tsx` & `frontend/src/app/[locale]/admin/draws/hall-of-fame/page.tsx` (`MODIFIED`: Replaced `#KNZ-ADM-...` generators and labels with `#KNZ-26-XXXX-YYYY`)
-  - `frontend/src/app/[locale]/admin/draws/page.tsx`, `frontend/src/app/[locale]/admin/draws/[id]/page.tsx` & `frontend/src/hooks/admin/useAdminDraws.ts` (`MODIFIED`: Simplified `/admin/draws` table at top of page, removed UUID & Seed Commit columns, added `active` tab, and added `ConfirmDialog` Draw Deletion)
-  - `frontend/src/tests/AdminMovingBeltAndCleanRaffle.test.ts`, `backend/tests/Feature/Admin/AdminDrawsSwitchboardAndWinnersTest.php` & `backend/tests/Feature/AdminMovingBeltDrawTest.php` (`MODIFIED`: Added automated regression tests covering all 5 requirements)
+- **Active Modified Files in Current Milestone (`12` Modified, `0` Created, `0` Deleted)**:
+  - `frontend/src/components/checkout/CheckoutBottomSheet.tsx` (`MODIFIED`: Defaulted `selectedGateway` to `'stripe'` and removed physical `left: 0` scroll property)
+  - `frontend/src/hooks/usePaymentStatus.ts` (`MODIFIED`: Forwarded `?session_id` query param to `/payment-status`, exposed `total_amount_cents` and `isExpired`)
+  - `frontend/src/components/checkout/PaymentStatusMonitor.tsx` (`MODIFIED`: Added bilingual expired session recovery state alongside failed/canceled states)
+  - `frontend/src/tests/PaymentGatewayInvariants.test.ts` (`MODIFIED`: Added invariants for default `stripe` gateway selection, `session_id` forwarding, and `isExpired` handling)
+  - `backend/app/Http/Controllers/PaymentController.php` (`MODIFIED`: Refactored `pay()` into 3-Phase non-blocking reservation releasing DB locks before Stripe HTTP calls; added 5s per-transaction polling lock with `?session_id` bypass; fixed `'currency' => 'USD'` and added `'total_amount_cents'`)
+  - `backend/app/Services/Payments/Drivers/StripeDriver.php` (`MODIFIED`: Added deterministic `Idempotency-Key` header on Checkout Session creation; mapped `expired` and `pending` webhook statuses accurately)
+  - `backend/app/Http/Controllers/PaymentWebhookController.php` (`MODIFIED`: Added concurrency-safe `resolveOrCreateWebhookLog()`, row-locked webhook fulfillment, and `expired`/`pending` state transitions)
+  - `backend/app/Services/TicketMintingService.php` (`MODIFIED`: Replaced per-ticket `Ticket::create()` SQL loop with batched `DB::table('tickets')->insertOrIgnore()` for 10K–1M user scale)
+  - `backend/app/Services/OrderService.php`, `backend/app/Jobs/GenerateTicketsJob.php`, `backend/app/Services/AffiliateCommissionService.php` & `backend/config/mail.php` (`MODIFIED`: Added 3s SMTP timeout and resilient mail transport failover so unreachable SMTP servers never block or crash synchronous webhook/polling fulfillment)
+  - `backend/tests/Feature/StripePaymentTest.php` (`MODIFIED`: Added feature tests for `Idempotency-Key` header, `checkout.session.expired` webhook handling, and active `session_id` polling reconciliation with 12-ticket bulk minting)
 - **Uncommitted User Changes Preserved**: `Yes` (All prior uncommitted work across `backend/` and `frontend/` preserved intact)
 
 ## 3. Completed Subtasks & Empirical Verification
-- [x] **Subtask 1**: Eliminated `#KNZ-ADM-...` ("ADM") ticket serials, `KNZiN` winner names, and `$0` prizes across the database (`2026_10_25_083000_normalize_admin_reserve_tickets_and_winners.php`), Moving Belt (`AdminMovingBeltStudio.tsx`), Winner Selection (`WinnerMetadataForm.tsx`), and Hall of Fame (`DrawWinnerResource.php`) — Verified via `php artisan migrate --force` (`DONE`) and unit/feature tests.
-- [x] **Subtask 2**: Enabled Local Device Image Upload with 3-Layer Binary Security Validation on `/ar/admin/draws/new` (`DrawForm.tsx`), Quick-Add Active Draw (`admin/draws/page.tsx`), and `PrizeEditor.tsx` (`AdminMediaController::uploadImage` + `validateLocalImageFile`) — Verified via `AdminDrawsSwitchboardAndWinnersTest` (`422` on disguised PDF, `201` on valid PNG).
-- [x] **Subtask 3**: Removed `Pre-Committed Seed` (`SeedCommitmentBadge`) from public `DrawCard.tsx` and removed `Seed Commit` (`الالتزام التشفيري`) from `/admin/draws`, `/admin/draws/new`, and `/admin/draws/[id]`.
-- [x] **Subtask 4**: Fixed UUIDv4 sorting bug so newly created & active draws appear at the top of `/ar/admin/draws`, simplified the table to 6 clean columns, and added `ConfirmDialog` Draw Deletion (`DELETE /api/v1/admin/draws/{id}`) for any draw status.
+- [x] **Subtask 1**: Defaulted `CheckoutBottomSheet.tsx` to `'stripe'`, forwarded `?session_id` in `usePaymentStatus.ts`, and handled `isExpired` in `PaymentStatusMonitor.tsx` — Verified via `PaymentGatewayInvariants.test.ts` (`7/7 passed`) and `agent_os.py scan` (`[PASS]`).
+- [x] **Subtask 2**: Decoupled MySQL row locks from external Stripe HTTP calls in `PaymentController::pay()`, added `Idempotency-Key` header in `StripeDriver::initiatePayment()`, and throttled active polling in `PaymentController::paymentStatus()`.
+- [x] **Subtask 3**: Hardened `PaymentWebhookController`, `StripeDriver::verifyWebhook()`, `TicketMintingService` bulk inserts, and SMTP failover in `OrderService` / `GenerateTicketsJob` / `AffiliateCommissionService`.
+- [x] **Subtask 4**: Verified live End-to-End against running Backend (`127.0.0.1:8001`), Frontend (`localhost:3000`), MySQL (`knzin_db`), and **Stripe MCP (`acct_1UMVl7ABiEEKBZEz`)** (`cs_test_a1DFbcnT9D6Ysr2R2uWCTBMlAmJh9xR3MMXbZVEhZrLGdcNOvJSHOKAWF9` & `cs_test_a1aWbIUmOcg9P1hrY6h9m9JErMcI8M8omzHFgyct3QZQgsZXXvpfW1Nj0G`).
 
 ## 4. Current In-Progress Work
-- None — all requested tasks in this session are complete, verified, and checkpointed.
+- None — all tasks complete and verified.
 
 ## 5. Known Blockers, Failing Tests & Edge Cases
 - None (`0` failing tests, `0` guard violations).
 
 ## 6. Immediate Next Executable Actions
-1. Ready for Owner manual visual acceptance or the next feature instruction under `/engineering-workflow` (Stage 1: Ingestion & Sizing).
+1. Ready for Owner manual browser test using the live Stripe Checkout Session link or next instruction.

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Link, usePathname, useRouter, saveScrollForLocaleSwitch } from '@/i18n/routing';
 import { useTheme } from '@/components/providers/ThemeProvider';
+import { isTrustedOAuthOrigin } from '@/lib/safe-url';
 import {
   Loader2,
   ChevronDown,
@@ -44,9 +45,13 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { useLearnerTickets } from '@/hooks/useLearnerTickets';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
-import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
+import {
+  ADMIN_DEVICE_EVENT,
+  getPreferredLoginPath,
+  isRegisteredAdminDevice,
+  markAsAdminDevice,
+} from '@/lib/admin/device';
 import { USER_MENU_ITEMS, UserMenuItemId } from '@/lib/user-menu';
-import { getApiBaseUrl } from '@/lib/api-client';
 import { resolveAvatarUrl } from '@/lib/api/profile';
 
 const USER_MENU_ICONS: Record<UserMenuItemId, { icon: React.ElementType; className: string }> = {
@@ -89,7 +94,7 @@ export default function HeaderHUD() {
   const { totalTickets } = useLearnerTickets();
 
   const router = useRouter();
-  const { user: authUser, token, logout } = useAuth();
+  const { user: authUser, token, logout, verifyGoogleCredential } = useAuth();
   const { isAdmin, capabilities } = useAdminAccess(token);
 
   const user = React.useMemo<AuthUser | null>(
@@ -117,17 +122,9 @@ export default function HeaderHUD() {
   const [isTicketsDrawerOpen, setIsTicketsDrawerOpen] = useState(false);
   const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
   const { unreadCount } = useNotifications();
-  const [isMac, setIsMac] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
-  const { data: cmsData } = useSiteWideCms();
-  const siteShell = cmsData?.sections?.site_shell;
-
   useEffect(() => {
-    if (typeof navigator !== 'undefined') {
-      setIsMac(/Mac|iPod|iPhone|iPad/.test(navigator.userAgent));
-    }
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -177,6 +174,65 @@ export default function HeaderHUD() {
     setIsTicketsDrawerOpen(false);
   }, [pathname]);
 
+  // Handle Google OAuth 2.0 id_token redirect landing on http://localhost:3000/#id_token=...
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      pathname.includes('/auth/login') ||
+      !window.location.hash.includes('id_token=')
+    ) {
+      return;
+    }
+
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const idToken = hashParams.get('id_token');
+    const rawState = hashParams.get('state');
+    if (!idToken) return;
+
+    // Immediately scrub token from URL bar
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+    if (window.opener && window.opener !== window) {
+      let targetOrigin = window.location.origin;
+      try {
+        if (rawState) {
+          const parsedState = JSON.parse(rawState);
+          if (isTrustedOAuthOrigin(parsedState?.origin)) {
+            targetOrigin = new URL(parsedState.origin).origin;
+          }
+        }
+      } catch {
+        // Default to current origin
+      }
+      window.opener.postMessage(
+        { type: 'KNZIN_GOOGLE_OAUTH_ID_TOKEN', credential: idToken, state: rawState },
+        targetOrigin
+      );
+      window.close();
+      return;
+    }
+
+    // Same-window redirect: if initiated from a trusted origin, forward back to that origin's login handler
+    try {
+      if (rawState) {
+        const parsed = JSON.parse(rawState);
+        if (parsed?.origin && parsed.origin !== window.location.origin && isTrustedOAuthOrigin(parsed.origin)) {
+          const safeOrigin = new URL(parsed.origin).origin;
+          const targetLocale = parsed.locale === 'en' ? 'en' : 'ar';
+          const redirectQuery = parsed.redirect ? `?redirect=${encodeURIComponent(parsed.redirect)}` : '';
+          window.location.replace(
+            `${safeOrigin}/${targetLocale}/auth/login${redirectQuery}#id_token=${encodeURIComponent(idToken)}`
+          );
+          return;
+        }
+      }
+    } catch {
+      // Ignore state parse errors and verify directly
+    }
+
+    void verifyGoogleCredential(idToken);
+  }, [locale, pathname, verifyGoogleCredential]);
+
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const mql = window.matchMedia('(min-width: 1024px)');
@@ -192,21 +248,48 @@ export default function HeaderHUD() {
   }, []);
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isAdminDevice, setIsAdminDevice] = useState(false);
+
+  useEffect(() => {
+    const syncAdminDevice = () => {
+      setIsAdminDevice(isRegisteredAdminDevice());
+    };
+    syncAdminDevice();
+    window.addEventListener('storage', syncAdminDevice);
+    window.addEventListener(ADMIN_DEVICE_EVENT, syncAdminDevice);
+    return () => {
+      window.removeEventListener('storage', syncAdminDevice);
+      window.removeEventListener(ADMIN_DEVICE_EVENT, syncAdminDevice);
+    };
+  }, [isAdmin, authUser?.id]);
+
+  const loginHref: '/admin/login' | '/auth/login' = isAdminDevice ? '/admin/login' : '/auth/login';
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
+    const shouldRedirectToAdminLogin = Boolean(
+      isAdmin ||
+        authUser?.is_admin ||
+        authUser?.isAdmin ||
+        authUser?.is_protected_owner ||
+        isRegisteredAdminDevice()
+    );
+    if (isAdmin || authUser?.is_admin || authUser?.isAdmin || authUser?.is_protected_owner) {
+      markAsAdminDevice({ adminEmail: authUser?.email });
+    }
     try {
       // Revokes the Sanctum token server-side, then clears local identity and cached data.
       await logout();
     } finally {
-      window.location.href = `/${locale}/auth/login?logged_out=1`;
+      window.location.href = shouldRedirectToAdminLogin
+        ? `/${locale}/admin/login?logged_out=1`
+        : `/${locale}/auth/login?logged_out=1`;
     }
   };
 
   const handleGoogleLogin = () => {
-    const backendUrl = getApiBaseUrl();
-    window.location.href = `${backendUrl}/auth/google/redirect`;
+    router.push(getPreferredLoginPath());
   };
 
   const toggleLanguage = () => {
@@ -233,13 +316,6 @@ export default function HeaderHUD() {
     if (pathname === targetPath && typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  };
-
-  const handleToggleMobileNotifications = () => {
-    setIsMobileMenuOpen(false);
-    setIsMoreDrawerOpen(false);
-    setIsSettingsDrawerOpen(false);
-    setIsNotificationDrawerOpen((prev) => !prev);
   };
 
   const handleToggleMobileMore = () => {
@@ -384,7 +460,8 @@ export default function HeaderHUD() {
             </Link>
           ) : (
             <Link
-              href="/auth/login"
+              href={loginHref}
+              data-default-href="/auth/login"
               data-testid="mobile-top-signin-cta"
               className="lg:hidden inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors shadow-2xs shrink-0"
             >
@@ -430,7 +507,8 @@ export default function HeaderHUD() {
           {/* Sign In quick button when unauthenticated (Desktop >= 1024px) */}
           {!user && (
             <Link
-              href="/auth/login"
+              href={loginHref}
+              data-default-href="/auth/login"
               data-testid="header-signin-cta"
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-2xs cursor-pointer shrink-0"
             >
@@ -606,6 +684,7 @@ export default function HeaderHUD() {
         onOpenChange={setIsMobileMenuOpen}
         user={user}
         isAdmin={isAdmin}
+        loginHref={loginHref}
         adminCapabilities={capabilities}
         onLogout={handleLogout}
         isLoggingOut={isLoggingOut}

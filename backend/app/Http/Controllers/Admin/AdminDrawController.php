@@ -115,7 +115,8 @@ class AdminDrawController extends ApiController
     public function publish(Request $request, string $id): JsonResponse
     {
         $draw = Draw::findOrFailByIdOrAlias($id);
-        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 
@@ -134,7 +135,8 @@ class AdminDrawController extends ApiController
     public function complete(Request $request, string $id): JsonResponse
     {
         $draw = Draw::findOrFailByIdOrAlias($id);
-        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 
@@ -153,7 +155,8 @@ class AdminDrawController extends ApiController
     public function toggleActive(Request $request, string $id): JsonResponse
     {
         $draw = Draw::findOrFailByIdOrAlias($id);
-        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 
@@ -177,7 +180,8 @@ class AdminDrawController extends ApiController
     public function alternate(Request $request, string $id): JsonResponse
     {
         $draw = Draw::findOrFailByIdOrAlias($id);
-        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 
@@ -199,7 +203,8 @@ class AdminDrawController extends ApiController
     public function destroy(Request $request, string $id): JsonResponse
     {
         $draw = Draw::findOrFailByIdOrAlias($id);
-        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 

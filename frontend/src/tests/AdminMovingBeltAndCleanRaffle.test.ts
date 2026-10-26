@@ -389,4 +389,57 @@ describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter 
       'Both /admin/draws and /admin/draws/[id] must allow deleting draws with ConfirmDialog confirmation'
     );
   });
+
+  it('9. Preserves authoritative countdown across refresh/remount, formats local datetime inputs by tier, and hides concluded draw cards after 5 minutes', () => {
+    const drawFormSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/admin/DrawForm.tsx'),
+      'utf8'
+    );
+    const countdownSrc = fs.readFileSync(
+      path.join(srcRoot, 'hooks/useCountdown.ts'),
+      'utf8'
+    );
+    const useDrawsSrc = fs.readFileSync(
+      path.join(srcRoot, 'hooks/useDraws.ts'),
+      'utf8'
+    );
+    const drawCardSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/DrawCard.tsx'),
+      'utf8'
+    );
+    const arenaSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/DrawsArena.tsx'),
+      'utf8'
+    );
+    const heroDrawSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/HeroGrandPrizeCountdown.tsx'),
+      'utf8'
+    );
+
+    assert.ok(
+      drawFormSrc.includes('toLocalDateTimeInputValue') &&
+        drawFormSrc.includes('defaultEndsAtForTier'),
+      'DrawForm.tsx must format datetime-local inputs in local timezone and auto-compute default endsAt per tier'
+    );
+
+    assert.ok(
+      countdownSrc.includes('recordAuthoritativeServerTime') &&
+        useDrawsSrc.includes('recordAuthoritativeServerTime'),
+      'useCountdown.ts and useDraws.ts must record server clock offset at fetch time so cached re-renders never shift the timer'
+    );
+
+    assert.ok(
+      drawCardSrc.includes('draw-card-concluded-state-') &&
+        arenaSrc.includes('disappears_at') &&
+        arenaSrc.includes('disappearanceClockMs'),
+      'DrawCard.tsx and DrawsArena.tsx must show the concluded state for 5 minutes and automatically remove the card at disappears_at'
+    );
+
+    assert.ok(
+      heroDrawSrc.includes('imminentDraws.length > 0') &&
+        heroDrawSrc.includes('return [imminentDraws[0]]') &&
+        heroDrawSrc.includes('threeDrawCards.length > 1 &&'),
+      'HeroGrandPrizeCountdown.tsx must isolate and pin any draw with under a 3-hour timer on the homepage and hide carousel controls when pinned'
+    );
+  });
 });

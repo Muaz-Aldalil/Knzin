@@ -6,7 +6,7 @@ import { apiClient, ApiError } from '@/lib/api-client';
 
 export interface LatestPaymentTransaction {
   id: string;
-  gateway: 'zaincash' | 'asiahawala' | 'stripe' | 'simulator';
+  gateway: 'stripe' | 'simulator';
   gateway_transaction_id?: string | null;
   status: 'initiated' | 'processing' | 'success' | 'failed' | 'expired' | 'duplicate_charge_flagged';
   paid_at?: string | null;
@@ -18,6 +18,7 @@ export interface PaymentStatusData {
   status: 'pending' | 'completed' | 'failed' | 'expired';
   tickets_status: 'pending' | 'minted';
   promotional_tickets_granted: number;
+  total_amount_cents?: number;
   paid_amount_gateway: number;
   currency: string;
   latest_transaction?: LatestPaymentTransaction | null;
@@ -31,13 +32,21 @@ export function usePaymentStatus(orderNumber?: string | null, enabled: boolean =
     queryFn: async () => {
       if (!orderNumber) throw new Error('Order number is required');
       setAttempts((prev) => prev + 1);
-      let emailParam = '';
+      const queryParams = new URLSearchParams();
       if (typeof window !== 'undefined') {
         const searchParams = new URLSearchParams(window.location.search);
-        emailParam = searchParams.get('email') || localStorage.getItem('knzin_guest_email') || '';
+        const emailParam = searchParams.get('email') || localStorage.getItem('knzin_guest_email') || '';
+        const sessionIdParam = searchParams.get('session_id') || '';
+        if (emailParam) {
+          queryParams.set('email', emailParam);
+        }
+        if (sessionIdParam) {
+          queryParams.set('session_id', sessionIdParam);
+        }
       }
-      const endpoint = emailParam
-        ? `/checkout/orders/${orderNumber}/payment-status?email=${encodeURIComponent(emailParam)}`
+      const qs = queryParams.toString();
+      const endpoint = qs
+        ? `/checkout/orders/${orderNumber}/payment-status?${qs}`
         : `/checkout/orders/${orderNumber}/payment-status`;
       return apiClient<PaymentStatusData>(endpoint);
     },
@@ -45,7 +54,7 @@ export function usePaymentStatus(orderNumber?: string | null, enabled: boolean =
     refetchInterval: (q) => {
       const data = q.state.data;
       if (!data) return 3000;
-      if (data.status === 'completed' || data.status === 'failed') {
+      if (data.status === 'completed' || data.status === 'failed' || data.status === 'expired') {
         return false;
       }
       if (attempts >= 20) {
@@ -59,8 +68,9 @@ export function usePaymentStatus(orderNumber?: string | null, enabled: boolean =
 
   const data = query.data;
   const isCompleted = data?.status === 'completed';
+  const isExpired = data?.status === 'expired' || data?.latest_transaction?.status === 'expired';
   const isFailed = data?.status === 'failed' || data?.latest_transaction?.status === 'failed';
-  const isPending = data?.status === 'pending' && !isFailed;
+  const isPending = data?.status === 'pending' && !isFailed && !isExpired;
   const isTimedOut = attempts >= 20 && isPending;
 
   return {
@@ -70,6 +80,7 @@ export function usePaymentStatus(orderNumber?: string | null, enabled: boolean =
     error: query.error,
     isCompleted,
     isFailed,
+    isExpired,
     isPending,
     isTimedOut,
     attempts,

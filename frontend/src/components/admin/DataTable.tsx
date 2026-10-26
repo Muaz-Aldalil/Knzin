@@ -168,15 +168,19 @@ export function DataTable<T>({
           </span>
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={() => onPageChange?.(currentPage - 1)}
               disabled={currentPage <= 1}
+              aria-label={isAr ? 'الصفحة السابقة' : 'Previous page'}
               className="p-1.5 rounded-lg border border-border-subtle disabled:opacity-30 disabled:pointer-events-none hover:bg-surface-elevated"
             >
               {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
             </button>
             <button
+              type="button"
               onClick={() => onPageChange?.(currentPage + 1)}
               disabled={currentPage >= lastPage}
+              aria-label={isAr ? 'الصفحة التالية' : 'Next page'}
               className="p-1.5 rounded-lg border border-border-subtle disabled:opacity-30 disabled:pointer-events-none hover:bg-surface-elevated"
             >
               {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}

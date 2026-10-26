@@ -92,4 +92,114 @@ describe('Authentication Flow & Invariants', () => {
       'LessonPlayerClientView must restore knzin_pending_checkout'
     );
   });
+
+  it('Secondary Google buttons route to /auth/login instead of unconfigured /auth/google/redirect when mockEmail is absent, and next.config.ts sets COOP same-origin-allow-popups', () => {
+    const headerHud = fs.readFileSync(path.resolve(__dirname, '../components/layout/HeaderHUD.tsx'), 'utf8');
+    const howItWorks = fs.readFileSync(path.resolve(__dirname, '../components/layout/HowItWorksModal.tsx'), 'utf8');
+    const googleLoginBtn = fs.readFileSync(path.resolve(__dirname, '../components/auth/GoogleLoginButton.tsx'), 'utf8');
+    const googleIdentityBtn = fs.readFileSync(path.resolve(__dirname, '../components/auth/GoogleIdentityButton.tsx'), 'utf8');
+    const nextConfig = fs.readFileSync(path.resolve(__dirname, '../../next.config.ts'), 'utf8');
+
+    assert.ok(
+      !headerHud.includes('/auth/google/redirect'),
+      'HeaderHUD must route handleGoogleLogin to /auth/login instead of /auth/google/redirect'
+    );
+    assert.ok(
+      !howItWorks.includes('/auth/google/redirect'),
+      'HowItWorksModal must route handleGoogleContinue to /auth/login instead of /auth/google/redirect'
+    );
+    assert.ok(
+      googleLoginBtn.includes('if (mockEmail)') && googleLoginBtn.includes('/auth/login'),
+      'GoogleLoginButton must only hit /auth/google/redirect when mockEmail is explicitly passed'
+    );
+    assert.ok(
+      googleIdentityBtn.includes('if (mockEmail)'),
+      'GoogleIdentityButton fallback must only hit /auth/google/redirect when mockEmail is explicitly passed'
+    );
+    assert.ok(
+      nextConfig.includes('same-origin-allow-popups'),
+      'next.config.ts must set Cross-Origin-Opener-Policy to same-origin-allow-popups for Google GIS popups'
+    );
+  });
+
+  it('Admin login & Profile enforce 3 Security Questions, Google Auth, and email-verified remake permission', () => {
+    const authLoginPage = fs.readFileSync(path.resolve(__dirname, '../app/[locale]/auth/login/page.tsx'), 'utf8');
+    const adminLoginPage = fs.readFileSync(path.resolve(__dirname, '../app/[locale]/admin/login/page.tsx'), 'utf8');
+    const profilePage = fs.readFileSync(path.resolve(__dirname, '../app/[locale]/profile/page.tsx'), 'utf8');
+    const profileApi = fs.readFileSync(path.resolve(__dirname, '../lib/api/profile.ts'), 'utf8');
+
+    assert.ok(
+      authLoginPage.includes('/admin/auth/verify-questions') &&
+        authLoginPage.includes('/admin/auth/questions/send-reset-otp'),
+      'Public login page must support the 3 Admin Security Questions challenge and email remake OTP'
+    );
+    assert.ok(
+      adminLoginPage.includes('GoogleIdentityButton') &&
+        adminLoginPage.includes('/admin/auth/questions/send-reset-otp'),
+      'Admin login page must support Google Sign-In and email remake OTP for security questions'
+    );
+    assert.ok(
+      profilePage.includes('profile-admin-security-questions-card') &&
+        profilePage.includes('sendAdminSecurityQuestionsOtp') &&
+        profilePage.includes('updateAdminSecurityQuestions') &&
+        profilePage.includes('areAllSecQuestionsFilled') &&
+        profilePage.includes('canSendSecOtp') &&
+        !profilePage.includes('DEV OTP:'),
+      'Profile page must require all 3 security questions & answers before sending email OTP and must not render a DEV OTP div in the app'
+    );
+    assert.ok(
+      profileApi.includes('/user/security-questions') &&
+        profileApi.includes('/user/security-questions/send-otp'),
+      'Profile API client must expose /user/security-questions and /user/security-questions/send-otp'
+    );
+  });
+
+  it('Admin device persistence (knzin_admin_device) routes Admin logout and Sign-In CTAs to /admin/login with a Learner Sign-In escape hatch', () => {
+    const adminDeviceLib = fs.readFileSync(path.resolve(__dirname, '../lib/admin/device.ts'), 'utf8');
+    const useAuthHook = fs.readFileSync(path.resolve(__dirname, '../hooks/useAuth.ts'), 'utf8');
+    const headerHud = fs.readFileSync(path.resolve(__dirname, '../components/layout/HeaderHUD.tsx'), 'utf8');
+    const mobileNavSheet = fs.readFileSync(path.resolve(__dirname, '../components/layout/MobileNavSheet.tsx'), 'utf8');
+    const profilePage = fs.readFileSync(path.resolve(__dirname, '../app/[locale]/profile/page.tsx'), 'utf8');
+    const adminLoginPage = fs.readFileSync(path.resolve(__dirname, '../app/[locale]/admin/login/page.tsx'), 'utf8');
+    const authLoginPage = fs.readFileSync(path.resolve(__dirname, '../app/[locale]/auth/login/page.tsx'), 'utf8');
+
+    assert.ok(
+      adminDeviceLib.includes('knzin_admin_device') &&
+        adminDeviceLib.includes('isRegisteredAdminDevice') &&
+        adminDeviceLib.includes('markAsAdminDevice') &&
+        adminDeviceLib.includes('ipAddress') &&
+        adminDeviceLib.includes('deviceFingerprint'),
+      'admin/device.ts must persist knzin_admin_device with deviceFingerprint and ipAddress in localStorage'
+    );
+    assert.ok(
+      useAuthHook.includes('markAsAdminDevice') &&
+        !useAuthHook.includes("removeItem('knzin_admin_device')"),
+      'useAuth must mark admin devices and never clear knzin_admin_device on logout'
+    );
+    assert.ok(
+      headerHud.includes('/admin/login?logged_out=1') &&
+        headerHud.includes("isAdminDevice ? '/admin/login' : '/auth/login'") &&
+        headerHud.includes('loginHref={loginHref}'),
+      'HeaderHUD must redirect Admin logouts to /admin/login?logged_out=1 and route Sign-In to /admin/login on Admin devices'
+    );
+    assert.ok(
+      mobileNavSheet.includes("loginHref = '/auth/login'") &&
+        mobileNavSheet.includes('href={loginHref}'),
+      'MobileNavSheet must accept loginHref and route Sign-In to /admin/login on Admin devices'
+    );
+    assert.ok(
+      profilePage.includes('/admin/login?logged_out=1'),
+      'ProfilePage must redirect Admin logouts to /admin/login?logged_out=1'
+    );
+    assert.ok(
+      adminLoginPage.includes('/auth/login?mode=learner') &&
+        adminLoginPage.includes('markAsAdminDevice'),
+      'Admin login page must mark device on auth and provide /auth/login?mode=learner escape hatch'
+    );
+    assert.ok(
+      authLoginPage.includes("searchParams.get('mode') === 'learner'") &&
+        authLoginPage.includes('isRegisteredAdminDevice()'),
+      'Learner auth login page must redirect registered Admin devices to /admin/login unless ?mode=learner is passed'
+    );
+  });
 });

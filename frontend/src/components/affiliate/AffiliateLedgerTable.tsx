@@ -1,8 +1,7 @@
 'use client';
 
-import React from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { ArrowDownLeft, ArrowUpRight, Clock, CheckCircle2, XCircle, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { AffiliateLedgerEntryItem, AffiliateLedgerPagination, LedgerEntryType } from '@/hooks/useAffiliateLedger';
 
 interface AffiliateLedgerTableProps {

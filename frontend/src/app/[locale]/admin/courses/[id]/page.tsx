@@ -43,7 +43,10 @@ import {
   RotateCcw,
   Archive,
   HelpCircle,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
+import CourseCard from '@/components/catalog/CourseCard';
 import { normalizeImageUrl } from '@/lib/image';
 import { uploadAdminAudio, uploadAdminImage, uploadAdminPdf } from '@/lib/api/media';
 import { isSafeMediaUrl, sanitizeMediaUrl, validateMediaUrlInput } from '@/lib/safe-url';
@@ -92,6 +95,7 @@ export default function CourseDetailPage() {
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [coverImageError, setCoverImageError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
+  const [isCardPreviewOpen, setIsCardPreviewOpen] = useState(false);
   const [priceDollars, setPriceDollars] = useState('10.00');
   const [promotionalTickets, setPromotionalTickets] = useState('15');
   const [displayPriceLabel, setDisplayPriceLabel] = useState('');
@@ -760,6 +764,20 @@ export default function CourseDetailPage() {
               <span>{isAr ? 'حذف / أرشفة الدورة' : 'Delete / Archive'}</span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => setIsCardPreviewOpen((prev) => !prev)}
+              data-testid="toggle-course-card-preview-btn"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                isCardPreviewOpen
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-surface-elevated border-border-subtle text-content-primary hover:border-primary/40'
+              }`}
+            >
+              {isCardPreviewOpen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5 text-primary" />}
+              <span>{isAr ? 'معاينة البطاقة' : 'Card Preview'}</span>
+            </button>
+
             <Link
               href={`/${locale}/admin/courses/guide`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary hover:text-primary-hover transition-colors shadow-2xs"
@@ -770,6 +788,36 @@ export default function CourseDetailPage() {
             </Link>
           </div>
         </div>
+
+        {isCardPreviewOpen && (
+          <div
+            data-testid="course-single-card-preview"
+            className="rounded-2xl bg-surface border-2 border-primary/30 p-5 space-y-3"
+          >
+            <div className="text-xs font-extrabold text-primary">
+              {isAr ? 'معاينة حية لبطاقة الدورة المستهدفة:' : 'Targeted Single-Card Live Preview:'}
+            </div>
+            <div className="max-w-md mx-auto">
+              <CourseCard
+                course={{
+                  id: course.id,
+                  slug: slug.trim() || course.slug,
+                  title_ar: titleAr.trim() || course.title_ar,
+                  title_en: titleEn.trim() || course.title_en,
+                  description_ar: descAr.trim() || course.description_ar,
+                  description_en: descEn.trim() || course.description_en,
+                  cover_image_url: coverImageUrl.trim() || course.cover_image_url || '',
+                  bundle_price_cents: Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)),
+                  bundle_promotional_tickets: Math.max(1, parseInt(promotionalTickets, 10) || 12),
+                  display_price_label: displayPriceLabel.trim() || '$10.00',
+                  parts_count: course.parts?.length || 6,
+                  categories: selectedCategories,
+                }}
+                onQuickCheckout={() => {}}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Tab Navigation */}
         <div className="flex items-center gap-1 bg-surface-elevated p-1 rounded-2xl border border-border-subtle text-xs sm:text-sm overflow-x-auto">

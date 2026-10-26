@@ -12,7 +12,14 @@ class AdminRoutesCapabilityCoverageTest extends TestCase
         $adminRoutes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($r) => str_starts_with($r->uri(), 'api/v1/admin'));
 
-        $this->assertCount(65, $adminRoutes, 'Expected exactly 65 admin routes.');
+        $this->assertCount(79, $adminRoutes, 'Expected exactly 79 admin routes.');
+
+        $selfServiceSessionRoutes = [
+            'api/v1/admin/me',
+            'api/v1/admin/session/extend',
+            'api/v1/admin/security-questions',
+            'api/v1/admin/security-questions/send-otp',
+        ];
 
         foreach ($adminRoutes as $route) {
             $uri = $route->uri();
@@ -21,6 +28,13 @@ class AdminRoutesCapabilityCoverageTest extends TestCase
             // Invariant 4: No bootstrap route exists under API
             $this->assertStringNotContainsString('bootstrap', $uri, "Admin routes must never expose bootstrap endpoint: {$uri}");
 
+            // Pre-auth admin login/recovery routes must be throttled
+            if (str_starts_with($uri, 'api/v1/admin/auth/')) {
+                $hasThrottle = collect($middleware)->contains(fn ($m) => str_starts_with($m, 'throttle:'));
+                $this->assertTrue($hasThrottle, "Admin auth route [{$uri}] must be rate-limited.");
+                continue;
+            }
+
             // Invariant 1: All protected admin routes must have admin.principal
             $this->assertContains(
                 'admin.principal',
@@ -28,8 +42,8 @@ class AdminRoutesCapabilityCoverageTest extends TestCase
                 "Admin route [{$uri}] is missing 'admin.principal' middleware."
             );
 
-            // Invariant 2 & 3: GET /me and POST /session/extend are the intentional session exceptions to admin.capability
-            if (in_array($uri, ['api/v1/admin/me', 'api/v1/admin/session/extend'], true)) {
+            // Invariant 2 & 3: Self-service session/2FA routes are intentional exceptions to admin.capability
+            if (in_array($uri, $selfServiceSessionRoutes, true)) {
                 $hasCapabilityMiddleware = collect($middleware)->contains(fn ($m) => str_starts_with($m, 'admin.capability'));
                 $this->assertFalse(
                     $hasCapabilityMiddleware,

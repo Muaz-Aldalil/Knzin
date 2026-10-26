@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Wallet, Clock, TrendingUp, Ticket, ArrowUpRight } from 'lucide-react';
 import { AffiliateKpis } from '@/hooks/useAffiliateDashboard';

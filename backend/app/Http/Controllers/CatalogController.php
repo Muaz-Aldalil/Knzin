@@ -16,11 +16,15 @@ class CatalogController extends ApiController
     public function index(\Illuminate\Http\Request $request): JsonResponse
     {
         $sort = $request->query('sort', 'bestselling');
-        $limit = min(max((int) $request->query('limit', 20), 1), 50);
+        $rawLimit = $request->query('limit');
+        $limit = ($rawLimit !== null && $rawLimit !== '')
+            ? min(max((int) $rawLimit, 1), 500)
+            : null;
+        $limitCacheKey = $limit !== null ? (string) $limit : 'all';
         $category = trim((string) $request->query('category', ''));
         $cacheKey = $category !== ''
-            ? "catalog_courses_index_{$sort}_{$limit}_" . md5(mb_strtolower($category))
-            : "catalog_courses_index_{$sort}_{$limit}";
+            ? "catalog_courses_index_{$sort}_{$limitCacheKey}_" . md5(mb_strtolower($category))
+            : "catalog_courses_index_{$sort}_{$limitCacheKey}";
 
         $courses = Cache::remember($cacheKey, 300, function () use ($sort, $limit, $category) {
             $query = Course::where('is_active', true)
@@ -49,7 +53,7 @@ class CatalogController extends ApiController
                 })->values();
             }
 
-            return $allActive->take($limit);
+            return $limit !== null ? $allActive->take($limit) : $allActive->values();
         });
 
         return $this->successResponse(
@@ -62,7 +66,7 @@ class CatalogController extends ApiController
     /**
      * Show a single course by slug with all modular parts.
      */
-    public function show(string $slug): JsonResponse
+    public function show(\Illuminate\Http\Request $request, string $slug): JsonResponse
     {
         $course = Course::where('slug', $slug)
             ->where('is_active', true)
@@ -80,10 +84,15 @@ class CatalogController extends ApiController
             );
         }
 
+        $authUser = $request->user('sanctum') ?? auth('sanctum')->user();
+        $cacheControl = ($authUser && $authUser->isAdmin())
+            ? 'private, no-store, max-age=0'
+            : 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
+
         return $this->successResponse(
             new CourseResource($course),
             Response::HTTP_OK,
-            ['Cache-Control' => 'public, max-age=60, s-maxage=300, stale-while-revalidate=600']
+            ['Cache-Control' => $cacheControl]
         );
     }
 }

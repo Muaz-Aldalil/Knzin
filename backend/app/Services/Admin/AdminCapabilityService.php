@@ -68,6 +68,10 @@ class AdminCapabilityService
         }
 
         DB::transaction(function () use ($user, $capability, $actor, $auditContext) {
+            if ($user->auth_provider !== 'google') {
+                $user->update(['auth_provider' => 'google']);
+            }
+
             $user->grantCapability($capability, $actor, 'delegated_admin');
 
             if ($auditContext) {

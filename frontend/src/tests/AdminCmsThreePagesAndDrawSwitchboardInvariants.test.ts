@@ -43,13 +43,14 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
     assert.ok(
       countdownSource.includes('text-xs font-bold text-primary') &&
         countdownSource.includes('bg-primary hover:bg-primary-hover text-white') &&
-        countdownSource.includes('flex flex-row items-center gap-2.5 sm:gap-3 pt-1') &&
+        countdownSource.includes('flex flex-row flex-wrap sm:flex-nowrap lg:flex-wrap xl:flex-nowrap items-center gap-2 sm:gap-2.5 pt-1 w-full') &&
+        countdownSource.includes('lg:col-span-7 min-w-0') &&
         !countdownSource.includes('<ArrowRight') &&
         !countdownSource.includes('<Gift') &&
         countdownSource.includes('w-2.5 h-2.5 bg-primary') &&
         !countdownSource.includes('w-10') &&
         countdownSource.includes('whitespace-nowrap shrink-0'),
-      'HeroGrandPrizeCountdown uses primary color for top draw badge, renders icon-free Watch & Browse buttons side-by-side, uses a dot for active draw indicator, and keeps Prev/Next draw buttons single-line responsive'
+      'HeroGrandPrizeCountdown uses primary color for top draw badge, renders icon-free Watch & Browse buttons responsively without mobile or desktop overflow, uses a dot for active draw indicator, and keeps Prev/Next draw buttons single-line responsive'
     );
     assert.ok(latestWinnersSource.includes('latest_winners_title_ar'), 'LatestThreeWinnersRow supports CMS title override');
     assert.ok(latestWinnersSource.includes('latest_winners_visible === false'), 'LatestThreeWinnersRow honors CMS visibility toggle');
@@ -90,16 +91,56 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
     );
   });
 
-  it('4. Admin CMS Studio provides 3-Page organization and interactive AR/EN + Desktop/Mobile Live Preview', () => {
+  it('4. Admin CMS Studio connects 3-Page modules without Hub preview bloat and provides zero-iframe Targeted Section & Single-Card Previews', () => {
     const cmsLayoutSource = readSrc('components/admin/cms/CmsFormLayout.tsx');
     const cmsHubSource = readSrc('app/[locale]/admin/landing/page.tsx');
+    const useAdminCmsSource = readSrc('hooks/admin/useAdminCms.ts');
+    const createCourseSource = readSrc('app/[locale]/admin/courses/new/page.tsx');
+    const editCourseSource = readSrc('app/[locale]/admin/courses/[id]/page.tsx');
+    const drawFormSource = readSrc('components/admin/DrawForm.tsx');
+    const adminDrawsSource = readSrc('app/[locale]/admin/draws/page.tsx');
 
-    assert.ok(cmsLayoutSource.includes('<iframe'), 'CmsFormLayout embeds interactive live preview iframe');
-    assert.ok(cmsLayoutSource.includes('previewLocale'), 'CmsFormLayout supports AR/EN preview toggle');
-    assert.ok(cmsLayoutSource.includes('previewViewport'), 'CmsFormLayout supports Desktop/Mobile viewport toggle');
+    assert.ok(
+      !cmsHubSource.includes('<iframe') && !cmsHubSource.includes('hub-live-preview-dock'),
+      'Admin CMS Studio Hub removes full-app iframe preview dock and acts strictly as a module connector'
+    );
     assert.ok(
       cmsHubSource.includes('page1_home') && cmsHubSource.includes('page2_draws') && cmsHubSource.includes('page3_partners'),
       'Admin CMS Hub organizes editors by the 3 public user-facing pages'
+    );
+
+    assert.ok(!cmsLayoutSource.includes('<iframe'), 'CmsFormLayout eliminates full-app iframe rendering');
+    assert.ok(
+      cmsLayoutSource.includes('cms-targeted-section-preview') &&
+        cmsLayoutSource.includes('cms-preview-subblock-tabs') &&
+        cmsLayoutSource.includes('HeroGrandPrizeCountdown') &&
+        cmsLayoutSource.includes('LatestThreeWinnersRow') &&
+        cmsLayoutSource.includes('FaqAccordion') &&
+        cmsLayoutSource.includes('ActivityTicker') &&
+        cmsLayoutSource.includes('Footer') &&
+        cmsLayoutSource.includes('ReferralLinkCard'),
+      'CmsFormLayout renders zero-iframe targeted section preview with focused sub-block tabs and reuses existing public components'
+    );
+    assert.ok(cmsLayoutSource.includes('previewLocale'), 'CmsFormLayout supports AR/EN preview toggle');
+    assert.ok(cmsLayoutSource.includes('previewViewport'), 'CmsFormLayout supports Desktop/Mobile viewport toggle');
+    assert.ok(
+      useAdminCmsSource.includes('setCmsLiveDraft') && useAdminCmsSource.includes('useCmsLiveDraft'),
+      'useAdminCms synchronizes live unsaved section drafts into useSiteWideCms in memory'
+    );
+
+    assert.ok(
+      createCourseSource.includes('course-single-card-preview') &&
+        createCourseSource.includes('<CourseCard') &&
+        editCourseSource.includes('course-single-card-preview') &&
+        editCourseSource.includes('<CourseCard'),
+      'Course create and edit pages provide targeted single-card CourseCard live preview'
+    );
+    assert.ok(
+      drawFormSource.includes('draw-single-card-preview') &&
+        drawFormSource.includes('<DrawCard') &&
+        adminDrawsSource.includes('draw-single-card-preview') &&
+        adminDrawsSource.includes('<DrawCard'),
+      'DrawForm and Quick-Add Draw provide targeted single-card DrawCard live preview'
     );
   });
 
@@ -109,7 +150,7 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
 
     assert.ok(adminDrawsPage.includes('activate_immediately: true'), 'Admin Draws supports 1-step Add & Activate Draw');
     assert.ok(adminDrawsPage.includes('toggleActiveDraw'), 'Admin Draws supports 1-click Disable/Enable active draw');
-    assert.ok(adminDrawsPage.includes('alternateDraw'), 'Admin Draws supports 1-click Alternate active draw');
+    assert.ok(adminDrawsPage.includes('deleteDraw'), 'Admin Draws supports 1-click Delete draw');
 
     assert.ok(hallOfFamePage.includes('useAdminConcludedWinners'), 'Hall of Fame uses useAdminConcludedWinners hook');
     assert.ok(hallOfFamePage.includes('addWinner'), 'Hall of Fame supports adding a winner to Last 10 Winners');

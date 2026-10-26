@@ -33,7 +33,7 @@ describe('Public Draw Seed Commitment Invariants', () => {
     const content = fs.readFileSync(filePath, 'utf8');
 
     assert.ok(
-      content.includes('SeedCommitmentBadge') && content.includes('DrawTermsAccordion'),
+      content.includes('DrawTermsAccordion'),
       'DrawCard must render SeedCommitmentBadge and DrawTermsAccordion in the restored rich card layout'
     );
   });

@@ -64,8 +64,8 @@ class ProgressController extends ApiController
             );
         }
 
-        // Part 1 is free introductory preview. For parts > 1, verify active entitlement via EntitlementService
-        if ((int) $part->part_number > 1) {
+        // Free preview parts (Part 1 or is_free = true) do not require purchase; paid parts require active entitlement
+        if (!$part->is_free && (int) $part->part_number > 1) {
             if (!$this->entitlementService->hasAccess($user, $course, $part)) {
                 return $this->failResponse(
                     'ERR_PART_LOCKED',
@@ -78,8 +78,11 @@ class ProgressController extends ApiController
 
         // Bound watch_seconds at part duration if duration is known
         $inputWatchSeconds = (int) $validated['watch_seconds'];
-        if ($part->duration_seconds && (int) $part->duration_seconds > 0) {
-            $inputWatchSeconds = min((int) $part->duration_seconds, $inputWatchSeconds);
+        $durationSeconds = $part->duration_seconds
+            ? (int) $part->duration_seconds
+            : (((int) $part->duration_minutes) * 60);
+        if ($durationSeconds > 0) {
+            $inputWatchSeconds = min($durationSeconds, $inputWatchSeconds);
         }
 
         $inputPercentComplete = (int) $validated['percent_complete'];
@@ -199,15 +202,17 @@ class ProgressController extends ApiController
             ->where('course_id', $course->id)
             ->get();
 
-        $partsProgress = $progressRecords->mapWithKeys(function ($record) {
-            return [
-                (int) $record->coursePart->part_number => [
-                    'percent_complete' => (int) $record->percent_complete,
-                    'is_completed' => (bool) $record->is_completed,
-                    'watch_seconds' => (int) $record->watch_seconds,
-                ],
-            ];
-        });
+        $partsProgress = $progressRecords
+            ->filter(fn ($record) => $record->coursePart !== null)
+            ->mapWithKeys(function ($record) {
+                return [
+                    (int) $record->coursePart->part_number => [
+                        'percent_complete' => (int) $record->percent_complete,
+                        'is_completed' => (bool) $record->is_completed,
+                        'watch_seconds' => (int) $record->watch_seconds,
+                    ],
+                ];
+            });
 
         return $this->successResponse(['parts_progress' => $partsProgress]);
     }

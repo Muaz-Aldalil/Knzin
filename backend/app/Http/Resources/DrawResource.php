@@ -46,6 +46,8 @@ class DrawResource extends JsonResource
 
         $winner = $this->relationLoaded('winner') ? $this->winner : null;
         $exposeTargetSerial = $effectiveStatus === 'completed';
+        $concludedAt = $this->seed_revealed_at ?? ($exposeTargetSerial ? $winner?->drawn_at : null);
+        $disappearsAt = $concludedAt ? $concludedAt->copy()->addMinutes(5) : null;
 
         $defaultImage = match ($tierStr) {
             'monthly' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=1200',
@@ -70,6 +72,12 @@ class DrawResource extends JsonResource
             'status' => $effectiveStatus,
             'starts_at' => $this->starts_at?->toIso8601String(),
             'ends_at' => $this->ends_at?->toIso8601String(),
+            'concluded_at' => $concludedAt?->toIso8601String(),
+            'disappears_at' => $disappearsAt?->toIso8601String(),
+            'winner_summary' => ($exposeTargetSerial && $winner) ? [
+                'winning_ticket_serial' => (string) $winner->winning_ticket_serial,
+                'masked_name' => (string) $winner->winner_masked_name,
+            ] : null,
             'badge_label' => $badgeLabel,
             'broadcast_url' => $this->broadcast_url,
             'total_eligible_tickets' => (int) $this->total_eligible_tickets,

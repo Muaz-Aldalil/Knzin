@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ShieldAlert, ArrowLeft, ArrowRight, X, RotateCcw } from 'lucide-react';
 import QuizStep from './QuizStep';

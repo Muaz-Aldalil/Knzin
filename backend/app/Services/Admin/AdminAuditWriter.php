@@ -36,7 +36,7 @@ class AdminAuditWriter
         $redactedBefore = $beforeState !== null ? $this->redactor->redact($beforeState) : null;
         $redactedAfter = $afterState !== null ? $this->redactor->redact($afterState) : null;
 
-        return AdminActivityLog::create([
+        $log = AdminActivityLog::create([
             'request_id' => $context->requestId,
             'actor_user_id' => $context->actorUserId,
             'capability_used' => $context->capabilityUsed,
@@ -51,5 +51,11 @@ class AdminAuditWriter
             'ip_hash' => $context->ipHash,
             'created_at' => now(),
         ]);
+
+        if ($outcome === 'success' && app()->bound('request')) {
+            request()->attributes->set('admin_audit_recorded', true);
+        }
+
+        return $log;
     }
 }

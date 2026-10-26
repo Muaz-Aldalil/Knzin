@@ -40,15 +40,9 @@ export const clamp = (v: number, min: number, max: number): number =>
 
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-export const rad = (deg: number): number => (deg * Math.PI) / 180;
-
 export const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 let reducedMotionActive = false;
-
-export function isReducedMotion(): boolean {
-  return reducedMotionActive;
-}
 
 /**
  * Creates a damped harmonic spring state matching @lucasmarkes/hairline `motion.ts`.

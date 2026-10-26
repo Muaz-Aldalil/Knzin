@@ -6,12 +6,37 @@ import { DrawRecord } from '@/types/admin';
 import { CreateDrawPayload, UpdateDrawPayload } from '@/hooks/admin/useAdminDraws';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { uploadAdminImage, validateLocalImageFile } from '@/lib/api/media';
-import { Sparkles, Loader2, Gift, Zap, Upload, ImageIcon, X, Link2 } from 'lucide-react';
+import { DrawCard } from '@/components/draws/DrawCard';
+import { Sparkles, Loader2, Gift, Zap, Upload, ImageIcon, X, Link2, Eye, EyeOff } from 'lucide-react';
 
 interface DrawFormProps {
   initialDraw?: DrawRecord;
   onSubmit: (payload: CreateDrawPayload | UpdateDrawPayload) => Promise<any>;
   isLoading?: boolean;
+}
+
+export function toLocalDateTimeInputValue(input?: string | Date): string {
+  const date = input ? new Date(input) : new Date();
+  const validDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  const tzOffsetMs = validDate.getTimezoneOffset() * 60000;
+  return new Date(validDate.getTime() - tzOffsetMs).toISOString().slice(0, 16);
+}
+
+export function defaultEndsAtForTier(
+  drawTier: 'hourly' | 'daily' | 'weekly' | 'monthly',
+  startLocalValue?: string
+): string {
+  const parsedStart = startLocalValue ? new Date(startLocalValue) : new Date();
+  const baseMs = Number.isNaN(parsedStart.getTime()) ? Date.now() : parsedStart.getTime();
+  const durationMs =
+    drawTier === 'hourly'
+      ? 3600 * 1000
+      : drawTier === 'daily'
+        ? 24 * 3600 * 1000
+        : drawTier === 'weekly'
+          ? 7 * 24 * 3600 * 1000
+          : 30 * 24 * 3600 * 1000;
+  return toLocalDateTimeInputValue(new Date(baseMs + durationMs));
 }
 
 export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormProps) {
@@ -32,14 +57,15 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
   );
   const [titleAr, setTitleAr] = useState(initialDraw?.title_ar ?? '');
   const [titleEn, setTitleEn] = useState(initialDraw?.title_en ?? '');
-  const [startsAt, setStartsAt] = useState(
-    initialDraw?.starts_at ? initialDraw.starts_at.slice(0, 16) : new Date().toISOString().slice(0, 16)
+  const [startsAt, setStartsAt] = useState(() =>
+    initialDraw?.starts_at ? toLocalDateTimeInputValue(initialDraw.starts_at) : toLocalDateTimeInputValue()
   );
-  const [endsAt, setEndsAt] = useState(
+  const [endsAt, setEndsAt] = useState(() =>
     initialDraw?.ends_at
-      ? initialDraw.ends_at.slice(0, 16)
-      : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 16)
+      ? toLocalDateTimeInputValue(initialDraw.ends_at)
+      : defaultEndsAtForTier(initialDraw?.tier ?? 'monthly')
   );
+  const [hasCustomEndsAt, setHasCustomEndsAt] = useState<boolean>(Boolean(initialDraw?.ends_at));
 
   // 1-Step Live Countdown Activation & Always-Visible Prize + Local Image Upload Fields
   const [activateImmediately, setActivateImmediately] = useState(true);
@@ -49,6 +75,7 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
   const [prizeImageUrl, setPrizeImageUrl] = useState('');
   const [imageMode, setImageMode] = useState<'upload' | 'url'>('upload');
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isCardPreviewOpen, setIsCardPreviewOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -105,18 +132,70 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
       className="bg-surface-card border border-border-subtle rounded-2xl p-6 shadow-xs space-y-5"
       data-testid="admin-draw-form"
     >
-      <h3 className="text-base font-bold text-content-primary flex items-center gap-2">
-        <Sparkles className="w-5 h-5 text-primary" />
-        <span>
-          {isEditing
-            ? isAr
-              ? 'تعديل بيانات السحب'
-              : 'Edit Draw Details'
-            : isAr
-              ? 'إنشاء سحب جديد (مسودة أو تفعيل مباشر بالعداد)'
-              : 'Create New Draw (Draft or Instant Countdown Activation)'}
-        </span>
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-base font-bold text-content-primary flex items-center gap-2">
+          <Sparkles className="w-5 h-5 text-primary" />
+          <span>
+            {isEditing
+              ? isAr
+                ? 'تعديل بيانات السحب'
+                : 'Edit Draw Details'
+              : isAr
+                ? 'إنشاء سحب جديد (مسودة أو تفعيل مباشر بالعداد)'
+                : 'Create New Draw (Draft or Instant Countdown Activation)'}
+          </span>
+        </h3>
+
+        <button
+          type="button"
+          onClick={() => setIsCardPreviewOpen((prev) => !prev)}
+          data-testid="toggle-draw-card-preview-btn"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+            isCardPreviewOpen
+              ? 'bg-primary text-white border-primary'
+              : 'bg-surface-elevated border-border-subtle text-content-primary hover:border-primary/40'
+          }`}
+        >
+          {isCardPreviewOpen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5 text-primary" />}
+          <span>{isAr ? 'معاينة بطاقة السحب' : 'Draw Card Preview'}</span>
+        </button>
+      </div>
+
+      {isCardPreviewOpen && (
+        <div
+          data-testid="draw-single-card-preview"
+          className="rounded-2xl bg-surface border-2 border-primary/30 p-4 space-y-3"
+        >
+          <div className="text-xs font-extrabold text-primary">
+            {isAr ? 'معاينة حية لبطاقة السحب المستهدفة:' : 'Targeted Single-Card Live Preview:'}
+          </div>
+          <div className="max-w-md mx-auto">
+            <DrawCard
+              draw={{
+                id: String(initialDraw?.id || 'preview-draw'),
+                tier,
+                title:
+                  (isAr ? titleAr.trim() || titleEn.trim() : titleEn.trim() || titleAr.trim()) ||
+                  (isAr ? 'عنوان السحب المباشر' : 'Live Draw Title'),
+                status: 'active',
+                execution_type: executionType,
+                starts_at: new Date(startsAt || Date.now()).toISOString(),
+                ends_at: new Date(endsAt || Date.now() + 86400000).toISOString(),
+                badge_label: tier,
+                prize: {
+                  title:
+                    (isAr ? prizeTitleAr.trim() || titleAr.trim() : prizeTitleEn.trim() || titleEn.trim()) ||
+                    (isAr ? 'جائزة نقدية كبرى' : 'Grand Cash Prize'),
+                  description: '',
+                  category: 'cash',
+                  image_url: prizeImageUrl.trim(),
+                  valuation_usd: Math.max(1, Number(prizeValuationUsd) || 10000),
+                },
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
@@ -157,7 +236,13 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
             </label>
             <select
               value={tier}
-              onChange={(e) => setTier(e.target.value as any)}
+              onChange={(e) => {
+                const nextTier = e.target.value as 'hourly' | 'daily' | 'weekly' | 'monthly';
+                setTier(nextTier);
+                if (!hasCustomEndsAt) {
+                  setEndsAt(defaultEndsAtForTier(nextTier, startsAt));
+                }
+              }}
               className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary text-sm focus:border-primary focus:outline-hidden"
               data-testid="select-draw-tier"
             >
@@ -198,7 +283,13 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
             required
             disabled={isScheduleLocked}
             value={startsAt}
-            onChange={(e) => setStartsAt(e.target.value)}
+            onChange={(e) => {
+              const nextStarts = e.target.value;
+              setStartsAt(nextStarts);
+              if (!isEditing && !hasCustomEndsAt) {
+                setEndsAt(defaultEndsAtForTier(tier, nextStarts));
+              }
+            }}
             className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
             data-testid="input-draw-starts-at"
           />
@@ -212,7 +303,10 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
             required
             disabled={isScheduleLocked}
             value={endsAt}
-            onChange={(e) => setEndsAt(e.target.value)}
+            onChange={(e) => {
+              setHasCustomEndsAt(true);
+              setEndsAt(e.target.value);
+            }}
             className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
             data-testid="input-draw-ends-at"
           />

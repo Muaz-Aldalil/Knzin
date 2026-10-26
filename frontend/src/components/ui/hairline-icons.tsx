@@ -461,8 +461,6 @@ export function HairlineHomeIcon({
   );
 }
 
-export const HairlineCoursesIcon = HairlineHomeIcon;
-
 // ============================================================================
 // 5. HairlineTrophyIcon — Isometric Pedestal Plinth + Lifting Chalice + Star
 // ============================================================================

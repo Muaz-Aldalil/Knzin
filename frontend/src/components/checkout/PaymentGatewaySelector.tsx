@@ -1,10 +1,9 @@
 'use client';
 
-import React from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Smartphone, Wallet, ShieldCheck, CheckCircle2, CreditCard } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, CreditCard } from 'lucide-react';
 
-export type PaymentGatewayType = 'zaincash' | 'asiahawala' | 'stripe' | 'simulator';
+export type PaymentGatewayType = 'stripe' | 'simulator';
 
 interface PaymentGatewaySelectorProps {
   selectedGateway: PaymentGatewayType;
@@ -17,7 +16,6 @@ interface PaymentGatewaySelectorProps {
 export default function PaymentGatewaySelector({
   selectedGateway,
   onSelectGateway,
-  amountIqd,
   amountUsdCents = 200,
   disabled = false,
 }: PaymentGatewaySelectorProps) {
@@ -27,8 +25,8 @@ export default function PaymentGatewaySelector({
 
   const formattedUsd = `$${(amountUsdCents / 100).toFixed(2)}`;
 
-  const isSimulatorAllowed = 
-    process.env.NODE_ENV !== 'production' || 
+  const isSimulatorAllowed =
+    process.env.NODE_ENV !== 'production' ||
     process.env.NEXT_PUBLIC_ENABLE_PAYMENT_SIMULATOR === 'true';
 
   const gateways = [
@@ -41,35 +39,19 @@ export default function PaymentGatewaySelector({
       iconColor: 'text-primary',
       icon: CreditCard,
     },
-    {
-      id: 'zaincash' as PaymentGatewayType,
-      title: t('zaincash'),
-      description: t('zaincashDesc'),
-      badge: isRtl ? 'محفظة إلكترونية' : 'Digital Wallet',
-      priceLabel: `${formattedUsd} USD`,
-      iconColor: 'text-emerald-400',
-      icon: Wallet,
-    },
-    {
-      id: 'asiahawala' as PaymentGatewayType,
-      title: t('asiahawala'),
-      description: t('asiahawalaDesc'),
-      badge: isRtl ? 'محفظة إلكترونية' : 'Mobile Wallet',
-      priceLabel: `${formattedUsd} USD`,
-      iconColor: 'text-indigo-400',
-      icon: Smartphone,
-    },
-    ...(isSimulatorAllowed ? [
-      {
-        id: 'simulator' as PaymentGatewayType,
-        title: t('simulator'),
-        description: t('simulatorDesc'),
-        badge: isRtl ? 'تجريبي' : 'Sandbox',
-        priceLabel: `${formattedUsd} USD`,
-        iconColor: 'text-amber-400',
-        icon: ShieldCheck,
-      },
-    ] : []),
+    ...(isSimulatorAllowed
+      ? [
+          {
+            id: 'simulator' as PaymentGatewayType,
+            title: t('simulator'),
+            description: t('simulatorDesc'),
+            badge: isRtl ? 'تجريبي' : 'Sandbox',
+            priceLabel: `${formattedUsd} USD`,
+            iconColor: 'text-amber-400',
+            icon: ShieldCheck,
+          },
+        ]
+      : []),
   ];
 
   return (

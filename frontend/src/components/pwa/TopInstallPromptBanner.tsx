@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Download, X } from 'lucide-react';
 import { usePwa } from '@/components/pwa/PwaProvider';

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useTranslations } from 'next-intl';
 import { ShieldCheck, Scale, FileText, CheckCircle2 } from 'lucide-react';
 

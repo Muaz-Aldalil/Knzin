@@ -1,7 +1,6 @@
 'use client';
 
-import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { getApiBaseUrl } from '@/lib/api-client';
 
 interface GoogleLoginButtonProps {
@@ -14,16 +13,16 @@ export default function GoogleLoginButton({
   mockEmail,
 }: GoogleLoginButtonProps) {
   const t = useTranslations('nav');
+  const locale = useLocale();
 
   const handleLogin = () => {
-    const backendUrl = getApiBaseUrl();
-    let url = `${backendUrl}/auth/google/redirect`;
-
     if (mockEmail) {
-      url += `?mock_email=${encodeURIComponent(mockEmail)}`;
+      const backendUrl = getApiBaseUrl();
+      window.location.href = `${backendUrl}/auth/google/redirect?mock_email=${encodeURIComponent(mockEmail)}`;
+      return;
     }
 
-    window.location.href = url;
+    window.location.href = `/${locale}/auth/login`;
   };
 
   return (

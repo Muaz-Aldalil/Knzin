@@ -1,19 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useAdminAuditLogs, AuditLogFilters } from '@/hooks/admin/useAdminAuditLogs';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { AuditLogTable } from '@/components/admin/AuditLogTable';
 import { AuditLogFilterControls } from '@/components/admin/AuditLogFilters';
-import { ScrollText, ShieldAlert } from 'lucide-react';
+import { ScrollText } from 'lucide-react';
 
 export default function AdminAuditPage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
 
   const [filters, setFilters] = useState<AuditLogFilters>({});
-  const { logs, isLoading, refetch } = useAdminAuditLogs(filters);
+  const { logs, isLoading } = useAdminAuditLogs(filters);
 
   return (
     <AdminGuard requiredCapability="manage_admin_capabilities">

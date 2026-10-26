@@ -16,7 +16,10 @@ export function normalizeImageUrl(url: string | undefined | null): string {
       const parsed = new URL(trimmed);
       const directUrl = parsed.searchParams.get('imgurl');
       if (directUrl) {
-        return decodeURIComponent(directUrl);
+        const decoded = decodeURIComponent(directUrl).trim();
+        if (/^https?:\/\//i.test(decoded)) {
+          return decoded;
+        }
       }
     }
   } catch {

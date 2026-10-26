@@ -13,6 +13,9 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
   const headerHud = readSrc('components/layout/HeaderHUD.tsx');
   const mobileNavSheet = readSrc('components/layout/MobileNavSheet.tsx');
   const mobileMoreDrawer = readSrc('components/layout/MobileMoreDrawer.tsx');
+  const footer = readSrc('components/layout/Footer.tsx');
+  const socialLinksLib = readSrc('lib/social-links.tsx');
+  const siteShellAdmin = readSrc('app/[locale]/admin/landing/site-shell/page.tsx');
   const mobileSettingsDrawer = readSrc('components/layout/MobileSettingsDrawer.tsx');
   const notificationDrawer = readSrc('components/notifications/NotificationDrawer.tsx');
   const siteFrame = readSrc('components/layout/SiteFrame.tsx');
@@ -63,11 +66,48 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
     const moreTabIdx = headerHud.indexOf('data-testid="mobile-bottom-nav-more"');
     assert.equal(profileTabIdx !== -1 && moreTabIdx !== -1 && profileTabIdx < moreTabIdx, true);
 
-    // MobileMoreDrawer contains Notifications, Settings, Tickets, and 40% Partner
-    assert.equal(mobileMoreDrawer.includes('data-testid="mobile-more-item-notifications"'), true);
-    assert.equal(mobileMoreDrawer.includes('data-testid="mobile-more-item-settings"'), true);
-    assert.equal(mobileMoreDrawer.includes('data-testid="mobile-more-item-tickets"'), true);
-    assert.equal(mobileMoreDrawer.includes('data-testid="mobile-more-item-affiliate"'), true);
+    // MobileMoreDrawer contains Notifications, Settings, Tickets, and 40% Partner at the top
+    assert.equal(mobileMoreDrawer.includes("testId: 'mobile-more-item-notifications'"), true);
+    assert.equal(mobileMoreDrawer.includes("testId: 'mobile-more-item-settings'"), true);
+    assert.equal(mobileMoreDrawer.includes("testId: 'mobile-more-item-tickets'"), true);
+    assert.equal(mobileMoreDrawer.includes("testId: 'mobile-more-item-affiliate'"), true);
+
+    // MobileMoreDrawer opens from the logical end (left in RTL Arabic) just like NotificationDrawer
+    assert.equal(mobileMoreDrawer.includes('createPortal'), true);
+    assert.equal(mobileMoreDrawer.includes('fixed inset-y-0 end-0'), true);
+    assert.equal(mobileMoreDrawer.includes("isRtl ? '-translate-x-full' : 'translate-x-full'"), true);
+    assert.equal(mobileMoreDrawer.includes('data-slot="drawer-overlay"'), true);
+    assert.equal(mobileMoreDrawer.includes('data-slot="drawer-content"'), true);
+
+    // MobileMoreDrawer bottom section orders strictly: Top 4 Options -> Social Media Row -> Support Email -> FAQ Link
+    const topOptionsIdx = mobileMoreDrawer.indexOf('data-testid="mobile-more-top-options"');
+    const socialRowIdx = mobileMoreDrawer.indexOf('data-testid="mobile-more-social-row"');
+    const supportEmailIdx = mobileMoreDrawer.indexOf('data-testid="mobile-more-support-email"');
+    const faqLinkIdx = mobileMoreDrawer.indexOf('data-testid="mobile-more-faq-link"');
+
+    assert.equal(topOptionsIdx !== -1 && socialRowIdx !== -1 && supportEmailIdx !== -1 && faqLinkIdx !== -1, true);
+    assert.equal(topOptionsIdx < socialRowIdx, true, 'Top 4 options must precede the social media row');
+    assert.equal(socialRowIdx < supportEmailIdx, true, 'Social media row must precede the support email link');
+    assert.equal(supportEmailIdx < faqLinkIdx, true, 'Support email link must precede the FAQ link');
+
+    // Shared social-links registry & zero duplicate SVG definitions or dead modal code
+    assert.equal(mobileMoreDrawer.includes("from '@/lib/social-links'"), true);
+    assert.equal(footer.includes("from '@/lib/social-links'"), true);
+    assert.equal(siteShellAdmin.includes("from '@/lib/social-links'"), true);
+    assert.equal(mobileMoreDrawer.includes('function FacebookIcon'), false);
+    assert.equal(footer.includes('function FacebookIcon'), false);
+    assert.equal(footer.includes('activeLegalModal'), false);
+
+    // Social media icons row includes all 6 platforms + mailto support email + /#faq link
+    assert.equal(mobileMoreDrawer.includes('data-testid={`mobile-more-social-${social.id}`}'), true);
+    assert.equal(socialLinksLib.includes("id: 'facebook'"), true);
+    assert.equal(socialLinksLib.includes("id: 'instagram'"), true);
+    assert.equal(socialLinksLib.includes("id: 'x'"), true);
+    assert.equal(socialLinksLib.includes("id: 'tiktok'"), true);
+    assert.equal(socialLinksLib.includes("id: 'youtube'"), true);
+    assert.equal(socialLinksLib.includes("id: 'linkedin'"), true);
+    assert.equal(mobileMoreDrawer.includes('href={`mailto:${supportEmail}`}'), true);
+    assert.equal(mobileMoreDrawer.includes('href="/#faq"'), true);
 
     // MobileSettingsDrawer contains Theme, Language, Notification Preferences, and Sign Out
     assert.equal(mobileSettingsDrawer.includes('data-testid="settings-drawer-theme-btn"'), true);
@@ -133,6 +173,8 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
       { name: 'HeaderHUD.tsx', content: headerHud },
       { name: 'MobileNavSheet.tsx', content: mobileNavSheet },
       { name: 'MobileMoreDrawer.tsx', content: mobileMoreDrawer },
+      { name: 'Footer.tsx', content: footer },
+      { name: 'social-links.tsx', content: socialLinksLib },
       { name: 'MobileSettingsDrawer.tsx', content: mobileSettingsDrawer },
       { name: 'NotificationDrawer.tsx', content: notificationDrawer },
       { name: 'SiteFrame.tsx', content: siteFrame },

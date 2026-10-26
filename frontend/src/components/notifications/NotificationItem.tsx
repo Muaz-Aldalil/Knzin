@@ -5,7 +5,6 @@ import { useLocale } from 'next-intl';
 import { useRouter, usePathname } from '@/i18n/routing';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Bell,
   BookOpen,
   Gift,
   Megaphone,
@@ -19,6 +18,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { sanitizeCtaUrl } from '@/lib/safe-url';
 import type { NotificationItem as NotificationItemType } from '@/types/notification';
 
 interface NotificationItemProps {
@@ -93,7 +93,7 @@ export function resolveNotificationDestination(notification: NotificationItemTyp
     return `/notifications?highlight=${encodeURIComponent(notification.id)}`;
   }
 
-  return rawUrl;
+  return sanitizeCtaUrl(rawUrl, '/notifications');
 }
 
 export function getNotificationCategoryVisual(category: string) {

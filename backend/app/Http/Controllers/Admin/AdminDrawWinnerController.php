@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
@@ -61,14 +63,30 @@ class AdminDrawWinnerController extends ApiController
     public function executeLive(Request $request, string $drawId): JsonResponse
     {
         $draw = Draw::findOrFailByIdOrAlias($drawId, ['prize', 'winner.ticket.user']);
-        $auditContext = method_exists($request, 'auditContext')
-            ? $request->auditContext(AdminCapabilities::MANAGE_PLATFORM_SETTINGS)
-            : null;
+        $payload = $request->validate([
+            'winning_ticket_serial' => ['nullable', 'string', 'max:64'],
+            'target_ticket_serial' => ['nullable', 'string', 'max:64'],
+            'selection_mode' => ['nullable', 'string', 'in:targeted,random_real,admin_reserve'],
+            'winner_masked_name' => ['nullable', 'string', 'max:120'],
+            'masked_name' => ['nullable', 'string', 'max:120'],
+            'winner_governorate' => ['nullable', 'string', 'max:80'],
+            'governorate' => ['nullable', 'string', 'max:80'],
+            'country_code' => ['nullable', 'string', 'max:80'],
+            'tier' => ['nullable', 'string', 'in:hourly,daily,weekly,monthly'],
+            'prize_valuation_usd' => ['nullable', 'numeric', 'min:1'],
+            'prize_title_ar' => ['nullable', 'string', 'max:255'],
+            'prize_title_en' => ['nullable', 'string', 'max:255'],
+        ]);
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
+            AdminCapabilities::MANAGE_PLATFORM_SETTINGS
+        );
 
         $concludedDraw = $this->drawLifecycle->executeLiveDraw(
             draw: $draw,
             actor: $request->user(),
-            auditContext: $auditContext
+            auditContext: $auditContext,
+            payload: $payload
         );
 
         return $this->successResponse([
@@ -166,7 +184,8 @@ class AdminDrawWinnerController extends ApiController
             'drawn_at' => ['nullable', 'date'],
         ]);
 
-        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 
@@ -210,7 +229,8 @@ class AdminDrawWinnerController extends ApiController
             'drawn_at' => ['nullable', 'date'],
         ]);
 
-        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 
@@ -233,7 +253,8 @@ class AdminDrawWinnerController extends ApiController
      */
     public function destroyDirect(Request $request, string $id): JsonResponse
     {
-        $auditContext = (new \App\Http\Requests\Admin\StoreDrawRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 

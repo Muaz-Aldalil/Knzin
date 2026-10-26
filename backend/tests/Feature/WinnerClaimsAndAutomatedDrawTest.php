@@ -73,9 +73,25 @@ class WinnerClaimsAndAutomatedDrawTest extends TestCase
         $this->artisan('draws:execute-automated')
             ->assertExitCode(0);
 
-        // Verify source draw window rolled over into the future
+        // Verify source draw concluded without auto-rollover and entered the 5-minute disappearance window
         $draw->refresh();
-        $this->assertTrue($draw->ends_at->greaterThan(now()));
+        $this->assertNotNull($draw->seed_revealed_at);
+        $this->assertSame('completed', $draw->computeEffectiveStatus());
+
+        // Within 5 minutes (at +4 minutes), the concluded card remains visible in /api/v1/draws/active
+        $this->travel(4)->minutes();
+        $activeWithin5m = collect($this->getJson('/api/v1/draws/active')->json('data.draws'))
+            ->firstWhere('id', $draw->id);
+        $this->assertNotNull($activeWithin5m);
+        $this->assertSame('completed', $activeWithin5m['status']);
+        $this->assertNotEmpty($activeWithin5m['disappears_at']);
+
+        // After 5 minutes (at +6 minutes total), the targeted draw card disappears from /api/v1/draws/active
+        $this->travel(2)->minutes();
+        $activeAfter5m = collect($this->getJson('/api/v1/draws/active')->json('data.draws'))
+            ->firstWhere('id', $draw->id);
+        $this->assertNull($activeAfter5m);
+        $this->travelBack();
 
         // Verify a completed draw winner exists with the learner's ticket
         $winner = DrawWinner::where('winning_ticket_serial', '#KNZ-AUTO-7777')
@@ -92,6 +108,114 @@ class WinnerClaimsAndAutomatedDrawTest extends TestCase
         $this->assertSame('winner', $notifData['entity_type'] ?? null);
         $this->assertSame('/account/kyc', $notifData['action_url'] ?? null);
         $this->assertSame('#KNZ-AUTO-7777', $notifData['metadata']['winning_ticket_serial'] ?? null);
+    }
+
+    public function test_live_and_automated_draws_notify_winner_and_ticket_holders_respecting_email_toggle_and_5m_disappearance(): void
+    {
+        $admin = User::factory()->create([
+            'status' => 'active',
+            'auth_provider' => 'google',
+            'email_verified_at' => now(),
+        ]);
+        $admin->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
+
+        // Winner user with default preferences (both in-app and email enabled by default)
+        $winnerUser = User::factory()->create([
+            'display_name' => 'خالد الفائز',
+            'status' => 'active',
+        ]);
+        Ticket::create([
+            'user_id' => $winnerUser->id,
+            'serial_number' => '#KNZ-26-WINR-1111',
+            'source_type' => 'course_bundle',
+            'status' => 'active',
+            'issued_at' => now()->subDay(),
+        ]);
+
+        // Ticket holder with email toggled OFF (in-app stays ON)
+        $emailOffUser = User::factory()->create([
+            'display_name' => 'مشارك بدون إيميل',
+            'status' => 'active',
+        ]);
+        \App\Models\NotificationPreference::create([
+            'user_id' => $emailOffUser->id,
+            'prize_draw_promotions' => true,
+            'prize_draw_promotions_in_app' => true,
+            'prize_draw_promotions_email' => false,
+        ]);
+        Ticket::create([
+            'user_id' => $emailOffUser->id,
+            'serial_number' => '#KNZ-26-PART-2222',
+            'source_type' => 'course_part',
+            'status' => 'active',
+            'issued_at' => now()->subDay(),
+        ]);
+
+        $hourlyDraw = Draw::create([
+            'tier' => 'hourly',
+            'execution_type' => 'live_broadcast',
+            'title_ar' => 'السحب الساعي المباشر',
+            'title_en' => 'Hourly Live Draw',
+            'status' => 'active',
+            'is_published' => true,
+            'published_at' => now()->subHour(),
+            'published_by_user_id' => $admin->id,
+            'starts_at' => now()->subHour(),
+            'ends_at' => now()->addMinutes(30),
+            'total_eligible_tickets' => 2,
+        ]);
+        Prize::create([
+            'draw_id' => $hourlyDraw->id,
+            'title_ar' => '$100 كاش',
+            'title_en' => '$100 Cash',
+            'category' => 'cash',
+            'valuation_usd_cents' => 10000,
+            'display_iqd_label' => '$100 USD',
+            'image_url' => '/images/prizes/iphone16.svg',
+        ]);
+
+        // 1. Refreshing /api/v1/draws/active returns identical ends_at without resetting the timer
+        $firstFetch = collect($this->getJson('/api/v1/draws/active')->json('data.draws'))->firstWhere('id', $hourlyDraw->id);
+        $secondFetch = collect($this->getJson('/api/v1/draws/active')->json('data.draws'))->firstWhere('id', $hourlyDraw->id);
+        $this->assertSame($firstFetch['ends_at'], $secondFetch['ends_at']);
+
+        // 2. Admin executes live draw on the Moving Belt
+        \Illuminate\Support\Facades\Notification::fake();
+        Sanctum::actingAs($admin);
+
+        $this->postJson("/api/v1/admin/draws/{$hourlyDraw->id}/execute-live", [
+            'winning_ticket_serial' => '#KNZ-26-WINR-1111',
+            'selection_mode' => 'targeted',
+        ])->assertStatus(200);
+
+        // Winner receives WinnerKycNotification on BOTH database & mail (default ON)
+        \Illuminate\Support\Facades\Notification::assertSentTo(
+            $winnerUser,
+            \App\Notifications\WinnerKycNotification::class,
+            function (\App\Notifications\WinnerKycNotification $n, array $channels) {
+                return in_array('database', $channels, true) && in_array('mail', $channels, true);
+            }
+        );
+
+        // Non-winning ticket holder with email toggled OFF receives DrawConcludedNotification ONLY on 'database' (NOT 'mail')
+        \Illuminate\Support\Facades\Notification::assertSentTo(
+            $emailOffUser,
+            \App\Notifications\DrawConcludedNotification::class,
+            function (\App\Notifications\DrawConcludedNotification $n, array $channels) {
+                return in_array('database', $channels, true) && !in_array('mail', $channels, true);
+            }
+        );
+
+        // 3. Targeted hourly draw card remains visible for 5 minutes and disappears after 5 minutes
+        $this->travel(4)->minutes();
+        $visibleAt4m = collect($this->getJson('/api/v1/draws/active')->json('data.draws'))->firstWhere('id', $hourlyDraw->id);
+        $this->assertNotNull($visibleAt4m);
+        $this->assertSame('completed', $visibleAt4m['status']);
+
+        $this->travel(2)->minutes();
+        $hiddenAt6m = collect($this->getJson('/api/v1/draws/active')->json('data.draws'))->firstWhere('id', $hourlyDraw->id);
+        $this->assertNull($hiddenAt6m);
+        $this->travelBack();
     }
 
     public function test_winner_submits_claim_request_and_admin_responds_with_delivery_and_approval(): void

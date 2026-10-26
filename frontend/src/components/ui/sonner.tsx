@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 import { useTheme } from '@/components/providers/ThemeProvider';
 

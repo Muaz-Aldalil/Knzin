@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import Link from 'next/link';
@@ -152,12 +152,12 @@ export default function AdminDrawDetailPage() {
               ? `هل أنت متأكد من حذف السحب "${draw.title_ar}" نهائياً مع الجوائز المرتبطة به؟ لا يمكن التراجع عن هذا الإجراء.`
               : `Are you sure you want to permanently delete "${draw.title_en}" and its associated prizes? This action cannot be undone.`
           }
-          confirmLabel={isAr ? 'نعم، احذف السحب' : 'Yes, Delete Draw'}
-          cancelLabel={isAr ? 'إلغاء' : 'Cancel'}
+          confirmText={isAr ? 'نعم، احذف السحب' : 'Yes, Delete Draw'}
+          cancelText={isAr ? 'إلغاء' : 'Cancel'}
           isDestructive
           isLoading={isDeleting}
           onConfirm={handleConfirmDeleteDraw}
-          onCancel={() => setIsDeleteModalOpen(false)}
+          onClose={() => setIsDeleteModalOpen(false)}
         />
       </div>
     </AdminGuard>

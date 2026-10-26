@@ -35,6 +35,12 @@ export interface DrawItem {
   status: DrawStatus;
   starts_at: string; // ISO 8601 UTC
   ends_at: string;   // ISO 8601 UTC
+  concluded_at?: string | null;
+  disappears_at?: string | null;
+  winner_summary?: {
+    winning_ticket_serial: string;
+    masked_name: string;
+  } | null;
   badge_label: string;
   broadcast_url?: string | null;
   total_eligible_tickets?: number;

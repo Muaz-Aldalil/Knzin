@@ -66,6 +66,23 @@ class AdminAuthController extends ApiController
     }
 
     /**
+     * Request a 6-digit confirmation email to remake/reset Security Questions during an active login challenge.
+     */
+    public function sendQuestionsResetOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'challenge_token' => ['required', 'string', 'min:16', 'max:255'],
+        ]);
+
+        $result = $this->adminAuthService->initiateChallengeResetOtp(
+            $validated['challenge_token'],
+            $request->ip()
+        );
+
+        return $this->successResponse($result);
+    }
+
+    /**
      * Initiate Admin Password Restore: sends a 6-digit Email OTP and returns the 3 Security Questions.
      */
     public function forgotPassword(Request $request): JsonResponse
@@ -91,6 +108,7 @@ class AdminAuthController extends ApiController
             'email' => ['required', 'string', 'email', 'max:255'],
             'code' => ['required', 'string', 'min:6', 'max:6'],
             'answers' => ['required', 'array', 'min:3'],
+            'questions' => ['nullable', 'array'],
             'password' => ['required', 'string', 'min:8', 'max:128', 'confirmed'],
             'device_fingerprint' => ['nullable', 'string', 'max:128'],
         ]);
@@ -104,7 +122,8 @@ class AdminAuthController extends ApiController
             $validated['password'],
             is_string($deviceFp) ? $deviceFp : null,
             $request->ip(),
-            $request->userAgent()
+            $request->userAgent(),
+            $validated['questions'] ?? null
         );
 
         return $this->successResponse($result);

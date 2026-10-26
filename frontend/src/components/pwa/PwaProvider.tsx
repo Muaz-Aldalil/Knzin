@@ -57,19 +57,6 @@ declare global {
 
 const PwaContext = createContext<PwaContextValue | null>(null);
 
-export function isDismissCooldownActive(nowMs: number = Date.now()): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const raw = window.localStorage.getItem(PWA_DISMISS_STORAGE_KEY);
-    if (!raw) return false;
-    const timestamp = Number(raw);
-    if (!Number.isFinite(timestamp) || timestamp <= 0) return false;
-    return nowMs - timestamp < PWA_DISMISS_COOLDOWN_MS;
-  } catch {
-    return false;
-  }
-}
-
 export function detectStandaloneMode(): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -156,7 +143,19 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     setVisitCount(recordedVisits);
     setIsIosSafari(detectIosSafari());
     setIsOnline(window.navigator.onLine !== false);
-    setIsBannerDismissed(Boolean(window.__knzinPwaDismissedInMemory));
+    let persistedDismissed = false;
+    try {
+      const rawDismissedAt = window.localStorage.getItem(PWA_DISMISS_STORAGE_KEY);
+      if (rawDismissedAt) {
+        const dismissedAt = parseInt(rawDismissedAt, 10);
+        if (!Number.isNaN(dismissedAt) && Date.now() - dismissedAt < PWA_DISMISS_COOLDOWN_MS) {
+          persistedDismissed = true;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    setIsBannerDismissed(Boolean(window.__knzinPwaDismissedInMemory || persistedDismissed));
 
     // Register /sw.js
     if ('serviceWorker' in window.navigator) {

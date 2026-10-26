@@ -1,23 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  SlidersHorizontal, 
-  Sparkles, 
-  Clock, 
-  Trophy, 
-  ExternalLink, 
-  CheckCircle2, 
-  AlertCircle, 
-  Loader2, 
-  ShoppingBag, 
-  UserCheck, 
-  ArrowLeft, 
+import {
+  SlidersHorizontal,
+  Sparkles,
+  Clock,
+  Trophy,
+  ExternalLink,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  ShoppingBag,
+  UserCheck,
+  ArrowLeft,
   ArrowRight,
-  RefreshCw
+  RefreshCw,
 } from 'lucide-react';
 import { useSandboxHub } from '@/hooks/usePaymentSimulator';
 
@@ -36,26 +36,32 @@ export default function SandboxHubPage() {
     refetchTransactions,
     seedScenario,
     isSeeding,
-    seedData,
     fastForwardMaturation,
     isFastForwarding,
     simulateCoPrize,
     isSimulatingCoPrize,
   } = useSandboxHub();
 
-  const handleSeed = async (scenario: 'bundle_with_referral' | 'part_with_referral' | 'bundle_no_referral' | 'self_referral_exploit') => {
+  const handleSeed = async (
+    scenario: 'bundle_with_referral' | 'part_with_referral' | 'bundle_no_referral' | 'self_referral_exploit'
+  ) => {
     try {
       setFeedback(null);
       const res = await seedScenario({ scenario });
-      setFeedback({ 
-        type: 'success', 
-        message: `تم إنشاء الطلب ${res.order_number} بنجاح! جاري التوجيه لمحاكي الدفع...` 
+      setFeedback({
+        type: 'success',
+        message: isRtl
+          ? `تم إنشاء الطلب ${res.order_number} بنجاح! جاري التوجيه لمحاكي الدفع...`
+          : `Order ${res.order_number} created! Redirecting to payment simulator...`,
       });
       setTimeout(() => {
         router.push(res.checkout_url);
       }, 1000);
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'فشل توليد سيناريو الطلب.' });
+      setFeedback({
+        type: 'error',
+        message: err?.message || (isRtl ? 'فشل توليد سيناريو الطلب.' : 'Failed to generate order scenario.'),
+      });
     }
   };
 
@@ -66,7 +72,10 @@ export default function SandboxHubPage() {
       setFeedback({ type: 'success', message: res.message });
       refetchTransactions();
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'فشلت معالجة تسريع النضج.' });
+      setFeedback({
+        type: 'error',
+        message: err?.message || (isRtl ? 'فشلت معالجة تسريع النضج.' : 'Failed to fast-forward commission maturation.'),
+      });
     }
   };
 
@@ -77,7 +86,10 @@ export default function SandboxHubPage() {
       setFeedback({ type: 'success', message: res.message });
       refetchTransactions();
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'فشلت محاكاة الجائزة المشتركة.' });
+      setFeedback({
+        type: 'error',
+        message: err?.message || (isRtl ? 'فشلت محاكاة الجائزة المشتركة.' : 'Failed to simulate co-prize reward.'),
+      });
     }
   };
 
@@ -138,15 +150,18 @@ export default function SandboxHubPage() {
               {t('seedSectionTitle')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              انقر لتوليد طلب فوري والانتقال مباشرة لمحاكي الدفع لاختبار الاستيفاء والتذاكر والعمولات:
+              {isRtl
+                ? 'انقر لتوليد طلب فوري والانتقال مباشرة لمحاكي الدفع لاختبار الاستيفاء والتذاكر والعمولات:'
+                : 'Click to seed an instant order and jump directly to the payment simulator to test fulfillment, tickets, and commissions:'}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
+              type="button"
               onClick={() => handleSeed('bundle_with_referral')}
               disabled={isSeeding}
-              className="flex items-center justify-between p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 hover:bg-emerald-100/60 dark:hover:bg-emerald-950/40 transition text-right rtl:text-right ltr:text-left disabled:opacity-50 group"
+              className="flex items-center justify-between p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 hover:bg-emerald-100/60 dark:hover:bg-emerald-950/40 transition text-start disabled:opacity-50 group"
             >
               <div className="flex items-center gap-3">
                 <div className="text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -157,7 +172,9 @@ export default function SandboxHubPage() {
                     {t('seedBundleReferral')}
                   </span>
                   <span className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80">
-                    15 تذكرة + $2.50 عمولة لمسوق علي فرج
+                    {isRtl
+                      ? '15 تذكرة + $4.00 عمولة (40%) للشريك المسوق'
+                      : '15 tickets + $4.00 commission (40%) to referral partner'}
                   </span>
                 </div>
               </div>
@@ -165,9 +182,10 @@ export default function SandboxHubPage() {
             </button>
 
             <button
+              type="button"
               onClick={() => handleSeed('part_with_referral')}
               disabled={isSeeding}
-              className="flex items-center justify-between p-4 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20 hover:bg-blue-100/60 dark:hover:bg-blue-950/40 transition text-right rtl:text-right ltr:text-left disabled:opacity-50 group"
+              className="flex items-center justify-between p-4 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20 hover:bg-blue-100/60 dark:hover:bg-blue-950/40 transition text-start disabled:opacity-50 group"
             >
               <div className="flex items-center gap-3">
                 <div className="text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
@@ -178,7 +196,9 @@ export default function SandboxHubPage() {
                     {t('seedPartReferral')}
                   </span>
                   <span className="text-[11px] text-blue-700/80 dark:text-blue-400/80">
-                    تذكرة واحدة + $0.50 عمولة لمسوق علي فرج
+                    {isRtl
+                      ? 'تذكرة واحدة + $0.80 عمولة (40%) للشريك المسوق'
+                      : '1 ticket + $0.80 commission (40%) to referral partner'}
                   </span>
                 </div>
               </div>
@@ -186,9 +206,10 @@ export default function SandboxHubPage() {
             </button>
 
             <button
+              type="button"
               onClick={() => handleSeed('bundle_no_referral')}
               disabled={isSeeding}
-              className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-right rtl:text-right ltr:text-left disabled:opacity-50 group"
+              className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-start disabled:opacity-50 group"
             >
               <div className="flex items-center gap-3">
                 <div className="text-slate-600 dark:text-slate-400 flex items-center justify-center shrink-0">
@@ -199,7 +220,7 @@ export default function SandboxHubPage() {
                     {t('seedBundleClean')}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    15 تذكرة دون إحالة ودون عمولات
+                    {isRtl ? '15 تذكرة دون إحالة ودون عمولات' : '15 tickets without referral or commission'}
                   </span>
                 </div>
               </div>
@@ -207,9 +228,10 @@ export default function SandboxHubPage() {
             </button>
 
             <button
+              type="button"
               onClick={() => handleSeed('self_referral_exploit')}
               disabled={isSeeding}
-              className="flex items-center justify-between p-4 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 hover:bg-rose-100/60 dark:hover:bg-rose-950/40 transition text-right rtl:text-right ltr:text-left disabled:opacity-50 group"
+              className="flex items-center justify-between p-4 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 hover:bg-rose-100/60 dark:hover:bg-rose-950/40 transition text-start disabled:opacity-50 group"
             >
               <div className="flex items-center gap-3">
                 <div className="text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
@@ -220,7 +242,9 @@ export default function SandboxHubPage() {
                     {t('seedSelfReferral')}
                   </span>
                   <span className="text-[11px] text-rose-700/80 dark:text-rose-400/80">
-                    اختبار رفض العمولة عند شراء المسوق لنفسه
+                    {isRtl
+                      ? 'اختبار رفض العمولة عند شراء المسوق لنفسه'
+                      : 'Test anti-fraud rejection when partner buys via own referral'}
                   </span>
                 </div>
               </div>
@@ -246,6 +270,7 @@ export default function SandboxHubPage() {
             </div>
 
             <button
+              type="button"
               onClick={handleFastForward}
               disabled={isFastForwarding}
               className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition disabled:opacity-50"
@@ -270,6 +295,7 @@ export default function SandboxHubPage() {
             </div>
 
             <button
+              type="button"
               onClick={handleCoPrize}
               disabled={isSimulatingCoPrize}
               className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold flex items-center justify-center gap-2 transition disabled:opacity-50"
@@ -287,10 +313,12 @@ export default function SandboxHubPage() {
               {t('recentTransactionsTitle')}
             </h2>
             <button
+              type="button"
               onClick={() => refetchTransactions()}
               disabled={isTransactionsLoading}
+              aria-label={isRtl ? 'تحديث المعاملات' : 'Refresh transactions'}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              title="Refresh"
+              title={isRtl ? 'تحديث' : 'Refresh'}
             >
               <RefreshCw className={`w-4 h-4 ${isTransactionsLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -298,19 +326,21 @@ export default function SandboxHubPage() {
 
           {transactions.length === 0 ? (
             <p className="text-xs text-slate-400 text-center py-8">
-              لا توجد معاملات تجريبية مسجلة بعد. استخدم أزرار التوليد بالأعلى لبدء الاختبار.
+              {isRtl
+                ? 'لا توجد معاملات تجريبية مسجلة بعد. استخدم أزرار التوليد بالأعلى لبدء الاختبار.'
+                : 'No simulated transactions recorded yet. Use the scenario buttons above to begin testing.'}
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-right rtl:text-right ltr:text-left">
+              <table className="w-full text-xs text-start">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400">
-                    <th className="py-2.5 px-3">رقم الطلب</th>
-                    <th className="py-2.5 px-3">المبلغ</th>
-                    <th className="py-2.5 px-3">حالة الدفع</th>
-                    <th className="py-2.5 px-3">المشتري</th>
-                    <th className="py-2.5 px-3">المسوق</th>
-                    <th className="py-2.5 px-3 text-center">الإجراء</th>
+                    <th className="py-2.5 px-3">{isRtl ? 'رقم الطلب' : 'Order #'}</th>
+                    <th className="py-2.5 px-3">{isRtl ? 'المبلغ' : 'Amount'}</th>
+                    <th className="py-2.5 px-3">{isRtl ? 'حالة الدفع' : 'Payment Status'}</th>
+                    <th className="py-2.5 px-3">{isRtl ? 'المشتري' : 'Buyer'}</th>
+                    <th className="py-2.5 px-3">{isRtl ? 'المسوق' : 'Partner'}</th>
+                    <th className="py-2.5 px-3 text-center">{isRtl ? 'الإجراء' : 'Action'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -320,14 +350,18 @@ export default function SandboxHubPage() {
                         {tx.order_number || 'N/A'}
                       </td>
                       <td className="py-3 px-3 font-semibold text-emerald-600 dark:text-emerald-400">
-                        {tx.amount_iqd.toLocaleString()} د.ع
+                        {tx.amount_iqd.toLocaleString()} {isRtl ? 'د.ع' : 'IQD'}
                       </td>
                       <td className="py-3 px-3">
-                        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                          tx.status === 'success' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' :
-                          tx.status === 'failed' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' :
-                          'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                        }`}>
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
+                            tx.status === 'success'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : tx.status === 'failed'
+                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                          }`}
+                        >
                           {tx.status}
                         </span>
                       </td>
@@ -340,7 +374,7 @@ export default function SandboxHubPage() {
                             {tx.referrer_name} ({tx.referral_code})
                           </span>
                         ) : (
-                          <span className="text-slate-400">مباشر</span>
+                          <span className="text-slate-400">{isRtl ? 'مباشر' : 'Direct'}</span>
                         )}
                       </td>
                       <td className="py-3 px-3 text-center">

@@ -68,6 +68,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('admin/auth')->group(function () {
         Route::post('/login', [\App\Http\Controllers\Admin\AdminAuthController::class, 'login'])->middleware('throttle:15,1');
         Route::post('/verify-questions', [\App\Http\Controllers\Admin\AdminAuthController::class, 'verifyQuestions'])->middleware('throttle:15,1');
+        Route::post('/questions/send-reset-otp', [\App\Http\Controllers\Admin\AdminAuthController::class, 'sendQuestionsResetOtp'])->middleware('throttle:10,1');
         Route::post('/password/forgot', [\App\Http\Controllers\Admin\AdminAuthController::class, 'forgotPassword'])->middleware('throttle:10,1');
         Route::post('/password/reset', [\App\Http\Controllers\Admin\AdminAuthController::class, 'resetPassword'])->middleware('throttle:15,1');
     });
@@ -79,6 +80,7 @@ Route::prefix('v1')->group(function () {
     // Promotional Draws Endpoints (US1 & US3) - Throttled 120 req/min (PROD-029)
     Route::get('/draws/active', [DrawController::class, 'active'])->middleware('throttle:120,1');
     Route::get('/draws/concluded', [DrawController::class, 'concluded'])->middleware('throttle:120,1');
+    Route::post('/draws/sync-lifecycle', [DrawController::class, 'syncLifecycle'])->middleware('throttle:60,1');
 
     // Public Activity Feed Endpoints (US3 - Feature 004) - Throttled 120 req/min (PROD-029)
     Route::get('/activity/recent', [ActivityController::class, 'recent'])->middleware('throttle:120,1');
@@ -100,8 +102,6 @@ Route::prefix('v1')->group(function () {
     Route::get('/checkout/orders/{orderNumber}/payment-status', [PaymentController::class, 'paymentStatus'])->middleware('throttle:60,1');
 
     // Payment Webhook Ingestion Endpoints (Feature 007)
-    Route::match(['get', 'post'], '/payments/webhooks/zaincash', [PaymentWebhookController::class, 'zaincash']);
-    Route::post('/payments/webhooks/asiahawala', [PaymentWebhookController::class, 'asiahawala']);
     Route::post('/payments/webhooks/stripe', [PaymentWebhookController::class, 'stripe']);
 
     // Payment Sandbox Simulator & Financial Testing Tools (Feature 007 / 010)
@@ -121,37 +121,40 @@ Route::prefix('v1')->group(function () {
     }
 
     // Learner Hub, Profile Management & Ticket Ledger (Feature 005 & Feature 017)
-    Route::get('/user/dashboard', [DashboardController::class, 'index'])->middleware('auth:sanctum');
-    Route::get('/user/kyc-claims', [\App\Http\Controllers\WinnerClaimController::class, 'index'])->middleware('auth:sanctum');
+    Route::get('/user/dashboard', [DashboardController::class, 'index'])->middleware(['auth:sanctum', 'throttle:60,1']);
+    Route::get('/user/kyc-claims', [\App\Http\Controllers\WinnerClaimController::class, 'index'])->middleware(['auth:sanctum', 'throttle:60,1']);
     Route::post('/user/kyc-claims', [\App\Http\Controllers\WinnerClaimController::class, 'store'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::patch('/user/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::patch('/user/settings', [\App\Http\Controllers\ProfileController::class, 'updateSettings'])->middleware(['auth:sanctum', 'throttle:30,1']);
     Route::post('/user/profile/avatar', [\App\Http\Controllers\ProfileController::class, 'uploadAvatar'])->middleware(['auth:sanctum', 'throttle:30,1']);
-    Route::post('/user/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
-    Route::post('/learner/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
-    Route::post('/dashboard/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware('auth:sanctum');
-    Route::get('/user/tickets', [TicketController::class, 'index'])->middleware('auth:sanctum');
-    Route::get('/tickets', [TicketController::class, 'index'])->middleware('auth:sanctum');
+    Route::get('/user/security-questions', [\App\Http\Controllers\Admin\AdminSecurityQuestionController::class, 'show'])->middleware(['auth:sanctum', 'throttle:60,1']);
+    Route::post('/user/security-questions/send-otp', [\App\Http\Controllers\Admin\AdminSecurityQuestionController::class, 'sendOtp'])->middleware(['auth:sanctum', 'throttle:10,1']);
+    Route::put('/user/security-questions', [\App\Http\Controllers\Admin\AdminSecurityQuestionController::class, 'update'])->middleware(['auth:sanctum', 'throttle:15,1']);
+    Route::post('/user/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware(['auth:sanctum', 'throttle:30,1']);
+    Route::post('/learner/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware(['auth:sanctum', 'throttle:30,1']);
+    Route::post('/dashboard/interest-quiz', [DashboardController::class, 'submitInterestQuiz'])->middleware(['auth:sanctum', 'throttle:30,1']);
+    Route::get('/user/tickets', [TicketController::class, 'index'])->middleware(['auth:sanctum', 'throttle:60,1']);
+    Route::get('/tickets', [TicketController::class, 'index'])->middleware(['auth:sanctum', 'throttle:60,1']);
 
     // Affiliate Portal Endpoints (Feature 006 - US4)
-    Route::get('/affiliate/dashboard', [AffiliateDashboardController::class, 'dashboard'])->middleware('auth:sanctum');
-    Route::get('/affiliate/ledger', [AffiliateDashboardController::class, 'ledger'])->middleware('auth:sanctum');
+    Route::get('/affiliate/dashboard', [AffiliateDashboardController::class, 'dashboard'])->middleware(['auth:sanctum', 'throttle:60,1']);
+    Route::get('/affiliate/ledger', [AffiliateDashboardController::class, 'ledger'])->middleware(['auth:sanctum', 'throttle:60,1']);
 
     // Affiliate Payout Endpoints (Feature 006 - US5)
-    Route::post('/affiliate/payouts/request', [AffiliatePayoutController::class, 'requestPayout'])->middleware('auth:sanctum');
-    Route::get('/affiliate/payouts', [AffiliatePayoutController::class, 'history'])->middleware('auth:sanctum');
+    Route::post('/affiliate/payouts/request', [AffiliatePayoutController::class, 'requestPayout'])->middleware(['auth:sanctum', 'throttle:30,1']);
+    Route::get('/affiliate/payouts', [AffiliatePayoutController::class, 'history'])->middleware(['auth:sanctum', 'throttle:60,1']);
 
     // Lesson Playback & Protected Resources (Feature 005)
-    Route::post('/lessons/{courseSlug}/parts/{partNumber}/playback-auth', [LessonPlaybackController::class, 'playbackAuth']);
-    Route::post('/lessons/{courseSlug}/parts/{partNumber}/downloads/{resourceId}', [LessonPlaybackController::class, 'downloadResource'])->middleware('auth:sanctum');
+    Route::post('/lessons/{courseSlug}/parts/{partNumber}/playback-auth', [LessonPlaybackController::class, 'playbackAuth'])->middleware('throttle:60,1');
+    Route::post('/lessons/{courseSlug}/parts/{partNumber}/downloads/{resourceId}', [LessonPlaybackController::class, 'downloadResource'])->middleware(['auth:sanctum', 'throttle:30,1']);
 
     // Progress & Continuation Endpoints (Scrimba & Vertex Alignment)
-    Route::post('/progress', [ProgressController::class, 'recordProgress'])->middleware('auth:sanctum');
-    Route::get('/user/active-learning', [ProgressController::class, 'getActiveLearning'])->middleware('auth:sanctum');
-    Route::get('/courses/{slug}/progress', [ProgressController::class, 'getCourseProgress'])->middleware('auth:sanctum');
+    Route::post('/progress', [ProgressController::class, 'recordProgress'])->middleware(['auth:sanctum', 'throttle:60,1']);
+    Route::get('/user/active-learning', [ProgressController::class, 'getActiveLearning'])->middleware(['auth:sanctum', 'throttle:60,1']);
+    Route::get('/courses/{slug}/progress', [ProgressController::class, 'getCourseProgress'])->middleware(['auth:sanctum', 'throttle:60,1']);
 
     // Feature 009: In-App Notification Center & Marketing Preferences (US2 & US6)
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
         Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
@@ -162,6 +165,7 @@ Route::prefix('v1')->group(function () {
 
     // Feature 009: Cryptographically signed one-click marketing email unsubscribe (US6)
     Route::get('/notifications/unsubscribe', [NotificationPreferenceController::class, 'unsubscribe'])
+        ->middleware('throttle:30,1')
         ->name('api.v1.notifications.unsubscribe');
 
     // Media Protection Streaming & Downloads (US2 - Feature 005)
@@ -199,8 +203,11 @@ Route::prefix('v1')->group(function () {
                 abort(403, 'Cross-account media token replay is forbidden.');
             }
 
-            // Require either an authenticated Sanctum session or an in-page <video>/<audio> tag with a signed uid
-            if (!$authUser && !in_array($fetchDest, ['video', 'audio'], true)) {
+            // Require either an authenticated Sanctum session or an embedded in-page media/PDF container with a signed uid
+            $allowedMediaDests = $modality === 'pdf'
+                ? ['video', 'audio', 'iframe', 'embed', 'object']
+                : ['video', 'audio'];
+            if (!$authUser && !in_array($fetchDest, $allowedMediaDests, true)) {
                 abort(403, 'Unauthenticated or private-tab media access is forbidden.');
             }
 
@@ -213,7 +220,20 @@ Route::prefix('v1')->group(function () {
         return [$course, $part, $isFree];
     };
 
-    Route::get('/media/stream/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia) {
+    $extractStorageRelPath = function (?string $url): ?string {
+        if (!$url) {
+            return null;
+        }
+        $path = str_starts_with($url, 'http://') || str_starts_with($url, 'https://')
+            ? (string) parse_url($url, PHP_URL_PATH)
+            : $url;
+        if (str_starts_with($path, '/storage/')) {
+            return ltrim(substr($path, strlen('/storage/')), '/');
+        }
+        return null;
+    };
+
+    Route::get('/media/stream/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia, $extractStorageRelPath) {
         [$course, $part] = $authorizeProtectedMedia($courseSlug, $partNumber, 'video', $request);
 
         $headers = [
@@ -223,11 +243,20 @@ Route::prefix('v1')->group(function () {
             'Content-Disposition' => 'inline',
         ];
 
+        $relPath = $extractStorageRelPath($part?->video_url);
+        if ($relPath && Storage::disk('public')->exists($relPath)) {
+            return Storage::disk('public')->response($relPath, null, $headers);
+        }
+
         $disk = Storage::disk('protected-media');
         $filePath = "videos/{$courseSlug}/part_{$partNumber}.mp4";
 
         if ($disk->exists($filePath)) {
             return $disk->response($filePath, null, $headers);
+        }
+
+        if ($part && !empty($part->video_url) && !$relPath && (str_starts_with($part->video_url, 'http://') || str_starts_with($part->video_url, 'https://'))) {
+            return redirect()->away($part->video_url);
         }
 
         if (!app()->environment('local', 'testing')) {
@@ -237,7 +266,7 @@ Route::prefix('v1')->group(function () {
         return response('SIMULATED_STREAM_CHUNKS_FOR_' . strtoupper($courseSlug) . '_PART_' . $partNumber, 200, $headers);
     })->name('api.media.stream');
 
-    Route::get('/media/audio/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia) {
+    Route::get('/media/audio/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia, $extractStorageRelPath) {
         [$course, $part] = $authorizeProtectedMedia($courseSlug, $partNumber, 'audio', $request);
 
         $headers = [
@@ -247,17 +276,19 @@ Route::prefix('v1')->group(function () {
             'Content-Disposition' => 'inline',
         ];
 
-        if ($part && !empty($part->audio_url) && str_starts_with($part->audio_url, '/storage/')) {
-            $relPath = ltrim(substr($part->audio_url, strlen('/storage/')), '/');
-            if (Storage::disk('public')->exists($relPath)) {
-                return Storage::disk('public')->response($relPath, null, $headers);
-            }
+        $relPath = $extractStorageRelPath($part?->audio_url);
+        if ($relPath && Storage::disk('public')->exists($relPath)) {
+            return Storage::disk('public')->response($relPath, null, $headers);
         }
 
         $disk = Storage::disk('protected-media');
         $filePath = "audio/{$courseSlug}/part_{$partNumber}.mp3";
         if ($disk->exists($filePath)) {
             return $disk->response($filePath, null, $headers);
+        }
+
+        if ($part && !empty($part->audio_url) && !$relPath && (str_starts_with($part->audio_url, 'http://') || str_starts_with($part->audio_url, 'https://'))) {
+            return redirect()->away($part->audio_url);
         }
 
         if (!app()->environment('local', 'testing')) {
@@ -267,7 +298,7 @@ Route::prefix('v1')->group(function () {
         return response('SIMULATED_AUDIO_STREAM_FOR_' . strtoupper($courseSlug) . '_PART_' . $partNumber, 200, $headers);
     })->name('api.media.audio');
 
-    Route::get('/media/pdf/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia) {
+    Route::get('/media/pdf/{courseSlug}/{partNumber}', function ($courseSlug, $partNumber, Request $request) use ($authorizeProtectedMedia, $extractStorageRelPath) {
         [$course, $part] = $authorizeProtectedMedia($courseSlug, $partNumber, 'pdf', $request);
 
         $headers = [
@@ -277,17 +308,19 @@ Route::prefix('v1')->group(function () {
             'Content-Disposition' => 'inline; filename="lesson.pdf"',
         ];
 
-        if ($part && !empty($part->pdf_url) && str_starts_with($part->pdf_url, '/storage/')) {
-            $relPath = ltrim(substr($part->pdf_url, strlen('/storage/')), '/');
-            if (Storage::disk('public')->exists($relPath)) {
-                return Storage::disk('public')->response($relPath, 'lesson.pdf', $headers);
-            }
+        $relPath = $extractStorageRelPath($part?->pdf_url);
+        if ($relPath && Storage::disk('public')->exists($relPath)) {
+            return Storage::disk('public')->response($relPath, 'lesson.pdf', $headers);
         }
 
         $disk = Storage::disk('protected-media');
         $filePath = "pdfs/{$courseSlug}/part_{$partNumber}.pdf";
         if ($disk->exists($filePath)) {
             return $disk->response($filePath, 'lesson.pdf', $headers);
+        }
+
+        if ($part && !empty($part->pdf_url) && !$relPath && (str_starts_with($part->pdf_url, 'http://') || str_starts_with($part->pdf_url, 'https://'))) {
+            return redirect()->away($part->pdf_url);
         }
 
         if (!app()->environment('local', 'testing')) {
@@ -297,7 +330,7 @@ Route::prefix('v1')->group(function () {
         return response('SIMULATED_PDF_INLINE_FOR_' . strtoupper($courseSlug) . '_PART_' . $partNumber, 200, $headers);
     })->name('api.media.pdf');
 
-    Route::get('/media/download/{courseSlug}/{partNumber}/{resourceId}', function ($courseSlug, $partNumber, $resourceId, Request $request) use ($authorizeProtectedMedia) {
+    Route::get('/media/download/{courseSlug}/{partNumber}/{resourceId}', function ($courseSlug, $partNumber, $resourceId, Request $request) use ($authorizeProtectedMedia, $extractStorageRelPath) {
         if (!$request->hasValidSignature()) {
             abort(403, 'Invalid or expired download signature.');
         }
@@ -315,11 +348,20 @@ Route::prefix('v1')->group(function () {
             'X-Content-Type-Options' => 'nosniff',
         ];
 
+        $relPath = $extractStorageRelPath($part?->pdf_url);
+        if ($relPath && Storage::disk('public')->exists($relPath)) {
+            return Storage::disk('public')->response($relPath, "{$resourceId}.pdf", $headers);
+        }
+
         $disk = Storage::disk('protected-media');
         $filePath = "downloads/{$courseSlug}/part_{$partNumber}/{$resourceId}.pdf";
 
         if ($disk->exists($filePath)) {
             return $disk->response($filePath, "{$resourceId}.pdf", $headers);
+        }
+
+        if ($part && !empty($part->pdf_url) && !$relPath && (str_starts_with($part->pdf_url, 'http://') || str_starts_with($part->pdf_url, 'https://'))) {
+            return redirect()->away($part->pdf_url);
         }
 
         if (!app()->environment('local', 'testing')) {
@@ -331,15 +373,18 @@ Route::prefix('v1')->group(function () {
 
     // Administrative Operations (Feature 008 — 30 Admin Routes)
     Route::prefix('admin')->middleware([
+        'admin.request_id',
+        'admin.audit_failures',
         'auth:sanctum',
         'admin.principal',
         'throttle:admin',
-        'admin.request_id',
-        'admin.audit_failures',
     ])->group(function () {
         // Session profile & capabilities (UI hint only)
         Route::get('/me', [\App\Http\Controllers\Admin\AdminSessionController::class, 'me']);
         Route::post('/session/extend', [\App\Http\Controllers\Admin\AdminSessionController::class, 'extend']);
+        Route::get('/security-questions', [\App\Http\Controllers\Admin\AdminSecurityQuestionController::class, 'show']);
+        Route::post('/security-questions/send-otp', [\App\Http\Controllers\Admin\AdminSecurityQuestionController::class, 'sendOtp']);
+        Route::put('/security-questions', [\App\Http\Controllers\Admin\AdminSecurityQuestionController::class, 'update']);
 
         // Platform settings & Financial/Platform Analytics (manage_platform_settings)
         Route::middleware('admin.capability:manage_platform_settings')->group(function () {
@@ -393,16 +438,17 @@ Route::prefix('v1')->group(function () {
         Route::post('/approvals/{approvalId}/revoke', [\App\Http\Controllers\Admin\AdminApprovalController::class, 'revoke'])
             ->middleware('admin.capability:issue_kyc_approval,issue_draw_audit_approval');
 
-        // Winner Prize Claims, Responses & Automated Draw Engine (manage_platform_settings OR issue_kyc_approval)
+        // Winner Prize Claims & Responses (manage_platform_settings OR issue_kyc_approval)
         Route::middleware('admin.capability:manage_platform_settings,issue_kyc_approval')->group(function () {
             Route::get('/winner-claims', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'index']);
             Route::post('/winner-claims/{id}/respond', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'respond']);
             Route::post('/winner-claims/resend-kyc/{winnerId}', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'resendKycNotification']);
-            Route::post('/winner-claims/automated-draws/execute', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'executeAutomatedDraw']);
         });
 
         // Draws, prizes, winner metadata, and promotional awards (manage_platform_settings)
         Route::middleware('admin.capability:manage_platform_settings')->group(function () {
+            Route::post('/winner-claims/automated-draws/execute', [\App\Http\Controllers\Admin\AdminWinnerClaimController::class, 'executeAutomatedDraw']);
+
             Route::get('/draws/winners', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'index']);
             Route::post('/draws/winners', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'storeDirect']);
             Route::patch('/draws/winners/{id}', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'updateDirect']);

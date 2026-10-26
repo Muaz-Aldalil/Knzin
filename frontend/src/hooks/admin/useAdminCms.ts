@@ -1,9 +1,33 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { CmsSectionName, CmsSectionEnvelope, PublicLandingCmsData, SiteWideCmsData } from '@/types/cms';
+
+interface CmsLiveDraftState {
+  section: CmsSectionName | null;
+  content: Record<string, any> | null;
+}
+
+let currentCmsLiveDraft: CmsLiveDraftState = { section: null, content: null };
+const cmsDraftListeners = new Set<() => void>();
+
+export function setCmsLiveDraft(section: CmsSectionName | null, content: Record<string, any> | null) {
+  currentCmsLiveDraft = { section, content };
+  cmsDraftListeners.forEach((listener) => listener());
+}
+
+export function useCmsLiveDraft(): CmsLiveDraftState {
+  return useSyncExternalStore(
+    (listener) => {
+      cmsDraftListeners.add(listener);
+      return () => cmsDraftListeners.delete(listener);
+    },
+    () => currentCmsLiveDraft,
+    () => currentCmsLiveDraft
+  );
+}
 
 export function useAdminCmsSection<T = any>(section: CmsSectionName, enabled: boolean = true) {
   const queryClient = useQueryClient();
@@ -15,6 +39,12 @@ export function useAdminCmsSection<T = any>(section: CmsSectionName, enabled: bo
     staleTime: 10 * 1000,
   });
 
+  useEffect(() => {
+    if (query.data?.content) {
+      setCmsLiveDraft(section, query.data.content as Record<string, any>);
+    }
+  }, [section, query.data]);
+
   const mutation = useMutation<CmsSectionEnvelope<T>, ApiError, Partial<T>>({
     mutationFn: (payload) =>
       apiClient<CmsSectionEnvelope<T>>(`/admin/cms/landing/${section}`, {
@@ -22,6 +52,9 @@ export function useAdminCmsSection<T = any>(section: CmsSectionName, enabled: bo
         body: JSON.stringify(payload),
       }),
     onSuccess: (data) => {
+      if (data?.content) {
+        setCmsLiveDraft(section, data.content as Record<string, any>);
+      }
       queryClient.setQueryData(['admin', 'cms', section], data);
       queryClient.invalidateQueries({ queryKey: ['admin', 'cms'] });
       queryClient.invalidateQueries({ queryKey: ['public', 'landing', 'cms'] });
@@ -46,6 +79,7 @@ export function useAdminCmsSection<T = any>(section: CmsSectionName, enabled: bo
 export function useSiteWideCms() {
   const [displayedData, setDisplayedData] = useState<SiteWideCmsData | null>(null);
   const [hasUpdate, setHasUpdate] = useState(false);
+  const liveDraft = useCmsLiveDraft();
 
   const query = useQuery<SiteWideCmsData, ApiError>({
     queryKey: ['public', 'site-wide', 'cms'],
@@ -78,9 +112,24 @@ export function useSiteWideCms() {
     setHasUpdate(false);
   };
 
+  const baseData = displayedData || query.data;
+  const mergedData: SiteWideCmsData | undefined =
+    baseData && liveDraft.section && liveDraft.content
+      ? {
+          ...baseData,
+          sections: {
+            ...baseData.sections,
+            [liveDraft.section]: {
+              ...(baseData.sections?.[liveDraft.section] || {}),
+              ...liveDraft.content,
+            },
+          },
+        }
+      : baseData;
+
   return {
     ...query,
-    data: displayedData || query.data,
+    data: mergedData,
     hasUpdate,
     applyUpdate,
     dismissUpdate,

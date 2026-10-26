@@ -25,6 +25,8 @@ export interface AdminSessionTelemetry {
   expires_at: string;
   remaining_seconds: number;
   max_age_minutes: number;
+  ip_address?: string | null;
+  device_fingerprint?: string | null;
 }
 
 export interface AdminSession {

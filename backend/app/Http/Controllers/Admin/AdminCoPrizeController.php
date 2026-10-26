@@ -115,7 +115,8 @@ class AdminCoPrizeController extends ApiController
      */
     public function release(Request $request, string $serial): JsonResponse
     {
-        $auditContext = (new \App\Http\Requests\Admin\RevokeCoPrizeRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::ADJUDICATE_AFFILIATE_COPRIZE
         );
 

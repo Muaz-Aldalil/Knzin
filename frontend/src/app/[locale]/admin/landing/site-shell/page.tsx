@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { useAdminCmsSection } from '@/hooks/admin/useAdminCms';
 import { REALISTIC_TICKER_ANNOUNCEMENTS } from '@/hooks/useActivityFeed';
 import { SiteShellSectionContent, TickerAnnouncementItem, HowItWorksStepItem } from '@/types/cms';
 import { CmsFormLayout } from '@/components/admin/cms/CmsFormLayout';
+import { DEFAULT_SUPPORT_EMAIL, SOCIAL_PLATFORMS } from '@/lib/social-links';
 import {
   Globe,
   Loader2,
@@ -515,6 +516,62 @@ export default function AdminSiteShellCmsPage() {
                 />
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* 2.5. Support Email & Social Media Links (Mobile More Drawer & Footer) */}
+        <div
+          className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-5"
+          data-testid="admin-support-social-links-section"
+        >
+          <div className="border-b border-border-subtle pb-3">
+            <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
+              <Globe className="w-5 h-5 text-primary" />
+              <span>
+                {isAr
+                  ? 'البريد الإلكتروني للدعم وروابط التواصل الاجتماعي (Support & Social Links)'
+                  : 'Support Email & Social Media Links'}
+              </span>
+            </h2>
+            <p className="text-xs text-content-secondary mt-0.5">
+              {isAr
+                ? 'تظهر هذه الروابط والبريد الإلكتروني للدعم الفني في قائمة "المزيد" للهاتف وتذييل الموقع.'
+                : 'Displayed in the mobile "More" side drawer and the global site footer.'}
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-content-secondary mb-1">
+              {isAr ? 'البريد الإلكتروني للدعم الفني (Support Email)' : 'Support Email Address'}
+            </label>
+            <input
+              type="email"
+              dir="ltr"
+              placeholder={DEFAULT_SUPPORT_EMAIL}
+              value={formData.support_email ?? DEFAULT_SUPPORT_EMAIL}
+              onChange={(e) => handleChange('support_email', e.target.value)}
+              data-testid="input-support-email"
+              className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-mono"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {SOCIAL_PLATFORMS.map((platform) => (
+              <div key={platform.id}>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {platform.label} URL
+                </label>
+                <input
+                  type="url"
+                  dir="ltr"
+                  placeholder={platform.defaultUrl}
+                  value={formData[platform.cmsKey] ?? platform.defaultUrl}
+                  onChange={(e) => handleChange(platform.cmsKey, e.target.value)}
+                  data-testid={`input-social-${platform.id}`}
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-mono"
+                />
+              </div>
+            ))}
           </div>
         </div>
 

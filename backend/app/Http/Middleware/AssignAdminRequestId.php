@@ -16,7 +16,11 @@ class AssignAdminRequestId
     {
         $requestId = $request->header('X-Request-Id');
 
-        if (!$requestId || !is_string($requestId) || trim($requestId) === '') {
+        if (
+            !$requestId
+            || !is_string($requestId)
+            || !preg_match('/^[A-Za-z0-9._-]{8,64}$/', trim($requestId))
+        ) {
             $requestId = (string) Str::uuid();
         } else {
             $requestId = trim($requestId);

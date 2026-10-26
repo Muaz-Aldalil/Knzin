@@ -5,8 +5,15 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import arMessages from '../../messages/ar.json' with { type: 'json' };
 import enMessages from '../../messages/en.json' with { type: 'json' };
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SRC_ROOT = path.resolve(__dirname, '..');
 
 describe('Feature 007: Payment Gateway & Polling UI Invariants', () => {
   it('translation parity exists for all payment keys between Arabic and English', () => {
@@ -43,11 +50,46 @@ describe('Feature 007: Payment Gateway & Polling UI Invariants', () => {
     assert.ok(arMessages.payment.startCourse.includes('ابدأ الدورة'));
   });
 
-  it('verifies supported gateway enum values (zaincash, asiahawala, simulator)', () => {
-    const supportedGateways = ['zaincash', 'asiahawala', 'simulator'];
-    assert.equal(supportedGateways.includes('zaincash'), true);
-    assert.equal(supportedGateways.includes('asiahawala'), true);
-    assert.equal(supportedGateways.includes('simulator'), true);
-    assert.equal(supportedGateways.includes('unsupported'), false);
+  it('verifies supported gateway enum values (stripe and simulator only; digital wallets removed)', () => {
+    const selectorSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'components/checkout/PaymentGatewaySelector.tsx'),
+      'utf8'
+    );
+    assert.ok(
+      selectorSrc.includes("export type PaymentGatewayType = 'stripe' | 'simulator';"),
+      'PaymentGatewaySelector must only allow stripe and simulator'
+    );
+    assert.ok(!selectorSrc.includes("id: 'zaincash'"), 'Digital Wallet 1 (zaincash) must be removed');
+    assert.ok(!selectorSrc.includes("id: 'asiahawala'"), 'Digital Wallet 2 (asiahawala) must be removed');
+  });
+
+  it('defaults CheckoutBottomSheet to stripe gateway while keeping simulator selectable in dev', () => {
+    const sheetSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'components/checkout/CheckoutBottomSheet.tsx'),
+      'utf8'
+    );
+    assert.ok(
+      sheetSrc.includes("useState<PaymentGatewayType>('stripe')"),
+      'CheckoutBottomSheet must default selectedGateway to stripe'
+    );
+  });
+
+  it('forwards Stripe session_id query param in usePaymentStatus and handles expired sessions in PaymentStatusMonitor', () => {
+    const hookSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'hooks/usePaymentStatus.ts'),
+      'utf8'
+    );
+    const monitorSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'components/checkout/PaymentStatusMonitor.tsx'),
+      'utf8'
+    );
+    assert.ok(
+      hookSrc.includes("searchParams.get('session_id')") && hookSrc.includes("queryParams.set('session_id', sessionIdParam)"),
+      'usePaymentStatus must forward session_id from URL to /payment-status endpoint'
+    );
+    assert.ok(
+      monitorSrc.includes('isExpired'),
+      'PaymentStatusMonitor must handle expired Stripe checkout sessions cleanly'
+    );
   });
 });

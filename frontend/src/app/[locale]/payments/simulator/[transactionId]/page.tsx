@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import Link from 'next/link';
@@ -10,7 +9,6 @@ import {
   AlertCircle, 
   ArrowLeft, 
   ArrowRight,
-  ExternalLink,
   SlidersHorizontal
 } from 'lucide-react';
 import { useSimulatorTransaction } from '@/hooks/usePaymentSimulator';

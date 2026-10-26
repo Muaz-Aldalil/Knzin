@@ -16,6 +16,29 @@ class MediaProtectionService
     {
     }
 
+    protected function isLocalStorageUrl(?string $url): bool
+    {
+        if (!$url) {
+            return false;
+        }
+        $path = str_starts_with($url, 'http://') || str_starts_with($url, 'https://')
+            ? (string) parse_url($url, PHP_URL_PATH)
+            : $url;
+
+        return str_starts_with($path, '/storage/');
+    }
+
+    protected function isExternalEmbedVideoUrl(?string $url): bool
+    {
+        if (!$url || $this->isLocalStorageUrl($url)) {
+            return false;
+        }
+
+        return str_contains($url, 'youtube.com')
+            || str_contains($url, 'youtu.be')
+            || str_contains($url, 'vimeo.com');
+    }
+
     /**
      * Generate signed playback authorization response according to playback-auth.contract.md.
      */
@@ -35,14 +58,14 @@ class MediaProtectionService
         if ($isFree) {
             $streamUrl = null;
             if ($hasVideo) {
-                $streamUrl = (!empty($part->video_url) && !str_starts_with($part->video_url, '/storage/'))
+                $streamUrl = (!empty($part->video_url) && !$this->isLocalStorageUrl($part->video_url))
                     ? $part->video_url
                     : url("/api/v1/media/stream/{$course->slug}/{$partNumber}");
             }
 
             $audioUrl = null;
             if ($hasAudio && !empty($part->audio_url)) {
-                $audioUrl = str_starts_with((string) $part->audio_url, '/storage/')
+                $audioUrl = $this->isLocalStorageUrl((string) $part->audio_url)
                     ? URL::temporarySignedRoute('api.media.audio', $expiresAt, [
                         'courseSlug' => $course->slug,
                         'partNumber' => $partNumber,
@@ -52,7 +75,7 @@ class MediaProtectionService
 
             $pdfUrl = null;
             if ($hasPdf && !empty($part->pdf_url)) {
-                $pdfUrl = str_starts_with((string) $part->pdf_url, '/storage/')
+                $pdfUrl = $this->isLocalStorageUrl((string) $part->pdf_url)
                     ? URL::temporarySignedRoute('api.media.pdf', $expiresAt, [
                         'courseSlug' => $course->slug,
                         'partNumber' => $partNumber,
@@ -112,15 +135,19 @@ class MediaProtectionService
 
         $signedStreamUrl = null;
         if ($hasVideo) {
-            $signedStreamUrl = URL::temporarySignedRoute(
-                'api.media.stream',
-                $expiresAt,
-                [
-                    'courseSlug' => $course->slug,
-                    'partNumber' => $partNumber,
-                    'uid' => $user->id,
-                ]
-            );
+            if ($this->isExternalEmbedVideoUrl($part->video_url)) {
+                $signedStreamUrl = $part->video_url;
+            } else {
+                $signedStreamUrl = URL::temporarySignedRoute(
+                    'api.media.stream',
+                    $expiresAt,
+                    [
+                        'courseSlug' => $course->slug,
+                        'partNumber' => $partNumber,
+                        'uid' => $user->id,
+                    ]
+                );
+            }
         }
 
         $signedAudioUrl = null;

@@ -32,7 +32,6 @@ export default function AntiPiracyQuizModal({
   const [experienceLevel, setExperienceLevel] = useState<string>(initialAnswers?.experience_level || 'beginner');
   const [learningGoal, setLearningGoal] = useState<string>(initialAnswers?.learning_goal || 'launch_workshop');
   const [weeklyHours, setWeeklyHours] = useState<string>(initialAnswers?.weekly_hours || '6_to_10');
-  const [isFinished, setIsFinished] = useState<boolean>(!!initialAnswers);
 
   useEffect(() => {
     setMounted(true);
@@ -58,7 +57,6 @@ export default function AntiPiracyQuizModal({
     if (step < 3) {
       setStep(step + 1);
     } else {
-      setIsFinished(true);
       onComplete({
         experience_level: experienceLevel,
         learning_goal: learningGoal,

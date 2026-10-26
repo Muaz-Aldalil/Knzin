@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { PlayCircle, Clock, Ticket, Lock, BookOpen } from 'lucide-react';

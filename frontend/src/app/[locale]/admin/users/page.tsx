@@ -9,7 +9,7 @@ import { DataTable, Column } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { CapabilityManager } from '@/components/admin/CapabilityManager';
 import { formatDate } from '@/lib/admin/format';
-import { UserCheck, Search, Shield, ShieldCheck, X, ShieldAlert, Copy, Check, Lock } from 'lucide-react';
+import { UserCheck, Search, Shield, ShieldCheck, X, Copy, Check, Lock } from 'lucide-react';
 
 const CAPABILITY_LABELS: Record<string, { ar: string; en: string }> = {
   manage_admin_capabilities: { ar: 'إدارة المشرفين', en: 'Manage Admins' },
@@ -37,7 +37,6 @@ export default function AdminUsersPage() {
     isLoading,
     grantCapability,
     revokeCapability,
-    refetch,
   } = useAdminUsers(page, activeSearch);
 
   const handleCopyId = (id: string | number) => {
@@ -79,10 +78,11 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => handleCopyId(item.id)}
-              className="p-1 rounded hover:bg-surface-elevated text-content-muted hover:text-content-primary transition-colors cursor-pointer"
+              className="p-1 min-w-6 min-h-6 inline-flex items-center justify-center rounded hover:bg-surface-elevated text-content-muted hover:text-content-primary transition-colors cursor-pointer"
               title={isAr ? 'نسخ المعرف الكامل' : 'Copy Full UUID'}
+              aria-label={isAr ? 'نسخ المعرف الكامل' : 'Copy Full UUID'}
             >
-              {isCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />}
+              {isCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity" />}
             </button>
           </div>
         );

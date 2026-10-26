@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
 import { useTranslations } from 'next-intl';
 import { DrawExecutionType } from '@/types/draws';
+import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { Radio, ShieldCheck, ExternalLink, Loader2 } from 'lucide-react';
 
 interface PulsatingLockBadgeProps {
@@ -37,9 +37,9 @@ export function PulsatingLockBadge({
           </div>
         </div>
 
-        {broadcastUrl && (
+        {broadcastUrl && sanitizeCtaUrl(broadcastUrl, '') && (
           <a
-            href={broadcastUrl}
+            href={sanitizeCtaUrl(broadcastUrl, '#')}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-destructive hover:underline transition-colors"

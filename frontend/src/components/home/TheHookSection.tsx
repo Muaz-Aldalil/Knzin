@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Sparkles, Quote, ArrowDown } from 'lucide-react';
+import { Quote, ArrowDown } from 'lucide-react';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 
 export const TheHookSection: React.FC = () => {

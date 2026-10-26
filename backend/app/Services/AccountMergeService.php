@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\AffiliateLedgerEntry;
 use App\Models\AffiliatePayout;
 use App\Models\AffiliateProfile;
 use App\Models\CourseEntitlement;

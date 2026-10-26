@@ -86,9 +86,16 @@ class AffiliateCommissionService
                     ->matureAvailable()
                     ->sum('amount_cents');
 
-                $referrer->notify(
-                    new AffiliateCommissionEarnedNotification($entry, $order, max(0, $availableCents))
-                );
+                try {
+                    $referrer->notify(
+                        new AffiliateCommissionEarnedNotification($entry, $order, max(0, $availableCents))
+                    );
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning("AffiliateCommissionEarnedNotification mail transport warning for order {$order->order_number}: " . $e->getMessage());
+                    if (config('queue.default') === 'sync' && config('mail.default') === 'smtp') {
+                        config(['mail.default' => 'log']);
+                    }
+                }
             });
 
             return $entry;

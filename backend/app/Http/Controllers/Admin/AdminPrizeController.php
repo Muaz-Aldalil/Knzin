@@ -61,7 +61,8 @@ class AdminPrizeController extends ApiController
     public function destroy(Request $request, string $id): JsonResponse
     {
         $prize = Prize::findOrFail($id);
-        $auditContext = (new \App\Http\Requests\Admin\StorePrizeRequest())->auditContext(
+        $auditContext = \App\Http\Requests\Admin\AdminFormRequest::fromRequest(
+            $request,
             AdminCapabilities::MANAGE_PLATFORM_SETTINGS
         );
 

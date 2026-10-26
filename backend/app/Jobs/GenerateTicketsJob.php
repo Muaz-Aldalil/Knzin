@@ -68,7 +68,14 @@ class GenerateTicketsJob implements ShouldQueue
 
                 if (!\Illuminate\Support\Facades\DB::table('notifications')->where('id', $notificationId)->exists()) {
                     $serials = Ticket::where('order_id', $order->id)->pluck('serial_number')->toArray();
-                    $order->user->notify(new TicketIssuanceNotification($order, $serials));
+                    try {
+                        $order->user->notify(new TicketIssuanceNotification($order, $serials));
+                    } catch (\Throwable $mailErr) {
+                        Log::warning("TicketIssuanceNotification mail transport warning for order {$order->id}: {$mailErr->getMessage()}");
+                        if (config('queue.default') === 'sync' && config('mail.default') === 'smtp') {
+                            config(['mail.default' => 'log']);
+                        }
+                    }
                 }
             }
         } catch (\Throwable $e) {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { LearnerDashboardView } from '@/components/dashboard/LearnerDashboardView';

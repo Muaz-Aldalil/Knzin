@@ -12,14 +12,6 @@ export function formatUsd(cents: number): string {
   }).format(dollars);
 }
 
-export function formatIqd(amount: number): string {
-  return `${new Intl.NumberFormat('ar-IQ').format(Math.round(amount))} IQD`;
-}
-
-export function formatBpsToPercent(bps: number): string {
-  return `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
-}
-
 export function formatDate(isoString: string | null | undefined, locale = 'ar'): string {
   if (!isoString) return '—';
   try {
@@ -34,15 +26,4 @@ export function formatDate(isoString: string | null | undefined, locale = 'ar'):
   } catch {
     return isoString;
   }
-}
-
-export function maskName(name: string | null | undefined): string {
-  if (!name) return '—';
-  const parts = name.trim().split(/\s+/);
-  return parts
-    .map((part) => {
-      if (part.length <= 1) return part;
-      return `${part[0]}***`;
-    })
-    .join(' ');
 }

@@ -6,7 +6,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ADMIN_NAV_ITEMS } from '../lib/admin/nav.js';
-import { hasCapability, hasAllCapabilities } from '../lib/admin/capabilities.js';
+import { hasCapability } from '../lib/admin/capabilities.js';
 import { AdminCapability } from '../types/admin.js';
 
 describe('Admin Navigation & Capability Invariants', () => {

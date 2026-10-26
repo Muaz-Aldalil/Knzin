@@ -70,6 +70,21 @@ final class ProfileController extends ApiController
         }
 
         $file = $request->file('avatar');
+        $realPath = $file?->getRealPath();
+        if ($realPath && is_readable($realPath)) {
+            $headerBytes = (string) @file_get_contents($realPath, false, null, 0, 512);
+            $lowerHeader = strtolower(ltrim($headerBytes));
+            foreach (['<?php', '<?=', '<script', '<html', '<!doctype', '#!/'] as $forbiddenSig) {
+                if (str_starts_with($lowerHeader, $forbiddenSig) || str_contains($lowerHeader, '<?php')) {
+                    return $this->failResponse(
+                        'ERR_VALIDATION',
+                        'Uploaded file contains invalid script content.',
+                        ['avatar' => ['The avatar must be a valid image file.']],
+                        Response::HTTP_UNPROCESSABLE_ENTITY
+                    );
+                }
+            }
+        }
         $mime = strtolower((string) $file->getMimeType());
         $extMap = [
             'image/jpeg' => 'jpg',

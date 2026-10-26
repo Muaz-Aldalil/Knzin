@@ -109,4 +109,6 @@ return [
         'table' => 'failed_jobs',
     ],
 
+    'work_via_scheduler' => env('QUEUE_WORK_VIA_SCHEDULER', false),
+
 ];

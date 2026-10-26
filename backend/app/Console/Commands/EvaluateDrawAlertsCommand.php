@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
 use App\Models\Draw;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\LiveDrawAlertNotification;
+use App\Support\AdminCapabilities;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -45,23 +48,29 @@ class EvaluateDrawAlertsCommand extends Command
         $dispatchedCount = 0;
 
         foreach ($draws as $draw) {
-            // Stream active users holding eligible non-expired, non-reserve tickets for this draw
+            // Stream active users holding eligible active non-reserve tickets (regardless of purchase date before starts_at) + active Admins
             User::query()
                 ->where('status', 'active')
-                ->whereHas('tickets', function ($q) use ($draw) {
-                    $q->where('status', 'active')
-                        ->where(function ($sub) {
-                            $sub->whereNull('source_type')
-                                ->orWhere('source_type', '!=', 'admin_reserve');
-                        });
-                    if ($draw->starts_at) {
-                        $q->where('issued_at', '>=', $draw->starts_at);
-                    }
-                    if ($draw->ends_at) {
-                        $q->where('issued_at', '<=', $draw->ends_at);
-                    }
+                ->where(function ($outer) use ($draw) {
+                    $outer->whereHas('tickets', function ($q) use ($draw) {
+                        $q->where('status', 'active')
+                            ->where(function ($sub) {
+                                $sub->whereNull('source_type')
+                                    ->orWhere('source_type', '!=', 'admin_reserve');
+                            });
+                        if ($draw->ends_at) {
+                            $q->where(function ($timeSub) use ($draw) {
+                                $timeSub->whereNull('issued_at')
+                                    ->orWhere('issued_at', '<=', $draw->ends_at);
+                            });
+                        }
+                    })
+                    ->orWhere('email', AdminCapabilities::PROTECTED_OWNER_EMAIL)
+                    ->orWhereHas('adminCapabilities', function ($capQuery) {
+                        $capQuery->active();
+                    });
                 })
-                ->with('notificationPreferences')
+                ->with(['notificationPreferences', 'adminCapabilities'])
                 ->chunkById(250, function ($users) use ($draw, &$dispatchedCount) {
                     $chunkUserIds = $users->pluck('id')->all();
 
@@ -89,11 +98,11 @@ class EvaluateDrawAlertsCommand extends Command
                                 ->orWhere('source_type', '!=', 'admin_reserve');
                         });
 
-                    if ($draw->starts_at) {
-                        $ticketsQuery->where('issued_at', '>=', $draw->starts_at);
-                    }
                     if ($draw->ends_at) {
-                        $ticketsQuery->where('issued_at', '<=', $draw->ends_at);
+                        $ticketsQuery->where(function ($timeSub) use ($draw) {
+                            $timeSub->whereNull('issued_at')
+                                ->orWhere('issued_at', '<=', $draw->ends_at);
+                        });
                     }
 
                     $eligibleTicketsByUser = $ticketsQuery
@@ -114,15 +123,20 @@ class EvaluateDrawAlertsCommand extends Command
 
                         $userTickets = $eligibleTicketsByUser->get($user->id);
                         $activeCount = $userTickets ? $userTickets->count() : 0;
-                        if ($activeCount <= 0) {
+                        $isAdminRecipient = $user->isProtectedOwner()
+                            || $user->adminCapabilities->where('status', 'active')->isNotEmpty();
+
+                        if ($activeCount <= 0 && !$isAdminRecipient) {
                             continue;
                         }
 
                         $sampleSerials = $userTickets
-                            ->take(5)
-                            ->pluck('serial_number')
-                            ->values()
-                            ->all();
+                            ? $userTickets
+                                ->take(5)
+                                ->pluck('serial_number')
+                                ->values()
+                                ->all()
+                            : [];
 
                         $user->notify(new LiveDrawAlertNotification($draw, $user, $activeCount, $sampleSerials));
                         $dispatchedCount++;

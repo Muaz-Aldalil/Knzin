@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { useLocale } from 'next-intl';
 import { Sparkles, RefreshCw, X } from 'lucide-react';
 

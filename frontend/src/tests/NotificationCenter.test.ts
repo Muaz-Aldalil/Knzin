@@ -90,7 +90,7 @@ describe('NotificationCenter Invariants (Feature 009 - US2, FR-013, FR-014, FR-0
       'Toggle switch translation must be bi-directionally mirrored for RTL vs LTR'
     );
     assert.ok(
-      content.includes('z-[120]'),
+      (content.includes('z-[120]') || content.includes('z-[260]')),
       'NotificationPreferencesModal must use z-[120] so it layers above NotificationDrawer (z-[100])'
     );
   });

@@ -39,6 +39,18 @@ class AffiliatePayoutController extends Controller
         }
 
         $user = $request->user();
+        $token = $user?->currentAccessToken();
+        if (
+            !$user
+            || ($token instanceof \Laravel\Sanctum\PersonalAccessToken && $token->name === 'guest_session_token')
+            || ($user->auth_provider === 'guest' && $user->email_verified_at === null)
+        ) {
+            return response()->json([
+                'status' => 'fail',
+                'code' => 'ERR_FORBIDDEN',
+                'message' => 'Verified account required to request affiliate payouts.',
+            ], 403);
+        }
 
         try {
             $payout = $this->payoutService->requestPayout(
@@ -97,6 +109,18 @@ class AffiliatePayoutController extends Controller
     public function history(Request $request): JsonResponse
     {
         $user = $request->user();
+        $token = $user?->currentAccessToken();
+        if (
+            !$user
+            || ($token instanceof \Laravel\Sanctum\PersonalAccessToken && $token->name === 'guest_session_token')
+            || ($user->auth_provider === 'guest' && $user->email_verified_at === null)
+        ) {
+            return response()->json([
+                'status' => 'fail',
+                'code' => 'ERR_FORBIDDEN',
+                'message' => 'Verified account required to request affiliate payouts.',
+            ], 403);
+        }
 
         $payouts = AffiliatePayout::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')

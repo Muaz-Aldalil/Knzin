@@ -3,6 +3,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { markAsAdminDevice } from '@/lib/admin/device';
+
+export interface AdminChallengeQuestion {
+  index: number;
+  question_text: string;
+}
 
 export interface AuthUser {
   id: string;
@@ -27,6 +33,9 @@ export interface AuthUser {
   has_completed_interest_quiz?: boolean;
   is_admin?: boolean;
   isAdmin?: boolean;
+  is_protected_owner?: boolean;
+  security_questions_count?: number;
+  has_security_questions?: boolean;
 }
 
 export interface SendOtpResult {
@@ -38,12 +47,18 @@ export interface SendOtpResult {
 
 export interface PasswordLoginResult {
   requires_otp?: boolean;
+  requires_admin_questions?: boolean;
+  step?: 'security_questions' | 'setup_security_questions';
+  challenge_token?: string;
+  is_new_device?: boolean;
+  questions?: AdminChallengeQuestion[];
+  default_questions?: AdminChallengeQuestion[];
   reason?: string;
   message?: string;
   email?: string;
   expires_in_seconds?: number;
   dev_code?: string | null;
-  token?: string;
+  token?: string | null;
   remember_token?: string | null;
   user?: AuthUser;
   merge_stats?: {
@@ -62,9 +77,18 @@ export interface RegisterResult {
 }
 
 export interface VerifyOtpResult {
-  token: string;
+  token?: string | null;
   remember_token?: string | null;
-  user: AuthUser;
+  user?: AuthUser;
+  requires_admin_questions?: boolean;
+  step?: 'security_questions' | 'setup_security_questions';
+  challenge_token?: string;
+  email?: string;
+  is_new_device?: boolean;
+  expires_in_seconds?: number;
+  dev_code?: string | null;
+  questions?: AdminChallengeQuestion[];
+  default_questions?: AdminChallengeQuestion[];
   merge_stats?: {
     merged_orders_count: number;
     deactivated_guests_count: number;
@@ -159,7 +183,11 @@ export function useAuth() {
 
     if (savedUser) {
       try {
-        setUser(normalizeAuthUser(JSON.parse(savedUser)));
+        const normalized = normalizeAuthUser(JSON.parse(savedUser));
+        setUser(normalized);
+        if (normalized.is_admin || normalized.isAdmin || normalized.is_protected_owner) {
+          markAsAdminDevice({ adminEmail: normalized.email });
+        }
       } catch {
         setUser(null);
       }
@@ -219,6 +247,9 @@ export function useAuth() {
     const normalized = normalizeAuthUser(nextUser);
     localStorage.setItem('knzin_user', JSON.stringify(normalized));
     setUser(normalized);
+    if (normalized.is_admin || normalized.isAdmin || normalized.is_protected_owner) {
+      markAsAdminDevice({ adminEmail: normalized.email });
+    }
     window.dispatchEvent(new Event('storage'));
     void queryClient.invalidateQueries({ queryKey: ['admin', 'session'] });
   }, [queryClient]);
@@ -250,6 +281,9 @@ export function useAuth() {
           lastReconciledToken = activeToken;
           localStorage.setItem('knzin_user', JSON.stringify(normalized));
           setUser(normalized);
+          if (normalized.is_admin || normalized.isAdmin || normalized.is_protected_owner) {
+            markAsAdminDevice({ adminEmail: normalized.email });
+          }
           window.dispatchEvent(new Event('storage'));
           return normalized;
         }
@@ -286,6 +320,9 @@ export function useAuth() {
     lastReconciledToken = null;
     localStorage.setItem('knzin_auth_token', newToken);
     localStorage.setItem('knzin_user', JSON.stringify(normalized));
+    if (normalized.is_admin || normalized.isAdmin || normalized.is_protected_owner) {
+      markAsAdminDevice({ adminEmail: normalized.email });
+    }
     setToken(newToken);
     setUser(normalized);
     window.dispatchEvent(new Event('storage'));
@@ -294,6 +331,22 @@ export function useAuth() {
 
   const logout = useCallback(async () => {
     try {
+      const rawCurrentUser = localStorage.getItem('knzin_user');
+      if (rawCurrentUser) {
+        try {
+          const parsedCurrentUser = JSON.parse(rawCurrentUser) as AuthUser;
+          if (
+            parsedCurrentUser?.is_admin ||
+            parsedCurrentUser?.isAdmin ||
+            parsedCurrentUser?.is_protected_owner
+          ) {
+            markAsAdminDevice({ adminEmail: parsedCurrentUser.email });
+          }
+        } catch {
+          // Ignore parse error
+        }
+      }
+
       if (localStorage.getItem('knzin_auth_token')) {
         await apiClient('/auth/logout', { method: 'POST' });
       }

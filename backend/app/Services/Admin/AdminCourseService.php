@@ -544,7 +544,7 @@ class AdminCourseService
     {
         Cache::forget('catalog_courses_index');
         foreach (['bestselling', 'newest'] as $sort) {
-            foreach ([10, 12, 20, 50] as $limit) {
+            foreach (['all', 10, 12, 20, 50, 100, 500] as $limit) {
                 Cache::forget("catalog_courses_index_{$sort}_{$limit}");
             }
         }

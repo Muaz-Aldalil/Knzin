@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import {
@@ -13,15 +13,21 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  RotateCw,
   Monitor,
   Smartphone,
-  Globe,
+  Layers,
 } from 'lucide-react';
 import {
   useAdminFeedback,
   getLastFeedbackTimestamp,
 } from '@/components/admin/AdminFeedbackContext';
+import { useCmsLiveDraft, setCmsLiveDraft } from '@/hooks/admin/useAdminCms';
+import { HeroGrandPrizeCountdown } from '@/components/draws/HeroGrandPrizeCountdown';
+import { LatestThreeWinnersRow } from '@/components/draws/LatestThreeWinnersRow';
+import { FaqAccordion } from '@/components/faq/FaqAccordion';
+import { ActivityTicker } from '@/components/layout/ActivityTicker';
+import Footer from '@/components/layout/Footer';
+import { ReferralLinkCard } from '@/components/affiliate/ReferralLinkCard';
 
 interface CmsFormLayoutProps {
   title: string;
@@ -36,11 +42,122 @@ interface CmsFormLayoutProps {
   children: React.ReactNode;
 }
 
-const PREVIEW_PAGES = [
-  { id: 'home', path: '/', labelAr: '1. الرئيسية والدورات (/)', labelEn: '1. Courses & Home (/)' },
-  { id: 'draws', path: '/draws', labelAr: '2. السحوبات والجوائز (/draws)', labelEn: '2. Draws & Prizes (/draws)' },
-  { id: 'affiliate', path: '/affiliate', labelAr: '3. الشركاء 40% (/affiliate)', labelEn: '3. 40% Partners (/affiliate)' },
-] as const;
+interface SubBlockTab {
+  id: string;
+  labelAr: string;
+  labelEn: string;
+}
+
+const SECTION_SUBBLOCKS: Record<string, SubBlockTab[]> = {
+  hero: [
+    { id: 'hero_banner', labelAr: '1. البانر الرئيسي', labelEn: '1. Hero Banner' },
+    { id: 'countdown_card', labelAr: '2. بطاقة العداد التنازلي', labelEn: '2. Countdown Card' },
+    { id: 'latest_winners', labelAr: '3. آخر 3 فائزين', labelEn: '3. Last 3 Winners' },
+  ],
+  site_shell: [
+    { id: 'news_belt', labelAr: '1. شريط الأخبار المباشر', labelEn: '1. Live News Belt' },
+    { id: 'how_it_works', labelAr: '2. نافذة كيف تعمل', labelEn: '2. How It Works' },
+    { id: 'whatsapp', labelAr: '3. دعم واتساب', labelEn: '3. WhatsApp Support' },
+    { id: 'footer', labelAr: '4. التذييل (Footer)', labelEn: '4. Footer' },
+  ],
+  draw_content: [
+    { id: 'last_10_winners', labelAr: '1. شبكة آخر 10 فائزين', labelEn: '1. Last 10 Winners Grid' },
+    { id: 'podcast_header', labelAr: '2. ترويسة لوحة الشرف والبودكاست', labelEn: '2. Hall of Fame & Podcast Header' },
+  ],
+  raffle_arena: [
+    { id: 'draws_hero_tiers', labelAr: '1. ترويسة السحوبات والبطاقات', labelEn: '1. Draws Hero & Tier Cards' },
+    { id: 'ticket_perks', labelAr: '2. مزايا التذاكر والباقات', labelEn: '2. Ticket Perks' },
+    { id: 'draws_faq', labelAr: '3. أسئلة السحوبات', labelEn: '3. Draws FAQ' },
+  ],
+  affiliate_portal: [
+    { id: 'onboarding_banner', labelAr: '1. الترحيب والبانر', labelEn: '1. Onboarding & Banner' },
+    { id: 'referral_bonus', labelAr: '2. بطاقة الإحالة والمكافآت', labelEn: '2. Referral Card & Bonus' },
+    { id: 'coprize_policy', labelAr: '3. قواعد 40% والسياسة', labelEn: '3. 40% Rules & Policy' },
+  ],
+  lesson_player: [
+    { id: 'paywall_lock', labelAr: '1. شاشة حجب الدروس (Paywall)', labelEn: '1. Paywall Lock Screen' },
+    { id: 'completion_banner', labelAr: '2. بانر إتمام الدورة', labelEn: '2. Completion Celebration' },
+  ],
+  checkout_cart: [
+    { id: 'trust_gift', labelAr: '1. شارة الأمان وهدية التذاكر', labelEn: '1. Checkout Trust & Gift Notice' },
+    { id: 'order_celebration', labelAr: '2. تأكيد نجاح الطلب', labelEn: '2. Order Celebration' },
+  ],
+  learner_dashboard: [
+    { id: 'welcome_header', labelAr: '1. ترويسة الترحيب', labelEn: '1. Welcome Header' },
+    { id: 'empty_courses', labelAr: '2. حالة الدورات الفارغة', labelEn: '2. Empty Courses State' },
+    { id: 'unauthenticated', labelAr: '3. حالة الزائر غير المسجل', labelEn: '3. Unauthenticated State' },
+  ],
+  system_notices: [
+    { id: 'not_found_404', labelAr: '1. حالة 404 غير موجود', labelEn: '1. 404 Not Found State' },
+    { id: 'error_boundary', labelAr: '2. حالة خطأ النظام', labelEn: '2. Error Boundary State' },
+  ],
+};
+
+function bindFormInputsToDraftPaths(container: HTMLElement | null, draft: Record<string, any> | null) {
+  if (!container || !draft) return;
+  const inputs = Array.from(
+    container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+      'input, textarea, select'
+    )
+  );
+  const usedPaths = new Set<string>();
+  inputs.forEach((el) => {
+    if (el.dataset.cmsBoundPath) usedPaths.add(el.dataset.cmsBoundPath);
+  });
+
+  const entries: Array<{ path: string; val: any }> = [];
+  for (const [k, v] of Object.entries(draft)) {
+    if (typeof v === 'string' || typeof v === 'boolean') {
+      entries.push({ path: k, val: v });
+    } else if (Array.isArray(v)) {
+      v.forEach((item, idx) => {
+        if (item && typeof item === 'object') {
+          for (const [ik, iv] of Object.entries(item)) {
+            if (typeof iv === 'string') {
+              entries.push({ path: `${k}.${idx}.${ik}`, val: iv });
+            }
+          }
+        } else if (typeof item === 'string') {
+          entries.push({ path: `${k}.${idx}`, val: item });
+        }
+      });
+    }
+  }
+
+  for (const el of inputs) {
+    if (el.dataset.cmsBoundPath) continue;
+    const isCheckbox = el instanceof HTMLInputElement && el.type === 'checkbox';
+    const currentVal = isCheckbox ? el.checked : el.value;
+    const match = entries.find(
+      (entry) => !usedPaths.has(entry.path) && entry.val === currentVal
+    );
+    if (match) {
+      el.dataset.cmsBoundPath = match.path;
+      usedPaths.add(match.path);
+    }
+  }
+}
+
+function applyPathUpdate(source: Record<string, any>, path: string, nextValue: any): Record<string, any> {
+  const parts = path.split('.');
+  const clone: Record<string, any> = { ...source };
+  if (parts.length === 1) {
+    clone[parts[0]] = nextValue;
+    return clone;
+  }
+  const [arrKey, idxStr, nestedKey] = parts;
+  const idx = Number(idxStr);
+  if (Array.isArray(clone[arrKey]) && !Number.isNaN(idx)) {
+    const arrClone = [...clone[arrKey]];
+    if (nestedKey) {
+      arrClone[idx] = { ...(arrClone[idx] || {}), [nestedKey]: nextValue };
+    } else {
+      arrClone[idx] = nextValue;
+    }
+    clone[arrKey] = arrClone;
+  }
+  return clone;
+}
 
 export function CmsFormLayout({
   title,
@@ -58,23 +175,40 @@ export function CmsFormLayout({
   const isAr = locale === 'ar';
   const BackArrow = isAr ? ArrowRight : ArrowLeft;
   const { showSuccess, showError } = useAdminFeedback();
+  const liveDraft = useCmsLiveDraft();
+  const formContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewLocale, setPreviewLocale] = useState<'ar' | 'en'>(isAr ? 'ar' : 'en');
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
-  const [previewRoute, setPreviewRoute] = useState<string>(() => {
-    if (targetRoute?.startsWith('/raffle') || targetRoute?.startsWith('/draws')) return '/draws';
-    if (targetRoute?.startsWith('/affiliate')) return '/affiliate';
-    return targetRoute || '/';
-  });
-  const [iframeRefreshKey, setIframeRefreshKey] = useState(0);
+  const [activeSubBlock, setActiveSubBlock] = useState<string>('');
 
-  // Automatically refresh the live preview iframe after saving changes
+  const sectionKey = liveDraft.section || '';
+  const subBlockTabs = useMemo(() => SECTION_SUBBLOCKS[sectionKey] || [], [sectionKey]);
+
   useEffect(() => {
-    if (isSaved && isPreviewOpen) {
-      setIframeRefreshKey((k) => k + 1);
+    if (subBlockTabs.length > 0 && !subBlockTabs.some((t) => t.id === activeSubBlock)) {
+      setActiveSubBlock(subBlockTabs[0].id);
+    } else if (subBlockTabs.length === 0) {
+      setActiveSubBlock('');
     }
-  }, [isSaved, isPreviewOpen]);
+  }, [subBlockTabs, activeSubBlock]);
+
+  useEffect(() => {
+    bindFormInputsToDraftPaths(formContainerRef.current, liveDraft.content);
+  }, [liveDraft.section, liveDraft.content, children]);
+
+  const handleFormMutation = (e: React.FormEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+    if (!target || !liveDraft.section || !liveDraft.content) return;
+    bindFormInputsToDraftPaths(formContainerRef.current, liveDraft.content);
+    const boundPath = target.dataset.cmsBoundPath;
+    if (!boundPath) return;
+    const isCheckbox = target instanceof HTMLInputElement && target.type === 'checkbox';
+    const nextVal = isCheckbox ? target.checked : target.value;
+    const updated = applyPathUpdate(liveDraft.content, boundPath, nextVal);
+    setCmsLiveDraft(liveDraft.section, updated);
+  };
 
   const handleSaveClick = async () => {
     const feedbackBefore = getLastFeedbackTimestamp();
@@ -92,9 +226,374 @@ export function CmsFormLayout({
     }
   };
 
-  const resolvedPreviewUrl = previewRoute.startsWith('/')
-    ? `/${previewLocale}${previewRoute === '/' ? '' : previewRoute}`
-    : `/${previewLocale}/${previewRoute}`;
+  const pAr = previewLocale === 'ar';
+  const c = liveDraft.content || {};
+  const pick = (arKey: string, enKey: string, fallback = '') =>
+    (pAr ? c[arKey] : c[enKey]) || c[arKey] || c[enKey] || fallback;
+
+  const isSectionHidden =
+    c.is_visible === false || (sectionKey === 'site_shell' && activeSubBlock === 'news_belt' && c.ticker_enabled === false);
+
+  const renderTargetedStage = () => {
+    // 1. HERO SECTION SUB-BLOCKS
+    if (sectionKey === 'hero') {
+      if (activeSubBlock === 'countdown_card') {
+        return (
+          <div className="space-y-3">
+            <HeroGrandPrizeCountdown />
+            <div className="rounded-xl bg-surface border border-border-subtle p-4 flex items-center justify-between text-xs text-content-secondary">
+              <span>{pick('timer_label_ar', 'timer_label_en', pAr ? 'العد التنازلي للسحب القادم' : 'Next Draw Countdown')}</span>
+              <span className="font-bold text-primary">
+                {c.timer_active === false
+                  ? pAr ? 'العد التنازلي مخفي' : 'Timer Hidden'
+                  : pAr ? 'يظهر تلقائياً عند إضافة سحب نشط' : 'Displays automatically when an active draw exists'}
+              </span>
+            </div>
+          </div>
+        );
+      }
+      if (activeSubBlock === 'latest_winners') {
+        return (
+          <div className="space-y-3">
+            <LatestThreeWinnersRow />
+            <div className="rounded-xl bg-surface border border-border-subtle p-4 flex items-center justify-between text-xs text-content-secondary">
+              <span className="font-bold text-content-primary">
+                {pick('latest_winners_title_ar', 'latest_winners_title_en', pAr ? 'آخر الفائزين في السحوبات' : 'Recent Draw Winners')}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-primary text-white font-bold">
+                {pick('latest_winners_cta_ar', 'latest_winners_cta_en', pAr ? 'استكشف جميع الفائزين' : 'Explore all')}
+              </span>
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+          <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
+            {pick('badge_ar', 'badge_en')}
+          </span>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-content-primary leading-snug">
+            {pick('heading_ar', 'heading_en')}
+          </h2>
+          <p className="text-sm text-content-secondary leading-relaxed max-w-[65ch]">
+            {pick('subheading_ar', 'subheading_en')}
+          </p>
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            {pick('primary_cta_label_ar', 'primary_cta_label_en') && (
+              <span className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold">
+                {pick('primary_cta_label_ar', 'primary_cta_label_en')}
+              </span>
+            )}
+            {pick('secondary_cta_label_ar', 'secondary_cta_label_en') && (
+              <span className="px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-xs font-bold">
+                {pick('secondary_cta_label_ar', 'secondary_cta_label_en')}
+              </span>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // 2. SITE SHELL SUB-BLOCKS
+    if (sectionKey === 'site_shell') {
+      if (activeSubBlock === 'news_belt') {
+        return <ActivityTicker />;
+      }
+      if (activeSubBlock === 'footer') {
+        return <Footer />;
+      }
+      if (activeSubBlock === 'whatsapp') {
+        return (
+          <div className="rounded-2xl bg-surface border border-border-subtle p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-emerald-400">
+                {c.whatsapp_enabled !== false
+                  ? pAr
+                    ? 'زر واتساب مفعّل'
+                    : 'WhatsApp Button Enabled'
+                  : pAr
+                    ? 'زر واتساب معطّل'
+                    : 'WhatsApp Button Disabled'}
+              </span>
+              <p className="text-sm font-bold text-content-primary">
+                {pick('whatsapp_greeting_ar', 'whatsapp_greeting_en')}
+              </p>
+              <p className="text-xs font-mono text-content-secondary">{c.whatsapp_url}</p>
+            </div>
+            <span className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shrink-0">
+              {pick('whatsapp_button_label_ar', 'whatsapp_button_label_en')}
+            </span>
+          </div>
+        );
+      }
+      const steps = Array.isArray(c.how_it_works_steps) ? c.how_it_works_steps : [];
+      return (
+        <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+          <div>
+            <h3 className="text-lg font-extrabold text-content-primary">
+              {pick('how_it_works_title_ar', 'how_it_works_title_en')}
+            </h3>
+            <p className="text-xs text-content-secondary mt-1">
+              {pick('how_it_works_subtitle_ar', 'how_it_works_subtitle_en')}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {steps.map((st: any, idx: number) => (
+              <div key={idx} className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle space-y-1">
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary tabular-nums">
+                  {pAr ? st.badge_ar : st.badge_en}
+                </span>
+                <h4 className="text-sm font-bold text-content-primary">
+                  {pAr ? st.title_ar : st.title_en}
+                </h4>
+                <p className="text-xs text-content-secondary leading-relaxed">
+                  {pAr ? st.desc_ar : st.desc_en}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // 3. FAQ ACCORDION
+    if (sectionKey === 'referral_faq') {
+      return <FaqAccordion kycSlot={null} />;
+    }
+
+    // 4. COURSES DISPLAY
+    if (sectionKey === 'courses_display') {
+      const cats = Array.isArray(c.custom_categories) ? c.custom_categories : [];
+      return (
+        <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-extrabold text-content-primary">
+                {pick('section_title_ar', 'section_title_en')}
+              </h2>
+              <p className="text-xs text-content-secondary mt-1">
+                {pick('section_subtitle_ar', 'section_subtitle_en')}
+              </p>
+            </div>
+            {c.show_bundle_discount_badge !== false && (
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-amber-400 tabular-nums">
+                {pick('bundle_badge_text_ar', 'bundle_badge_text_en')}
+              </span>
+            )}
+          </div>
+          {c.show_category_filter !== false && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-bold">
+                {pick('all_filter_label_ar', 'all_filter_label_en', pAr ? 'الكل' : 'All')}
+              </span>
+              {cats.map((cat: any, i: number) => (
+                <span
+                  key={cat.id || i}
+                  className="px-3.5 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-secondary text-xs font-bold"
+                >
+                  {pAr ? cat.name_ar || cat.name_en : cat.name_en || cat.name_ar}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // 5. HALL OF FAME & MEDIA (draw_content)
+    if (sectionKey === 'draw_content') {
+      if (activeSubBlock === 'podcast_header') {
+        return (
+          <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-3">
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
+              {pick('verified_badge_ar', 'verified_badge_en', pAr ? 'بث مباشر وبودكاست' : 'Live Stream & Podcast')}
+            </span>
+            <h3 className="text-lg font-extrabold text-content-primary">
+              {pick('podcast_title_ar', 'podcast_title_en')}
+            </h3>
+            <p className="text-xs text-content-secondary leading-relaxed">
+              {pick('podcast_description_ar', 'podcast_description_en')}
+            </p>
+          </div>
+        );
+      }
+      return (
+        <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+          <div>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-amber-400">
+              {pick('hall_of_fame_badge_ar', 'hall_of_fame_badge_en')}
+            </span>
+            <h3 className="text-lg font-extrabold text-content-primary mt-1">
+              {pick('hall_of_fame_title_ar', 'hall_of_fame_title_en')}
+            </h3>
+            <p className="text-xs text-content-secondary mt-0.5">
+              {pick('hall_of_fame_subtitle_ar', 'hall_of_fame_subtitle_en')}
+            </p>
+          </div>
+          <LatestThreeWinnersRow />
+        </div>
+      );
+    }
+
+    // 6. AFFILIATE PORTAL SUB-BLOCKS
+    if (sectionKey === 'affiliate_portal') {
+      if (activeSubBlock === 'referral_bonus') {
+        return (
+          <ReferralLinkCard
+            referralInfo={{
+              learner_code: 'KNZ-PARTNER',
+              custom_slug: null,
+              canonical_url: 'https://knzin.com/?ref=KNZ-PARTNER',
+              vanity_url: null,
+              is_influencer: false,
+            }}
+            kpis={{
+              unpaid_available_cents: 12000,
+              unpaid_available_formatted: '$120.00',
+              unpaid_pending_cents: 0,
+              unpaid_pending_formatted: '$0.00',
+              total_earned_cents: 24000,
+              total_earned_formatted: '$240.00',
+              total_withdrawn_cents: 12000,
+              total_withdrawn_formatted: '$120.00',
+              total_referred_orders_count: 12,
+              active_co_prize_tickets_count: 6,
+              verified_signups_count: 3,
+              signup_progress_current: 3,
+              signup_progress_target: 5,
+              signup_bonus_tickets_earned: 2,
+            }}
+          />
+        );
+      }
+      if (activeSubBlock === 'coprize_policy') {
+        return (
+          <div className="rounded-2xl bg-surface border border-border-subtle p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle space-y-1.5">
+              <h4 className="text-sm font-bold text-emerald-400">
+                {pick('coprize_rules_title_ar', 'coprize_rules_title_en')}
+              </h4>
+              <p className="text-xs text-content-secondary leading-relaxed">
+                {pick('coprize_rules_desc_ar', 'coprize_rules_desc_en')}
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle space-y-1.5">
+              <h4 className="text-sm font-bold text-amber-400">
+                {pick('policy_notice_title_ar', 'policy_notice_title_en')}
+              </h4>
+              <p className="text-xs text-content-secondary leading-relaxed">
+                {pick('policy_notice_text_ar', 'policy_notice_text_en')}
+              </p>
+            </div>
+          </div>
+        );
+      }
+    }
+
+    // 7. GENERIC TARGETED SUB-BLOCK STAGE FOR REMAINING SECTIONS
+    const filterPrefix =
+      activeSubBlock === 'ticket_perks'
+        ? ['single_part_', 'bundle_']
+        : activeSubBlock === 'draws_faq'
+          ? ['faq_']
+          : activeSubBlock === 'paywall_lock'
+            ? ['paywall_']
+            : activeSubBlock === 'completion_banner'
+              ? ['completion_']
+              : activeSubBlock === 'trust_gift'
+                ? ['trust_', 'ticket_gift_']
+                : activeSubBlock === 'order_celebration'
+                  ? ['order_']
+                  : activeSubBlock === 'welcome_header'
+                    ? ['welcome_']
+                    : activeSubBlock === 'empty_courses'
+                      ? ['empty_']
+                      : activeSubBlock === 'unauthenticated'
+                        ? ['unauthenticated_']
+                        : activeSubBlock === 'not_found_404'
+                          ? ['not_found_']
+                          : activeSubBlock === 'error_boundary'
+                            ? ['error_']
+                            : null;
+
+    const suffix = pAr ? '_ar' : '_en';
+    const entries = Object.entries(c).filter(([k, v]) => {
+      if (!k.endsWith(suffix)) return false;
+      if (filterPrefix && !filterPrefix.some((pref) => k.startsWith(pref))) return false;
+      return (typeof v === 'string' && v.trim().length > 0) || (Array.isArray(v) && v.length > 0);
+    });
+
+    const faqList = Array.isArray(c.faq_items) ? c.faq_items : Array.isArray(c.items) ? c.items : [];
+
+    return (
+      <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+        {entries.map(([key, val]) => {
+          const baseKey = key.slice(0, -3);
+          if (Array.isArray(val)) {
+            return (
+              <div key={key} className="flex flex-wrap gap-2 pt-1">
+                {val.map((item, idx) => (
+                  <span
+                    key={idx}
+                    className="px-3 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary"
+                  >
+                    {String(item)}
+                  </span>
+                ))}
+              </div>
+            );
+          }
+          if (baseKey.includes('badge')) {
+            return (
+              <span
+                key={key}
+                className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary block"
+              >
+                {String(val)}
+              </span>
+            );
+          }
+          if (baseKey.includes('title') || baseKey.includes('headline') || baseKey.includes('heading')) {
+            return (
+              <h3 key={key} className="text-lg font-extrabold text-content-primary leading-snug">
+                {String(val)}
+              </h3>
+            );
+          }
+          if (baseKey.includes('cta') || baseKey.includes('btn')) {
+            return (
+              <span
+                key={key}
+                className="inline-flex px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold me-2"
+              >
+                {String(val)}
+              </span>
+            );
+          }
+          return (
+            <p key={key} className="text-xs sm:text-sm text-content-secondary leading-relaxed max-w-[65ch]">
+              {String(val)}
+            </p>
+          );
+        })}
+
+        {(activeSubBlock === 'draws_faq' || (!activeSubBlock && faqList.length > 0)) && faqList.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-border-subtle">
+            {faqList.map((item: any, idx: number) => (
+              <div key={item.id || idx} className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle space-y-1">
+                <h4 className="text-xs font-bold text-content-primary">
+                  {pAr ? item.question_ar : item.question_en}
+                </h4>
+                <p className="text-xs text-content-secondary">
+                  {pAr ? item.answer_ar : item.answer_en}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-20">
@@ -128,19 +627,19 @@ export function CmsFormLayout({
             data-testid="cms-toggle-live-preview-btn"
             className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
               isPreviewOpen
-                ? 'bg-primary/15 border-primary text-primary'
+                ? 'bg-primary text-white border-primary'
                 : 'bg-surface border-border-subtle hover:border-primary/50 text-content-primary hover:text-primary'
             }`}
           >
             {isPreviewOpen ? (
               <>
                 <EyeOff className="w-3.5 h-3.5" />
-                <span>{isAr ? 'إخفاء المعاينة الحية' : 'Hide Live Preview'}</span>
+                <span>{isAr ? 'إخفاء المعاينة الموجهة' : 'Hide Section Preview'}</span>
               </>
             ) : (
               <>
                 <Eye className="w-3.5 h-3.5 text-primary" />
-                <span>{isAr ? 'معاينة حية داخلية (AR/EN)' : 'Live Page Preview (AR/EN)'}</span>
+                <span>{isAr ? 'معاينة القسم المستهدف (AR/EN)' : 'Targeted Section Preview (AR/EN)'}</span>
               </>
             )}
           </button>
@@ -163,7 +662,7 @@ export function CmsFormLayout({
           )}
 
           {updatedAt && (
-            <span className="text-xs text-content-muted hidden sm:inline-block">
+            <span className="text-xs text-content-muted hidden sm:inline-block tabular-nums">
               {isAr ? 'آخر تحديث: ' : 'Updated: '}
               {new Date(updatedAt).toLocaleTimeString(locale, {
                 hour: '2-digit',
@@ -199,38 +698,41 @@ export function CmsFormLayout({
         </div>
       </div>
 
-      {/* Interactive Live Preview Panel (Courses / Draws / Affiliate + AR/EN + Desktop/Mobile) */}
+      {/* Top-Positioned Targeted Section Live Preview Panel (Zero-Iframe, Real-Time Draft) */}
       {isPreviewOpen && (
         <div
           data-testid="cms-live-preview-panel"
-          className="rounded-2xl bg-surface border-2 border-primary/30 shadow-lg overflow-hidden space-y-0"
+          className="rounded-2xl bg-surface border-2 border-primary/30 shadow-lg overflow-hidden"
         >
           <div className="p-3.5 bg-surface-elevated border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
-            {/* Page Switcher */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Sub-Block Tabs (for multi-part section editors) or Targeted Scope Label */}
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="cms-preview-subblock-tabs">
               <span className="text-xs font-extrabold text-primary me-1 inline-flex items-center gap-1">
-                <Globe className="w-3.5 h-3.5" />
-                <span>{isAr ? 'معاينة الصفحة:' : 'Preview Page:'}</span>
+                <Layers className="w-3.5 h-3.5" />
+                <span>{isAr ? 'معاينة الجزء المستهدف:' : 'Targeted Block:'}</span>
               </span>
-              {PREVIEW_PAGES.map((p) => {
-                const isSelected =
-                  previewRoute === p.path ||
-                  (p.path === '/' && previewRoute.startsWith('/#'));
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setPreviewRoute(p.path)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-primary text-white'
-                        : 'bg-surface text-content-secondary hover:text-content-primary border border-border-subtle'
-                    }`}
-                  >
-                    {isAr ? p.labelAr : p.labelEn}
-                  </button>
-                );
-              })}
+              {subBlockTabs.length > 0 ? (
+                subBlockTabs.map((tab) => {
+                  const isSelected = activeSubBlock === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveSubBlock(tab.id)}
+                      data-testid={`cms-subblock-tab-${tab.id}`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-primary text-white'
+                          : 'bg-surface text-content-secondary hover:text-content-primary border border-border-subtle'
+                      }`}
+                    >
+                      {isAr ? tab.labelAr : tab.labelEn}
+                    </button>
+                  );
+                })
+              ) : (
+                <span className="text-xs font-bold text-content-primary">{title}</span>
+              )}
             </div>
 
             {/* Locale & Viewport Controls */}
@@ -286,31 +788,25 @@ export function CmsFormLayout({
                   <Smartphone className="w-3.5 h-3.5" />
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIframeRefreshKey((k) => k + 1)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface hover:bg-surface-secondary border border-border-subtle text-xs font-bold text-content-primary transition-colors cursor-pointer"
-                title={isAr ? 'تحديث المعاينة' : 'Refresh Preview'}
-              >
-                <RotateCw className="w-3.5 h-3.5 text-primary" />
-                <span className="hidden sm:inline">{isAr ? 'تحديث' : 'Refresh'}</span>
-              </button>
             </div>
           </div>
 
-          <div className="bg-slate-950/60 p-3 flex justify-center">
+          <div className="bg-slate-950/60 p-4 flex justify-center">
             <div
-              className={`bg-background rounded-xl overflow-hidden border border-border-subtle shadow-2xl transition-all duration-300 ${
-                previewViewport === 'mobile' ? 'w-[390px] h-[640px]' : 'w-full h-[560px]'
+              dir={pAr ? 'rtl' : 'ltr'}
+              data-testid="cms-targeted-section-preview"
+              className={`bg-background rounded-xl overflow-hidden border border-border-subtle shadow-2xl p-4 space-y-3 transition-all duration-300 text-start ${
+                previewViewport === 'mobile' ? 'w-[390px]' : 'w-full'
               }`}
             >
-              <iframe
-                key={`${resolvedPreviewUrl}-${iframeRefreshKey}`}
-                src={resolvedPreviewUrl}
-                title={isAr ? 'معاينة حية للصفحة' : 'Live Page Preview'}
-                className="w-full h-full border-0"
-              />
+              {isSectionHidden && (
+                <div className="p-2.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-bold text-amber-400">
+                  {pAr
+                    ? 'تنبيه: هذا القسم مخفي حالياً عن الجمهور (is_visible = false)'
+                    : 'Note: This section is currently hidden on the public page (is_visible = false)'}
+                </div>
+              )}
+              <div className={isSectionHidden ? 'opacity-60' : ''}>{renderTargetedStage()}</div>
             </div>
           </div>
         </div>
@@ -325,7 +821,14 @@ export function CmsFormLayout({
       )}
 
       {/* Main Form Body */}
-      <div className="space-y-6">{children}</div>
+      <div
+        ref={formContainerRef}
+        onInput={handleFormMutation}
+        onChange={handleFormMutation}
+        className="space-y-6"
+      >
+        {children}
+      </div>
 
       {/* Single Floating Save Button at Bottom-End */}
       <div className="fixed bottom-6 end-6 z-40">

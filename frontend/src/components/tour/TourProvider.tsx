@@ -12,7 +12,6 @@ import { usePathname } from 'next/navigation';
 import { TourContextValue, TourStep } from '@/lib/tours/types';
 import { PUBLIC_TOUR, PUBLIC_TOUR_STORAGE_KEY } from '@/lib/tours/public-tour';
 import {
-  ADMIN_TOUR,
   ADMIN_TOUR_STORAGE_KEY,
   getFilteredAdminTourSteps,
 } from '@/lib/tours/admin-tour';
@@ -177,7 +176,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const isAdminPath = pathname.includes('/admin');
+    const isAdminPath = pathname.includes('/admin') && !pathname.includes('/admin/login');
 
     const timer = setTimeout(() => {
       if (isAdminPath) {

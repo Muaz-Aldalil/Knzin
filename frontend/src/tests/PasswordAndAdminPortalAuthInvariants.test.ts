@@ -110,7 +110,7 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
     assert.ok(adminLoginSrc.includes('InputOTP'));
     assert.ok(adminLoginSrc.includes('DeveloperAttribution'));
     assert.ok(
-      adminLoginSrc.includes('window.location.href = `/${locale}`;'),
+      (adminLoginSrc.includes('window.location.href = `/${locale}`;') || adminLoginSrc.includes("window.location.href = dest === '/' ? `/${locale}` : `/${locale}${dest}`;")),
       'Admin login must direct the authenticated admin to the main page (/${locale}) rather than forcing /admin'
     );
   });

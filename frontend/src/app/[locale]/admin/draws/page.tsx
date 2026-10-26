@@ -27,7 +27,10 @@ import {
   Upload,
   Ticket,
   Gift,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
+import { DrawCard } from '@/components/draws/DrawCard';
 
 function defaultUsdForTier(tier?: string): number {
   switch (tier) {
@@ -65,6 +68,7 @@ export default function AdminDrawsPage() {
   const [busyDrawId, setBusyDrawId] = useState<string | number | null>(null);
   const [drawToDelete, setDrawToDelete] = useState<DrawRecord | null>(null);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [isQuickCardPreviewOpen, setIsQuickCardPreviewOpen] = useState(false);
 
   // Quick-Add Active Draw form state
   const [quickTitleAr, setQuickTitleAr] = useState('');
@@ -598,14 +602,62 @@ export default function AdminDrawsPage() {
                     : 'Add & Activate New Draw Immediately on Live Countdown'}
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsQuickAddOpen(false)}
-                className="p-1.5 rounded-lg text-content-muted hover:text-content-primary cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsQuickCardPreviewOpen((prev) => !prev)}
+                  data-testid="toggle-draw-card-preview-btn"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                    isQuickCardPreviewOpen
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-surface-elevated border-border-subtle text-content-primary hover:border-primary/40'
+                  }`}
+                >
+                  {isQuickCardPreviewOpen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5 text-primary" />}
+                  <span>{isAr ? 'معاينة البطاقة' : 'Card Preview'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsQuickAddOpen(false)}
+                  className="p-1.5 rounded-lg text-content-muted hover:text-content-primary cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
+
+            {isQuickCardPreviewOpen && (
+              <div
+                data-testid="draw-single-card-preview"
+                className="rounded-2xl bg-surface-elevated border border-primary/30 p-4 space-y-2"
+              >
+                <div className="max-w-md mx-auto">
+                  <DrawCard
+                    draw={{
+                      id: 'preview-quick-draw',
+                      tier: quickTier,
+                      title:
+                        (isAr ? quickTitleAr.trim() || quickTitleEn.trim() : quickTitleEn.trim() || quickTitleAr.trim()) ||
+                        (isAr ? 'سحب مباشر جديد' : 'New Live Draw'),
+                      status: 'active',
+                      execution_type: quickExecution,
+                      starts_at: new Date().toISOString(),
+                      ends_at: new Date(quickEndsAt || Date.now() + 86400000).toISOString(),
+                      badge_label: quickTier,
+                      prize: {
+                        title:
+                          (isAr ? quickTitleAr.trim() : quickTitleEn.trim()) ||
+                          (isAr ? 'جائزة السحب' : 'Draw Prize'),
+                        description: '',
+                        category: 'cash',
+                        image_url: quickPrizeImageUrl.trim(),
+                        valuation_usd: Math.max(1, Number(quickPrizeUsd) || defaultUsdForTier(quickTier)),
+                      },
+                    }}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
@@ -841,12 +893,12 @@ export default function AdminDrawsPage() {
                 : `Are you sure you want to permanently delete "${drawToDelete.title_en}" and its associated prizes? This action cannot be undone.`
               : ''
           }
-          confirmLabel={isAr ? 'نعم، احذف السحب' : 'Yes, Delete Draw'}
-          cancelLabel={isAr ? 'إلغاء' : 'Cancel'}
+          confirmText={isAr ? 'نعم، احذف السحب' : 'Yes, Delete Draw'}
+          cancelText={isAr ? 'إلغاء' : 'Cancel'}
           isDestructive
           isLoading={isDeleting}
           onConfirm={handleConfirmDeleteDraw}
-          onCancel={() => setDrawToDelete(null)}
+          onClose={() => setDrawToDelete(null)}
         />
       </div>
     </AdminGuard>

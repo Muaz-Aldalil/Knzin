@@ -155,4 +155,23 @@ class CatalogApiTest extends TestCase
             ->assertJsonPath('status', 'fail')
             ->assertJsonPath('code', 'ERR_COURSE_NOT_FOUND');
     }
+
+    public function test_catalog_listing_returns_more_than_20_active_courses_when_available(): void
+    {
+        Course::factory()->count(22)->create([
+            'is_active' => true,
+        ]);
+
+        $totalActive = Course::where('is_active', true)->count();
+        $this->assertGreaterThan(20, $totalActive);
+
+        $response = $this->getJson('/api/v1/catalog/courses');
+        $response->assertStatus(200);
+        $this->assertCount($totalActive, $response->json('data'));
+
+        // Explicit limit query param is still respected when passed
+        $limitedResponse = $this->getJson('/api/v1/catalog/courses?limit=10');
+        $limitedResponse->assertStatus(200);
+        $this->assertCount(10, $limitedResponse->json('data'));
+    }
 }

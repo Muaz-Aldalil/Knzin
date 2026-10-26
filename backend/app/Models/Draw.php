@@ -154,13 +154,19 @@ class Draw extends Model
 
     /**
      * Scope for draws within the active/rolling window for real-time display.
-     * Prevents post-deadline black-hole disappearance before conclusion (DEF-04B).
+     * Includes active/locked draws and recently executed draws within their 5-minute showcase window.
      */
     public function scopeRollingWindow(Builder $query): Builder
     {
         $now = Carbon::now();
+        $fiveMinutesAgo = $now->copy()->subMinutes(5);
+
         return $query->where('starts_at', '<=', $now)
-            ->where('status', '!=', 'completed');
+            ->where('status', '!=', 'completed')
+            ->where(function (Builder $q) use ($fiveMinutesAgo) {
+                $q->whereNull('seed_revealed_at')
+                    ->orWhere('seed_revealed_at', '>=', $fiveMinutesAgo);
+            });
     }
 
     /**
@@ -173,14 +179,14 @@ class Draw extends Model
 
     /**
      * Computes the dynamic effective status:
-     * - completed -> completed
+     * - completed or seed_revealed_at set -> completed
      * - ends_at <= now -> locked
      * - stored upcoming + published + starts_at <= now < ends_at -> active
      * - otherwise stored status
      */
     public function computeEffectiveStatus(): string
     {
-        if ($this->status === 'completed') {
+        if ($this->status === 'completed' || $this->seed_revealed_at !== null) {
             return 'completed';
         }
 

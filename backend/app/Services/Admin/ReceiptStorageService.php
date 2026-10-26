@@ -49,6 +49,19 @@ class ReceiptStorageService
             ]);
         }
 
+        $realPath = $file->getRealPath();
+        if ($realPath && is_readable($realPath)) {
+            $headerBytes = (string) @file_get_contents($realPath, false, null, 0, 512);
+            $lowerHeader = strtolower(ltrim($headerBytes));
+            foreach (['<?php', '<?=', '<script', '<html', '<!doctype', '#!/'] as $forbiddenSig) {
+                if (str_starts_with($lowerHeader, $forbiddenSig) || str_contains($lowerHeader, '<?php')) {
+                    throw ValidationException::withMessages([
+                        'receipt' => ['Receipt file contains invalid script or executable content.'],
+                    ]);
+                }
+            }
+        }
+
         $sha256 = hash_file('sha256', $file->getRealPath());
         $ulid = strtolower((string) Str::ulid());
         $path = "receipts/{$ulid}.{$extension}";

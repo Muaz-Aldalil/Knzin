@@ -10,6 +10,7 @@ import { QuizAnswers } from './AntiPiracyQuizModal';
 import PaymentGatewaySelector, { PaymentGatewayType } from './PaymentGatewaySelector';
 import { useCheckout } from '@/hooks/useCheckout';
 import { useAuth } from '@/hooks/useAuth';
+import { getPreferredLoginPath } from '@/lib/admin/device';
 import { apiClient } from '@/lib/api-client';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
@@ -50,13 +51,7 @@ export default function CheckoutBottomSheet({
   const [legalAgreed, setLegalAgreed] = useState(false);
   const [legalError, setLegalError] = useState<string | null>(null);
 
-  const isSimulatorAllowed =
-    process.env.NODE_ENV !== 'production' ||
-    process.env.NEXT_PUBLIC_ENABLE_PAYMENT_SIMULATOR === 'true';
-
-  const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayType>(() => {
-    return isSimulatorAllowed ? 'simulator' : 'stripe';
-  });
+  const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayType>('stripe');
   const [isInitiatingPayment, setIsInitiatingPayment] = useState(false);
   const isSubmittingRef = useRef<boolean>(false);
   const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState<string>(() => {
@@ -115,8 +110,9 @@ export default function CheckoutBottomSheet({
       }
     } catch {}
     onClose();
+    const baseLoginPath = getPreferredLoginPath(); // '/admin/login' on Admin Devices, '/auth/login' for learners
     router.push(
-      `/auth/login?redirect=${encodeURIComponent(
+      `${baseLoginPath}?redirect=${encodeURIComponent(
         typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'
       )}` as any
     );
@@ -195,7 +191,7 @@ export default function CheckoutBottomSheet({
       // Close bottom sheet, scroll to top, and navigate to order summary
       onClose();
       if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        window.scrollTo({ top: 0, behavior: 'instant' });
       }
       router.push(`/order-summary/${order.order_number}` as any);
     } catch {

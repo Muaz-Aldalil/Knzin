@@ -8,7 +8,7 @@ import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/Che
 import { LearningOutcomes } from '@/components/course/LearningOutcomes';
 import { CourseProgressBar } from '@/components/course/CourseProgressBar';
 import { fetchCourseProgress } from '@/lib/progress';
-import { Loader2, AlertCircle, Ticket, ArrowRight, Check, ShieldCheck, PlayCircle, Share2, Settings } from 'lucide-react';
+import { Loader2, AlertCircle, ArrowRight, Check, ShieldCheck, PlayCircle, Share2, Settings } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link } from '@/i18n/routing';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';

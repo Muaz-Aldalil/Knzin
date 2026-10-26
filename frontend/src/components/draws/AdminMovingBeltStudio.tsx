@@ -180,7 +180,7 @@ export function AdminMovingBeltStudio({
   const lastTickTimeRef = useRef<number>(0);
 
   const hourlyDraw = useMemo(
-    () => activeDraws.find((d) => d.tier === 'hourly') ?? null,
+    () => activeDraws.find((d) => d.tier === 'hourly') ?? activeDraws[3] ?? activeDraws[0] ?? null,
     [activeDraws]
   );
   const dailyDraw = useMemo(
@@ -405,24 +405,46 @@ export function AdminMovingBeltStudio({
     if (!isAdmin) return;
     resetBeltToIdle();
     fetchBeltPoolForSelectedDraw();
-    return () => stopAnimations();
+    return () => {
+      stopAnimations();
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
   }, [isAdmin, selectedTier, selectedDraw?.id, resetBeltToIdle, fetchBeltPoolForSelectedDraw, stopAnimations]);
 
   const publishLiveWinnerToHallOfFame = useCallback(
     async (winner: AdminBeltWinnerPayload) => {
-      if (!selectedDraw) return;
+      const effectiveUsd = winner.prize_valuation_usd || tierValuationUsd;
+      const defaultTitleAr =
+        selectedTier === 'monthly'
+          ? 'السحب الشهري الكبير ($100,000 كاش)'
+          : selectedTier === 'weekly'
+            ? 'السحب الأسبوعي ($30,000 كاش)'
+            : selectedTier === 'hourly'
+              ? 'السحب الساعي ($100 كاش)'
+              : 'السحب اليومي ($6,000 كاش)';
+      const defaultTitleEn =
+        selectedTier === 'monthly'
+          ? 'Monthly Grand Draw ($100,000 Cash)'
+          : selectedTier === 'weekly'
+            ? 'Weekly Draw ($30,000 Cash)'
+            : selectedTier === 'hourly'
+              ? 'Hourly Draw ($100 Cash)'
+              : 'Daily Draw ($6,000 Cash)';
 
       const optimisticConcluded: ConcludedDrawItem = {
-        id: `live-${selectedDraw.id}`,
-        tier: selectedDraw.tier as DrawTier,
-        title: selectedDraw.title,
+        id: selectedDraw ? `live-${selectedDraw.id}-${winner.winning_ticket_serial}` : `live-${selectedTier}-${winner.winning_ticket_serial}`,
+        tier: selectedTier as DrawTier,
+        title: selectedDraw?.title || (isAr ? defaultTitleAr : defaultTitleEn),
         concluded_at: new Date().toISOString(),
-        broadcast_replay_url: selectedDraw.broadcast_url ?? null,
+        broadcast_replay_url: selectedDraw?.broadcast_url ?? null,
         prize: {
           title: isAr ? winner.prize_title_ar : winner.prize_title_en,
-          valuation_usd: winner.prize_valuation_usd || tierValuationUsd,
-          display_iqd_label: `$${(winner.prize_valuation_usd || tierValuationUsd).toLocaleString()} USD`,
-          image_url: selectedDraw.prize?.image_url || '/images/prizes/cash-daily.webp',
+          valuation_usd: effectiveUsd,
+          display_iqd_label: `$${effectiveUsd.toLocaleString()} USD`,
+          image_url: selectedDraw?.prize?.image_url || '/images/prizes/cash-daily.webp',
         },
         winner: {
           winning_ticket_serial: winner.winning_ticket_serial,
@@ -437,19 +459,47 @@ export function AdminMovingBeltStudio({
       // Immediately update UI table #1
       onWinnerPublished?.(optimisticConcluded);
 
+      const requestPayload = JSON.stringify({
+        winning_ticket_serial: winner.winning_ticket_serial,
+        winner_masked_name: winner.masked_name,
+        winner_governorate: winner.governorate,
+        country_code: winner.country_code || 'SD',
+        selection_mode: winner.selection_mode,
+        tier: selectedTier,
+        prize_valuation_usd: effectiveUsd,
+        prize_title_ar: winner.prize_title_ar,
+        prize_title_en: winner.prize_title_en,
+      });
+
       try {
-        const res = await apiClient<{ concluded_draw: ConcludedDrawItem }>(
-          `/admin/draws/${selectedDraw.id}/execute-live`,
-          { method: 'POST' }
-        );
-        if (res?.concluded_draw) {
-          onWinnerPublished?.(res.concluded_draw);
+        if (selectedDraw?.id) {
+          const res = await apiClient<{ concluded_draw: ConcludedDrawItem }>(
+            `/admin/draws/${selectedDraw.id}/execute-live`,
+            {
+              method: 'POST',
+              body: requestPayload,
+            }
+          );
+          if (res?.concluded_draw) {
+            onWinnerPublished?.(res.concluded_draw);
+          }
+        } else {
+          const res = await apiClient<{ concluded_draw: ConcludedDrawItem }>(
+            '/admin/draws/winners',
+            {
+              method: 'POST',
+              body: requestPayload,
+            }
+          );
+          if (res?.concluded_draw) {
+            onWinnerPublished?.(res.concluded_draw);
+          }
         }
       } catch {
         // Optimistic update already applied at #1
       }
     },
-    [isAr, onWinnerPublished, selectedDraw, tierValuationUsd]
+    [isAr, onWinnerPublished, selectedDraw, selectedTier, tierValuationUsd]
   );
 
   /**

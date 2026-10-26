@@ -77,8 +77,6 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={isRtl ? 'rtl' : 'ltr'} className={tajawal.variable} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://knzin-backend.onrender.com" crossOrigin="" />
-        <link rel="dns-prefetch" href="https://knzin-backend.onrender.com" />
         <Script
           id="knzin-theme-init"
           strategy="beforeInteractive"
@@ -87,7 +85,7 @@ export default async function LocaleLayout({
               (function() {
                 try {
                   var stored = localStorage.getItem('knzin_theme');
-                  var isDark = stored === 'dark';
+                  var isDark = stored === 'dark' || (stored === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
                   if (isDark) {
                     document.documentElement.classList.add('dark');
                     document.documentElement.style.colorScheme = 'dark';

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
@@ -97,12 +97,15 @@ export function NotificationDrawer({
     }
   }, [adminUnreadCount, hasAdminUnread]);
 
-  // Auto-switch to Admin tab when opening drawer if Admin has unread sales/ops notifications and 0 learner unread
+  // Auto-switch tab based on unread counts and current surface when opening drawer
   useEffect(() => {
-    if (isOpen && effectiveIsAdmin && adminUnreadCount > 0 && learnerUnreadCount === 0) {
+    if (!isOpen || !effectiveIsAdmin) return;
+    if (defaultScope === 'learner' && learnerUnreadCount > 0) {
+      setActiveScope('learner');
+    } else if (adminUnreadCount > 0 && learnerUnreadCount === 0) {
       setActiveScope('admin');
     }
-  }, [isOpen, effectiveIsAdmin, adminUnreadCount, learnerUnreadCount]);
+  }, [isOpen, effectiveIsAdmin, defaultScope, adminUnreadCount, learnerUnreadCount]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

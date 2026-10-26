@@ -232,6 +232,13 @@ export interface SiteShellSectionContent {
   header_cta_label_ar?: string;
   header_cta_label_en?: string;
   header_cta_url?: string;
+  support_email?: string;
+  social_facebook_url?: string;
+  social_instagram_url?: string;
+  social_x_url?: string;
+  social_tiktok_url?: string;
+  social_youtube_url?: string;
+  social_linkedin_url?: string;
 }
 
 export interface RaffleArenaSectionContent {

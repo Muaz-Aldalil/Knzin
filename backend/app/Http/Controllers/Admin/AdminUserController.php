@@ -19,7 +19,7 @@ class AdminUserController extends ApiController
         $page = max(1, (int) $request->query('page', 1));
         $search = $request->query('search');
 
-        $query = User::with(['adminCapabilities'])->withCount('orders')->orderBy('created_at', 'desc');
+        $query = User::with(['adminCapabilities'])->withCount(['orders', 'adminSecurityQuestions'])->orderBy('created_at', 'desc');
 
         if ($search) {
             $query->where(function ($q) use ($search) {

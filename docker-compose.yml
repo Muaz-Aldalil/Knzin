@@ -1,0 +1,41 @@
+# ==============================================================================
+# KNZiN — Single-Hoster Unified Docker Compose
+# Runs Frontend (Next.js 16) + Backend (Laravel 12) + Database (MySQL/MariaDB)
+# on a single port (http://localhost:10000) for local testing or any VPS host.
+# ==============================================================================
+services:
+  knzin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: knzin-unified
+    restart: unless-stopped
+    ports:
+      - "${PORT:-10000}:10000"
+    environment:
+      PORT: "10000"
+      APP_NAME: "KNZiN"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_URL: "${APP_URL:-http://localhost:10000}"
+      FRONTEND_URL: "${FRONTEND_URL:-http://localhost:10000}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-http://localhost:10000}"
+      NEXT_PUBLIC_API_URL: "/api/v1"
+      BACKEND_API_URL: "http://127.0.0.1:8000"
+      DB_CONNECTION: "mysql"
+      DB_HOST: "${DB_HOST:-127.0.0.1}"
+      DB_PORT: "${DB_PORT:-3306}"
+      DB_DATABASE: "${DB_DATABASE:-knzin}"
+      DB_USERNAME: "${DB_USERNAME:-knzin}"
+      DB_PASSWORD: "${DB_PASSWORD:-knzin_secret}"
+      SEED_TEST_DATA: "${SEED_TEST_DATA:-true}"
+      QUEUE_CONNECTION: "database"
+      PAYMENT_DEFAULT_GATEWAY: "${PAYMENT_DEFAULT_GATEWAY:-simulator}"
+      KNZIN_PAYMENT_SIMULATOR: "${KNZIN_PAYMENT_SIMULATOR:-true}"
+    volumes:
+      - knzin_mysql_data:/var/lib/mysql
+      - knzin_storage_data:/var/www/knzin/backend/storage/app/public
+
+volumes:
+  knzin_mysql_data:
+  knzin_storage_data:

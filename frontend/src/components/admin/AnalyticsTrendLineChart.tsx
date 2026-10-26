@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DailyAnalyticsRow } from '@/hooks/admin/useAdminAnalytics';
 import {
   useSlidingTabIndicator,
@@ -12,7 +12,6 @@ import {
   Activity,
   Sparkles,
   DollarSign,
-  Users,
   Calendar,
   Eye,
   EyeOff,

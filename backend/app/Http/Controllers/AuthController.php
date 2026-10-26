@@ -43,6 +43,21 @@ class AuthController extends ApiController
             $rememberMe
         );
 
+        if (!empty($result['requires_admin_questions'])) {
+            return $this->successResponse([
+                'requires_admin_questions' => true,
+                'requires_otp' => false,
+                'step' => $result['step'],
+                'challenge_token' => $result['challenge_token'],
+                'email' => $result['email'],
+                'is_new_device' => $result['is_new_device'] ?? true,
+                'expires_in_seconds' => $result['expires_in_seconds'],
+                'dev_code' => $result['dev_code'] ?? null,
+                'questions' => $result['questions'] ?? [],
+                'default_questions' => $result['default_questions'] ?? [],
+            ]);
+        }
+
         if (!empty($result['requires_otp'])) {
             return $this->successResponse([
                 'requires_otp' => true,
@@ -79,6 +94,20 @@ class AuthController extends ApiController
             $validated['remember_token'],
             is_string($referralCode) ? $referralCode : null
         );
+
+        if (!empty($result['requires_admin_questions'])) {
+            return $this->successResponse([
+                'requires_admin_questions' => true,
+                'step' => $result['step'],
+                'challenge_token' => $result['challenge_token'],
+                'email' => $result['email'],
+                'is_new_device' => $result['is_new_device'] ?? true,
+                'expires_in_seconds' => $result['expires_in_seconds'],
+                'dev_code' => $result['dev_code'] ?? null,
+                'questions' => $result['questions'] ?? [],
+                'default_questions' => $result['default_questions'] ?? [],
+            ]);
+        }
 
         return $this->successResponse([
             'token' => $result['token'],
@@ -210,26 +239,19 @@ class AuthController extends ApiController
                 Response::HTTP_CONFLICT
             );
         } else {
-            $referredByUserId = null;
-            $refCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
-            if (!empty($refCode)) {
-                $attributionService = app(\App\Services\AffiliateAttributionService::class);
-                $resolved = $attributionService->resolveReferralCode((string) $refCode);
-                if ($resolved && !$attributionService->isSelfReferral($resolved['referrer_id'], null, $email)) {
-                    $referredByUserId = $resolved['referrer_id'];
-                }
-            }
-
+            // Unverified guest preview sessions do NOT lock permanent referral attribution;
+            // attribution is locked only upon paid order fulfillment or verified OTP registration.
             $user = User::create([
                 'email' => $email,
                 'display_name' => 'ضيف',
                 'auth_provider' => 'guest',
                 'status' => 'active',
-                'referred_by_user_id' => $referredByUserId,
+                'referred_by_user_id' => null,
             ]);
         }
 
-        $token = $user->createToken('guest_session_token')->plainTextToken;
+        $user->tokens()->where('name', 'guest_session_token')->delete();
+        $token = $user->createToken('guest_session_token', ['guest:preview'], now()->addHours(24))->plainTextToken;
 
         return $this->successResponse([
             'token' => $token,
@@ -244,6 +266,9 @@ class AuthController extends ApiController
      */
     public static function formatUserPayload(User $user): array
     {
+        $isAdmin = $user->isAdmin();
+        $questionsCount = $isAdmin ? $user->adminSecurityQuestions()->count() : 0;
+
         return [
             'id' => $user->id,
             'email' => $user->email,
@@ -259,6 +284,11 @@ class AuthController extends ApiController
             'isVerified' => $user->isVerified(),
             'has_password' => $user->hasPassword(),
             'hasPassword' => $user->hasPassword(),
+            'is_admin' => $isAdmin,
+            'isAdmin' => $isAdmin,
+            'is_protected_owner' => $user->isProtectedOwner(),
+            'security_questions_count' => $questionsCount,
+            'has_security_questions' => $isAdmin && $questionsCount >= 3,
             'country_code' => $user->country_code,
             'preferred_locale' => $user->preferred_locale ?? 'ar',
             'preferredLocale' => $user->preferred_locale ?? 'ar',
@@ -382,6 +412,29 @@ class AuthController extends ApiController
     public function googleCallback(Request $request): RedirectResponse
     {
         $result = $this->googleAuthService->handleCallback($request);
+        $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
+
+        if (!empty($result['requires_admin_questions'])) {
+            $challengeParams = [
+                'admin_challenge' => $result['challenge_token'],
+                'step' => $result['step'],
+                'email' => $result['email'],
+                'questions_b64' => base64_encode((string) json_encode(
+                    ($result['step'] === 'setup_security_questions')
+                        ? ($result['default_questions'] ?? [])
+                        : ($result['questions'] ?? [])
+                )),
+            ];
+            if (!empty($result['dev_code'])) {
+                $challengeParams['dev_code'] = $result['dev_code'];
+            }
+            if ($request->filled('redirect')) {
+                $challengeParams['redirect'] = $request->input('redirect');
+            }
+
+            $loginChallengeUrl = rtrim($frontendUrl, '/') . '/ar/admin/login?' . http_build_query($challengeParams);
+            return redirect()->away($loginChallengeUrl);
+        }
 
         $params = [
             'token' => $result['token'],
@@ -394,7 +447,6 @@ class AuthController extends ApiController
             $params['redirect'] = $request->input('redirect');
         }
 
-        $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
         $redirectUrl = rtrim($frontendUrl, '/') . '/ar/auth/callback?' . http_build_query($params);
 
         return redirect()->away($redirectUrl);
@@ -402,7 +454,7 @@ class AuthController extends ApiController
 
     /**
      * Verify Google Identity Services ID token (credential), authenticate or create user,
-     * merge guest orders, and return Sanctum token.
+     * merge guest orders, and return Sanctum token (or Admin Security Questions challenge for admins).
      */
     public function googleVerifyToken(Request $request): JsonResponse
     {
@@ -430,6 +482,24 @@ class AuthController extends ApiController
             is_string($referralCode) ? $referralCode : null
         );
         $user = $result['user'];
+
+        if (!empty($result['requires_admin_questions'])) {
+            return $this->successResponse([
+                'requires_admin_questions' => true,
+                'step' => $result['step'],
+                'challenge_token' => $result['challenge_token'],
+                'email' => $result['email'],
+                'is_new_device' => $result['is_new_device'] ?? true,
+                'ip_address' => $result['ip_address'] ?? $request->ip(),
+                'device_fingerprint' => $result['device_fingerprint'] ?? null,
+                'expires_in_seconds' => $result['expires_in_seconds'],
+                'dev_code' => $result['dev_code'] ?? null,
+                'questions' => $result['questions'] ?? [],
+                'default_questions' => $result['default_questions'] ?? [],
+                'user' => self::formatUserPayload($user),
+                'merge_stats' => $result['merge_stats'],
+            ]);
+        }
 
         return $this->successResponse([
             'token' => $result['token'],

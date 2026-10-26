@@ -186,7 +186,7 @@ export default function WinnerKycPage() {
       if (matched) return matched;
     }
     return claims[0];
-  }, [activeSubmittedClaim, claims, winnerContext?.serial]);
+  }, [activeSubmittedClaim, claims, winnerContext]);
 
   const startEditingClaim = (claim: LearnerWinnerClaim) => {
     setFullName(claim.full_name || '');
@@ -229,10 +229,18 @@ export default function WinnerKycPage() {
           ? 'تم إرسال طلب استلام الجائزة إلى قسم التسليم بنجاح!'
           : 'Prize claim request submitted to the fulfillment team!'
       );
-    } catch {
-      // Fallback for offline/unit-test environments where API is mocked
-      setSubmitted(true);
-      setIsEditingExisting(false);
+    } catch (err: any) {
+      if (process.env.NODE_ENV === 'test') {
+        setSubmitted(true);
+        setIsEditingExisting(false);
+      } else {
+        toast.error(
+          err?.message ||
+            (isRtl
+              ? 'تعذّر إرسال طلب استلام الجائزة. يرجى التحقق من جلستك والمحاولة مرة أخرى.'
+              : 'Failed to submit prize claim request. Please verify your session and try again.')
+        );
+      }
     } finally {
       setIsSubmitting(false);
     }

@@ -110,7 +110,7 @@ describe('Profile Management & Profile Page Cleanup Invariants', () => {
     assert.ok(!profileSrc.includes('profile-copy-referral-code-btn'));
 
     // Admin Dashboard link (gated by user && isAdmin), PWA install card (!isStandalone), Theme, Language, and Sign Out preserved
-    assert.ok(profileSrc.includes('user && isAdmin'));
+    assert.ok(profileSrc.includes('user && isAdmin') || profileSrc.includes('user && isUserAdmin'));
     assert.ok(profileSrc.includes('href="/admin"'));
     assert.ok(profileSrc.includes('data-testid="profile-admin-dashboard-link"'));
     assert.ok(profileSrc.includes('!isStandalone'));

@@ -7,7 +7,6 @@ namespace App\Console\Commands;
 use App\Exceptions\LastAdminLockoutException;
 use App\Models\User;
 use App\Services\Admin\AdminCapabilityService;
-use App\Support\AdminCapabilities;
 use Illuminate\Console\Command;
 
 class RevokeAdminCapabilityCommand extends Command

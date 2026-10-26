@@ -99,7 +99,7 @@ class Order extends Model
      */
     public function isExpired(): bool
     {
-        return $this->status === 'pending' && $this->expires_at->isPast();
+        return $this->status === 'pending' && $this->expires_at !== null && $this->expires_at->isPast();
     }
 
     /**

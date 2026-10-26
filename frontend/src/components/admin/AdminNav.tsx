@@ -6,8 +6,6 @@ import { usePathname } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import {
   getVisibleAdminNavGroups,
-  AdminNavGroupItem,
-  AdminNavSubItem,
 } from '@/lib/admin/nav';
 import { AdminCapability } from '@/types/admin';
 import {
@@ -81,8 +79,8 @@ export function AdminNav({ capabilities, onItemClick }: AdminNavProps) {
           const subTarget = `/${locale}${sub.path}`;
           return pathname === subTarget || pathname?.startsWith(`${subTarget}/`);
         });
-        if (hasActiveChild && !expandedGroups[group.id]) {
-          setExpandedGroups((prev) => ({ ...prev, [group.id]: true }));
+        if (hasActiveChild) {
+          setExpandedGroups((prev) => (prev[group.id] ? prev : { ...prev, [group.id]: true }));
         }
       }
     }

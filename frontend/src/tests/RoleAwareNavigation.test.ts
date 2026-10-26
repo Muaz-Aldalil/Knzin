@@ -53,7 +53,7 @@ describe('Admin menu', () => {
   it('uses the real Feature 008 admin routes', () => {
     assert.deepEqual(
       ADMIN_NAV_ITEMS.map((i) => i.id).sort(),
-      ['affiliates', 'approvals', 'audit', 'awards', 'broadcasts', 'coprizes', 'courses', 'dashboard', 'draws', 'payouts', 'settings', 'users']
+      ['affiliates', 'analytics', 'approvals', 'audit', 'awards', 'broadcasts', 'coprizes', 'courses', 'dashboard', 'draws', 'payouts', 'settings', 'users']
     );
     for (const item of ADMIN_NAV_ITEMS) {
       assert.ok(item.path === '/admin' || item.path.startsWith('/admin/'), `${item.id} outside /admin`);

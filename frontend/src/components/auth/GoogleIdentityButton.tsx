@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocale } from 'next-intl';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth, type VerifyOtpResult } from '@/hooks/useAuth';
 import { ApiError, getApiBaseUrl } from '@/lib/api-client';
+import { isTrustedOAuthOrigin } from '@/lib/safe-url';
 import { Loader2 } from 'lucide-react';
 
 interface GoogleIdentityButtonProps {
   className?: string;
   redirectUrl?: string;
-  onSuccess?: () => void;
+  onSuccess?: (result?: VerifyOtpResult) => void;
+  onAdminChallenge?: (challenge: VerifyOtpResult) => void;
   onError?: (errorMessage: string) => void;
   mockEmail?: string;
 }
@@ -52,6 +54,7 @@ export default function GoogleIdentityButton({
   className = '',
   redirectUrl,
   onSuccess,
+  onAdminChallenge,
   onError,
   mockEmail,
 }: GoogleIdentityButtonProps) {
@@ -74,9 +77,13 @@ export default function GoogleIdentityButton({
 
       setIsLoading(true);
       try {
-        await verifyGoogleCredential(response.credential);
+        const res = await verifyGoogleCredential(response.credential);
+        if (res?.requires_admin_questions && onAdminChallenge) {
+          onAdminChallenge(res);
+          return;
+        }
         if (onSuccess) {
-          onSuccess();
+          onSuccess(res);
         }
       } catch (err: unknown) {
         let msg = isRtl
@@ -93,7 +100,7 @@ export default function GoogleIdentityButton({
         setIsLoading(false);
       }
     },
-    [isRtl, onError, onSuccess, verifyGoogleCredential]
+    [isRtl, onAdminChallenge, onError, onSuccess, verifyGoogleCredential]
   );
 
   const renderGoogleButton = useCallback(() => {
@@ -126,9 +133,17 @@ export default function GoogleIdentityButton({
     setIsGsiLoaded(true);
   }, [locale]);
 
-  // Initialize Google Identity Services
+  // Initialize Google Identity Services (skip iframe on local/tunnel origins where redirect_uri OAuth2 flow is used)
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const host = window.location.hostname;
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.endsWith('.trycloudflare.com')
+    ) {
+      return;
+    }
 
     const setupGsi = () => {
       if (!window.google?.accounts?.id || !containerRef.current) return;
@@ -220,31 +235,112 @@ export default function GoogleIdentityButton({
     };
   }, [isGsiLoaded, renderGoogleButton]);
 
-  // Fallback direct click handler (uses GIS prompt or redirect flow if GSI fails)
+  // Listen for OAuth popup postMessage or URL hash #id_token=... callback
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    // 1. Check if current window landed with #id_token=... in URL hash
+    if (window.location.hash && window.location.hash.includes('id_token=')) {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const idToken = hashParams.get('id_token');
+      const rawState = hashParams.get('state');
+      if (idToken) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        if (window.opener && window.opener !== window) {
+          let targetOrigin = window.location.origin;
+          try {
+            if (rawState) {
+              const parsedState = JSON.parse(rawState);
+              if (isTrustedOAuthOrigin(parsedState?.origin)) {
+                targetOrigin = new URL(parsedState.origin).origin;
+              }
+            }
+          } catch {
+            // Default to current origin
+          }
+          window.opener.postMessage(
+            { type: 'KNZIN_GOOGLE_OAUTH_ID_TOKEN', credential: idToken, state: rawState },
+            targetOrigin
+          );
+          window.close();
+          return;
+        }
+        void handleCredentialResponse({ credential: idToken });
+      }
+    }
+
+    // 2. Listen for popup postMessage carrying the signed Google id_token
+    const handleMessage = (event: MessageEvent) => {
+      if (!isTrustedOAuthOrigin(event.origin)) return;
+      if (
+        event.data &&
+        typeof event.data === 'object' &&
+        event.data.type === 'KNZIN_GOOGLE_OAUTH_ID_TOKEN' &&
+        typeof event.data.credential === 'string'
+      ) {
+        void handleCredentialResponse({ credential: event.data.credential });
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [handleCredentialResponse]);
+
+  // Direct click handler: opens Google OAuth 2.0 id_token flow using registered redirect_uri (http://localhost:3000)
+  // so it works across localhost, 127.0.0.1, and changing *.trycloudflare.com tunnels without origin_mismatch
   const handleFallbackClick = () => {
-    if (window.google?.accounts?.id) {
-      window.google.accounts.id.prompt();
+    if (mockEmail) {
+      setIsLoading(true);
+      const backendUrl = getApiBaseUrl();
+      let url = `${backendUrl}/auth/google/redirect`;
+
+      const params = new URLSearchParams();
+      params.set('mock_email', mockEmail);
+      if (redirectUrl) {
+        params.set('redirect', redirectUrl);
+      }
+
+      const query = params.toString();
+      if (query) {
+        url += `?${query}`;
+      }
+
+      window.location.href = url;
       return;
     }
 
+    if (typeof window === 'undefined') return;
+
+    const host = window.location.hostname;
+    const isLocalOrTunnel =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.endsWith('.trycloudflare.com');
+
+    const registeredRedirectUri = isLocalOrTunnel
+      ? 'http://localhost:3000'
+      : window.location.origin;
+
+    const nonce = `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    const statePayload = JSON.stringify({
+      origin: window.location.origin,
+      locale,
+      redirect: redirectUrl || '',
+    });
+
+    const oauthParams = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: registeredRedirectUri,
+      response_type: 'id_token',
+      scope: 'openid email profile',
+      prompt: 'select_account',
+      nonce,
+      state: statePayload,
+    });
+
+    const oauthUrl = `https://accounts.google.com/o/oauth2/v2/auth?${oauthParams.toString()}`;
     setIsLoading(true);
-    const backendUrl = getApiBaseUrl();
-    let url = `${backendUrl}/auth/google/redirect`;
-
-    const params = new URLSearchParams();
-    if (mockEmail) {
-      params.set('mock_email', mockEmail);
-    }
-    if (redirectUrl) {
-      params.set('redirect', redirectUrl);
-    }
-
-    const query = params.toString();
-    if (query) {
-      url += `?${query}`;
-    }
-
-    window.location.href = url;
+    window.location.href = oauthUrl;
   };
 
   return (

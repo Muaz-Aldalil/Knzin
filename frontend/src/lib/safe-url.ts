@@ -13,8 +13,8 @@ export function sanitizeCtaUrl(raw: string | null | undefined, fallback = '#cata
     return fallback;
   }
 
-  // Permit safe internal hashes, relative paths, or http/https URLs
-  if (trimmed.startsWith('#') || trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed)) {
+  // Permit safe internal hashes, single-slash relative paths, or http/https URLs (reject protocol-relative //)
+  if (trimmed.startsWith('#') || (trimmed.startsWith('/') && !trimmed.startsWith('//')) || /^https?:\/\//i.test(trimmed)) {
     return trimmed;
   }
 
@@ -22,18 +22,37 @@ export function sanitizeCtaUrl(raw: string | null | undefined, fallback = '#cata
 }
 
 /**
- * Ensures a relative navigation path is strictly same-origin and safe for Next.js router.push.
+ * Validates whether an origin string is a trusted KNZiN OAuth callback/opener origin.
+ * Prevents cross-origin OAuth id_token exfiltration via untrusted state.origin or postMessage.
  */
-export function sanitizeRelativePath(raw: string | null | undefined, fallback = '/'): string {
-  if (typeof raw !== 'string') return fallback;
-  const trimmed = raw.trim();
-  if (!trimmed) return fallback;
-
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.includes('://') && !/[\u0000-\u001f\u007f]/.test(trimmed)) {
-    return trimmed;
+export function isTrustedOAuthOrigin(candidateOrigin: string | null | undefined): boolean {
+  if (typeof candidateOrigin !== 'string' || !candidateOrigin.trim()) return false;
+  try {
+    const parsed = new URL(candidateOrigin.trim());
+    if (typeof window !== 'undefined' && parsed.origin === window.location.origin) {
+      return true;
+    }
+    const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    if (configuredSiteUrl) {
+      try {
+        if (parsed.origin === new URL(configuredSiteUrl).origin) return true;
+      } catch {
+        // Ignore malformed env URL
+      }
+    }
+    if (process.env.NODE_ENV !== 'production') {
+      if (
+        parsed.origin === 'http://localhost:3000' ||
+        parsed.origin === 'http://127.0.0.1:3000' ||
+        /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(parsed.origin)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
   }
-
-  return fallback;
 }
 
 /**

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useActiveDraws, useConcludedDraws } from '@/hooks/useDraws';
@@ -8,6 +8,7 @@ import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { ConcludedDrawItem, DrawTier } from '@/types/draws';
 import { DrawCard } from './DrawCard';
 import { AdminMovingBeltStudio } from './AdminMovingBeltStudio';
+import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { countryCodeToFlagEmoji } from '@/components/layout/ActivityTicker';
 import {
   Clock,
@@ -77,6 +78,7 @@ export function DrawsArena() {
     draws: activeDraws,
     serverTimeUtc,
     isLoading: isLoadingActive,
+    refetch: refetchActiveDraws,
   } = useActiveDraws();
 
   const {
@@ -86,13 +88,42 @@ export function DrawsArena() {
     refreshConcluded,
   } = useConcludedDraws();
 
+  const [disappearanceClockMs, setDisappearanceClockMs] = useState<number>(() => Date.now());
+
   const handleWinnerPublished = useCallback(
     (newWinnerDraw: ConcludedDrawItem) => {
       prependConcludedWinner(newWinnerDraw);
       refreshConcluded();
+      refetchActiveDraws();
     },
-    [prependConcludedWinner, refreshConcluded]
+    [prependConcludedWinner, refreshConcluded, refetchActiveDraws]
   );
+
+  // Schedule automatic removal of concluded draw cards at the exact 5-minute disappears_at mark
+  useEffect(() => {
+    const list = activeDraws || [];
+    const now = Date.now();
+    let earliestRemainingMs: number | null = null;
+
+    for (const draw of list) {
+      if (!draw.disappears_at) continue;
+      const disappearsMs = Date.parse(draw.disappears_at);
+      if (Number.isNaN(disappearsMs)) continue;
+      const remainingMs = Math.max(0, disappearsMs - now);
+      if (earliestRemainingMs === null || remainingMs < earliestRemainingMs) {
+        earliestRemainingMs = remainingMs;
+      }
+    }
+
+    if (earliestRemainingMs === null) return;
+
+    const timer = setTimeout(() => {
+      setDisappearanceClockMs(Date.now());
+      refetchActiveDraws();
+    }, earliestRemainingMs + 250);
+
+    return () => clearTimeout(timer);
+  }, [activeDraws, refetchActiveDraws]);
 
   // Deep-link section & notification query param target resolution (?draw=...&tier=... or #hash)
   useEffect(() => {
@@ -132,15 +163,18 @@ export function DrawsArena() {
   );
 
   const orderedActiveDraws = useMemo(() => {
-    const list = activeDraws || [];
-    const rank: Record<DrawTier, number> = {
-      monthly: 1,
-      weekly: 2,
-      daily: 3,
-      hourly: 4,
-    };
-    return [...list].sort((a, b) => (rank[a.tier] ?? 99) - (rank[b.tier] ?? 99));
-  }, [activeDraws]);
+    const list = (activeDraws || []).filter((draw) => {
+      if (!draw.disappears_at) return true;
+      const disappearsMs = Date.parse(draw.disappears_at);
+      if (Number.isNaN(disappearsMs)) return true;
+      return disappearsMs > disappearanceClockMs;
+    });
+    return [...list].sort((a, b) => {
+      const rankA = TIER_ORDER.indexOf(a.tier);
+      const rankB = TIER_ORDER.indexOf(b.tier);
+      return (rankA === -1 ? 99 : rankA) - (rankB === -1 ? 99 : rankB);
+    });
+  }, [activeDraws, disappearanceClockMs]);
 
   const targetedActiveDraw = useMemo(() => {
     if (!orderedActiveDraws.length) return null;
@@ -265,9 +299,9 @@ export function DrawsArena() {
               </p>
             )}
           </div>
-          {drawContent?.live_stream_url && (
+          {drawContent?.live_stream_url && sanitizeCtaUrl(drawContent.live_stream_url, '') && (
             <a
-              href={drawContent.live_stream_url}
+              href={sanitizeCtaUrl(drawContent.live_stream_url, '#')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs font-bold transition-colors border border-border-subtle"

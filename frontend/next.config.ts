@@ -4,6 +4,11 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
+  ...(process.env.NEXT_STANDALONE === 'true' ? { output: 'standalone' as const } : {}),
+  allowedDevOrigins: [
+    '*.trycloudflare.com',
+    '**.trycloudflare.com',
+  ],
   async headers() {
     return [
       {
@@ -22,6 +27,10 @@ const nextConfig: NextConfig = {
             value: 'strict-origin-when-cross-origin',
           },
           {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
+          },
+          {
             key: 'Permissions-Policy',
             value: 'camera=(), microphone=(), geolocation=()',
           },
@@ -31,7 +40,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: 'Content-Security-Policy',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https: http:; font-src 'self' data: https:; connect-src 'self' https: http: ws: wss:; frame-src 'self' https://accounts.google.com; frame-ancestors 'self'; form-action 'self'; object-src 'none'; base-uri 'self';",
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https: http:; font-src 'self' data: https:; media-src 'self' https: http: data: blob:; connect-src 'self' https: http: ws: wss:; frame-src 'self' blob: https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'self'; form-action 'self'; object-src 'none'; base-uri 'self';",
           },
         ],
       },
@@ -51,7 +60,11 @@ const nextConfig: NextConfig = {
     ],
   },
   async rewrites() {
-    const backendUrl = process.env.NEXT_PUBLIC_API_URL || process.env.BACKEND_API_URL;
+    const rawPublicUrl = process.env.NEXT_PUBLIC_API_URL;
+    const backendUrl =
+      rawPublicUrl && !rawPublicUrl.startsWith('/')
+        ? rawPublicUrl
+        : process.env.BACKEND_API_URL;
     if (!backendUrl || backendUrl.startsWith('/api')) {
       return [];
     }

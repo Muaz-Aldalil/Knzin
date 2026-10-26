@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Link } from '@/i18n/routing';
+import { Link, useRouter } from '@/i18n/routing';
 import {
   ResponsiveModal,
   ResponsiveModalContent,
@@ -13,8 +13,9 @@ import {
 } from '@/components/ui/responsive-modal';
 import { BookOpen, Ticket, Trophy, Users, X, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { getPreferredLoginPath } from '@/lib/admin/device';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
-import { ApiError, getApiBaseUrl } from '@/lib/api-client';
+import { ApiError } from '@/lib/api-client';
 
 interface HowItWorksModalProps {
   open: boolean;
@@ -27,6 +28,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
 }) => {
   const t = useTranslations('howItWorks');
   const locale = useLocale();
+  const router = useRouter();
   const isAr = locale === 'ar';
   const { user, isLoggedIn, sendOtp, verifyOtp } = useAuth();
   const { data: cmsData } = useSiteWideCms();
@@ -149,8 +151,8 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
   };
 
   const handleGoogleContinue = () => {
-    const backendUrl = getApiBaseUrl();
-    window.location.href = `${backendUrl}/auth/google/redirect`;
+    onOpenChange(false);
+    router.push(getPreferredLoginPath());
   };
 
   const handleEmailContinue = async (e: React.FormEvent) => {

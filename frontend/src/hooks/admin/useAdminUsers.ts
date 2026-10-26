@@ -11,8 +11,12 @@ export interface UserItem {
   email: string;
   display_name: string | null;
   learner_code: string;
+  auth_provider?: string;
   status: 'active' | 'suspended';
   is_protected_owner?: boolean;
+  security_questions_count?: number;
+  has_security_questions?: boolean;
+  can_remake_security_questions?: boolean;
   created_at: string;
   capabilities?: AdminCapability[];
   active_capabilities?: AdminCapability[];

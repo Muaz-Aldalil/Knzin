@@ -31,18 +31,18 @@ class AuditAdminFailures
         }
 
         try {
-            $requestId = (string) ($request->attributes->get('request_id')
-                ?? $request->header('X-Request-Id')
-                ?? 'unknown');
-
-            // Skip if a success row already exists for this request
-            $exists = AdminActivityLog::where('request_id', $requestId)
-                ->where('outcome', 'success')
-                ->exists();
-
-            if ($exists) {
+            if ($request->attributes->get('admin_audit_recorded') === true) {
                 return;
             }
+
+            $rawHeaderId = $request->header('X-Request-Id');
+            $validatedHeaderId = (is_string($rawHeaderId) && preg_match('/^[A-Za-z0-9._-]{8,64}$/', trim($rawHeaderId)))
+                ? trim($rawHeaderId)
+                : null;
+
+            $requestId = (string) ($request->attributes->get('request_id')
+                ?? $validatedHeaderId
+                ?? 'unknown');
 
             $outcome = match ($status) {
                 401, 403 => 'denied',
