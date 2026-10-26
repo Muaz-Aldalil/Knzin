@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -17,18 +18,34 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('user_id')->constrained('users')->restrictOnDelete();
             $table->foreignUuid('course_id')->constrained('courses')->restrictOnDelete();
-            $table->uuid('course_part_id')->nullable()->index('idx_entitlements_course_part');
+            $table->foreignUuid('course_part_id')->nullable()->constrained('course_parts')->restrictOnDelete();
             $table->foreignUuid('order_id')->constrained('orders')->restrictOnDelete();
             $table->string('status', 20)->default('active');
-            $table->string('scope_key', 36)->storedAs("COALESCE(course_part_id, 'BUNDLE')");
-            $table->string('active_scope_key', 36)->nullable()->storedAs("IF(status = 'active', COALESCE(course_part_id, 'BUNDLE'), NULL)");
+            $table->string('scope_key', 36)->default('BUNDLE');
+            $table->string('active_scope_key', 36)->nullable()->default('BUNDLE');
             $table->foreignUuid('superseded_by_entitlement_id')->nullable()->constrained('course_entitlements')->nullOnDelete();
             $table->timestamps();
 
+            $table->unique(['user_id', 'course_id', 'active_scope_key'], 'uq_user_course_active_scope');
             $table->index(['user_id', 'course_id', 'status'], 'idx_entitlements_user_lookup');
-            $table->unique(['active_scope_key', 'user_id', 'course_id'], 'uq_user_course_active_scope');
             $table->index('order_id', 'idx_entitlements_order');
         });
+
+        DB::unprepared("
+            DROP TRIGGER IF EXISTS trg_course_entitlements_bi;
+            CREATE TRIGGER trg_course_entitlements_bi BEFORE INSERT ON course_entitlements
+            FOR EACH ROW BEGIN
+                SET NEW.scope_key = COALESCE(NEW.course_part_id, 'BUNDLE');
+                SET NEW.active_scope_key = IF(COALESCE(NEW.status, 'active') = 'active', COALESCE(NEW.course_part_id, 'BUNDLE'), NULL);
+            END;
+
+            DROP TRIGGER IF EXISTS trg_course_entitlements_bu;
+            CREATE TRIGGER trg_course_entitlements_bu BEFORE UPDATE ON course_entitlements
+            FOR EACH ROW BEGIN
+                SET NEW.scope_key = COALESCE(NEW.course_part_id, 'BUNDLE');
+                SET NEW.active_scope_key = IF(COALESCE(NEW.status, 'active') = 'active', COALESCE(NEW.course_part_id, 'BUNDLE'), NULL);
+            END;
+        ");
     }
 
     /**
@@ -36,6 +53,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        DB::unprepared('DROP TRIGGER IF EXISTS trg_course_entitlements_bi; DROP TRIGGER IF EXISTS trg_course_entitlements_bu;');
         Schema::dropIfExists('course_entitlements');
     }
 };

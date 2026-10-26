@@ -14,6 +14,17 @@ class CourseEntitlement extends Model
 
     protected $guarded = ['id'];
 
+    protected static function booted(): void
+    {
+        static::saving(function (CourseEntitlement $entitlement): void {
+            $status = $entitlement->status ?: 'active';
+            $entitlement->status = $status;
+            $scopeKey = $entitlement->course_part_id ? (string) $entitlement->course_part_id : 'BUNDLE';
+            $entitlement->scope_key = $scopeKey;
+            $entitlement->active_scope_key = $status === 'active' ? $scopeKey : null;
+        });
+    }
+
     /**
      * Relationship: Learner holding the entitlement.
      */

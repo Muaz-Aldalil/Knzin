@@ -69,8 +69,10 @@ describe('Single-Hoster Unified Deployment Invariants (1–2 Day Free Test + Hos
       'utf8'
     );
     assert.ok(
-      entitlementMigration.includes('storedAs') && entitlementMigration.includes("['active_scope_key', 'user_id', 'course_id']"),
-      'course_entitlements migration must use storedAs and lead uq_user_course_active_scope with active_scope_key for MariaDB 10.11 compatibility'
+      !entitlementMigration.includes('virtualAs') &&
+        !entitlementMigration.includes('storedAs') &&
+        entitlementMigration.includes('trg_course_entitlements_bi'),
+      'course_entitlements migration must avoid MariaDB 10.11 generated-column CHAR(36) Error 1901 by using standard VARCHAR columns + triggers'
     );
   });
 });
