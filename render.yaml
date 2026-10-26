@@ -59,11 +59,13 @@ services:
       # Optional: Set your Google OAuth & SMTP keys in Render Dashboard -> Environment
       - key: GOOGLE_AUTH_MOCK
         value: "false"
+      - key: NEXT_PUBLIC_ENABLE_GOOGLE_AUTH
+        value: "true"
       - key: GOOGLE_CLIENT_ID
-        sync: false
+        value: "118096304294-3vikmbr2diolhadj2q6lbo4647umueav.apps.googleusercontent.com"
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
-        sync: false
+        value: "118096304294-3vikmbr2diolhadj2q6lbo4647umueav.apps.googleusercontent.com"
       - key: MAIL_MAILER
         value: log

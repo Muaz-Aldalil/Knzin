@@ -13,6 +13,8 @@ describe('Single-Hoster Unified Deployment Invariants (1–2 Day Free Test + Hos
     const content = fs.readFileSync(dockerfilePath, 'utf8');
     assert.ok(content.includes('NEXT_STANDALONE=true'), 'Root Dockerfile must build Next.js in standalone mode');
     assert.ok(content.includes('NEXT_PUBLIC_API_URL=/api/v1'), 'Root Dockerfile must configure single-domain relative /api/v1 URL');
+    assert.ok(content.includes('NEXT_PUBLIC_ENABLE_GOOGLE_AUTH=true'), 'Root Dockerfile must enable Google Auth in production builds');
+    assert.ok(content.includes('NEXT_PUBLIC_GOOGLE_CLIENT_ID='), 'Root Dockerfile must configure NEXT_PUBLIC_GOOGLE_CLIENT_ID');
     assert.ok(content.includes('mariadb-server'), 'Root Dockerfile must include embedded MariaDB/MySQL server for single-container free hosts');
     assert.ok(content.includes('nginx'), 'Root Dockerfile must include Nginx single-domain reverse proxy');
     assert.ok(content.includes('knzin-entrypoint.sh'), 'Root Dockerfile must invoke unified entrypoint script');

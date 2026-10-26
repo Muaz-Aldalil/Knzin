@@ -348,9 +348,11 @@ function LoginContent() {
   }, []);
 
   const isGoogleAuthEnabled =
-    process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH === 'true' ||
+    process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH !== 'false' ||
     process.env.NODE_ENV !== 'production' ||
-    (mounted && window.location.hostname.endsWith('netlify.app'));
+    (mounted &&
+      (window.location.hostname.endsWith('onrender.com') ||
+        window.location.hostname.endsWith('netlify.app')));
 
   const handleApiError = (err: unknown, fallbackAr: string, fallbackEn: string) => {
     if (err instanceof ApiError) {
@@ -1364,6 +1366,27 @@ function LoginContent() {
                   </>
                 )}
               </button>
+
+              {/* Social Divider & Google Identity Services Button on Sign-Up Tab */}
+              {isGoogleAuthEnabled && (
+                <>
+                  <div className="relative my-6 text-center">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-border-subtle" />
+                    </div>
+                    <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
+                      {isRtl ? 'أو التسجيل السريع عبر' : 'OR SIGN UP WITH'}
+                    </span>
+                  </div>
+
+                  <GoogleIdentityButton
+                    redirectUrl={requestedRedirect || undefined}
+                    onSuccess={handleGoogleLogin}
+                    onAdminChallenge={(challenge) => activateAdminChallenge(challenge)}
+                    onError={(err) => setError(err)}
+                  />
+                </>
+              )}
             </form>
           )}
 
