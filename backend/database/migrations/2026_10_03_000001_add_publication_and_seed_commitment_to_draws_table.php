@@ -25,7 +25,7 @@ return new class extends Migration
             $table->index(['is_published', 'status', 'tier'], 'idx_draws_published_status_tier');
         });
 
-        DB::statement('ALTER TABLE draws ADD CONSTRAINT chk_draws_draft_is_upcoming CHECK (is_published = 1 OR status = "upcoming")');
+        DB::statement("ALTER TABLE draws ADD CONSTRAINT chk_draws_draft_is_upcoming CHECK (is_published = 1 OR status = 'upcoming')");
         DB::statement('ALTER TABLE draws ADD CONSTRAINT chk_draws_seed_atomic CHECK ((server_seed_hash IS NULL AND server_seed_encrypted IS NULL AND seed_committed_at IS NULL) OR (server_seed_hash IS NOT NULL AND server_seed_encrypted IS NOT NULL AND seed_committed_at IS NOT NULL))');
         DB::statement('ALTER TABLE draws ADD CONSTRAINT chk_draws_seed_hash_len CHECK (server_seed_hash IS NULL OR CHAR_LENGTH(server_seed_hash) = 64)');
         DB::statement('ALTER TABLE draws ADD CONSTRAINT chk_draws_reveal_requires_commit CHECK (server_seed_revealed IS NULL OR server_seed_hash IS NOT NULL)');

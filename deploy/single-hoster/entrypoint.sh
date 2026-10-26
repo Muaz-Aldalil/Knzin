@@ -183,18 +183,21 @@ mkdir -p \
 
 php artisan storage:link --force || true
 
-# 8. Run database migrations with retry loop
-echo "[entrypoint] Running database migrations..."
+# 8. Verify database connectivity, then run migrations once cleanly
+echo "[entrypoint] Verifying database connection..."
 attempt=0
-until php artisan migrate --force --no-interaction; do
+until php -r "new PDO('mysql:host=' . getenv('DB_HOST') . ';port=' . getenv('DB_PORT') . ';dbname=' . getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));" >/dev/null 2>&1; do
     attempt=$((attempt + 1))
-    if [ "$attempt" -ge 10 ]; then
-        echo "[entrypoint] ERROR: Migrations failed after ${attempt} attempts." >&2
+    if [ "$attempt" -ge 15 ]; then
+        echo "[entrypoint] ERROR: Could not connect to MySQL after ${attempt} attempts." >&2
         exit 1
     fi
-    echo "[entrypoint] Waiting for database (${attempt}/10)..."
-    sleep 3
+    echo "[entrypoint] Waiting for MySQL connection (${attempt}/15)..."
+    sleep 2
 done
+
+echo "[entrypoint] Running database migrations..."
+php artisan migrate --force --no-interaction
 
 # 9. Seed initial courses, promotional draws & demo admin when SEED_TEST_DATA=true
 if [ "${SEED_TEST_DATA:-true}" = "true" ]; then

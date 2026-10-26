@@ -63,5 +63,14 @@ describe('Single-Hoster Unified Deployment Invariants (1–2 Day Free Test + Hos
     assert.ok(fs.existsSync(path.join(projectRoot, 'SINGLE_HOSTER_DEPLOYMENT.md')), 'SINGLE_HOSTER_DEPLOYMENT.md must exist');
     assert.ok(fs.existsSync(path.join(projectRoot, 'HOSTINGER_DEPLOYMENT.md')), 'HOSTINGER_DEPLOYMENT.md must remain preserved for MVP');
     assert.ok(fs.existsSync(path.join(projectRoot, 'deploy/hostinger/deploy-hostinger.sh')), 'Hostinger deploy script must remain preserved');
+
+    const entitlementMigration = fs.readFileSync(
+      path.join(projectRoot, 'backend/database/migrations/2026_10_01_000001_create_course_entitlements_table.php'),
+      'utf8'
+    );
+    assert.ok(
+      entitlementMigration.includes('storedAs') && entitlementMigration.includes("['active_scope_key', 'user_id', 'course_id']"),
+      'course_entitlements migration must use storedAs and lead uq_user_course_active_scope with active_scope_key for MariaDB 10.11 compatibility'
+    );
   });
 });
