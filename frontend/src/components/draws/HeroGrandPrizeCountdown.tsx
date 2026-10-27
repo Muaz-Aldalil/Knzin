@@ -9,7 +9,7 @@ import { DrawItem, DrawTier } from '@/types/draws';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { SeedCommitmentBadge } from './SeedCommitmentBadge';
-import { Award, Calendar, ChevronDown, Clock, Zap } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/api-client';
@@ -228,37 +228,27 @@ export function HeroGrandPrizeCountdown() {
           const tierConfig =
             drawCard.tier === 'monthly'
               ? {
-                  Icon: Award,
-                  iconColor: 'text-brand-gold',
                   amountColor: 'text-brand-gold',
                   subtitleAr: undefined,
                   subtitleEn: undefined,
                 }
               : drawCard.tier === 'weekly'
                 ? {
-                    Icon: Calendar,
-                    iconColor: 'text-primary',
                     amountColor: 'text-primary',
                     subtitleAr: undefined,
                     subtitleEn: undefined,
                   }
                 : drawCard.tier === 'daily'
                   ? {
-                      Icon: Clock,
-                      iconColor: 'text-emerald-500',
                       amountColor: 'text-emerald-500',
                       subtitleAr: 'كاش فقط',
                       subtitleEn: 'Cash Only',
                     }
                   : {
-                      Icon: Zap,
-                      iconColor: 'text-primary',
                       amountColor: 'text-primary',
                       subtitleAr: undefined,
                       subtitleEn: undefined,
                     };
-
-          const TierIcon = tierConfig.Icon;
 
           return (
             <div
@@ -279,23 +269,18 @@ export function HeroGrandPrizeCountdown() {
                 onClick={() => handleToggleDraw(cardId)}
                 className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-start cursor-pointer select-none hover:bg-surface-secondary/50 transition-colors"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-1.5 rounded-lg bg-surface-secondary shrink-0">
-                    <TierIcon className={`w-4 h-4 ${tierConfig.iconColor}`} />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-1.5 text-sm sm:text-base font-extrabold tracking-tight text-content-primary">
+                    <span>{tierLabel}:</span>
+                    <bdi dir="ltr" className={`font-black tabular-nums ${tierConfig.amountColor}`}>
+                      {usdVal}
+                    </bdi>
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-1.5 text-sm sm:text-base font-extrabold tracking-tight text-content-primary">
-                      <span>{tierLabel}:</span>
-                      <bdi dir="ltr" className={`font-black tabular-nums ${tierConfig.amountColor}`}>
-                        {usdVal}
-                      </bdi>
-                    </div>
-                    {(isAr ? tierConfig.subtitleAr : tierConfig.subtitleEn) && (
-                      <span className="block text-[11px] font-semibold text-content-secondary mt-0.5">
-                        {isAr ? tierConfig.subtitleAr : tierConfig.subtitleEn}
-                      </span>
-                    )}
-                  </div>
+                  {(isAr ? tierConfig.subtitleAr : tierConfig.subtitleEn) && (
+                    <span className="block text-[11px] font-semibold text-content-secondary mt-0.5">
+                      {isAr ? tierConfig.subtitleAr : tierConfig.subtitleEn}
+                    </span>
+                  )}
                 </div>
 
                 <ChevronDown

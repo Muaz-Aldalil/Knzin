@@ -12,7 +12,6 @@ import {
   Loader2,
   AlertCircle,
   ArrowRight,
-  Check,
   ShieldCheck,
   PlayCircle,
   Share2,
@@ -330,44 +329,6 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
           <p className="text-sm sm:text-base text-content-secondary leading-relaxed">
             {description}
           </p>
-
-          <div className="pt-1 flex flex-wrap gap-4 text-xs text-content-secondary">
-            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span>
-                {locale === 'ar'
-                  ? `شامل ${course.parts?.length || course.parts_count || 6} أجزاء تطبيقية (PDF + ملخصات صوتية داخل التطبيق)`
-                  : `Includes ${course.parts?.length || course.parts_count || 6} modules (In-App PDF Guides + Audio Summaries)`}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span>
-                {locale === 'ar' ? 'دخول فوري مدى الحياة بدون اشتراك' : 'Instant lifetime access without subscription'}
-              </span>
-            </span>
-          </div>
-
-          {/* CMS Golden Guarantee Banner */}
-          {courseDetail && courseDetail.is_visible !== false && (
-            <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle flex items-start gap-3 mt-4">
-              <ShieldCheck className="w-5 h-5 text-brand-gold shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-brand-gold">
-                    {isAr ? courseDetail.guarantee_badge_ar : courseDetail.guarantee_badge_en}
-                  </span>
-                  <span className="text-content-muted">·</span>
-                  <span className="text-xs font-bold text-content-primary">
-                    {isAr ? courseDetail.guarantee_headline_ar : courseDetail.guarantee_headline_en}
-                  </span>
-                </div>
-                <p className="text-xs text-content-secondary leading-relaxed">
-                  {isAr ? courseDetail.guarantee_description_ar : courseDetail.guarantee_description_en}
-                </p>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Full Bundle Purchase Card or Enrolled State Card */}
@@ -555,6 +516,37 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
             : undefined
         }
       />
+
+      {/* CMS Golden Guarantee Banner — Placed at the bottom of every course */}
+      {courseDetail?.is_visible !== false && (
+        <div
+          data-testid="course-certified-guarantee-banner"
+          className="p-4 rounded-xl bg-surface-secondary border border-border-subtle flex items-start gap-3"
+        >
+          <ShieldCheck className="w-5 h-5 text-brand-gold shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-brand-gold">
+                {(isAr ? courseDetail?.guarantee_badge_ar : courseDetail?.guarantee_badge_en) ||
+                  (isAr ? 'ضمان كنزين المهني المعتمد' : 'KNZiN Certified Vocational Guarantee')}
+              </span>
+              <span className="text-content-muted">·</span>
+              <span className="text-xs font-bold text-content-primary">
+                {(isAr ? courseDetail?.guarantee_headline_ar : courseDetail?.guarantee_headline_en) ||
+                  (isAr
+                    ? 'تدريب مهني تطبيقي + فرصة تمويل مشروعك'
+                    : 'Hands-On Practical Training + Venture Funding Opportunity')}
+              </span>
+            </div>
+            <p className="text-xs text-content-secondary leading-relaxed">
+              {(isAr ? courseDetail?.guarantee_description_ar : courseDetail?.guarantee_description_en) ||
+                (isAr
+                  ? 'كل دورة مقسمة إلى 6 أجزاء تطبيقية مركزة مع أدلة PDF، ملخصات صوتية، وشروحات فيديو عملية.'
+                  : 'Every course is structured into 6 focused practical parts with PDF guides, audio lessons, and video walkthroughs.')}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Sticky Bottom Progress & Buy Bar */}
       <CourseProgressBar

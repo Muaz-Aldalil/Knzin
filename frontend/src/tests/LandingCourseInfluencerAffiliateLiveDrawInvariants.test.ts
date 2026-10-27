@@ -76,6 +76,24 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
     );
     assert.ok(courseDetail.includes('data-testid="course-detail-save-btn"'), 'CourseDetailClientView must render Save (Bookmark) button');
     assert.ok(courseDetail.includes('handleShareCourse'), 'CourseDetailClientView must support sharing course with 40% affiliate link');
+    assert.ok(
+      !courseDetail.includes('Instant lifetime access without subscription') &&
+        !courseDetail.includes('In-App PDF Guides + Audio Summaries'),
+      'CourseDetailClientView must not render Includes 6 modules or Instant lifetime access under course description'
+    );
+    const outcomesIdx = courseDetail.indexOf('<LearningOutcomes');
+    const guaranteeIdx = courseDetail.indexOf('data-testid="course-certified-guarantee-banner"');
+    const progressBarIdx = courseDetail.indexOf('<CourseProgressBar');
+    assert.ok(
+      outcomesIdx !== -1 && guaranteeIdx !== -1 && progressBarIdx !== -1 && outcomesIdx < guaranteeIdx && guaranteeIdx < progressBarIdx,
+      'CourseDetailClientView must render KNZiN Certified Vocational Guarantee banner at the bottom of every course after LearningOutcomes'
+    );
+
+    const courseCard = readSrc('components/catalog/CourseCard.tsx');
+    assert.ok(
+      courseCard.includes("isAr ? 'الجزء ($2.00)' : 'Part ($2.00)'") && !courseCard.includes("Parts ($2.00)"),
+      'CourseCard secondary button must use singular Part ($2.00) / الجزء ($2.00)'
+    );
 
     assert.ok(!partList.includes('duration_minutes'), 'CoursePartList must not display duration_minutes timer');
     assert.ok(partList.includes('controlsList="nodownload noplaybackrate"'), 'CoursePartList inline video/audio must block downloads');
@@ -122,11 +140,11 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
         adminUsers.includes('toggleInfluencer') &&
         adminUsers.includes('handleOpenInfluencerConfirm') &&
         adminUsers.includes('ConfirmDialog') &&
-        adminUsers.includes('minWidth="min-w-full"') &&
+        adminUsers.includes('minWidth="min-w-[960px]"') &&
         !capManager.includes('capability-manager-influencer-card') &&
         useAdminUsersSrc.includes("localStorage.getItem('knzin_user')") &&
         courseDetailSrc.includes('refreshUser(true)'),
-      'Admin users page must separate Make Influencer (with ConfirmDialog & localStorage sync) from Manage Access (CapabilityManager) and eliminate horizontal table scroll'
+      'Admin users page must separate Make Influencer (with ConfirmDialog & localStorage sync) from Manage Access (CapabilityManager) and enforce responsive column widths'
     );
     assert.ok(affiliateView.includes('<PartnerPromoDarkCard'), 'AffiliateDashboardView must render PartnerPromoDarkCard hero banner');
     assert.ok(beltStudio.includes('/draws/live-belt') && beltStudio.includes('/admin/draws/live-belt/broadcast'), 'AdminMovingBeltStudio must broadcast and poll live belt spins for public viewers');

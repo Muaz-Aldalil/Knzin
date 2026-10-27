@@ -46,6 +46,16 @@ describe('Admin Users Table Responsive Invariants', () => {
       content.includes('whitespace-nowrap') && content.includes('text-end'),
       'Action column and button must enforce whitespace-nowrap and end alignment'
     );
+
+    // Capabilities and Registered At columns must have sufficient min-width and preserve DataTable px-4 inter-column spacing
+    assert.ok(
+      content.includes("min-w-[220px] whitespace-nowrap") && content.includes("min-w-[170px] whitespace-nowrap"),
+      'Capabilities and Registered At columns must enforce min-w-[220px] and min-w-[170px] with whitespace-nowrap so badges and dates never overlap'
+    );
+    assert.ok(
+      !content.includes('ps-2 pe-1') && !content.includes('ps-1 pe-2'),
+      'Columns must not override DataTable px-4 inter-column spacing with cramped ps-1/pe-1 classes'
+    );
   });
 
   it('DataTable invocation explicitly specifies lg breakpoint and minimum width >= 940px', () => {

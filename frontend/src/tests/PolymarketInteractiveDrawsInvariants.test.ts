@@ -115,10 +115,11 @@ describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search 
         heroDrawSrc.includes('bg-surface') &&
           heroDrawSrc.includes('border-border-subtle') &&
           heroDrawSrc.includes('text-content-primary') &&
+          !heroDrawSrc.includes('TierIcon') &&
           !heroDrawSrc.includes('🏆') &&
           !heroDrawSrc.includes('📅') &&
           !heroDrawSrc.includes('⏱️'),
-        'HeroGrandPrizeCountdown must use semantic light/dark design tokens and Lucide icons with zero emojis'
+        'HeroGrandPrizeCountdown must use semantic light/dark design tokens with zero decorative tier icons or emojis'
       );
 
       const countdownClockSrc = fs.readFileSync(

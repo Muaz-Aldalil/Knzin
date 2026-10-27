@@ -105,12 +105,12 @@ export default function AdminUsersPage() {
     {
       key: 'id',
       header: isAr ? 'المعرف' : 'ID',
-      className: 'w-[100px] pe-2 whitespace-nowrap',
+      className: 'min-w-[115px] whitespace-nowrap',
       render: (item) => {
         const idStr = String(item.id);
         const isCopied = copiedId === idStr;
         return (
-          <div className="flex items-center gap-1 whitespace-nowrap group">
+          <div className="flex items-center gap-1.5 whitespace-nowrap group">
             <span
               className="font-mono text-xs font-bold text-content-primary bg-surface-elevated px-2 py-0.5 rounded-md inline-block select-all"
               title={idStr}
@@ -133,9 +133,9 @@ export default function AdminUsersPage() {
     {
       key: 'email',
       header: isAr ? 'المستخدم والبريد' : 'User & Email',
-      className: 'min-w-[165px] max-w-[230px] px-2',
+      className: 'min-w-[185px] max-w-[240px]',
       render: (item) => (
-        <div className="space-y-0.5 py-0.5 min-w-0">
+        <div className="space-y-0.5 py-0.5 min-w-0 max-w-[220px]">
           {item.display_name && (
             <span className="font-extrabold text-content-primary text-xs block truncate">
               {item.display_name}
@@ -169,13 +169,13 @@ export default function AdminUsersPage() {
     {
       key: 'status',
       header: isAr ? 'الحالة' : 'Status',
-      className: 'w-[85px] px-2 whitespace-nowrap text-center',
+      className: 'min-w-[95px] whitespace-nowrap text-center',
       render: (item) => <StatusBadge status={item.status} />,
     },
     {
       key: 'capabilities',
       header: isAr ? 'الصلاحيات الإدارية' : 'Admin Capabilities',
-      className: 'w-[160px] max-w-[180px] ps-2 pe-1',
+      className: 'min-w-[220px] whitespace-nowrap',
       render: (item) => {
         const caps = item.capabilities || item.active_capabilities || [];
         if (caps.length === 0 && !isProtectedOwnerUser(item)) {
@@ -185,7 +185,7 @@ export default function AdminUsersPage() {
         // If user has all 6 capabilities or is the protected owner -> display Super Admin badge
         if (caps.length >= 6 || isProtectedOwnerUser(item)) {
           return (
-            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
               <span>{isAr ? 'مشرف عام (كامل الصلاحيات)' : 'Super Admin (All 6)'}</span>
             </span>
@@ -193,7 +193,7 @@ export default function AdminUsersPage() {
         }
 
         return (
-          <div className="flex flex-wrap gap-1 max-w-[175px]">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-[250px]">
             {caps.slice(0, 2).map((c) => {
               const label = CAPABILITY_LABELS[c] ? (isAr ? CAPABILITY_LABELS[c].ar : CAPABILITY_LABELS[c].en) : c;
               return (
@@ -221,9 +221,9 @@ export default function AdminUsersPage() {
     {
       key: 'created_at',
       header: isAr ? 'تاريخ التسجيل' : 'Registered At',
-      className: 'w-[110px] ps-1 pe-2 whitespace-nowrap',
+      className: 'min-w-[170px] whitespace-nowrap',
       render: (item) => (
-        <span className="text-xs text-content-secondary font-medium whitespace-nowrap">
+        <span className="text-xs text-content-secondary font-medium whitespace-nowrap tabular-nums">
           {formatDate(item.created_at, locale)}
         </span>
       ),
@@ -231,7 +231,7 @@ export default function AdminUsersPage() {
     {
       key: 'actions',
       header: isAr ? 'الإجراءات' : 'Actions',
-      className: 'w-[205px] ps-2 whitespace-nowrap text-end',
+      className: 'min-w-[215px] whitespace-nowrap text-end',
       render: (item) => {
         if (isProtectedOwnerUser(item)) {
           return (
@@ -253,7 +253,7 @@ export default function AdminUsersPage() {
         }
 
         return (
-          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
             <button
               type="button"
               disabled={isTogglingInfluencer}
@@ -420,13 +420,13 @@ export default function AdminUsersPage() {
 
           {/* Search */}
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-72">
+            <div className="relative flex-1 sm:w-64 md:w-72">
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder={isAr ? 'بحث بالاسم، البريد، المعرف أو الكود...' : 'Search username, email, ID or code...'}
-                className="w-full sm:w-72 ps-10 pe-4 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary focus:outline-hidden transition-colors"
+                className="w-full sm:w-64 md:w-72 ps-10 pe-4 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary focus:outline-hidden transition-colors"
               />
               <Search className="w-4 h-4 text-content-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -463,7 +463,7 @@ export default function AdminUsersPage() {
           emptyMessage={isAr ? 'لم يتم العثور على مستخدمين.' : 'No users found.'}
           mobileRenderer={renderUserMobileCard}
           breakpoint="lg"
-          minWidth="min-w-full"
+          minWidth="min-w-[960px]"
           transitionKey={`${activeSearch}::${page}`}
         />
 

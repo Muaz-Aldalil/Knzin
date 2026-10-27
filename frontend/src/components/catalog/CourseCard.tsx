@@ -275,7 +275,7 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
                     href={`/courses/${course.slug}`}
                     className="w-full py-2 px-3 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs font-semibold text-center transition-colors tabular-nums"
                   >
-                    {isAr ? 'الأجزاء ($2.00)' : 'Parts ($2.00)'}
+                    {isAr ? 'الجزء ($2.00)' : 'Part ($2.00)'}
                   </Link>
                 )}
 

@@ -113,11 +113,17 @@ export function DataTable<T>({
         <table className={`w-full text-start text-sm ${minWidth} border-collapse`}>
           <thead className="bg-surface-elevated/60 border-b border-border-subtle text-content-secondary font-semibold">
             <tr>
-              {columns.map((col) => (
-                <th key={col.key} className={`px-4 py-3.5 text-start font-medium text-xs ${col.className || ''}`}>
-                  {col.header}
-                </th>
-              ))}
+              {columns.map((col) => {
+                const hasCustomAlign = /\btext-(center|end|left|right)\b/.test(col.className || '');
+                return (
+                  <th
+                    key={col.key}
+                    className={`px-4 py-3.5 ${hasCustomAlign ? '' : 'text-start'} font-medium text-xs ${col.className || ''}`}
+                  >
+                    {col.header}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody
