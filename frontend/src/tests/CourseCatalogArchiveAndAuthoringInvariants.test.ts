@@ -74,7 +74,6 @@ describe('Preserved Reference Catalog Invariants', () => {
         assert.ok(part.title_ar, 'Part must have Arabic title');
         assert.ok(part.title_en, 'Part must have English title');
         assert.ok(part.part_price_cents > 0, 'Part must have price in cents');
-        assert.ok(typeof part.duration_minutes === 'number', 'Part must have duration');
       }
     }
 

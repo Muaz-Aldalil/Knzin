@@ -33,6 +33,10 @@ export interface AuthUser {
   has_completed_interest_quiz?: boolean;
   is_admin?: boolean;
   isAdmin?: boolean;
+  is_influencer?: boolean;
+  isInfluencer?: boolean;
+  can_explore_all_courses?: boolean;
+  canExploreAllCourses?: boolean;
   is_protected_owner?: boolean;
   security_questions_count?: number;
   has_security_questions?: boolean;
@@ -105,7 +109,8 @@ export interface RememberedAccount {
 }
 
 const REMEMBERED_ACCOUNTS_STORAGE_KEY = 'knzin_remembered_accounts';
-const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const REMEMBER_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000; // 10 years permanent browser persistence
+const PERMANENT_AUTH_COOKIE_MAX_AGE_SECONDS = 10 * 365 * 24 * 60 * 60; // 315,360,000s
 
 function readRememberedAccountsFromStorage(): RememberedAccount[] {
   if (typeof window === 'undefined') return [];
@@ -147,6 +152,15 @@ function normalizeAuthUser(raw: AuthUser): AuthUser {
   const hasPassword = raw.hasPassword ?? raw.has_password;
   const preferredLocale = raw.preferredLocale ?? raw.preferred_locale ?? null;
   const preferredTheme = raw.preferredTheme ?? raw.preferred_theme ?? null;
+  const isInfluencer = Boolean(raw.isInfluencer ?? raw.is_influencer ?? false);
+  const canExploreAllCourses = Boolean(
+    raw.canExploreAllCourses ??
+    raw.can_explore_all_courses ??
+    raw.is_admin ??
+    raw.isAdmin ??
+    raw.is_protected_owner ??
+    isInfluencer
+  );
 
   return {
     ...raw,
@@ -156,6 +170,10 @@ function normalizeAuthUser(raw: AuthUser): AuthUser {
     avatar_url: avatarUrl,
     learnerCode,
     learner_code: learnerCode,
+    is_influencer: isInfluencer,
+    isInfluencer,
+    can_explore_all_courses: canExploreAllCourses,
+    canExploreAllCourses,
     ...(preferredLocale !== null ? { preferredLocale, preferred_locale: preferredLocale } : {}),
     ...(preferredTheme !== null ? { preferredTheme, preferred_theme: preferredTheme } : {}),
     ...(authProvider !== undefined ? { authProvider, auth_provider: authProvider } : {}),
@@ -320,6 +338,9 @@ export function useAuth() {
     lastReconciledToken = null;
     localStorage.setItem('knzin_auth_token', newToken);
     localStorage.setItem('knzin_user', JSON.stringify(normalized));
+    if (typeof document !== 'undefined') {
+      document.cookie = `knzin_auth_session=1; max-age=${PERMANENT_AUTH_COOKIE_MAX_AGE_SECONDS}; path=/; samesite=lax`;
+    }
     if (normalized.is_admin || normalized.isAdmin || normalized.is_protected_owner) {
       markAsAdminDevice({ adminEmail: normalized.email });
     }
@@ -358,6 +379,9 @@ export function useAuth() {
       localStorage.removeItem('knzin_auth_token');
       localStorage.removeItem('knzin_user');
       localStorage.removeItem('knzin_guest_email');
+      if (typeof document !== 'undefined') {
+        document.cookie = 'knzin_auth_session=; max-age=0; path=/; samesite=lax';
+      }
       queryClient.clear();
       setToken(null);
       setUser(null);
@@ -436,6 +460,8 @@ export function useAuth() {
     passwordConfirmation: string,
     displayName?: string
   ): Promise<RegisterResult> => {
+    const { getReferralData } = await import('@/lib/referral-cookie');
+    const referralCode = getReferralData().referralCode;
     return await apiClient<RegisterResult>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({
@@ -443,6 +469,7 @@ export function useAuth() {
         password,
         password_confirmation: passwordConfirmation,
         ...(displayName ? { display_name: displayName.trim() } : {}),
+        ...(referralCode ? { referral_code: referralCode } : {}),
       }),
     });
   }, []);

@@ -1,6 +1,6 @@
 /**
- * Referral Cookie & LocalStorage Capture Utility (Feature 006, 018 & 022)
- * Preserves referral intent across a rolling 400-day window (RFC 6265bis browser cap)
+ * Referral Cookie & LocalStorage Capture Utility (Feature 006, 018, 022 & 032)
+ * Preserves referral intent across a permanent 10-year window (315,360,000s)
  * in both first-party cookies and localStorage with automatic self-healing.
  */
 
@@ -8,12 +8,16 @@ export const REFERRAL_COOKIE_NAME = 'knzin_ref';
 export const CAMPAIGN_COOKIE_NAME = 'knzin_campaign';
 export const REFERRAL_STORAGE_KEY = 'knzin_ref_backup';
 export const CAMPAIGN_STORAGE_KEY = 'knzin_campaign_backup';
-export const REFERRAL_COOKIE_MAX_AGE_DAYS = 400;
-export const REFERRAL_COOKIE_MAX_AGE_SECONDS = REFERRAL_COOKIE_MAX_AGE_DAYS * 24 * 60 * 60; // 400 days = 34,560,000s
+export const REFERRAL_COOKIE_MAX_AGE_DAYS = 3650; // 10 years
+export const REFERRAL_COOKIE_MAX_AGE_SECONDS = REFERRAL_COOKIE_MAX_AGE_DAYS * 24 * 60 * 60; // 10 years = 315,360,000s
 
 export interface ReferralContext {
   referralCode: string | null;
   campaignTag: string | null;
+}
+
+export function getStoredReferralCode(): string | null {
+  return getReferralData().referralCode;
 }
 
 /**
@@ -91,7 +95,7 @@ export function setReferralCookies(referralCode: string, campaignTag?: string | 
 }
 
 /**
- * Rolling 400-day renewal: re-stamps active cookie and localStorage backup on each visit.
+ * Permanent 10-year renewal: re-stamps active cookie and localStorage backup on each visit.
  */
 export function refreshReferralCookiePersistence(): void {
   if (typeof document === 'undefined') return;
@@ -104,7 +108,7 @@ export function refreshReferralCookiePersistence(): void {
 
 /**
  * Automatically inspect window location query parameters and capture referral cookies + localStorage.
- * If no new referral query parameter is present, refreshes rolling 400-day persistence.
+ * If no new referral query parameter is present, refreshes permanent 10-year persistence.
  */
 export function captureReferralFromUrl(): void {
   if (typeof window === 'undefined') return;
@@ -119,4 +123,3 @@ export function captureReferralFromUrl(): void {
     refreshReferralCookiePersistence();
   }
 }
-

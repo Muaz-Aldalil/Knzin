@@ -8,18 +8,15 @@ import { ResumeHeroCard } from '@/components/course/ResumeHeroCard';
 import { HeroGrandPrizeCountdown } from '@/components/draws/HeroGrandPrizeCountdown';
 import { LatestThreeWinnersRow } from '@/components/draws/LatestThreeWinnersRow';
 import { FaqAccordion } from '@/components/faq/FaqAccordion';
-import { ActivityTicker } from '@/components/layout/ActivityTicker';
+import { PartnerPromoDarkCard } from '@/components/affiliate/PartnerPromoDarkCard';
 import { useCatalog } from '@/hooks/useCatalog';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { ContentUpdateNotification } from '@/components/common/ContentUpdateNotification';
-import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { rankCoursesForCatalogSearch } from '@/lib/search/ground';
 import {
   Loader2,
   AlertCircle,
-  ArrowRight,
-  ArrowLeft,
   BookOpen,
   RotateCw,
   Search,
@@ -29,11 +26,12 @@ import {
   ChevronUp,
 } from 'lucide-react';
 
-export const INITIAL_VISIBLE_COURSES = 20;
+export const INITIAL_VISIBLE_COURSES = 5;
 export const COURSES_MORE_STEP = 5;
 
 export interface CatalogPaginationState {
   visibleCount: number;
+  remainingCount: number;
   showButton: boolean;
   hasMore: boolean;
   isFullyExpanded: boolean;
@@ -51,22 +49,24 @@ export function getCatalogPaginationState(
     Math.max(currentVisibleCount, INITIAL_VISIBLE_COURSES),
     safeTotal
   );
+  const remainingCount = Math.max(0, safeTotal - clampedVisible);
   const showButton = safeTotal > INITIAL_VISIBLE_COURSES;
   const hasMore = showButton && clampedVisible < safeTotal;
   const isFullyExpanded = showButton && clampedVisible >= safeTotal;
   const buttonLabel = hasMore
     ? isAr
-      ? 'عرض المزيد'
-      : 'More'
+      ? `عرض المزيد (${remainingCount})`
+      : `More (${remainingCount})`
     : isAr
-    ? 'عرض أقل'
-    : 'Collapse';
+    ? `عرض أقل (${INITIAL_VISIBLE_COURSES})`
+    : `Collapse (${INITIAL_VISIBLE_COURSES})`;
   const nextVisibleCount = hasMore
     ? Math.min(clampedVisible + COURSES_MORE_STEP, safeTotal)
     : INITIAL_VISIBLE_COURSES;
 
   return {
     visibleCount: clampedVisible,
+    remainingCount,
     showButton,
     hasMore,
     isFullyExpanded,
@@ -82,7 +82,6 @@ interface CatalogClientViewProps {
 export default function CatalogClientView({ initialCourses }: CatalogClientViewProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
-  const Arrow = isAr ? ArrowLeft : ArrowRight;
 
   const tCommon = useTranslations('common');
   const tCatalog = useTranslations('catalog');
@@ -338,15 +337,23 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
 
   const categoryFilteredCourses = useMemo(() => {
     if (!courses) return [];
-    if (effectiveCategory === 'all') return courses;
+    const sortedCourses = [...courses].sort((a, b) => {
+      const aFree = (a.bundle_price_cents ?? 1000) === 0 ? 0 : 1;
+      const bFree = (b.bundle_price_cents ?? 1000) === 0 ? 0 : 1;
+      if (aFree !== bFree) return aFree - bFree;
+      const aSort = typeof (a as any).sort_order === 'number' ? (a as any).sort_order : 9999;
+      const bSort = typeof (b as any).sort_order === 'number' ? (b as any).sort_order : 9999;
+      return aSort - bSort;
+    });
+    if (effectiveCategory === 'all') return sortedCourses;
 
     const activeTab = categoryTabs.find((tab) => tab.key === effectiveCategory);
-    if (!activeTab) return courses;
+    if (!activeTab) return sortedCourses;
 
     const targetAr = activeTab.label_ar.trim().toLowerCase();
     const targetEn = activeTab.label_en.trim().toLowerCase();
 
-    return courses.filter((course) => {
+    return sortedCourses.filter((course) => {
       const entries: Array<{ name_ar: string; name_en: string }> =
         Array.isArray(course.categories) && course.categories.length > 0
           ? course.categories
@@ -413,120 +420,25 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
     setIsCheckoutOpen(true);
   };
 
-  const siteShell = cmsData?.sections?.site_shell;
-  const rawHeroBadge = isAr
-    ? (heroCms?.badge_ar || siteShell?.header_announcement_badge_ar)
-    : (heroCms?.badge_en || siteShell?.header_announcement_badge_en);
-  const sanitizedHeroBadge =
-    rawHeroBadge && !/العراق|iraq/i.test(rawHeroBadge)
-      ? rawHeroBadge
-      : (isAr ? 'منصة التدريب المهني الرقمي العالمية' : 'Global Digital Vocational Training Platform');
-  const defaultHookHeading = isAr
-    ? 'المهارة ورأس المال معاً — تعلّم مهارات العمل الحر وادخل السحب لربح تمويل مشروعك'
-    : 'Skill & Capital Together — Learn Freelance Skills & Enter the Draw to Win Your Project Funding';
-  const defaultHookSubheading = isAr
-    ? 'نحن نؤمن بأن الشباب يحتاجون إلى المهارة ورأس المال معاً. لذلك، نحن نعلمك مهارات العمل الحر، ونمنحك فرصة لربح تمويل مشروعك في نفس الوقت.'
-    : 'We believe youth need both skill and capital together. Therefore, we teach you freelance skills, while giving you the chance to win funding for your project at the same time.';
-  const heroHeading = (isAr ? heroCms?.heading_ar : heroCms?.heading_en) || defaultHookHeading;
-  const heroSubheading = (isAr ? heroCms?.subheading_ar : heroCms?.subheading_en) || defaultHookSubheading;
-  const defaultHeroImage = '/images/hero/hero-direction-1-architectural-stage.jpg';
-  const heroImageUrl = heroCms?.hero_image_url?.trim() || defaultHeroImage;
-  const isDefaultHeroImage = heroImageUrl === defaultHeroImage;
-
   return (
-    <div className="space-y-10 pb-12 relative" data-testid="catalog-client-view">
-      {/* 1. Unified Full-Width Hero Section (Top Glassy Navigation Bar + Live News Belt + 3D Architectural Hero Stage) */}
-      <section
-        data-testid="hero-section"
-        data-tour="public-hero"
-        className="relative overflow-hidden bg-[#0a0d14] text-center w-screen max-w-[100vw] start-1/2 -translate-x-1/2 rtl:translate-x-1/2 -mt-16 pt-16 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-16 min-h-[100vh] min-h-[100dvh] flex flex-col justify-between items-center"
-      >
-        <picture className="contents">
-          {isDefaultHeroImage && (
-            <source
-              media="(max-width: 767px)"
-              srcSet="/images/hero/hero-direction-1-architectural-stage-mobile.jpg"
-            />
-          )}
-          <img
-            src={heroImageUrl}
-            alt=""
-            aria-hidden="true"
-            fetchPriority="high"
-            decoding="async"
-            data-testid="hero-stage-backdrop"
-            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none opacity-100"
-          />
-        </picture>
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-transparent to-slate-950/75 pointer-events-none"
-        />
+    <div className="space-y-8 pb-12 relative" data-testid="catalog-client-view">
+      <ContentUpdateNotification
+        hasUpdate={hasUpdate}
+        onApply={applyUpdate}
+        onDismiss={dismissUpdate}
+      />
 
-        {/* Top Navigation Slot (Sticky Glassy HeaderHUD sits directly in this 4rem top band) + Live News Belt Inside Hero Section */}
-        <div
-          data-testid="hero-top-nav-and-news-belt"
-          className="relative z-20 w-full self-stretch"
-        >
-          <ActivityTicker variant="hero" />
-          <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 empty:pt-0">
-            <ContentUpdateNotification
-              hasUpdate={hasUpdate}
-              onApply={applyUpdate}
-              onDismiss={dismissUpdate}
-            />
-          </div>
-        </div>
-
-        {/* Centered Full-Container Hero Stage Content */}
-        {heroCms?.is_visible !== false && (
-          <div className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 flex flex-col justify-center items-center">
-            <div className="w-full max-w-3xl mx-auto flex flex-col justify-center items-center space-y-4 sm:space-y-5">
-              {sanitizedHeroBadge && (
-                <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-amber-400 tracking-wide mb-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-                  {sanitizedHeroBadge}
-                </span>
-              )}
-
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.25] sm:leading-[1.2] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-                {heroHeading}
-              </h1>
-
-              <p className="text-sm sm:text-base text-slate-100 max-w-2xl mx-auto leading-relaxed text-balance drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
-                {heroSubheading}
-              </p>
-
-              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-                <a
-                  href={sanitizeCtaUrl(heroCms?.primary_cta_url, '#catalog')}
-                  data-testid="hero-primary-cta"
-                  className="inline-flex items-center justify-center gap-2 min-h-11 px-7 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-lg shadow-primary/30 transition-all cursor-pointer"
-                >
-                  <span>
-                    {isAr
-                      ? (heroCms?.primary_cta_label_ar || 'استكشف الدورات المتاحة')
-                      : (heroCms?.primary_cta_label_en || 'Explore Available Courses')}
-                  </span>
-                  <Arrow className="w-4 h-4 rtl:rotate-0" />
-                </a>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* 2. Polymarket-Style Split Showcase:
-           - Desktop (lg+): Interactive Draw Card on the Left (lg:order-1 lg:col-span-8) + Last 3 Winners on the Right (lg:order-2 lg:col-span-4)
-           - When Resizing (< lg): Last 3 Winners First (order-1), then Interactive Draw Card (order-2) */}
+      {/* 1. Reordered Main Page Top Section:
+           - Under News Belt: Last 3 Winners (LatestThreeWinnersRow) moving with existing functionality
+           - Under Last 3 Winners: Active Draw Tiers (Weekly, Monthly, Daily, Hourly) based on Admin Draws */}
       <div
         data-testid="draws-and-winners-showcase"
-        dir="ltr"
-        className="my-6 pb-8 sm:pb-10 border-b border-border-subtle grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
+        className="my-2 pb-6 sm:pb-8 border-b border-border-subtle space-y-6"
       >
         <div
           data-testid="showcase-winners-col"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="order-1 lg:order-2 lg:col-span-4 w-full"
+          className="w-full"
         >
           <LatestThreeWinnersRow />
         </div>
@@ -534,13 +446,13 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         <div
           data-testid="showcase-draw-card-col"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="order-2 lg:order-1 lg:col-span-8 w-full"
+          className="w-full"
         >
           <HeroGrandPrizeCountdown />
         </div>
       </div>
 
-      {/* 3. Courses / Catalog Section (Starts with ResumeHeroCard for signed-in learners — Req 5) */}
+      {/* 2. Courses / Catalog Section (Starts with ResumeHeroCard for signed-in learners — Req 5) */}
       <section
         id="catalog"
         data-testid="catalog-courses-section"
@@ -971,6 +883,9 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
           </div>
         )}
       </section>
+
+      {/* Duplicated Partner 40% Card Above FAQ (Req 5) */}
+      <PartnerPromoDarkCard variant="landing" />
 
       {/* Public FAQ & Objection Handling Accordion */}
       <FaqAccordion />

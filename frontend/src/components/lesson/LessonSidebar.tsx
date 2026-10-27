@@ -16,7 +16,7 @@ export interface SidebarPartItem {
   id: string;
   part_number: number;
   title: string;
-  duration_minutes: number;
+  promotional_tickets?: number;
   isUnlocked: boolean;
   isCompleted?: boolean;
 }
@@ -144,7 +144,12 @@ export function LessonSidebar({
                     </div>
 
                     <div className="flex items-center gap-2 mt-0.5 text-[10px] text-content-muted font-medium tabular-nums">
-                      <span>{part.duration_minutes} {locale === 'ar' ? 'د' : 'm'}</span>
+                      <span>{locale === 'ar' ? `الجزء ${part.part_number}` : `Part ${part.part_number}`}</span>
+                      {part.promotional_tickets ? (
+                        <span className="text-brand-gold font-bold">
+                          • {part.promotional_tickets} {locale === 'ar' ? 'تذكرة' : 'ticket'}
+                        </span>
+                      ) : null}
                       {isActive && (
                         <span className="text-primary font-bold">
                           • {locale === 'ar' ? 'الآن' : 'Playing'}

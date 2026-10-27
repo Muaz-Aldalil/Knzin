@@ -31,6 +31,44 @@ export interface ActiveDrawMeta {
   status: string;
 }
 
+export interface PromotionalAwardItem {
+  id: string;
+  draw_id: string | null;
+  award_title: string;
+  award_details: string | null;
+  reason: string;
+  valuation_usd_cents: number;
+  valuation_formatted: string;
+  created_at: string | null;
+}
+
+export interface WalletPayoutItem {
+  payout_number: string;
+  amount_cents: number;
+  amount_formatted: string;
+  payout_method: string;
+  status: 'requested' | 'processing' | 'completed' | 'rejected';
+  admin_reference_number: string | null;
+  admin_notes: string | null;
+  created_at: string | null;
+  processed_at: string | null;
+}
+
+export interface LearnerWalletSummary {
+  available_cents: number;
+  available_formatted: string;
+  pending_cents: number;
+  pending_formatted: string;
+  lifetime_earned_cents: number;
+  lifetime_earned_formatted: string;
+  total_withdrawn_cents: number;
+  total_withdrawn_formatted: string;
+  minimum_payout_cents: number;
+  minimum_payout_formatted: string;
+  promotional_awards: PromotionalAwardItem[];
+  recent_payouts: WalletPayoutItem[];
+}
+
 export interface LearnerTicketsData {
   total_tickets: number;
   server_time_utc: string;
@@ -41,11 +79,27 @@ export interface LearnerTicketsData {
     monthly?: ActiveDrawMeta;
   };
   tickets: TicketItem[];
+  wallet?: LearnerWalletSummary;
 }
 
 export interface UseLearnerTicketsOptions {
   enableCountdown?: boolean;
 }
+
+const DEFAULT_WALLET: LearnerWalletSummary = {
+  available_cents: 0,
+  available_formatted: '$0.00',
+  pending_cents: 0,
+  pending_formatted: '$0.00',
+  lifetime_earned_cents: 0,
+  lifetime_earned_formatted: '$0.00',
+  total_withdrawn_cents: 0,
+  total_withdrawn_formatted: '$0.00',
+  minimum_payout_cents: 100,
+  minimum_payout_formatted: '$1.00',
+  promotional_awards: [],
+  recent_payouts: [],
+};
 
 export function useLearnerTickets(options?: UseLearnerTicketsOptions) {
   const enableCountdown = options?.enableCountdown ?? false;
@@ -113,6 +167,7 @@ export function useLearnerTickets(options?: UseLearnerTicketsOptions) {
     totalTickets: query.data?.total_tickets ?? 0,
     activeDraws: query.data?.active_draws ?? {},
     tickets: query.data?.tickets ?? [],
+    wallet: query.data?.wallet ?? DEFAULT_WALLET,
     isEmpty: query.isSuccess && (!query.data?.tickets || query.data.tickets.length === 0),
     isLoading: query.isLoading,
     isError: query.isError && !isUnauthenticated,

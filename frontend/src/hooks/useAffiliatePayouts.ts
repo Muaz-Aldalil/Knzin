@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 
 export type PayoutMethod =
-  | 'western_union'
+  | 'stripe'
   | 'manual_contact'
+  | 'western_union'
   | 'mastercard'
   | 'usdt'
   | 'zain_cash'
@@ -18,6 +19,7 @@ export interface PayoutRequestPayload {
     phone_number?: string;
     account_name: string;
     account_identifier?: string;
+    notes?: string;
     [key: string]: any;
   };
 }
@@ -72,7 +74,8 @@ export function useAffiliatePayouts() {
         body: JSON.stringify(payload),
       }),
     onSuccess: () => {
-      // Invalidate dashboard, ledger, and payout history on new request
+      // Invalidate learner wallet/tickets, affiliate dashboard, ledger, and payout history on new request
+      queryClient.invalidateQueries({ queryKey: ['learner', 'tickets'] });
       queryClient.invalidateQueries({ queryKey: ['affiliate', 'dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['affiliate', 'ledger'] });
       queryClient.invalidateQueries({ queryKey: ['affiliate', 'payouts'] });

@@ -81,8 +81,8 @@ class EntitlementService
      */
     public function hasAccess(?User $user, Course $course, CoursePart $part): bool
     {
-        // Part 1 or any part explicitly marked is_free is accessible for all visitors
-        if ((bool) $part->is_free || (int) $part->part_number === 1) {
+        // Free course (bundle_price_cents === 0), Part 1, or any part explicitly marked is_free is accessible for all visitors
+        if ((int) $course->bundle_price_cents === 0 || (bool) $part->is_free || (int) $part->part_number === 1) {
             return true;
         }
 
@@ -90,8 +90,67 @@ class EntitlementService
             return false;
         }
 
+        // Admins and Influencers have full permission to explore any course or part without buying
+        if ($user->canExploreAllCourses()) {
+            return true;
+        }
+
         return CourseEntitlement::query()
             ->effective($user->id, $course->id, $part->id)
+            ->exists();
+    }
+
+    /**
+     * Check if a user has full course bundle access (or Admin/Influencer/Free course access).
+     */
+    public function userHasCourseAccess(string $userId, string $courseId): bool
+    {
+        $course = Course::find($courseId);
+        if (!$course) {
+            return false;
+        }
+        if ((int) $course->bundle_price_cents === 0) {
+            return true;
+        }
+        $user = User::find($userId);
+        if (!$user) {
+            return false;
+        }
+        if ($user->canExploreAllCourses()) {
+            return true;
+        }
+
+        return CourseEntitlement::where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->whereNull('course_part_id')
+            ->where('status', 'active')
+            ->exists();
+    }
+
+    /**
+     * Check if a user has access to a specific course part by ID.
+     */
+    public function userHasPartAccess(string $userId, string $partId): bool
+    {
+        $part = CoursePart::with('course')->find($partId);
+        if (!$part || !$part->course) {
+            return false;
+        }
+        $user = User::find($userId);
+
+        // For paid parts where part_number === 1 is normally preview, check explicit or explorer access if part is not marked is_free:
+        if ((int) $part->course->bundle_price_cents === 0 || (bool) $part->is_free) {
+            return true;
+        }
+        if (!$user) {
+            return false;
+        }
+        if ($user->canExploreAllCourses()) {
+            return true;
+        }
+
+        return CourseEntitlement::query()
+            ->effective($user->id, $part->course_id, $part->id)
             ->exists();
     }
 

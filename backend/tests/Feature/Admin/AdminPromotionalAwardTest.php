@@ -33,7 +33,7 @@ class AdminPromotionalAwardTest extends TestCase
 
         $winnerCountBefore = DrawWinner::count();
         $ticketCountBefore = Ticket::count();
-        $ledgerCountBefore = AffiliateLedgerEntry::count();
+        $salesCommissionCountBefore = AffiliateLedgerEntry::where('entry_type', 'sales_commission')->count();
 
         // 1. Grant award using learner code
         $response = $this->withHeaders($headers)->postJson('/api/v1/admin/awards', [
@@ -50,10 +50,17 @@ class AdminPromotionalAwardTest extends TestCase
         $response->assertJsonPath('data.award_title', 'شهادة تقدير وتكريم');
         $response->assertJsonPath('data.awarded_by_admin_id', $admin->id);
 
-        // 2. Invariants: Canonical winners, tickets, and financial ledger entries remain completely untouched
+        // 2. Invariants: Canonical winners, tickets, and sales_commission entries remain untouched,
+        // while cash promotional awards (>0 cents) credit the recipient's wallet via promotional_award_credit
         $this->assertEquals($winnerCountBefore, DrawWinner::count());
         $this->assertEquals($ticketCountBefore, Ticket::count());
-        $this->assertEquals($ledgerCountBefore, AffiliateLedgerEntry::count());
+        $this->assertEquals($salesCommissionCountBefore, AffiliateLedgerEntry::where('entry_type', 'sales_commission')->count());
+        $this->assertDatabaseHas('affiliate_ledger_entries', [
+            'user_id' => $recipient->id,
+            'entry_type' => 'promotional_award_credit',
+            'amount_cents' => 5000,
+            'status' => 'available',
+        ]);
 
         // 3. Promotional award is persisted in dedicated promotional_awards table
         $award = PromotionalAward::where('recipient_user_id', $recipient->id)->first();

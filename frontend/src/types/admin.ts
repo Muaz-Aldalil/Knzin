@@ -74,21 +74,34 @@ export interface AffiliateLedgerEntry {
 
 export interface PayoutRecord {
   payout_number: string;
-  user_id: number;
+  user_id: number | string;
   amount_cents: number;
   payout_method: string;
   recipient_details: {
     phone?: string;
+    phone_number?: string;
     account_number?: string;
+    account_identifier?: string;
     account_name?: string;
+    recipient_name?: string;
+    notes?: string;
     [key: string]: string | number | undefined;
   } | null;
   status: 'requested' | 'processing' | 'completed' | 'rejected';
   rejection_reason?: string | null;
+  admin_reference_number?: string | null;
+  admin_notes?: string | null;
   mtcn_reference?: string | null;
   has_receipt: boolean;
   requested_at: string;
+  created_at?: string;
   processed_at?: string | null;
+  user?: {
+    id: string;
+    email: string;
+    display_name: string;
+    learner_code?: string;
+  };
 }
 
 export interface CoPrizeRecord {
@@ -226,7 +239,6 @@ export interface AdminCoursePart {
   has_video?: boolean;
   has_audio?: boolean;
   has_pdf?: boolean;
-  duration_minutes: number;
   is_free: boolean;
   is_active: boolean;
   video_url?: string | null;
@@ -272,6 +284,8 @@ export interface AdminCourse {
   bundle_promotional_tickets: number;
   display_price_label?: string;
   is_active: boolean;
+  sort_order?: number;
+  is_free_course?: boolean;
   outcomes?: OutcomeItem[] | null;
   curriculum_summary_ar?: string | null;
   curriculum_summary_en?: string | null;

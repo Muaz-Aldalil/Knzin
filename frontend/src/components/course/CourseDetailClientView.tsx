@@ -8,17 +8,31 @@ import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/Che
 import { LearningOutcomes } from '@/components/course/LearningOutcomes';
 import { CourseProgressBar } from '@/components/course/CourseProgressBar';
 import { fetchCourseProgress } from '@/lib/progress';
-import { Loader2, AlertCircle, ArrowRight, Check, ShieldCheck, PlayCircle, Share2, Settings } from 'lucide-react';
+import {
+  Loader2,
+  AlertCircle,
+  ArrowRight,
+  Check,
+  ShieldCheck,
+  PlayCircle,
+  Share2,
+  Settings,
+  Bookmark,
+  Ticket,
+  Sparkles,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Link } from '@/i18n/routing';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
+import { useSavedCourses } from '@/hooks/useSavedCourses';
 import {
   buildReferralShareMessage,
   shareOrCopyReferralMessage,
 } from '@/lib/referral-share';
+import { getStoredReferralCode } from '@/lib/referral-cookie';
 
 interface CourseDetailClientViewProps {
   slug: string;
@@ -36,6 +50,15 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const { user, token } = useAuth();
   const { isAdmin: hasAdminAccess } = useAdminAccess(token);
   const isUserAdmin = Boolean(user?.is_admin || user?.isAdmin || hasAdminAccess);
+  const isUserInfluencer = Boolean(user?.is_influencer || user?.isInfluencer);
+  const canExploreAll = Boolean(
+    isUserAdmin ||
+      isUserInfluencer ||
+      user?.can_explore_all_courses ||
+      user?.canExploreAllCourses
+  );
+
+  const { isSaved, toggleSave } = useSavedCourses();
 
   const [checkoutItem, setCheckoutItem] = useState<CheckoutItemData | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -45,6 +68,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const learnerCode =
     (user as unknown as { learner_code?: string; learnerCode?: string } | null)?.learner_code ??
     (user as unknown as { learner_code?: string; learnerCode?: string } | null)?.learnerCode ??
+    getStoredReferralCode() ??
     null;
 
   const {
@@ -56,7 +80,10 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
 
   const { enrolledCourses } = useLearnerDashboard();
   const currentEnrolled = enrolledCourses.find((c) => c.slug === slug || c.course_id === course?.id);
-  const isBundleEnrolled = currentEnrolled?.entitlement_type === 'bundle';
+  const isFreeCourse = Boolean(course && course.bundle_price_cents === 0);
+  const isBundleEnrolled = Boolean(
+    currentEnrolled?.entitlement_type === 'bundle' || isFreeCourse || canExploreAll
+  );
   const ownedPartIds = currentEnrolled?.owned_part_ids ?? [];
   const ownedPartNumbers = currentEnrolled?.owned_part_numbers ?? [];
   const resumePartNumber = currentEnrolled?.resume_part_number ?? 1;
@@ -162,6 +189,29 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const description = locale === 'ar' ? course.description_ar : course.description_en;
   const purchaseCount = course.purchase_count ?? 2397;
   const originalBundleCents = course.original_bundle_price_cents ?? 1200;
+  const courseSaved = isSaved(course.slug);
+
+  const handleToggleSaveCourse = () => {
+    const added = toggleSave({
+      slug: course.slug,
+      title_ar: course.title_ar,
+      title_en: course.title_en,
+      priceUsd: Number((course.bundle_price_cents / 100).toFixed(2)),
+      tickets: course.bundle_promotional_tickets,
+      coverImageUrl: course.cover_image_url,
+      itemType: 'course',
+    });
+
+    toast.success(
+      added
+        ? isAr
+          ? 'تم حفظ الدورة في المحفوظات (منصة التعلم)'
+          : 'Course saved to My Learning Hub'
+        : isAr
+          ? 'تمت إزالة الدورة من المحفوظات'
+          : 'Course removed from Saved Courses'
+    );
+  };
 
   const handleBundleCheckout = () => {
     setCheckoutItem({
@@ -202,7 +252,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
 
   return (
     <div className="space-y-8 pb-40 lg:pb-28">
-      {/* Back Link & Optional Admin Quick-Inspect Bar */}
+      {/* Back Link & Optional Admin/Influencer Quick-Inspect Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Link
           href="/"
@@ -212,27 +262,111 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
           <span>{locale === 'ar' ? 'العودة لجميع الدورات' : 'Back to all courses'}</span>
         </Link>
 
-        {isUserAdmin && (
-          <div
-            data-testid="admin-course-quick-inspect-bar"
-            className="flex items-center gap-2 flex-wrap"
-          >
-            <Link
-              href={`/courses/${course.slug}/learn?part=1`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-bold transition-colors"
+        <div className="flex items-center gap-2 flex-wrap">
+          {isUserInfluencer && !isUserAdmin && (
+            <span
+              data-testid="influencer-course-access-badge"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-gold/15 border border-brand-gold/30 text-brand-gold text-xs font-extrabold"
             >
-              <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
-              <span>{isAr ? 'معاينة محتوى الدورة' : 'Preview Course Content'}</span>
-            </Link>
-            <Link
-              href="/admin/courses"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors"
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{isAr ? 'حساب مؤثر معتمد — جميع الأجزاء مفتوحة للمعاينة والتسويق' : 'Verified Influencer — All Parts Unlocked'}</span>
+            </span>
+          )}
+
+          {isUserAdmin && (
+            <div
+              data-testid="admin-course-quick-inspect-bar"
+              className="flex items-center gap-2 flex-wrap"
             >
-              <Settings className="w-3.5 h-3.5" />
-              <span>{isAr ? 'إدارة الدورة في لوحة التحكم' : 'Manage in Admin Catalog'}</span>
-            </Link>
+              <Link
+                href={`/courses/${course.slug}/learn?part=1`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-bold transition-colors"
+              >
+                <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
+                <span>{isAr ? 'معاينة محتوى الدورة' : 'Preview Course Content'}</span>
+              </Link>
+              <Link
+                href="/admin/courses"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>{isAr ? 'إدارة الدورة في لوحة التحكم' : 'Manage in Admin Catalog'}</span>
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Top Golden Full-Package Banner (per Simplified Course View requirement) */}
+      <div
+        data-testid="course-top-full-package-banner"
+        className="rounded-2xl border-2 border-brand-gold/60 bg-gradient-to-r from-[#1e1a0f] via-[#131722] to-[#1e1a0f] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-brand-gold">
+              <Sparkles className="w-4 h-4" />
+              <span>
+                {isFreeCourse
+                  ? isAr
+                    ? 'دورة مجانية مفتوحة بالكامل'
+                    : 'Free Course — Fully Unlocked'
+                  : isAr
+                    ? `العرض الذهبي: اشترِ الباقة الكاملة بـ $${(course.bundle_price_cents / 100).toFixed(0)} فقط واحصل على ${course.bundle_promotional_tickets} تذكرة`
+                    : `Golden Offer: Get the Full Package for $${(course.bundle_price_cents / 100).toFixed(0)} & receive ${course.bundle_promotional_tickets} tickets`}
+              </span>
+            </span>
           </div>
-        )}
+          <p className="text-xs text-slate-300">
+            {isFreeCourse
+              ? isAr
+                ? 'جميع أجزاء هذه الدورة متاحة مجاناً للقراءة والاستماع داخل التطبيق.'
+                : 'All parts of this course are available for free in-app reading and listening.'
+              : isAr
+                ? `فتح فوري لجميع الأجزاء (${course.parts?.length || course.parts_count || 6} أجزاء) + ${course.bundle_promotional_tickets} تذاكر سحب مرفقة.`
+                : `Instant access to all ${course.parts?.length || course.parts_count || 6} parts + ${course.bundle_promotional_tickets} included draw tickets.`}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleToggleSaveCourse}
+            data-testid="course-detail-save-btn"
+            aria-label={isAr ? 'حفظ الدورة في المحفوظات' : 'Save course to favorites'}
+            className={`min-h-11 px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              courseSaved
+                ? 'bg-brand-gold/20 border-brand-gold text-brand-gold'
+                : 'bg-white/5 border-white/15 text-slate-200 hover:text-white'
+            }`}
+          >
+            <Bookmark className={`w-4 h-4 ${courseSaved ? 'fill-brand-gold' : ''}`} />
+            <span>{courseSaved ? (isAr ? 'محفوظة' : 'Saved') : (isAr ? 'حفظ' : 'Save')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleShareCourse()}
+            data-testid="course-detail-top-share-btn"
+            className="min-h-11 px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-100 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Share2 className="w-4 h-4 text-brand-gold" />
+            <span>{isShared ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'مشاركة (40%)' : 'Share (40%)')}</span>
+          </button>
+
+          {!isBundleEnrolled && !isFreeCourse && (
+            <button
+              type="button"
+              onClick={handleBundleCheckout}
+              data-testid="course-top-buy-bundle-btn"
+              className="min-h-11 px-5 py-2.5 rounded-xl bg-brand-gold hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-black transition-all cursor-pointer font-mono tabular-nums"
+            >
+              {isAr
+                ? `شراء الباقة ($${(course.bundle_price_cents / 100).toFixed(2)} = ${course.bundle_promotional_tickets} تذكرة)`
+                : `Buy Package ($${(course.bundle_price_cents / 100).toFixed(2)} = ${course.bundle_promotional_tickets} Tickets)`}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Hero Header & Bundle Feature Section */}
@@ -246,8 +380,11 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
                 {t('purchasedCount', { count: purchaseCount.toLocaleString() })}
               </span>
             )}
-            <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
-              {course.bundle_promotional_tickets} {tCommon('ticket')}
+            <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+              <Ticket className="w-3.5 h-3.5" />
+              <span>
+                {course.bundle_promotional_tickets} {tCommon('ticket')}
+              </span>
             </span>
           </div>
 
@@ -264,16 +401,8 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
               <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span>
                 {locale === 'ar'
-                  ? `شامل ${course.parts?.length || course.parts_count || 6} أجزاء تطبيقية (PDF + ملخصات صوتية)`
-                  : `Includes ${course.parts?.length || course.parts_count || 6} modules (PDF Guides + Audio Summaries)`}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span>
-                {locale === 'ar'
-                  ? 'حقائب عمل ومخططات تفاعلية مدمجة داخل المنصة'
-                  : 'Interactive workbooks & schematics embedded in-platform'}
+                  ? `شامل ${course.parts?.length || course.parts_count || 6} أجزاء تطبيقية (PDF + ملخصات صوتية داخل التطبيق)`
+                  : `Includes ${course.parts?.length || course.parts_count || 6} modules (In-App PDF Guides + Audio Summaries)`}
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0">
@@ -311,7 +440,17 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
           <div className="p-5 rounded-2xl bg-surface border border-border-subtle text-content-primary space-y-4">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-emerald-400">
-                {isAr ? 'أنت مشترك في الحقيبة الكاملة' : 'Full Bundle Enrolled'}
+                {isFreeCourse
+                  ? isAr
+                    ? 'دورة مجانية مفتوحة'
+                    : 'Free Unlocked Course'
+                  : canExploreAll && !currentEnrolled
+                    ? isAr
+                      ? 'صلاحية استكشاف كاملة (أدمن / مؤثر)'
+                      : 'Full Explorer Access (Admin / Influencer)'
+                    : isAr
+                      ? 'أنت مشترك في الحقيبة الكاملة'
+                      : 'Full Bundle Enrolled'}
               </span>
               <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold text-xs font-semibold tabular-nums">
                 {course.bundle_promotional_tickets} {tCommon('ticket')}
@@ -320,12 +459,12 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
 
             <div>
               <h4 className="text-base font-extrabold text-content-primary">
-                {isAr ? 'تم تفعيل جميع الأجزاء وتذاكر السحب' : 'All Parts & Tickets Unlocked'}
+                {isAr ? 'جميع أجزاء الدورة متاحة لك الآن' : 'All Course Parts Are Unlocked'}
               </h4>
               <p className="mt-1 text-xs text-content-secondary leading-relaxed">
                 {isAr
-                  ? `أنت مؤهل للدخول لجميع الأجزاء الـ ${course.parts?.length || course.parts_count || 6} كاملة مع رصيد تذاكر السحب المرفقة النشطة.`
-                  : `You have full access to all ${course.parts?.length || course.parts_count || 6} parts and active draw tickets.`}
+                  ? `يمكنك فتح أي جزء أدناه لقراءة الوصف وملف الـ PDF والاستماع للشرح الصوتي مباشرة داخل التطبيق.`
+                  : `You can open any part below to read its description, in-app PDF, and audio summary directly inside the app.`}
               </p>
             </div>
 
@@ -420,7 +559,25 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
         )}
       </div>
 
-      {/* What You'll Learn: Vocational Outcomes Panel */}
+      {/* Curriculum Syllabus & Simplified Modular Parts Explorer (Placed right after top package per screenshot) */}
+      <div className="pt-2">
+        <CoursePartList
+          courseId={course.id}
+          courseTitle={title}
+          courseTitleAr={course.title_ar}
+          courseTitleEn={course.title_en}
+          courseSlug={course.slug}
+          parts={course.parts || []}
+          onSelectPart={handlePartCheckout}
+          isCourseEnrolled={isBundleEnrolled}
+          canExploreAll={canExploreAll}
+          ownedPartIds={ownedPartIds}
+          ownedPartNumbers={ownedPartNumbers}
+          resumePartNumber={resumePartNumber}
+        />
+      </div>
+
+      {/* What You'll Learn: Vocational Outcomes Panel (Text only, icons removed) */}
       <LearningOutcomes
         slug={slug}
         titleAr={course.title_ar}
@@ -435,21 +592,6 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
             : undefined
         }
       />
-
-      {/* Curriculum Syllabus & Modular Parts Explorer */}
-      <div className="pt-2">
-        <CoursePartList
-          courseId={course.id}
-          courseTitle={title}
-          courseSlug={course.slug}
-          parts={course.parts || []}
-          onSelectPart={handlePartCheckout}
-          isCourseEnrolled={isBundleEnrolled}
-          ownedPartIds={ownedPartIds}
-          ownedPartNumbers={ownedPartNumbers}
-          resumePartNumber={resumePartNumber}
-        />
-      </div>
 
       {/* Sticky Bottom Progress & Buy Bar */}
       <CourseProgressBar

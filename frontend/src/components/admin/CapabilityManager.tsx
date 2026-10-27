@@ -6,7 +6,7 @@ import { UserItem, isProtectedOwnerUser } from '@/hooks/admin/useAdminUsers';
 import { AdminCapability } from '@/types/admin';
 import { ReasonDialog } from './ReasonDialog';
 import { useAdminFeedback } from './AdminFeedbackContext';
-import { Shield, ShieldAlert, X, Plus, Trash2, Lock } from 'lucide-react';
+import { Shield, ShieldAlert, X, Plus, Trash2, Lock, Sparkles } from 'lucide-react';
 
 const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string; descAr: string; descEn: string }[] = [
   {
@@ -56,6 +56,8 @@ const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string
 interface CapabilityManagerProps {
   user: UserItem;
   currentUserId?: string | number;
+  onToggleInfluencer?: () => Promise<any> | void;
+  isTogglingInfluencer?: boolean;
   onGrant: (capability: string, justification?: string) => Promise<any>;
   onRevoke: (capability: string, reason: string) => Promise<any>;
   onClose: () => void;
@@ -64,6 +66,8 @@ interface CapabilityManagerProps {
 export function CapabilityManager({
   user,
   currentUserId,
+  onToggleInfluencer,
+  isTogglingInfluencer = false,
   onGrant,
   onRevoke,
   onClose,
@@ -155,6 +159,49 @@ export function CapabilityManager({
             </span>
           </div>
         ) : null}
+
+        {/* Influencer Marketing & Full Course Exploration Permission */}
+        {onToggleInfluencer && !isProtectedOwner && (
+          <div
+            data-testid="capability-manager-influencer-card"
+            className="p-4 rounded-2xl bg-brand-gold/10 border border-brand-gold/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-brand-gold shrink-0" />
+                <span className="text-sm font-extrabold text-brand-gold">
+                  {isAr
+                    ? 'صلاحية المؤثر والمسوّق (Influencer Explorer Access)'
+                    : 'Influencer Explorer Access (All Courses Unlocked)'}
+                </span>
+              </div>
+              <p className="text-xs text-content-secondary leading-relaxed">
+                {isAr
+                  ? 'يمنح هذا المستخدم صلاحية الدخول واستكشاف أي دورة وأي جزء في المنصة مجاناً ليتمكن من معاينتها وتسويقها لمتابعيه مع الحصول على عمولة الشريك 40%.'
+                  : 'Grants this user permission to explore and enter any course and part on the platform for free so they can feature it to their followers with 40% partner commission.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isTogglingInfluencer}
+              onClick={() => void onToggleInfluencer()}
+              data-testid="capability-manager-toggle-influencer-btn"
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer ${
+                user.is_influencer
+                  ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30'
+                  : 'bg-brand-gold hover:bg-amber-400 text-slate-950'
+              }`}
+            >
+              {user.is_influencer
+                ? isAr
+                  ? 'إلغاء صلاحية المؤثر'
+                  : 'Revoke Influencer'
+                : isAr
+                  ? 'منح صلاحية مؤثر'
+                  : 'Grant Influencer Access'}
+            </button>
+          </div>
+        )}
 
         {/* Admin Google Auth & Profile Security Questions Remake Status Banner */}
         <div className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle text-xs space-y-1.5">

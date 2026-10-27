@@ -22,7 +22,8 @@ class AffiliateDashboardController extends Controller
     {
         $user = $request->user();
 
-        // 0. Sweep any mature pending commissions for this user to ensure DB state matches holding policy
+        // 0. Sync any promotional cash awards and sweep mature pending commissions for this user
+        app(\App\Services\Admin\PromotionalAwardService::class)->syncUserPromotionalAwardsToLedger($user->id);
         app(\App\Services\AffiliateCommissionService::class)->sweepMaturedCommissionsForUser($user->id);
 
         // 1-4. Optimized aggregate ledger query: single database roundtrip for all balances
@@ -38,12 +39,12 @@ class AffiliateDashboardController extends Controller
                 COALESCE(SUM(CASE 
                     WHEN status = 'pending' 
                       AND (matures_at IS NULL OR matures_at > ?)
-                      AND entry_type IN ('sales_commission', 'co_prize_credit')
+                      AND entry_type IN ('sales_commission', 'co_prize_credit', 'promotional_award_credit')
                     THEN amount_cents 
                     ELSE 0 
                 END), 0) as pending_sum,
                 COALESCE(SUM(CASE 
-                    WHEN entry_type IN ('sales_commission', 'co_prize_credit') 
+                    WHEN entry_type IN ('sales_commission', 'co_prize_credit', 'promotional_award_credit') 
                     THEN amount_cents 
                     ELSE 0 
                 END), 0) as total_earned,
@@ -79,8 +80,8 @@ class AffiliateDashboardController extends Controller
             ->where('source_type', 'referral_signup_bonus')
             ->count();
 
-        // 7. Active dynamic admin threshold ($15.00 = 1500 cents default)
-        $minPayoutCents = (int) $this->settingsService->get('affiliate.payout_min_cents', 1500);
+        // 7. Active dynamic admin threshold (waived to $1.00 when user has promotional award / co-prize credits)
+        $minPayoutCents = app(\App\Services\AffiliatePayoutService::class)->resolveEffectiveMinimumPayoutCents($user->id);
 
         // 8. Referral URLs (pointing to Next.js Frontend catalog where cookies are captured)
         $baseUrl = rtrim((string) config('app.frontend_url', 'http://127.0.0.1:3000'), '/');
@@ -183,7 +184,8 @@ class AffiliateDashboardController extends Controller
     {
         $user = $request->user();
 
-        // Sweep any mature pending commissions for this user so ledger rows reflect availability
+        // Sync promotional awards & sweep mature pending commissions for this user so ledger rows reflect availability
+        app(\App\Services\Admin\PromotionalAwardService::class)->syncUserPromotionalAwardsToLedger($user->id);
         app(\App\Services\AffiliateCommissionService::class)->sweepMaturedCommissionsForUser($user->id);
 
         $perPage = min(50, max(5, (int) $request->query('per_page', 15)));
@@ -193,7 +195,7 @@ class AffiliateDashboardController extends Controller
             ->with(['order.referralAttribution', 'payout'])
             ->orderBy('id', 'desc');
 
-        if ($type !== 'all' && in_array($type, ['sales_commission', 'co_prize_credit', 'payout_debit', 'reversal_debit', 'reversal_credit'], true)) {
+        if ($type !== 'all' && in_array($type, ['sales_commission', 'co_prize_credit', 'promotional_award_credit', 'payout_debit', 'reversal_debit', 'reversal_credit'], true)) {
             $query->where('entry_type', $type);
         }
 
@@ -261,6 +263,13 @@ class AffiliateDashboardController extends Controller
                 return [
                     'ar' => "حصة الصديق 40% من الجائزة الكبرى (من صندوق المنصة التسويقي)",
                     'en' => "40% Grand-Prize Co-Share (from KNZiN promotional marketing pool)",
+                ];
+            case 'promotional_award_credit':
+                $meta = is_array($entry->metadata) ? $entry->metadata : [];
+                $awardTitle = !empty($meta['award_title']) ? " ({$meta['award_title']})" : '';
+                return [
+                    'ar' => "🎁 جائزة / مكافأة نقدية مضافة إلى المحفظة{$awardTitle}",
+                    'en' => "🎁 Promotional Cash Prize / Award Credited to Wallet{$awardTitle}",
                 ];
             case 'payout_debit':
                 $payNum = $entry->payout?->payout_number ?? '';

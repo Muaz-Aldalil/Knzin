@@ -44,7 +44,7 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
   );
 
   const signupCurrent = kpis?.signup_progress_current ?? 0;
-  const signupTarget = kpis?.signup_progress_target ?? 5;
+  const signupTarget = kpis?.signup_progress_target ?? 3;
   const verifiedSignupsTotal = kpis?.verified_signups_count ?? 0;
   const bonusTicketsEarned = kpis?.signup_bonus_tickets_earned ?? 0;
   const progressPercent = Math.min(100, Math.round((signupCurrent / Math.max(1, signupTarget)) * 100));
@@ -134,16 +134,16 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
             style={{ width: `${progressPercent}%` }}
           />
         </div>
-        <div className="flex items-center justify-between text-[11px] text-content-secondary">
+        <div className="flex items-center justify-between text-[11px] text-content-secondary gap-2">
           <span>
             {(isRtl
               ? affiliatePortalCms?.bonus_progress_hint_ar
               : affiliatePortalCms?.bonus_progress_hint_en) ||
               (isRtl
-                ? 'تذكرة سحب واحدة عن كل 5 مسجلين موثقين عبر رابطك (1 حساب لكل جهاز)'
-                : '1 Draw Ticket for every 5 verified signups via your link (1 account per device)')}
+                ? 'تذكرة سحب مجانية عن كل 3 مسجلين موثقين عبر رابطك (1 حساب لكل جهاز)'
+                : '1 Free Draw Ticket for every 3 verified signups via your link (1 account per device)')}
           </span>
-          <span className="tabular-nums font-mono">
+          <span className="tabular-nums font-mono shrink-0">
             {isRtl ? `الإجمالي: ${verifiedSignupsTotal}` : `Total: ${verifiedSignupsTotal}`}
           </span>
         </div>
@@ -155,13 +155,13 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
           <label className="block text-xs font-semibold text-content-secondary mb-1.5">
             {referralInfo.learner_code ? `Code: ${referralInfo.learner_code}` : t('referralLinkCardTitle')}
           </label>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 bg-surface-secondary/70 rounded-xl px-4 py-3 text-sm text-content-primary font-mono select-all truncate">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex-1 min-w-0 bg-surface-secondary/70 rounded-xl px-4 py-3 text-xs sm:text-sm text-content-primary font-mono select-all break-all sm:truncate">
               <bdi dir="ltr">{referralInfo.canonical_url}</bdi>
             </div>
             <button
               onClick={() => copyToClipboard(referralInfo.canonical_url, 'canonical')}
-              className="min-h-11 inline-flex items-center gap-1.5 px-4 py-3 bg-primary hover:bg-primary-hover text-white text-sm font-semibold rounded-xl transition-all shadow-xs cursor-pointer"
+              className="min-h-11 inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-primary hover:bg-primary-hover text-white text-sm font-semibold rounded-xl transition-all shadow-xs cursor-pointer shrink-0"
               type="button"
             >
               {copiedType === 'canonical' ? (

@@ -30,6 +30,7 @@ class StoreCourseRequest extends AdminFormRequest
             'bundle_price_cents' => ['required', 'integer', 'min:0'],
             'bundle_promotional_tickets' => ['nullable', 'integer', 'min:0'],
             'display_price_label' => ['nullable', 'string', 'max:255'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
             'curriculum_summary_ar' => ['nullable', 'string'],
             'curriculum_summary_en' => ['nullable', 'string'],

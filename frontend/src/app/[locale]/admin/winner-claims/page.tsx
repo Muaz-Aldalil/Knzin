@@ -117,8 +117,8 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
     if (statusType === 'contacted') {
       setResponseMessage(
         isAr
-          ? 'مرحباً بك ومبارك فوزك في سحب كَنزين! تمت مراجعة طلبك من قبل قسم تسليم الجوائز، وسيتواصل معك موظفنا المختص عبر رقم هاتفك المسجل/واتساب خلال الساعات القادمة لتنسيق استلام جائزتك.'
-          : 'Congratulations on winning the KNZiN draw! Our prize fulfillment team has reviewed your request and will contact you via phone/WhatsApp shortly to coordinate prize delivery.'
+          ? 'مرحباً بك ومبارك فوزك في سحب كَنزين! تمت مراجعة طلبك من قبل قسم تسليم الجوائز، وسيتواصل معك موظفنا المختص عبر رقم هاتفك المسجل أو البريد الإلكتروني خلال الساعات القادمة لتنسيق استلام جائزتك.'
+          : 'Congratulations on winning the KNZiN draw! Our prize fulfillment team has reviewed your request and will contact you via phone or email shortly to coordinate prize delivery.'
       );
     } else if (statusType === 'approved') {
       setResponseMessage(
@@ -555,7 +555,6 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
             ) : (
               <div className="space-y-4">
                 {claims.map((claim) => {
-                  const cleanPhoneDigits = claim.phone.replace(/[^0-9]/g, '');
                   return (
                     <div
                       key={claim.id}
@@ -668,17 +667,6 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
-                            {cleanPhoneDigits && (
-                              <a
-                                href={`https://wa.me/${cleanPhoneDigits}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-[11px] font-bold"
-                              >
-                                <ExternalLink className="w-3 h-3" />
-                                <span>WhatsApp</span>
-                              </a>
-                            )}
                           </div>
                         </div>
                       </div>

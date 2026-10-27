@@ -235,7 +235,7 @@ class OrderService
                     $userAgent
                 );
 
-                // Permanently bind referred_by_user_id on buyer account if not yet set and caller is verified owner or guest account
+                // Permanently bind referred_by_user_id and locked_commission_rate_bps on buyer account if not yet set and caller is verified owner or guest account
                 $authUserId = auth('sanctum')->id() ?? auth()->id();
                 $canBindImmediately = $user->auth_provider === 'guest' || ($authUserId !== null && (string) $authUserId === (string) $user->id);
                 if (
@@ -245,7 +245,11 @@ class OrderService
                     && !empty($attribution->referrer_user_id)
                     && $attribution->referrer_user_id !== $user->id
                 ) {
-                    $user->update(['referred_by_user_id' => $attribution->referrer_user_id]);
+                    app(AffiliateAttributionService::class)->lockReferralOnUser(
+                        $user,
+                        $attribution->referrer_user_id,
+                        (int) $attribution->commission_rate_bps
+                    );
                 }
             }
 
@@ -273,14 +277,15 @@ class OrderService
 
             if (
                 $lockedOrder->user
-                && empty($lockedOrder->user->referred_by_user_id)
                 && $lockedOrder->referralAttribution
                 && !empty($lockedOrder->referralAttribution->referrer_user_id)
                 && $lockedOrder->referralAttribution->referrer_user_id !== $lockedOrder->user->id
             ) {
-                $lockedOrder->user->update([
-                    'referred_by_user_id' => $lockedOrder->referralAttribution->referrer_user_id,
-                ]);
+                app(AffiliateAttributionService::class)->lockReferralOnUser(
+                    $lockedOrder->user,
+                    $lockedOrder->referralAttribution->referrer_user_id,
+                    (int) $lockedOrder->referralAttribution->commission_rate_bps
+                );
             }
 
             // 1. Synchronously create verified course entitlements

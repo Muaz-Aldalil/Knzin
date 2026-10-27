@@ -52,7 +52,7 @@ class UniversalSimpleAppTest extends TestCase
         $this->assertEquals('$2.00', $firstPart['display_price_label']);
         $this->assertNotEmpty($firstPart['audio_url']);
         $this->assertNotEmpty($firstPart['pdf_url']);
-        $this->assertGreaterThan(0, $firstPart['duration_minutes']);
+        $this->assertArrayNotHasKey('duration_minutes', $firstPart);
     }
 
     public function test_three_tier_promotional_draws_are_seeded_with_universal_usd_prizes(): void

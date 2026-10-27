@@ -30,6 +30,8 @@ class CourseResource extends JsonResource
             'bundle_price_cents' => (int) $this->bundle_price_cents,
             'original_bundle_price_cents' => (int) ($this->compare_at_price_cents ?? 1200),
             'bundle_promotional_tickets' => (int) $this->bundle_promotional_tickets,
+            'sort_order' => (int) ($this->sort_order ?? 0),
+            'is_free_course' => (int) $this->bundle_price_cents === 0,
             'compare_at_price_cents' => (int) ($this->compare_at_price_cents ?? 1200),
             'compare_at_tickets' => (int) ($this->compare_at_tickets ?? 5),
             'sales_base_count' => (int) ($this->sales_base_count ?? 2397),

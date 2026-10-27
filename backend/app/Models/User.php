@@ -39,6 +39,9 @@ class User extends Authenticatable
         'preferred_locale',
         'preferred_theme',
         'referred_by_user_id',
+        'locked_commission_rate_bps',
+        'custom_commission_rate_bps',
+        'is_influencer',
         'status',
         'merged_into_user_id',
         'email_verified_at',
@@ -69,6 +72,9 @@ class User extends Authenticatable
             'password_set_at' => 'datetime',
             'interest_answers_json' => 'array',
             'interest_quiz_completed_at' => 'datetime',
+            'is_influencer' => 'boolean',
+            'locked_commission_rate_bps' => 'integer',
+            'custom_commission_rate_bps' => 'integer',
         ];
     }
 
@@ -320,6 +326,22 @@ class User extends Authenticatable
         }
 
         return $this->adminCapabilities()->active()->exists();
+    }
+
+    /**
+     * Check if user is an Influencer (or Admin) authorized to explore all courses and parts.
+     */
+    public function isInfluencer(): bool
+    {
+        return (bool) ($this->is_influencer ?? false);
+    }
+
+    /**
+     * Determine whether this user can explore/open all courses and parts without purchasing.
+     */
+    public function canExploreAllCourses(): bool
+    {
+        return $this->isAdmin() || $this->isInfluencer();
     }
 
     /**

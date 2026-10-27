@@ -86,14 +86,18 @@ class AffiliateCommissionService
                     ->matureAvailable()
                     ->sum('amount_cents');
 
+                $notification = new AffiliateCommissionEarnedNotification($entry, $order, max(0, $availableCents));
+
                 try {
-                    $referrer->notify(
-                        new AffiliateCommissionEarnedNotification($entry, $order, max(0, $availableCents))
-                    );
+                    $referrer->notify($notification);
                 } catch (\Throwable $e) {
                     \Illuminate\Support\Facades\Log::warning("AffiliateCommissionEarnedNotification mail transport warning for order {$order->order_number}: " . $e->getMessage());
                     if (config('queue.default') === 'sync' && config('mail.default') === 'smtp') {
                         config(['mail.default' => 'log']);
+                    }
+                    // Ensure in-app database notification is persisted even if SMTP transport encountered a transient error
+                    if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                        \Illuminate\Support\Facades\Notification::sendNow($referrer, $notification, ['database']);
                     }
                 }
             });

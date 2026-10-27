@@ -17,6 +17,8 @@ import { Loader2, AlertCircle } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { useLessonPlayback } from '@/hooks/useLessonPlayback';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
+import { useAuth } from '@/hooks/useAuth';
+import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
 
 interface LessonPlayerClientViewProps {
   slug: string;
@@ -49,6 +51,17 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
 
   const { enrolledCourses, refetch: refetchDashboard } = useLearnerDashboard();
   const currentEnrolled = enrolledCourses.find((c) => c.slug === slug);
+  const { user, token } = useAuth();
+  const { isAdmin: hasAdminAccess } = useAdminAccess(token);
+  const canExploreAll = Boolean(
+    user?.is_admin ||
+      user?.isAdmin ||
+      hasAdminAccess ||
+      user?.is_influencer ||
+      user?.isInfluencer ||
+      user?.can_explore_all_courses ||
+      user?.canExploreAllCourses
+  );
 
   const { data: course, isLoading, isError, error } = useCourseDetail(
     slug,
@@ -189,7 +202,10 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
         content: 'استمع إلى الملخص الصوتي أولاً ثم طبق الخطوات مباشرة من ملف الـ PDF المرفق.',
       };
 
-  const isBundleEnrolled = currentEnrolled?.entitlement_type === 'bundle';
+  const isFreeCourse = Boolean(course.bundle_price_cents === 0);
+  const isBundleEnrolled = Boolean(
+    currentEnrolled?.entitlement_type === 'bundle' || isFreeCourse || canExploreAll
+  );
   const ownedPartIds = currentEnrolled?.owned_part_ids || [];
   const ownedPartNumbers = currentEnrolled?.owned_part_numbers || [];
 
@@ -247,7 +263,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       id: p.id,
       part_number: p.part_number,
       title: locale === 'ar' ? p.title_ar : p.title_en,
-      duration_minutes: p.duration_minutes,
+      promotional_tickets: p.part_promotional_tickets,
       isUnlocked: isThisPartUnlocked,
       isCompleted: p.part_number < partNumber,
     };
@@ -265,8 +281,6 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
                 ? course.parts.find((p) => p.part_number === partNumber - 1)!.title_ar
                 : course.parts.find((p) => p.part_number === partNumber - 1)!.title_en
               : `الجزء ${partNumber - 1}`,
-          duration_minutes:
-            course.parts?.find((p) => p.part_number === partNumber - 1)?.duration_minutes || 45,
         }
       : null;
 
@@ -280,8 +294,6 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
                 ? course.parts.find((p) => p.part_number === partNumber + 1)!.title_ar
                 : course.parts.find((p) => p.part_number === partNumber + 1)!.title_en
               : `الجزء ${partNumber + 1}`,
-          duration_minutes:
-            course.parts?.find((p) => p.part_number === partNumber + 1)?.duration_minutes || 45,
         }
       : null;
 
@@ -290,11 +302,14 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       {/* Top Header */}
       <LessonHeader
         courseTitle={courseTitle}
+        courseTitleAr={course.title_ar}
+        courseTitleEn={course.title_en}
         courseSlug={slug}
         partNumber={partNumber}
         partTitle={partTitle}
+        partTitleAr={currentPartData?.title_ar}
+        partTitleEn={currentPartData?.title_en}
         summary={summary}
-        durationMinutes={currentPartData?.duration_minutes || 45}
         promotionalTickets={currentPartData?.part_promotional_tickets || 1}
         isUnlocked={isUnlocked}
       />
@@ -326,7 +341,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
             hasVideo ? (
               <LessonVideoPlayer
                 videoUrl=""
-                durationSeconds={extendedContent?.duration_seconds || (currentPartData?.duration_minutes || 45) * 60}
+                durationSeconds={extendedContent?.duration_seconds || 1800}
                 partNumber={partNumber}
                 partTitle={partTitle}
                 courseTitle={courseTitle}
@@ -369,7 +384,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
               {hasVideo && (
                 <LessonVideoPlayer
                   videoUrl={resolvedVideoUrl}
-                  durationSeconds={extendedContent?.duration_seconds || (currentPartData?.duration_minutes || 45) * 60}
+                  durationSeconds={extendedContent?.duration_seconds || 1800}
                   partNumber={partNumber}
                   partTitle={partTitle}
                   courseTitle={courseTitle}

@@ -3,11 +3,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 
-export type LedgerEntryType = 'all' | 'sales_commission' | 'co_prize_credit' | 'payout_debit' | 'reversal_credit';
+export type LedgerEntryType =
+  | 'all'
+  | 'sales_commission'
+  | 'co_prize_credit'
+  | 'promotional_award_credit'
+  | 'payout_debit'
+  | 'reversal_credit';
 
 export interface AffiliateLedgerEntryItem {
   id: number;
-  entry_type: 'sales_commission' | 'co_prize_credit' | 'payout_debit' | 'reversal_credit';
+  entry_type:
+    | 'sales_commission'
+    | 'co_prize_credit'
+    | 'promotional_award_credit'
+    | 'payout_debit'
+    | 'reversal_credit';
   amount_cents: number;
   amount_formatted: string;
   currency: string;

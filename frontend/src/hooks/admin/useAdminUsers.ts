@@ -13,6 +13,9 @@ export interface UserItem {
   learner_code: string;
   auth_provider?: string;
   status: 'active' | 'suspended';
+  is_influencer?: boolean;
+  can_explore_all_courses?: boolean;
+  custom_commission_rate_bps?: number | null;
   is_protected_owner?: boolean;
   security_questions_count?: number;
   has_security_questions?: boolean;
@@ -87,6 +90,22 @@ export function useAdminUsers(page = 1, search = '') {
     },
   });
 
+  const toggleInfluencerMutation = useMutation<
+    any,
+    ApiError,
+    { userId: string | number; is_influencer: boolean; custom_commission_rate_bps?: number | null }
+  >({
+    mutationFn: ({ userId, is_influencer, custom_commission_rate_bps }) =>
+      apiClient<any>(`/admin/users/${userId}/influencer`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_influencer, custom_commission_rate_bps }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'access'] });
+    },
+  });
+
   return {
     users: query.data?.items ?? [],
     meta: query.data?.meta ?? null,
@@ -98,5 +117,7 @@ export function useAdminUsers(page = 1, search = '') {
     isGranting: grantMutation.isPending,
     revokeCapability: revokeMutation.mutateAsync,
     isRevoking: revokeMutation.isPending,
+    toggleInfluencer: toggleInfluencerMutation.mutateAsync,
+    isTogglingInfluencer: toggleInfluencerMutation.isPending,
   };
 }

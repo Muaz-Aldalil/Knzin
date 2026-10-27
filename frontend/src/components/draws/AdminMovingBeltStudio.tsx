@@ -459,6 +459,10 @@ export function AdminMovingBeltStudio({
       // Immediately update UI table #1
       onWinnerPublished?.(optimisticConcluded);
 
+      if (!isAdmin) {
+        return;
+      }
+
       const requestPayload = JSON.stringify({
         winning_ticket_serial: winner.winning_ticket_serial,
         winner_masked_name: winner.masked_name,
@@ -499,7 +503,7 @@ export function AdminMovingBeltStudio({
         // Optimistic update already applied at #1
       }
     },
-    [isAr, onWinnerPublished, selectedDraw, selectedTier, tierValuationUsd]
+    [isAdmin, isAr, onWinnerPublished, selectedDraw, selectedTier, tierValuationUsd]
   );
 
   /**
@@ -571,6 +575,39 @@ export function AdminMovingBeltStudio({
     [playBeltTick, playWinnerFanfare, publishLiveWinnerToHallOfFame, timeoutSeconds]
   );
 
+  const triggerThreeStepSpinWithPool = useCallback(
+    (tickets: string[], winner: AdminBeltWinnerPayload) => {
+      stopAnimations();
+      setShowWinnerOverlay(false);
+      if (stripRef.current) {
+        stripRef.current.style.transform = 'translate3d(0px, 0, 0)';
+      }
+
+      const maxSerialLen = Math.max(...tickets.map((s) => s.length), 14);
+
+      // Step 1: Typewriter Reveal (# -> #K -> #KNZ-...)
+      setPhase('typing');
+      setTypingCharsCount(1);
+
+      let currentLen = 1;
+      typingIntervalRef.current = setInterval(() => {
+        currentLen += 1;
+        setTypingCharsCount(currentLen);
+        playTypewriterClick();
+
+        if (currentLen >= maxSerialLen) {
+          if (typingIntervalRef.current) {
+            clearInterval(typingIntervalRef.current);
+            typingIntervalRef.current = null;
+          }
+          // Immediately transition from Step 1 (Typewriter) into Step 2 (Moving Belt Roll)
+          startStep2MovingBeltRoll(winner);
+        }
+      }, 95);
+    },
+    [playTypewriterClick, startStep2MovingBeltRoll, stopAnimations]
+  );
+
   /**
    * Trigger the 3-Step Spin Sequence:
    * Step 1 (Typewriter serial reveal across all cards) -> Step 2 (Left-to-Right Moving Belt Roll) -> Step 3 (3D Flipping Winner Card Overlay)
@@ -578,46 +615,107 @@ export function AdminMovingBeltStudio({
   const handleStartLiveDraw = useCallback(async () => {
     if (phase === 'typing' || phase === 'rolling') return;
 
-    stopAnimations();
-    setShowWinnerOverlay(false);
-    if (stripRef.current) {
-      stripRef.current.style.transform = 'translate3d(0px, 0, 0)';
+    const { tickets, winner } = await fetchBeltPoolForSelectedDraw();
+
+    if (isAdmin) {
+      void apiClient('/admin/draws/live-belt/broadcast', {
+        method: 'POST',
+        body: JSON.stringify({
+          draw_id: selectedDraw?.id ?? null,
+          tier: selectedTier,
+          winning_ticket_serial: winner.winning_ticket_serial,
+          winner_masked_name: winner.masked_name,
+          winner_governorate: winner.governorate,
+          prize_valuation_usd: winner.prize_valuation_usd || tierValuationUsd,
+          prize_title_ar: winner.prize_title_ar,
+          prize_title_en: winner.prize_title_en,
+          belt_spin_seconds: winner.belt_spin_seconds || timeoutSeconds,
+          belt_tickets: tickets,
+        }),
+      }).catch(() => {});
     }
 
-    const { tickets, winner } = await fetchBeltPoolForSelectedDraw();
-    const maxSerialLen = Math.max(...tickets.map((s) => s.length), 14);
-
-    // Step 1: Typewriter Reveal (# -> #K -> #KNZ-...)
-    setPhase('typing');
-    setTypingCharsCount(1);
-
-    let currentLen = 1;
-    typingIntervalRef.current = setInterval(() => {
-      currentLen += 1;
-      setTypingCharsCount(currentLen);
-      playTypewriterClick();
-
-      if (currentLen >= maxSerialLen) {
-        if (typingIntervalRef.current) {
-          clearInterval(typingIntervalRef.current);
-          typingIntervalRef.current = null;
-        }
-        // Immediately transition from Step 1 (Typewriter) into Step 2 (Moving Belt Roll)
-        startStep2MovingBeltRoll(winner);
-      }
-    }, 95);
+    triggerThreeStepSpinWithPool(tickets, winner);
   }, [
     fetchBeltPoolForSelectedDraw,
+    isAdmin,
     phase,
-    playTypewriterClick,
-    startStep2MovingBeltRoll,
-    stopAnimations,
+    selectedDraw?.id,
+    selectedTier,
+    tierValuationUsd,
+    timeoutSeconds,
+    triggerThreeStepSpinWithPool,
   ]);
 
-  // Strict Role Gate (FR-001): Non-admins and guests NEVER see the Moving-Belt Studio
-  if (!isAdmin) {
-    return null;
-  }
+  // Public Live Belt Sync for non-admin viewers on /draws
+  const lastSeenSpinIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (isAdmin) return;
+
+    let isCancelled = false;
+    const pollPublicLiveBelt = async () => {
+      try {
+        const res = await apiClient<{
+          live_spin: {
+            spin_id: string;
+            tier?: 'hourly' | 'daily' | 'weekly' | 'monthly';
+            belt_spin_seconds?: number;
+            belt_tickets?: string[];
+            winner?: AdminBeltWinnerPayload;
+          } | null;
+        }>('/draws/live-belt');
+
+        if (isCancelled || !res?.live_spin?.spin_id) return;
+        if (lastSeenSpinIdRef.current === res.live_spin.spin_id) return;
+        lastSeenSpinIdRef.current = res.live_spin.spin_id;
+
+        const spin = res.live_spin;
+        if (spin.tier) {
+          setSelectedTier(spin.tier);
+        }
+
+        const normalizedWinnerSerial = sanitizeBeltTicketSerial(
+          spin.winner?.winning_ticket_serial || '#KNZ-26-7K4M-9P2X',
+          7749
+        );
+        const uniqueTickets = ensureUniqueBeltSerials(
+          spin.belt_tickets || [],
+          normalizedWinnerSerial,
+          TOTAL_BELT_SLOTS,
+          LANDING_INDEX
+        );
+        const spinSeconds = Math.max(
+          3,
+          Math.min(120, Number(spin.belt_spin_seconds ?? spin.winner?.belt_spin_seconds ?? 12) || 12)
+        );
+        const resolvedPublicWinner: AdminBeltWinnerPayload = {
+          winning_ticket_serial: normalizedWinnerSerial,
+          selection_mode: spin.winner?.selection_mode || 'targeted',
+          masked_name: spin.winner?.masked_name || (isAr ? 'أحمد م***' : 'Ahmed M***'),
+          governorate: spin.winner?.governorate || (isAr ? 'الخرطوم' : 'Khartoum'),
+          country_code: spin.winner?.country_code || 'SD',
+          belt_spin_seconds: spinSeconds,
+          prize_valuation_usd: spin.winner?.prize_valuation_usd || tierValuationUsd,
+          prize_title_ar: spin.winner?.prize_title_ar || 'جائزة نقدية كبرى',
+          prize_title_en: spin.winner?.prize_title_en || 'Grand Cash Prize',
+        };
+
+        setBeltTickets(uniqueTickets);
+        setWinnerPayload(resolvedPublicWinner);
+        setTimeoutSeconds(spinSeconds);
+        triggerThreeStepSpinWithPool(uniqueTickets, resolvedPublicWinner);
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+
+    void pollPublicLiveBelt();
+    const intervalId = setInterval(pollPublicLiveBelt, 3000);
+    return () => {
+      isCancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [isAdmin, isAr, tierValuationUsd, triggerThreeStepSpinWithPool]);
 
   const resolvedWinner: AdminBeltWinnerPayload = winnerPayload ?? {
     winning_ticket_serial: beltTickets[LANDING_INDEX] || '#KNZ-26-7K4M-9P2X',
@@ -636,8 +734,8 @@ export function AdminMovingBeltStudio({
       data-testid="admin-moving-belt-studio"
       aria-label={
         isAr
-          ? 'استوديو شريط السحب النقدي المباشر للمشرف'
-          : 'Admin Live Cash Draw Moving Belt Studio'
+          ? 'شريط السحب النقدي المباشر'
+          : 'Live Cash Draw Moving Belt'
       }
       className="relative w-full space-y-4"
     >
@@ -676,132 +774,134 @@ export function AdminMovingBeltStudio({
         }
       `}</style>
 
-      {/* Page-Level Studio Header & Controls (Rendered directly on the page without an outer card) */}
-      <div className="space-y-3.5">
-        {/* Row 1: Title + Active Prize Valuation on Start | Audio Toggle + Start Live Draw CTA on End */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-start">
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-content-primary dark:text-white flex items-baseline gap-2.5 flex-wrap">
-              <span>
-                {isAr
-                  ? 'السحب النقدي البرمجي المباشر'
-                  : 'Live Programmatic Cash Draw'}
-              </span>
-              <bdi
-                dir="ltr"
-                className={`font-mono tabular-nums text-xl sm:text-2xl font-black ${tierAccentColor}`}
-              >
-                ${tierValuationUsd.toLocaleString()} USD
-              </bdi>
-            </h2>
-          </div>
+      {/* Page-Level Studio Header & Controls (Rendered ONLY for Admin) */}
+      {isAdmin && (
+        <div className="space-y-3.5">
+          {/* Row 1: Title + Active Prize Valuation on Start | Audio Toggle + Start Live Draw CTA on End */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-start">
+              <h2 className="text-xl sm:text-2xl font-black tracking-tight text-content-primary dark:text-white flex items-baseline gap-2.5 flex-wrap">
+                <span>
+                  {isAr
+                    ? 'السحب النقدي البرمجي المباشر'
+                    : 'Live Programmatic Cash Draw'}
+                </span>
+                <bdi
+                  dir="ltr"
+                  className={`font-mono tabular-nums text-xl sm:text-2xl font-black ${tierAccentColor}`}
+                >
+                  ${tierValuationUsd.toLocaleString()} USD
+                </bdi>
+              </h2>
+            </div>
 
-          {/* Action Controls: Audio Mute Toggle + Start Live Draw Button side-by-side */}
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setIsMuted((prev) => !prev)}
-              data-testid="belt-audio-mute-toggle"
-              aria-label={isMuted ? (isAr ? 'تشغيل الصوت' : 'Unmute Audio') : (isAr ? 'كتم الصوت' : 'Mute Audio')}
-              className="min-h-11 px-3.5 py-2 rounded-xl bg-surface-secondary dark:bg-[#151a2d] hover:bg-surface-elevated dark:hover:bg-[#1e253d] text-content-primary dark:text-slate-200 border border-border-subtle dark:border-white/10 inline-flex items-center justify-center gap-2 text-xs font-bold transition-colors cursor-pointer shrink-0"
-            >
-              {isMuted ? (
-                <VolumeX className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0" />
-              ) : (
-                <Volume2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
-              )}
-              <span>{isMuted ? (isAr ? 'صامت' : 'Muted') : (isAr ? 'صوت التكتكة مفعل' : 'Tick Audio On')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleStartLiveDraw}
-              disabled={phase === 'typing' || phase === 'rolling'}
-              data-testid="belt-start-live-draw-btn"
-              className="flex-1 sm:flex-initial min-h-11 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 shadow-sm"
-            >
-              {phase === 'revealed' ? (
-                <RotateCcw className="w-4 h-4 shrink-0" />
-              ) : (
-                <Play className="w-4 h-4 fill-current shrink-0" />
-              )}
-              <span>
-                {phase === 'typing'
-                  ? isAr
-                    ? 'جاري كتابة أرقام التذاكر (#KNZ)...'
-                    : 'Typing DB Ticket Serials (#KNZ)...'
-                  : phase === 'rolling'
-                    ? isAr
-                      ? 'جاري دوران شريط السحب المباشر...'
-                      : 'Rolling Live Draw Belt...'
-                    : phase === 'revealed'
-                      ? isAr
-                        ? 'إعادة السحب (Spin Again)'
-                        : 'Spin Again'
-                      : isAr
-                        ? 'بدء السحب المباشر ▼'
-                        : 'Start Live Draw ▼'}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Row 2: Symmetrical 4-Tier Segmented Switcher (2x2 on mobile, 4 equal columns on sm+) */}
-        <div
-          role="tablist"
-          aria-label={isAr ? 'اختيار فئة السحب' : 'Select Draw Tier'}
-          className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-surface-secondary/90 dark:bg-[#111522] border border-border-subtle dark:border-white/10 w-full"
-        >
-          {(
-            [
-              {
-                tier: 'hourly' as const,
-                labelAr: 'الساعي $100',
-                labelEn: 'Hourly $100',
-                activeClass: 'bg-violet-600 text-white shadow-xs',
-              },
-              {
-                tier: 'daily' as const,
-                labelAr: 'اليومي $6,000',
-                labelEn: 'Daily $6,000',
-                activeClass: 'bg-blue-600 text-white shadow-xs',
-              },
-              {
-                tier: 'weekly' as const,
-                labelAr: 'الأسبوعي $30,000',
-                labelEn: 'Weekly $30,000',
-                activeClass: 'bg-emerald-600 text-white shadow-xs',
-              },
-              {
-                tier: 'monthly' as const,
-                labelAr: 'الشهري $100,000',
-                labelEn: 'Monthly $100,000',
-                activeClass: 'bg-amber-500 text-slate-950 shadow-xs',
-              },
-            ] as const
-          ).map((tab) => {
-            const isActive = selectedTier === tab.tier;
-            return (
+            {/* Action Controls: Audio Mute Toggle + Start Live Draw Button side-by-side */}
+            <div className="flex items-center gap-2.5 w-full sm:w-auto">
               <button
-                key={tab.tier}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
-                disabled={phase === 'typing' || phase === 'rolling'}
-                onClick={() => setSelectedTier(tab.tier)}
-                data-testid={`belt-tier-tab-${tab.tier}`}
-                className={`w-full min-h-11 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
-                  isActive
-                    ? tab.activeClass
-                    : 'text-content-secondary dark:text-slate-300 hover:text-content-primary dark:hover:text-white hover:bg-surface-elevated/70 dark:hover:bg-white/5'
-                }`}
+                onClick={() => setIsMuted((prev) => !prev)}
+                data-testid="belt-audio-mute-toggle"
+                aria-label={isMuted ? (isAr ? 'تشغيل الصوت' : 'Unmute Audio') : (isAr ? 'كتم الصوت' : 'Mute Audio')}
+                className="min-h-11 px-3.5 py-2 rounded-xl bg-surface-secondary dark:bg-[#151a2d] hover:bg-surface-elevated dark:hover:bg-[#1e253d] text-content-primary dark:text-slate-200 border border-border-subtle dark:border-white/10 inline-flex items-center justify-center gap-2 text-xs font-bold transition-colors cursor-pointer shrink-0"
               >
-                <bdi dir="ltr">{isAr ? tab.labelAr : tab.labelEn}</bdi>
+                {isMuted ? (
+                  <VolumeX className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0" />
+                ) : (
+                  <Volume2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
+                )}
+                <span>{isMuted ? (isAr ? 'صامت' : 'Muted') : (isAr ? 'صوت التكتكة مفعل' : 'Tick Audio On')}</span>
               </button>
-            );
-          })}
+
+              <button
+                type="button"
+                onClick={handleStartLiveDraw}
+                disabled={phase === 'typing' || phase === 'rolling'}
+                data-testid="belt-start-live-draw-btn"
+                className="flex-1 sm:flex-initial min-h-11 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 shadow-sm"
+              >
+                {phase === 'revealed' ? (
+                  <RotateCcw className="w-4 h-4 shrink-0" />
+                ) : (
+                  <Play className="w-4 h-4 fill-current shrink-0" />
+                )}
+                <span>
+                  {phase === 'typing'
+                    ? isAr
+                      ? 'جاري كتابة أرقام التذاكر (#KNZ)...'
+                      : 'Typing DB Ticket Serials (#KNZ)...'
+                    : phase === 'rolling'
+                      ? isAr
+                        ? 'جاري دوران شريط السحب المباشر...'
+                        : 'Rolling Live Draw Belt...'
+                      : phase === 'revealed'
+                        ? isAr
+                          ? 'إعادة السحب (Spin Again)'
+                          : 'Spin Again'
+                        : isAr
+                          ? 'بدء السحب المباشر ▼'
+                          : 'Start Live Draw ▼'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: Symmetrical 4-Tier Segmented Switcher (2x2 on mobile, 4 equal columns on sm+) */}
+          <div
+            role="tablist"
+            aria-label={isAr ? 'اختيار فئة السحب' : 'Select Draw Tier'}
+            className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-surface-secondary/90 dark:bg-[#111522] border border-border-subtle dark:border-white/10 w-full"
+          >
+            {(
+              [
+                {
+                  tier: 'hourly' as const,
+                  labelAr: 'الساعي $100',
+                  labelEn: 'Hourly $100',
+                  activeClass: 'bg-violet-600 text-white shadow-xs',
+                },
+                {
+                  tier: 'daily' as const,
+                  labelAr: 'اليومي $6,000',
+                  labelEn: 'Daily $6,000',
+                  activeClass: 'bg-blue-600 text-white shadow-xs',
+                },
+                {
+                  tier: 'weekly' as const,
+                  labelAr: 'الأسبوعي $30,000',
+                  labelEn: 'Weekly $30,000',
+                  activeClass: 'bg-emerald-600 text-white shadow-xs',
+                },
+                {
+                  tier: 'monthly' as const,
+                  labelAr: 'الشهري $100,000',
+                  labelEn: 'Monthly $100,000',
+                  activeClass: 'bg-amber-500 text-slate-950 shadow-xs',
+                },
+              ] as const
+            ).map((tab) => {
+              const isActive = selectedTier === tab.tier;
+              return (
+                <button
+                  key={tab.tier}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  disabled={phase === 'typing' || phase === 'rolling'}
+                  onClick={() => setSelectedTier(tab.tier)}
+                  data-testid={`belt-tier-tab-${tab.tier}`}
+                  className={`w-full min-h-11 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+                    isActive
+                      ? tab.activeClass
+                      : 'text-content-secondary dark:text-slate-300 hover:text-content-primary dark:hover:text-white hover:bg-surface-elevated/70 dark:hover:bg-white/5'
+                  }`}
+                >
+                  <bdi dir="ltr">{isAr ? tab.labelAr : tab.labelEn}</bdi>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* =======================================================================
           1:1 MOVING BELT CONVEYOR VIEWPORT (`moving belt.mp4` Match)

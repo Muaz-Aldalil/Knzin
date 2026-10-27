@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Admin;
 
+use App\Models\AffiliateLedgerEntry;
 use App\Models\Draw;
 use App\Models\PromotionalAward;
 use App\Models\User;
@@ -19,7 +20,8 @@ class PromotionalAwardService
     }
 
     /**
-     * Grant a promotional award to an eligible user with full administrative provenance.
+     * Grant a promotional award to an eligible user with full administrative provenance
+     * and atomically credit their withdrawable cash wallet when valuation_usd_cents > 0.
      */
     public function grant(array $data, User $actor, ?AdminAuditContext $auditContext = null): PromotionalAward
     {
@@ -48,6 +50,8 @@ class PromotionalAwardService
                 'created_at' => now(),
             ]);
 
+            $this->creditAwardToWalletLedger($award);
+
             if ($auditContext) {
                 $this->auditWriter->record(
                     context: $auditContext,
@@ -66,12 +70,93 @@ class PromotionalAwardService
 
             DB::afterCommit(function () use ($recipient, $award) {
                 if ($recipient->status === 'active') {
-                    $recipient->notify(new PromotionalAwardGrantedNotification($award));
+                    try {
+                        $recipient->notify(new PromotionalAwardGrantedNotification($award));
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('PromotionalAwardGrantedNotification mail delivery failed; persisting in-app notification', [
+                            'award_id' => $award->id,
+                            'recipient_id' => $recipient->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                        try {
+                            $recipient->notifyNow(new PromotionalAwardGrantedNotification($award), ['database']);
+                        } catch (\Throwable $inner) {
+                            // Ignore if database notification already exists
+                        }
+                    }
                 }
             });
 
             return $award;
         });
+    }
+
+    /**
+     * Idempotently ensure all promotional awards with valuation_usd_cents > 0 for a user
+     * are credited into affiliate_ledger_entries so existing prizes appear in the user's wallet.
+     */
+    public function syncUserPromotionalAwardsToLedger(string $userId): int
+    {
+        $awards = PromotionalAward::where('recipient_user_id', $userId)
+            ->whereNotNull('valuation_usd_cents')
+            ->where('valuation_usd_cents', '>', 0)
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($awards->isEmpty()) {
+            return 0;
+        }
+
+        $syncedCount = 0;
+        foreach ($awards as $award) {
+            if ($this->creditAwardToWalletLedger($award)) {
+                $syncedCount++;
+            }
+        }
+
+        return $syncedCount;
+    }
+
+    /**
+     * Credit a single PromotionalAward into affiliate_ledger_entries if not already credited.
+     */
+    private function creditAwardToWalletLedger(PromotionalAward $award): bool
+    {
+        $cents = (int) ($award->valuation_usd_cents ?? 0);
+        if ($cents <= 0) {
+            return false;
+        }
+
+        $idempotencyKey = "promotional_award_{$award->id}";
+        if (AffiliateLedgerEntry::where('idempotency_key', $idempotencyKey)->exists()) {
+            return false;
+        }
+
+        try {
+            AffiliateLedgerEntry::create([
+                'user_id' => $award->recipient_user_id,
+                'order_id' => null,
+                'payout_id' => null,
+                'entry_type' => 'promotional_award_credit',
+                'amount_cents' => $cents,
+                'currency' => 'USD',
+                'status' => 'available',
+                'funding_source' => 'marketing_pool',
+                'metadata' => [
+                    'award_id' => (string) $award->id,
+                    'draw_id' => $award->draw_id,
+                    'award_title' => (string) $award->award_title,
+                    'award_details' => $award->award_details,
+                    'reason' => (string) $award->reason,
+                ],
+                'matures_at' => null,
+                'idempotency_key' => $idempotencyKey,
+            ]);
+            return true;
+        } catch (\Throwable $e) {
+            // Duplicate key under concurrent sync is safe to ignore
+            return false;
+        }
     }
 
     private function resolveRecipient(string $identifier): User

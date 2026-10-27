@@ -149,6 +149,22 @@ export function useAdminCourses(
     },
   });
 
+  const reorderCourseMutation = useMutation<
+    AdminCourse,
+    ApiError,
+    { courseId: string; direction?: 'up' | 'down' | 'top' | 'bottom'; sort_order?: number }
+  >({
+    mutationFn: ({ courseId, ...body }) =>
+      apiClient<AdminCourse>(`/admin/courses/${courseId}/reorder`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
+      queryClient.invalidateQueries({ queryKey: ['courses'] });
+    },
+  });
+
   return {
     courses: query.data?.items ?? [],
     pagination: query.data?.pagination,
@@ -159,6 +175,8 @@ export function useAdminCourses(
     refetch: query.refetch,
     createCourse: createMutation.mutateAsync,
     isCreating: createMutation.isPending,
+    reorderCourse: reorderCourseMutation.mutateAsync,
+    isReorderingCourse: reorderCourseMutation.isPending,
   };
 }
 

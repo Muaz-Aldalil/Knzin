@@ -487,7 +487,6 @@ export default function CourseDetailPage() {
     setPartTitleEn(part.title_en || '');
     setPartSyllabusAr(part.syllabus_ar || '');
     setPartSyllabusEn(part.syllabus_en || '');
-    setPartDuration(String(part.duration_minutes || 45));
     setPartIsFree(!!part.is_free);
     const types = Array.isArray(part.resource_types) ? part.resource_types : ['video', 'pdf'];
     setPartVideoEnabled(types.includes('video'));
@@ -560,7 +559,6 @@ export default function CourseDetailPage() {
       title_en: partTitleEn.trim() || partTitleAr.trim(),
       syllabus_ar: partSyllabusAr.trim() || undefined,
       syllabus_en: partSyllabusEn.trim() || undefined,
-      duration_minutes: parseInt(partDuration, 10) || 45,
       is_free: partIsFree,
       resource_types: resourceTypes,
       video_url: partVideoUrl.trim() || null,
@@ -1485,10 +1483,6 @@ export default function CourseDetailPage() {
                                 </span>
                               )}
 
-                              <span className="text-[11px] text-content-muted font-mono">
-                                {part.duration_minutes} {isAr ? 'دقيقة' : 'min'}
-                              </span>
-
                               {!part.is_free && (
                                 <span className="text-[11px] text-amber-400 font-semibold flex items-center gap-1">
                                   <Ticket className="w-3 h-3" />
@@ -1680,49 +1674,33 @@ export default function CourseDetailPage() {
                   </div>
                 </div>
 
-                {/* Duration & Access Model Switch */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-content-secondary mb-1">
-                      {isAr ? 'المدة التقديرية (بالدقائق)' : 'Duration (Minutes)'}
+                {/* Access Model Switch (Part Timer Removed) */}
+                <div>
+                  <label className="block text-xs font-semibold text-content-secondary mb-1">
+                    {isAr ? 'نموذج الوصول (مجاني أم اشتراك)' : 'Access Control Model'}
+                  </label>
+                  <div className="flex items-center gap-3 pt-1">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={partIsFree}
+                        onChange={(e) => setPartIsFree(e.target.checked)}
+                        className="w-4 h-4 rounded border-border-subtle accent-emerald-500 cursor-pointer"
+                      />
+                      <span className="text-xs font-bold text-emerald-400">
+                        {isAr ? 'معاينة مجانية للمتعلمين (Free Preview)' : 'Free Preview for all learners'}
+                      </span>
                     </label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={partDuration}
-                      onChange={(e) => setPartDuration(e.target.value)}
-                      className="w-full px-3 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-sm text-content-primary focus:outline-hidden focus:border-primary"
-                    />
                   </div>
-
-                  {/* Free vs Subscription Toggle */}
-                  <div>
-                    <label className="block text-xs font-semibold text-content-secondary mb-1">
-                      {isAr ? 'نموذج الوصول (مجاني أم اشتراك)' : 'Access Control Model'}
-                    </label>
-                    <div className="flex items-center gap-3 pt-1">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={partIsFree}
-                          onChange={(e) => setPartIsFree(e.target.checked)}
-                          className="w-4 h-4 rounded border-border-subtle accent-emerald-500 cursor-pointer"
-                        />
-                        <span className="text-xs font-bold text-emerald-400">
-                          {isAr ? 'معاينة مجانية للمتعلمين (Free Preview)' : 'Free Preview for all learners'}
-                        </span>
-                      </label>
-                    </div>
-                    <span className="text-[11px] text-content-muted mt-1 block">
-                      {partIsFree
-                        ? isAr
-                          ? 'يمكن لأي مستخدم مشاهدة هذا الدرس وتحميل موارده بدون دفع.'
-                          : 'Any user can stream and view this lesson without an active subscription.'
-                        : isAr
-                        ? 'محمي ومتاح فقط للطلاب المشتركين في الدورة.'
-                        : 'Requires active course enrollment or subscription.'}
-                    </span>
-                  </div>
+                  <span className="text-[11px] text-content-muted mt-1 block">
+                    {partIsFree
+                      ? isAr
+                        ? 'يمكن لأي مستخدم قراءة واستماع هذا الجزء داخل التطبيق بدون دفع.'
+                        : 'Any user can stream and view this lesson inside the app without payment.'
+                      : isAr
+                        ? 'محمي ومتاح للطلاب المشتركين في الدورة أو للمؤثرين والمشرفين.'
+                        : 'Requires active course enrollment, Influencer status, or Admin access.'}
+                  </span>
                 </div>
 
                 {/* Single Part Purchase Options */}

@@ -183,8 +183,8 @@ export default function AdminSiteShellCmsPage() {
         title={isAr ? 'الهيكل العام للمنصة (Site Shell & Global)' : 'Site Shell & Global Elements'}
         description={
           isAr
-            ? 'التحكم المركزي في الشريط العلوي، شريط النشاط المباشر، زر الدعم الفني، ونافذة كيف يعمل كَنزين.'
-            : 'Central control for the global header, live activity ticker, WhatsApp support button, and How It Works guide.'
+            ? 'التحكم المركزي في الشريط العلوي، شريط الأخبار، ونافذة كيف يعمل كَنزين.'
+            : 'Central control for the global header, news belt ticker, and How It Works guide.'
         }
         icon={Globe}
         targetRoute="/"
@@ -450,76 +450,7 @@ export default function AdminSiteShellCmsPage() {
           </div>
         </div>
 
-        {/* 2. WhatsApp Support Launcher */}
-        <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-5">
-          <div className="flex items-center justify-between border-b border-border-subtle pb-4">
-            <div>
-              <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-emerald-500" />
-                <span>{isAr ? 'زر الدعم الفني عبر واتساب (Floating WhatsApp)' : 'WhatsApp Support Launcher'}</span>
-              </h2>
-              <p className="text-xs text-content-secondary mt-0.5">
-                {isAr ? 'الزر العائم أسفل الشاشة للتواصل المباشر مع خدمة عملاء كَنزين.' : 'The floating launcher in the bottom corner for visitor support.'}
-              </p>
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-content-primary">
-              <input
-                type="checkbox"
-                checked={formData.whatsapp_enabled}
-                onChange={(e) => handleChange('whatsapp_enabled', e.target.checked)}
-                className="w-4 h-4 rounded text-primary focus:ring-primary"
-              />
-              <span>{isAr ? 'تفعيل الزر' : 'Enable Button'}</span>
-            </label>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-content-secondary mb-1">
-                {isAr ? 'رابط واتساب للدعم (WhatsApp URL)' : 'WhatsApp Support URL'}
-              </label>
-              <input
-                type="text"
-                placeholder="https://wa.me/9647701234567"
-                value={formData.whatsapp_url}
-                onChange={(e) => handleChange('whatsapp_url', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-mono"
-              />
-              <span className="text-[11px] text-content-muted mt-1 block">
-                {isAr
-                  ? 'اتركه فارغاً لعرض نافذة الدعم البديلة للزوار تلقائياً.'
-                  : 'Leave empty to display the automated in-app fallback contact dialog.'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'رسالة الترحيب التلقائية (عربي)' : 'Prefilled Greeting (AR)'}
-                </label>
-                <textarea
-                  rows={2}
-                  value={formData.whatsapp_greeting_ar}
-                  onChange={(e) => handleChange('whatsapp_greeting_ar', e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'رسالة الترحيب التلقائية (إنجليزي)' : 'Prefilled Greeting (EN)'}
-                </label>
-                <textarea
-                  rows={2}
-                  value={formData.whatsapp_greeting_en}
-                  onChange={(e) => handleChange('whatsapp_greeting_en', e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 2.5. Support Email & Social Media Links (Mobile More Drawer & Footer) */}
+        {/* 2. Support Email & Social Media Links (Mobile More Drawer & Footer) */}
         <div
           className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-5"
           data-testid="admin-support-social-links-section"

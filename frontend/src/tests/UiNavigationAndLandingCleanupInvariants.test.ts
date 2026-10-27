@@ -51,15 +51,17 @@ describe('Feature 021 — UI Navigation, Interactive Hit-Testing & Landing Page 
     assert.ok(!catalog.includes('TheHookSection'), 'CatalogClientView must not import or render TheHookSection');
     assert.ok(!catalog.includes('ladderCms') && !catalog.includes('referralCms') && !catalog.includes('freeCardCms'), 'CatalogClientView must not render intermediate promotional cards');
 
-    const heroIdx = catalog.indexOf('data-testid="hero-section"');
+    const winnersIdx = catalog.indexOf('<LatestThreeWinnersRow');
     const countdownIdx = catalog.indexOf('<HeroGrandPrizeCountdown');
     const coursesIdx = catalog.indexOf('data-testid="catalog-courses-section"');
+    const partnerIdx = catalog.indexOf('<PartnerPromoDarkCard');
     const faqIdx = catalog.indexOf('<FaqAccordion');
 
-    assert.ok(heroIdx !== -1 && countdownIdx !== -1 && coursesIdx !== -1 && faqIdx !== -1, 'All 4 landing page sections must exist');
-    assert.ok(heroIdx < countdownIdx, '1. Hero section must precede 2. HeroGrandPrizeCountdown');
+    assert.ok(winnersIdx !== -1 && countdownIdx !== -1 && coursesIdx !== -1 && partnerIdx !== -1 && faqIdx !== -1, 'All 5 landing page sections must exist');
+    assert.ok(winnersIdx < countdownIdx, '1. LatestThreeWinnersRow must precede 2. HeroGrandPrizeCountdown');
     assert.ok(countdownIdx < coursesIdx, '2. HeroGrandPrizeCountdown must precede 3. Courses section');
-    assert.ok(coursesIdx < faqIdx, '3. Courses section must precede FaqAccordion');
+    assert.ok(coursesIdx < partnerIdx, '3. Courses section must precede 4. PartnerPromoDarkCard');
+    assert.ok(partnerIdx < faqIdx, '4. PartnerPromoDarkCard must precede 5. FaqAccordion');
   });
 
   it('Req 6 (FR-006): simplifies Footer and enforces strict 4-part sequence (1. KNZiN -> 2. Social -> 3. Copyright -> 4. Company)', () => {
@@ -126,13 +128,13 @@ describe('Feature 021 — UI Navigation, Interactive Hit-Testing & Landing Page 
       'SearchCommandDialog must preserve keyboard navigation handlers'
     );
 
-    // Req C: Hero section uses 100dvh with 100vh fallback
+    // Req C: Hero section CSS rule retains 100dvh with 100vh fallback while CatalogClientView starts directly with LatestThreeWinnersRow
     assert.ok(
-      catalog.includes('min-h-[100vh] min-h-[100dvh]') &&
+      catalog.includes('<LatestThreeWinnersRow') &&
         css.includes('[data-testid="hero-section"]') &&
         css.includes('min-height: 100vh;') &&
         css.includes('min-height: 100dvh;'),
-      'Homepage Hero must use min-height: 100dvh with 100vh fallback'
+      'Homepage top order starts with LatestThreeWinnersRow and CSS retains 100dvh/100vh fallback'
     );
 
     // Req D: CourseCard removes fire emoji while keeping purchasedCount metric

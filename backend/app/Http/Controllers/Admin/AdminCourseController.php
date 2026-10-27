@@ -64,7 +64,12 @@ class AdminCourseController extends ApiController
         $totalParts = CoursePart::count();
 
         $perPage = max(1, min(100, (int) $request->input('per_page', 20)));
-        $paginated = $query->orderBy('created_at', 'desc')->paginate($perPage);
+        $paginated = $query
+            ->orderByRaw('CASE WHEN bundle_price_cents = 0 THEN 0 ELSE 1 END ASC')
+            ->orderBy('sort_order', 'asc')
+            ->orderBy('sales_base_count', 'desc')
+            ->orderBy('created_at', 'asc')
+            ->paginate($perPage);
 
         return $this->successResponse([
             'items' => CourseResource::collection($paginated->items()),
@@ -315,5 +320,29 @@ class AdminCourseController extends ApiController
         );
 
         return $this->successResponse($parts);
+    }
+
+    /**
+     * Reorder a course in the catalog (top, bottom, up, down, or explicit sort_order).
+     */
+    public function reorder(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'direction' => ['nullable', 'string', 'in:up,down,top,bottom'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $course = Course::findOrFail($id);
+        $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
+
+        $updated = $this->adminCourseService->reorderCourse(
+            course: $course,
+            direction: $validated['direction'] ?? null,
+            explicitSortOrder: isset($validated['sort_order']) ? (int) $validated['sort_order'] : null,
+            actor: $request->user(),
+            auditContext: $auditContext
+        );
+
+        return $this->successResponse(new CourseResource($updated));
     }
 }

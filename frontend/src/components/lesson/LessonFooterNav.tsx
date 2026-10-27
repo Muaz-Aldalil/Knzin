@@ -2,12 +2,11 @@
 
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { ArrowLeft, ArrowRight, Clock } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 
 interface FooterPartMeta {
   part_number: number;
   title: string;
-  duration_minutes: number;
 }
 
 interface LessonFooterNavProps {
@@ -36,14 +35,10 @@ export function LessonFooterNav({
           </div>
           <div className="min-w-0">
             <span className="text-[11px] font-bold text-content-muted block">
-              {locale === 'ar' ? 'الجزء السابق' : 'Previous Part'}
+              {locale === 'ar' ? `الجزء السابق (${previousPart.part_number})` : `Previous Part (${previousPart.part_number})`}
             </span>
             <span className="text-xs font-bold text-content-primary group-hover:text-primary transition-colors truncate max-w-[200px] block">
               {previousPart.title}
-            </span>
-            <span className="text-[10px] text-content-muted flex items-center gap-1 mt-0.5 tabular-nums">
-              <Clock className="w-3 h-3" />
-              <span>{previousPart.duration_minutes} {locale === 'ar' ? 'دقيقة' : 'min'}</span>
             </span>
           </div>
         </Link>
@@ -59,14 +54,10 @@ export function LessonFooterNav({
         >
           <div className="min-w-0">
             <span className="text-[11px] font-bold text-content-muted block">
-              {locale === 'ar' ? 'الجزء التالي' : 'Next Part'}
+              {locale === 'ar' ? `الجزء التالي (${nextPart.part_number})` : `Next Part (${nextPart.part_number})`}
             </span>
             <span className="text-xs font-bold text-content-primary group-hover:text-primary transition-colors truncate max-w-[200px] block">
               {nextPart.title}
-            </span>
-            <span className="text-[10px] text-content-muted flex items-center gap-1 mt-0.5 justify-end tabular-nums">
-              <Clock className="w-3 h-3" />
-              <span>{nextPart.duration_minutes} {locale === 'ar' ? 'دقيقة' : 'min'}</span>
             </span>
           </div>
           <div className="w-9 h-9 rounded-lg bg-primary text-white flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">

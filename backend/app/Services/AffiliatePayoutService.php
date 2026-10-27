@@ -44,22 +44,43 @@ class AffiliatePayoutService
     {
         $sum = AffiliateLedgerEntry::where('user_id', $userId)
             ->pendingHold()
-            ->whereIn('entry_type', ['sales_commission', 'co_prize_credit'])
+            ->whereIn('entry_type', ['sales_commission', 'co_prize_credit', 'promotional_award_credit'])
             ->sum('amount_cents');
 
         return max(0, (int) $sum);
     }
 
     /**
-     * Calculate lifetime earned commissions and co-prizes in integer cents without sweeping.
+     * Calculate lifetime earned commissions, co-prizes, and promotional cash awards in integer cents without sweeping.
      */
     public function calculateLifetimeEarned(string $userId): int
     {
         $sum = AffiliateLedgerEntry::where('user_id', $userId)
-            ->whereIn('entry_type', ['sales_commission', 'co_prize_credit'])
+            ->whereIn('entry_type', ['sales_commission', 'co_prize_credit', 'promotional_award_credit'])
             ->sum('amount_cents');
 
         return max(0, (int) $sum);
+    }
+
+    /**
+     * Resolve effective minimum withdrawal threshold in integer cents for a user.
+     * Cash prizes / promotional awards (promotional_award_credit or co_prize_credit) are eligible
+     * for withdrawal starting from $1.00 USD (100 cents), waiving the $15.00 sales commission threshold.
+     */
+    public function resolveEffectiveMinimumPayoutCents(string $userId): int
+    {
+        $configuredThresholdCents = (int) $this->settingsService->get('affiliate.payout_min_cents', 1500);
+
+        $hasCashPrizeCredit = AffiliateLedgerEntry::where('user_id', $userId)
+            ->whereIn('entry_type', ['promotional_award_credit', 'co_prize_credit'])
+            ->where('amount_cents', '>', 0)
+            ->exists();
+
+        if ($hasCashPrizeCredit) {
+            return min(100, max(1, $configuredThresholdCents));
+        }
+
+        return $configuredThresholdCents;
     }
 
     /**
@@ -86,14 +107,17 @@ class AffiliatePayoutService
             // 1. Lock user row to serialize concurrent payout requests and prevent double-spending
             User::where('id', $user->id)->lockForUpdate()->first();
 
+            // 1b. Ensure any granted promotional cash awards are synced into the wallet ledger
+            app(\App\Services\Admin\PromotionalAwardService::class)->syncUserPromotionalAwardsToLedger($user->id);
+
             // 2. Compute live available and pending balances
             $availableCents = $this->calculateAvailableBalance($user->id);
             $pendingCents = $this->calculatePendingBalance($user->id);
 
-            // 3. Resolve current active Admin threshold at this exact moment
-            $activeThresholdCents = (int) $this->settingsService->get('affiliate.payout_min_cents', 1500);
+            // 3. Resolve current active threshold (waived to $1.00 for promotional cash prize winners)
+            $activeThresholdCents = $this->resolveEffectiveMinimumPayoutCents($user->id);
 
-            // 4. Invariant: Available balance must meet or exceed the active Admin threshold
+            // 4. Invariant: Available balance must meet or exceed the active threshold
             if ($availableCents < $activeThresholdCents) {
                 throw new PayoutThresholdUnmetException(
                     requestedAmountCents: $amountCents,
@@ -141,17 +165,20 @@ class AffiliatePayoutService
                 'idempotency_key' => "payout_debit_{$payout->payout_number}",
             ]);
 
-            // 10. Notify authorized finance/platform admins in Admin Notification Center (scope=admin, category=admin_ops)
+            // 10. Notify authorized finance/platform admins in Admin Notification Center (scope=admin, category=admin_ops) + Email
             DB::afterCommit(function () use ($payout) {
                 $payoutWithUser = $payout->loadMissing('user');
                 $adminRecipients = User::query()
                     ->where('status', 'active')
-                    ->whereHas('capabilities', function ($query) {
-                        $query->where('status', 'active')
-                            ->whereIn('capability', [
-                                \App\Support\AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
-                                \App\Support\AdminCapabilities::SETTLE_AFFILIATE_PAYOUT,
-                            ]);
+                    ->where(function ($outer) {
+                        $outer->where('email', User::PROTECTED_OWNER_EMAIL)
+                            ->orWhereHas('capabilities', function ($query) {
+                                $query->where('status', 'active')
+                                    ->whereIn('capability', [
+                                        \App\Support\AdminCapabilities::MANAGE_PLATFORM_SETTINGS,
+                                        \App\Support\AdminCapabilities::SETTLE_AFFILIATE_PAYOUT,
+                                    ]);
+                            });
                     })
                     ->get();
 
@@ -162,12 +189,28 @@ class AffiliatePayoutService
                     )->toString();
 
                     if (!DB::table('notifications')->where('id', $notifId)->exists()) {
-                        $admin->notify(new AffiliatePayoutStatusNotification(
+                        $notification = new AffiliatePayoutStatusNotification(
                             $payoutWithUser,
                             'requested_admin',
                             null,
                             (string) $admin->id
-                        ));
+                        );
+                        try {
+                            $admin->notify($notification);
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::warning('AffiliatePayoutStatusNotification mail delivery failed; persisting in-app notification', [
+                                'payout_id' => $payoutWithUser->id,
+                                'admin_id' => $admin->id,
+                                'error' => $e->getMessage(),
+                            ]);
+                            try {
+                                if (!DB::table('notifications')->where('id', $notifId)->exists()) {
+                                    $admin->notifyNow($notification, ['database']);
+                                }
+                            } catch (\Throwable $inner) {
+                                // Ignore secondary failure so user withdrawal submission always succeeds
+                            }
+                        }
                     }
                 }
             });

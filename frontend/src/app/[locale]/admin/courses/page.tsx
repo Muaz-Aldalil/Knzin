@@ -30,6 +30,11 @@ import {
   ExternalLink,
   BookMarked,
   Filter,
+  ChevronUp,
+  ChevronDown,
+  ChevronsUp,
+  ChevronsDown,
+  Sparkles,
 } from 'lucide-react';
 
 export default function AdminCoursesPage() {
@@ -64,13 +69,42 @@ export default function AdminCoursesPage() {
     return single ? [single] : [];
   };
 
-  const { courses, pagination, kpis, isLoading, refetch } = useAdminCourses(
+  const {
+    courses,
+    pagination,
+    kpis,
+    isLoading,
+    refetch,
+    reorderCourse,
+    isReorderingCourse,
+  } = useAdminCourses(
     search,
     statusFilter === 'all' ? undefined : statusFilter === 'active',
     page,
     true,
     categoryFilter || undefined
   );
+
+  const handleReorderCourse = async (
+    courseId: string,
+    direction: 'up' | 'down' | 'top' | 'bottom'
+  ) => {
+    try {
+      await reorderCourse({ courseId, direction });
+      showSuccess(
+        isAr
+          ? 'تم تحديث ترتيب عرض الدورة بنجاح.'
+          : 'Course display order updated successfully.'
+      );
+      refetch();
+    } catch (err: any) {
+      console.error(err);
+      showError(
+        err?.message ||
+          (isAr ? 'فشل تحديث ترتيب الدورة.' : 'Failed to update course order.')
+      );
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,6 +144,66 @@ export default function AdminCoursesPage() {
   };
 
   const columns: Column<AdminCourse>[] = [
+    {
+      key: 'sort_order',
+      header: isAr ? 'الترتيب' : 'Order',
+      className: 'min-w-[130px] whitespace-nowrap',
+      render: (item) => {
+        const isFreeCourse = item.bundle_price_cents === 0;
+        if (isFreeCourse) {
+          return (
+            <span
+              data-testid={`course-pinned-free-${item.id}`}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-[11px] font-extrabold border border-emerald-500/30"
+            >
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span>{isAr ? 'مثبت بالأعلى (مجاني)' : 'Pinned Top (Free)'}</span>
+            </span>
+          );
+        }
+
+        return (
+          <div className="flex items-center gap-1" data-testid={`course-reorder-controls-${item.id}`}>
+            <button
+              type="button"
+              disabled={isReorderingCourse}
+              onClick={() => void handleReorderCourse(item.id, 'top')}
+              className="p-1 rounded-lg bg-surface-elevated hover:bg-primary/15 text-content-secondary hover:text-primary border border-border-subtle transition-colors cursor-pointer disabled:opacity-40"
+              title={isAr ? 'نقل للأول (الأعلى)' : 'Move to Top (First)'}
+            >
+              <ChevronsUp className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={isReorderingCourse}
+              onClick={() => void handleReorderCourse(item.id, 'up')}
+              className="p-1 rounded-lg bg-surface-elevated hover:bg-primary/15 text-content-secondary hover:text-primary border border-border-subtle transition-colors cursor-pointer disabled:opacity-40"
+              title={isAr ? 'تحريك خطوة للأعلى' : 'Move Up'}
+            >
+              <ChevronUp className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={isReorderingCourse}
+              onClick={() => void handleReorderCourse(item.id, 'down')}
+              className="p-1 rounded-lg bg-surface-elevated hover:bg-primary/15 text-content-secondary hover:text-primary border border-border-subtle transition-colors cursor-pointer disabled:opacity-40"
+              title={isAr ? 'تحريك خطوة للأسفل' : 'Move Down'}
+            >
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={isReorderingCourse}
+              onClick={() => void handleReorderCourse(item.id, 'bottom')}
+              className="p-1 rounded-lg bg-surface-elevated hover:bg-primary/15 text-content-secondary hover:text-primary border border-border-subtle transition-colors cursor-pointer disabled:opacity-40"
+              title={isAr ? 'نقل للأخير (الأسفل)' : 'Move to Bottom (Last)'}
+            >
+              <ChevronsDown className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        );
+      },
+    },
     {
       key: 'title',
       header: isAr ? 'الدورة التدريبية' : 'Course',
@@ -386,23 +480,71 @@ export default function AdminCoursesPage() {
         </div>
 
         {/* Action Buttons Row */}
-        <div className="flex items-center gap-2 pt-1">
-          <Link
-            href={`/${locale}/admin/courses/${item.id}`}
-            className="flex-1 inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors"
-            data-testid={`manage-course-${item.id}`}
-          >
-            <Edit3 className="w-3.5 h-3.5 text-primary" />
-            <span>{isAr ? 'إدارة المنهاج والمحتوى' : 'Manage Curriculum'}</span>
-          </Link>
-          <button
-            onClick={() => setCourseToDelete(item)}
-            className="p-2 rounded-xl bg-surface-elevated hover:bg-rose-500/10 border border-border-subtle text-content-muted hover:text-rose-400 transition-colors shrink-0 cursor-pointer"
-            title={isAr ? 'أرشفة / حذف الدورة' : 'Archive / Delete Course'}
-            aria-label={isAr ? 'أرشفة / حذف الدورة' : 'Archive / Delete Course'}
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+        <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+          {item.bundle_price_cents === 0 ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-[11px] font-extrabold border border-emerald-500/30">
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span>{isAr ? 'مثبت بالأعلى (مجاني)' : 'Pinned Top (Free)'}</span>
+            </span>
+          ) : (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={isReorderingCourse}
+                onClick={() => void handleReorderCourse(item.id, 'top')}
+                className="p-1.5 rounded-lg bg-surface-elevated border border-border-subtle text-content-secondary hover:text-primary cursor-pointer"
+                title={isAr ? 'نقل للأول' : 'Move First'}
+              >
+                <ChevronsUp className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={isReorderingCourse}
+                onClick={() => void handleReorderCourse(item.id, 'up')}
+                className="p-1.5 rounded-lg bg-surface-elevated border border-border-subtle text-content-secondary hover:text-primary cursor-pointer"
+                title={isAr ? 'للأعلى' : 'Move Up'}
+              >
+                <ChevronUp className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={isReorderingCourse}
+                onClick={() => void handleReorderCourse(item.id, 'down')}
+                className="p-1.5 rounded-lg bg-surface-elevated border border-border-subtle text-content-secondary hover:text-primary cursor-pointer"
+                title={isAr ? 'للأسفل' : 'Move Down'}
+              >
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={isReorderingCourse}
+                onClick={() => void handleReorderCourse(item.id, 'bottom')}
+                className="p-1.5 rounded-lg bg-surface-elevated border border-border-subtle text-content-secondary hover:text-primary cursor-pointer"
+                title={isAr ? 'نقل للأخير' : 'Move Last'}
+              >
+                <ChevronsDown className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 flex-1 justify-end">
+            <Link
+              href={`/${locale}/admin/courses/${item.id}`}
+              className="flex-1 inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors"
+              data-testid={`manage-course-${item.id}`}
+            >
+              <Edit3 className="w-3.5 h-3.5 text-primary" />
+              <span>{isAr ? 'إدارة المنهاج والمحتوى' : 'Manage Curriculum'}</span>
+            </Link>
+            <button
+              onClick={() => setCourseToDelete(item)}
+              className="p-2 rounded-xl bg-surface-elevated hover:bg-rose-500/10 border border-border-subtle text-content-muted hover:text-rose-400 transition-colors shrink-0 cursor-pointer"
+              title={isAr ? 'أرشفة / حذف الدورة' : 'Archive / Delete Course'}
+              aria-label={isAr ? 'أرشفة / حذف الدورة' : 'Archive / Delete Course'}
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     );

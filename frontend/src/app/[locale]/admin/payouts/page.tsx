@@ -104,17 +104,34 @@ export default function AdminPayoutsPage() {
     },
     {
       key: 'recipient_details',
-      header: isAr ? 'بيانات المستلم' : 'Recipient',
+      header: isAr ? 'بيانات المستلم والتواصل' : 'Recipient & Contact',
       render: (item) => (
-        <div className="text-xs">
+        <div className="text-xs space-y-0.5">
           {item.recipient_details ? (
             <>
               <span className="font-bold text-content-primary block">
-                {item.recipient_details.account_name || item.recipient_details.recipient_name || '—'}
+                {item.recipient_details.account_name ||
+                  item.recipient_details.recipient_name ||
+                  item.user?.display_name ||
+                  '—'}
               </span>
-              <span className="font-mono text-content-secondary">
-                {item.recipient_details.account_number || item.recipient_details.phone || '—'}
+              {item.user?.email && (
+                <span className="font-mono text-[11px] text-content-secondary block">
+                  {item.user.email}
+                </span>
+              )}
+              <span className="font-mono text-primary font-semibold block">
+                {item.recipient_details.account_identifier ||
+                  item.recipient_details.phone_number ||
+                  item.recipient_details.account_number ||
+                  item.recipient_details.phone ||
+                  '—'}
               </span>
+              {item.recipient_details.notes && (
+                <span className="text-[11px] text-content-muted block max-w-[240px] truncate" title={item.recipient_details.notes}>
+                  {item.recipient_details.notes}
+                </span>
+              )}
             </>
           ) : (
             <span className="text-content-muted">
@@ -205,11 +222,31 @@ export default function AdminPayoutsPage() {
             <span className="font-medium text-content-secondary capitalize">{item.payout_method}</span>
           </div>
           {item.recipient_details ? (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-content-muted">{isAr ? 'المستلم:' : 'Recipient:'}</span>
-              <span className="font-bold text-content-primary truncate max-w-[200px]">
-                {item.recipient_details.account_name || item.recipient_details.recipient_name || item.recipient_details.phone || '—'}
-              </span>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-content-muted">{isAr ? 'المستلم:' : 'Recipient:'}</span>
+                <span className="font-bold text-content-primary truncate max-w-[200px]">
+                  {item.recipient_details.account_name ||
+                    item.recipient_details.recipient_name ||
+                    item.user?.display_name ||
+                    '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-content-muted">{isAr ? 'رقم التواصل / الحساب:' : 'Contact / Account:'}</span>
+                <span className="font-mono font-bold text-primary truncate max-w-[200px]">
+                  {item.recipient_details.account_identifier ||
+                    item.recipient_details.phone_number ||
+                    item.recipient_details.account_number ||
+                    item.recipient_details.phone ||
+                    '—'}
+                </span>
+              </div>
+              {item.recipient_details.notes && (
+                <p className="text-[11px] text-content-secondary pt-0.5 border-t border-border-subtle">
+                  {item.recipient_details.notes}
+                </p>
+              )}
             </div>
           ) : (
             <span className="text-content-muted text-[11px] block">

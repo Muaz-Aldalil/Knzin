@@ -25,7 +25,7 @@ interface LessonVideoPlayerProps {
   watermarkText?: string;
   watermarkData?: WatermarkData | null;
   pricing?: PaywallPricing | null;
-  nextPart?: { part_number: number; title: string; duration_minutes: number } | null;
+  nextPart?: { part_number: number; title: string } | null;
   onBuyPart: () => void;
   onBuyBundle: () => void;
   onVideoStart?: (startSeconds: number) => void;

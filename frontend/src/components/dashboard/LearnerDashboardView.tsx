@@ -3,8 +3,18 @@
 import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { BookOpen, CheckCircle, Ticket, Sparkles, AlertCircle, ArrowUpRight } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle,
+  Ticket,
+  Sparkles,
+  AlertCircle,
+  ArrowUpRight,
+  Bookmark,
+  Trash2,
+} from 'lucide-react';
 import { useLearnerDashboard, EnrolledCourseItem } from '@/hooks/useLearnerDashboard';
+import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { JumpBackInHero } from './JumpBackInHero';
 import { EnrolledCourseCard } from './EnrolledCourseCard';
@@ -40,6 +50,7 @@ export function LearnerDashboardView() {
   const [checkoutItem, setCheckoutItem] = useState<CheckoutItemData | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isTicketsDrawerOpen, setIsTicketsDrawerOpen] = useState(false);
+  const { savedItems, removeSavedCourse } = useSavedCourses();
 
   const handleUpgradeClick = (course: EnrolledCourseItem) => {
     setCheckoutItem({
@@ -52,6 +63,85 @@ export function LearnerDashboardView() {
     });
     setIsCheckoutOpen(true);
   };
+
+  const renderSavedCoursesSection = () => (
+    <section
+      aria-labelledby="saved-courses-heading"
+      data-testid="dashboard-saved-courses-section"
+      className="space-y-4"
+    >
+      <div className="flex items-center justify-between">
+        <h2
+          id="saved-courses-heading"
+          className="text-lg sm:text-xl font-bold text-content-primary tracking-tight flex items-center gap-2"
+        >
+          <Bookmark className="w-5 h-5 text-primary" />
+          <span>{isRtl ? 'الدورات والأجزاء المحفوظة' : 'Saved Courses & Parts'}</span>
+        </h2>
+        <span className="text-xs text-content-muted font-medium tabular-nums">
+          {isRtl ? `${savedItems.length} محفوظة` : `${savedItems.length} Saved`}
+        </span>
+      </div>
+
+      {savedItems.length === 0 ? (
+        <div
+          data-testid="dashboard-saved-courses-empty"
+          className="p-6 rounded-2xl bg-surface border border-dashed border-border-subtle text-center"
+        >
+          <p className="text-xs sm:text-sm text-content-secondary">
+            {isRtl
+              ? 'لم تقم بحفظ أي دورة أو جزء بعد. اضغط على أيقونة الحفظ (Bookmark) في أي دورة للرجوع إليها سريعاً هنا.'
+              : 'No saved courses or parts yet. Click the Bookmark icon on any course or part to save it here.'}
+          </p>
+        </div>
+      ) : (
+        <div
+          data-testid="dashboard-saved-courses-grid"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+        >
+          {savedItems.map((item) => {
+            const itemTitle = isRtl ? item.title_ar : item.title_en;
+            const partLabel =
+              typeof item.part_number === 'number' && item.part_number > 0
+                ? isRtl
+                  ? `الجزء ${item.part_number}${item.part_title_ar ? `: ${item.part_title_ar}` : ''}`
+                  : `Part ${item.part_number}${item.part_title_en ? `: ${item.part_title_en}` : ''}`
+                : isRtl
+                ? 'الدورة الكاملة'
+                : 'Full Course';
+            const targetHref =
+              typeof item.part_number === 'number' && item.part_number > 0
+                ? `/courses/${item.slug}?part=${item.part_number}`
+                : `/courses/${item.slug}`;
+
+            return (
+              <div
+                key={item.id}
+                data-testid={`saved-course-item-${item.id}`}
+                className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border flex items-start justify-between gap-3 transition-colors"
+              >
+                <Link href={targetHref as any} className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-bold text-content-primary hover:text-primary transition-colors truncate">
+                    {itemTitle}
+                  </p>
+                  <p className="text-xs font-semibold text-primary truncate">{partLabel}</p>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => removeSavedCourse(item.id)}
+                  aria-label={isRtl ? 'إزالة من المحفوظات' : 'Remove from saved'}
+                  data-testid={`remove-saved-course-${item.id}`}
+                  className="p-1.5 rounded-lg text-content-muted hover:text-rose-500 hover:bg-surface-secondary transition-colors cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
 
   // State 1: Unauthenticated
   if (isUnauthenticated) {
@@ -66,29 +156,28 @@ export function LearnerDashboardView() {
         : 'Sign in to access your enrolled vocational courses, continue learning, and view your promotional tickets.');
 
     return (
-      <div className="max-w-2xl mx-auto my-16 p-8 rounded-3xl bg-surface border border-border-subtle text-center shadow-sm">
-        <div className="w-14 h-14 rounded-2xl bg-surface-secondary text-primary flex items-center justify-center mx-auto mb-4">
-          <BookOpen className="w-7 h-7" />
-        </div>
-        <h2 className="text-xl font-bold text-content-primary">
-          {unauthTitle}
-        </h2>
-        <p className="mt-2 text-sm text-content-secondary max-w-md mx-auto">
-          {unauthDesc}
-        </p>
-        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Link
-            href="/auth/login?redirect=/dashboard"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-bold transition-all shadow-xs"
-          >
-            <span>{isRtl ? 'تسجيل الدخول إلى حسابك' : 'Sign in to Your Account'}</span>
-          </Link>
-          <Link
-            href="/"
-            className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-secondary text-sm font-semibold transition-colors border border-border-subtle"
-          >
-            {isRtl ? 'تصفح الدورات' : 'Browse Courses'}
-          </Link>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 my-12 space-y-10">
+        {renderSavedCoursesSection()}
+        <div className="max-w-2xl mx-auto p-8 rounded-3xl bg-surface border border-border-subtle text-center shadow-sm">
+          <div className="w-14 h-14 rounded-2xl bg-surface-secondary text-primary flex items-center justify-center mx-auto mb-4">
+            <BookOpen className="w-7 h-7" />
+          </div>
+          <h2 className="text-xl font-bold text-content-primary">{unauthTitle}</h2>
+          <p className="mt-2 text-sm text-content-secondary max-w-md mx-auto">{unauthDesc}</p>
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/auth/login?redirect=/dashboard"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-bold transition-all shadow-xs"
+            >
+              <span>{isRtl ? 'تسجيل الدخول إلى حسابك' : 'Sign in to Your Account'}</span>
+            </Link>
+            <Link
+              href="/"
+              className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-secondary text-sm font-semibold transition-colors border border-border-subtle"
+            >
+              {isRtl ? 'تصفح الدورات' : 'Browse Courses'}
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -122,7 +211,10 @@ export function LearnerDashboardView() {
           {isRtl ? 'تعذر تحميل لوحة التدريب' : 'Unable to Load Learning Hub'}
         </h3>
         <p className="mt-1 text-xs text-red-700 dark:text-red-300">
-          {error?.message || (isRtl ? 'حدث خطأ غير متوقع في جلب بياناتك.' : 'An error occurred fetching your dashboard.')}
+          {error?.message ||
+            (isRtl
+              ? 'حدث خطأ غير متوقع في جلب بياناتك.'
+              : 'An error occurred fetching your dashboard.')}
         </p>
         <button
           type="button"
@@ -139,8 +231,7 @@ export function LearnerDashboardView() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-10">
       <FirstPurchaseInterestModal
         isCompletedOrder={
-          summary.enrolled_courses_count > 0 &&
-          summary.has_completed_interest_quiz === false
+          summary.enrolled_courses_count > 0 && summary.has_completed_interest_quiz === false
         }
       />
 
@@ -232,10 +323,16 @@ export function LearnerDashboardView() {
         </section>
       )}
 
+      {/* Dedicated Saved Courses Section (Local Storage — works for any user, admin, or influencer) */}
+      {renderSavedCoursesSection()}
+
       {/* Enrolled Courses Section */}
       <section aria-labelledby="enrolled-courses-heading" className="space-y-6">
         <div className="flex items-center justify-between">
-          <h2 id="enrolled-courses-heading" className="text-lg sm:text-xl font-bold text-content-primary tracking-tight">
+          <h2
+            id="enrolled-courses-heading"
+            className="text-lg sm:text-xl font-bold text-content-primary tracking-tight"
+          >
             {isRtl ? 'مناهجي التدريبية' : 'My Courses'}
           </h2>
           <span className="text-xs text-content-muted font-medium">

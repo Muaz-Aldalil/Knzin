@@ -33,10 +33,14 @@ class AdminPayoutResource extends JsonResource
             'recipient_details' => $recipientDetails,
             'status' => $this->status,
             'admin_reference_number' => $this->admin_reference_number,
+            'mtcn_reference' => $this->admin_reference_number,
             'receipt_sha256' => $this->receipt_sha256,
+            'has_receipt' => !empty($this->receipt_sha256),
             'admin_notes' => $this->admin_notes,
+            'rejection_reason' => $this->status === 'rejected' ? $this->admin_notes : null,
             'processed_by_admin_id' => $this->processed_by_admin_id,
             'processed_at' => $this->processed_at?->toIso8601String(),
+            'requested_at' => $this->created_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
             'user' => $this->whenLoaded('user', function () {
                 return [

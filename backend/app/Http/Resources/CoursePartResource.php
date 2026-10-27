@@ -14,8 +14,22 @@ class CoursePartResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $isAdmin = (bool) ($request->is('api/v1/admin/*') || $request->user('sanctum')?->isAdmin());
-        $isFree = (bool) ($this->is_free ?? ($this->part_number === 1));
+        $user = $request->user('sanctum') ?? $request->user();
+        $isAdminRoute = (bool) $request->is('api/v1/admin/*');
+        $canExploreAll = (bool) ($user && method_exists($user, 'canExploreAllCourses') && $user->canExploreAllCourses());
+        $isFreeCourse = $this->relationLoaded('course') && $this->course
+            ? ((int) $this->course->bundle_price_cents === 0)
+            : false;
+        $isFree = (bool) ($this->is_free || ((int) $this->part_number === 1) || $isFreeCourse);
+
+        $hasEntitlement = false;
+        if ($user && !$canExploreAll && !$isFree) {
+            $hasEntitlement = \App\Models\CourseEntitlement::query()
+                ->effective($user->id, $this->course_id, $this->id)
+                ->exists();
+        }
+
+        $isUnlocked = $isAdminRoute || $canExploreAll || $isFree || $hasEntitlement;
         $types = is_array($this->resource_types) ? $this->resource_types : ['video', 'pdf'];
 
         $hasVideo = in_array('video', $types, true);
@@ -39,14 +53,14 @@ class CoursePartResource extends JsonResource
             'has_video' => $hasVideo,
             'has_audio' => $hasAudio,
             'has_pdf' => $hasPdf,
-            'duration_minutes' => (int) $this->duration_minutes,
             'is_free' => $isFree,
+            'is_unlocked' => $isUnlocked,
             'is_active' => (bool) $this->is_active,
-            'video_url' => $isAdmin ? $this->video_url : null,
-            'audio_url' => $isAdmin ? $this->audio_url : null,
+            'video_url' => $isUnlocked ? $this->video_url : null,
+            'audio_url' => $isUnlocked ? $this->audio_url : null,
             'audio_title_ar' => $this->audio_title_ar ?? $this->title_ar,
             'audio_title_en' => $this->audio_title_en ?? $this->title_en,
-            'pdf_url' => $isAdmin ? $this->pdf_url : null,
+            'pdf_url' => $isUnlocked ? $this->pdf_url : null,
             'pdf_title_ar' => $this->pdf_title_ar,
             'pdf_title_en' => $this->pdf_title_en,
             'created_at' => $this->created_at?->toIso8601String(),

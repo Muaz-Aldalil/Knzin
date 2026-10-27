@@ -21,7 +21,6 @@ class UpdateCoursePartRequest extends AdminFormRequest
             'part_price_cents' => ['nullable', 'integer', 'min:0'],
             'part_promotional_tickets' => ['nullable', 'integer', 'min:0'],
             'display_price_label' => ['nullable', 'string', 'max:100'],
-            'duration_minutes' => ['nullable', 'integer', 'min:0'],
             'video_storage_path' => ['nullable', 'string', 'max:500'],
             'video_url' => ['nullable', 'string', 'max:1000', new SafeMediaUrl()],
             'audio_url' => ['nullable', 'string', 'max:1000', new SafeMediaUrl()],

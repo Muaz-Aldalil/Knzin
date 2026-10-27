@@ -88,6 +88,11 @@ export function resolveNotificationDestination(notification: NotificationItemTyp
     return '/admin/payouts';
   }
 
+  // 3d. Promotional Cash Award -> route directly to /tickets#wallet
+  if (notification.entity_type === 'promotional_award') {
+    return '/tickets#wallet';
+  }
+
   // 4. Admin Broadcast -> highlight the broadcast on /notifications
   if (notification.category === 'admin_broadcasts' && rawUrl === '/notifications') {
     return `/notifications?highlight=${encodeURIComponent(notification.id)}`;
@@ -283,7 +288,9 @@ export function NotificationItem({
         ? meta.commission_usd
         : typeof meta.amount_usd === 'string'
           ? `$${meta.amount_usd} USD`
-          : null;
+          : typeof meta.valuation_usd === 'string' && meta.valuation_usd
+            ? `${meta.valuation_usd} USD`
+            : null;
 
   // Dynamic CTA label based on notification type
   const actionCtaLabel = (() => {
@@ -301,6 +308,9 @@ export function NotificationItem({
     }
     if (notification.entity_type === 'winner') {
       return isRtl ? 'إكمال توثيق الفائز (KYC)' : 'Complete Winner KYC';
+    }
+    if (notification.entity_type === 'promotional_award' || action_url === '/tickets#wallet') {
+      return isRtl ? 'عرض المحفظة والجائزة النقدية' : 'View Wallet & Cash Prize';
     }
     if (notification.entity_type === 'draw' || category === 'prize_draw_promotions') {
       return isRtl ? 'فتح ساحة السحب والتفاصيل' : 'Open Draw Arena & Details';

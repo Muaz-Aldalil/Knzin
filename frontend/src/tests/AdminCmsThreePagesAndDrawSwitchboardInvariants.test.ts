@@ -43,14 +43,8 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
     assert.ok(
       countdownSource.includes('text-xs font-bold text-primary') &&
         countdownSource.includes('bg-primary hover:bg-primary-hover text-white') &&
-        countdownSource.includes('flex flex-row flex-wrap sm:flex-nowrap lg:flex-wrap xl:flex-nowrap items-center gap-2 sm:gap-2.5 pt-1 w-full') &&
-        countdownSource.includes('lg:col-span-7 min-w-0') &&
-        !countdownSource.includes('<ArrowRight') &&
-        !countdownSource.includes('<Gift') &&
-        countdownSource.includes('w-2.5 h-2.5 bg-primary') &&
-        !countdownSource.includes('w-10') &&
-        countdownSource.includes('whitespace-nowrap shrink-0'),
-      'HeroGrandPrizeCountdown uses primary color for top draw badge, renders icon-free Watch & Browse buttons responsively without mobile or desktop overflow, uses a dot for active draw indicator, and keeps Prev/Next draw buttons single-line responsive'
+        countdownSource.includes("['weekly', 'monthly', 'daily', 'hourly']"),
+      'HeroGrandPrizeCountdown uses primary color for top draw badge, renders stacked active draw tier rows (Weekly, Monthly, Daily, Hourly), and primary CTAs'
     );
     assert.ok(latestWinnersSource.includes('latest_winners_title_ar'), 'LatestThreeWinnersRow supports CMS title override');
     assert.ok(latestWinnersSource.includes('latest_winners_visible === false'), 'LatestThreeWinnersRow honors CMS visibility toggle');

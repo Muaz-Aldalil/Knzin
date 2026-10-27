@@ -80,6 +80,7 @@ Route::prefix('v1')->group(function () {
     // Promotional Draws Endpoints (US1 & US3) - Throttled 120 req/min (PROD-029)
     Route::get('/draws/active', [DrawController::class, 'active'])->middleware('throttle:120,1');
     Route::get('/draws/concluded', [DrawController::class, 'concluded'])->middleware('throttle:120,1');
+    Route::get('/draws/live-belt', [DrawController::class, 'liveBeltState'])->middleware('throttle:120,1');
     Route::post('/draws/sync-lifecycle', [DrawController::class, 'syncLifecycle'])->middleware('throttle:60,1');
 
     // Public Activity Feed Endpoints (US3 - Feature 004) - Throttled 120 req/min (PROD-029)
@@ -337,9 +338,8 @@ Route::prefix('v1')->group(function () {
 
         [$course, $part] = $authorizeProtectedMedia($courseSlug, $partNumber, 'pdf', $request);
 
-        $disposition = $request->boolean('inline')
-            ? 'inline; filename="lesson.pdf"'
-            : "attachment; filename=\"{$resourceId}.pdf\"";
+        // Downloading PDFs as attachments is prohibited; always serve inline inside the app
+        $disposition = 'inline; filename="lesson.pdf"';
 
         $headers = [
             'Content-Type' => 'application/pdf',
@@ -471,6 +471,7 @@ Route::prefix('v1')->group(function () {
             Route::patch('/draws/{drawId}/winner', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'update']);
             Route::get('/draws/{drawId}/belt-pool', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'beltPool']);
             Route::post('/draws/{drawId}/execute-live', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'executeLive']);
+            Route::post('/draws/live-belt/broadcast', [\App\Http\Controllers\Admin\AdminDrawWinnerController::class, 'broadcastLiveBelt']);
 
             Route::post('/awards', [\App\Http\Controllers\Admin\AdminPromotionalAwardController::class, 'store']);
 
@@ -482,6 +483,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/courses', [\App\Http\Controllers\Admin\AdminCourseController::class, 'store']);
             Route::get('/courses/{id}', [\App\Http\Controllers\Admin\AdminCourseController::class, 'show']);
             Route::patch('/courses/{id}', [\App\Http\Controllers\Admin\AdminCourseController::class, 'update']);
+            Route::patch('/courses/{id}/reorder', [\App\Http\Controllers\Admin\AdminCourseController::class, 'reorder']);
             Route::delete('/courses/{id}', [\App\Http\Controllers\Admin\AdminCourseController::class, 'destroy']);
             Route::post('/courses/{id}/toggle-status', [\App\Http\Controllers\Admin\AdminCourseController::class, 'toggleStatus']);
 
@@ -498,8 +500,12 @@ Route::prefix('v1')->group(function () {
         });
 
         // Users & Capabilities, and Centralized Audit Logs (manage_admin_capabilities)
-        Route::middleware('admin.capability:manage_admin_capabilities')->group(function () {
+        Route::middleware('admin.capability:manage_admin_capabilities,manage_platform_settings')->group(function () {
             Route::get('/users', [\App\Http\Controllers\Admin\AdminUserController::class, 'index']);
+            Route::patch('/users/{id}/influencer', [\App\Http\Controllers\Admin\AdminUserController::class, 'toggleInfluencer']);
+        });
+
+        Route::middleware('admin.capability:manage_admin_capabilities')->group(function () {
             Route::post('/users/{id}/capabilities', [\App\Http\Controllers\Admin\AdminCapabilityController::class, 'store']);
             Route::delete('/users/{id}/capabilities/{capability}', [\App\Http\Controllers\Admin\AdminCapabilityController::class, 'destroy']);
 

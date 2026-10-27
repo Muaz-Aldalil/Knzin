@@ -32,7 +32,7 @@ class AuthController extends ApiController
             'referral_code' => ['nullable', 'string', 'max:64'],
         ]);
 
-        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
         $rememberMe = (bool) ($validated['remember_me'] ?? false);
 
         $result = $this->otpAuthService->loginWithPassword(
@@ -88,7 +88,7 @@ class AuthController extends ApiController
             'referral_code' => ['nullable', 'string', 'max:64'],
         ]);
 
-        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
 
         $result = $this->otpAuthService->loginWithRememberToken(
             $validated['remember_token'],
@@ -195,7 +195,7 @@ class AuthController extends ApiController
             'device_fingerprint' => ['nullable', 'string', 'max:128'],
         ]);
 
-        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
         $deviceFp = $validated['device_fingerprint'] ?? $request->header('X-Device-Fingerprint');
 
         $result = $this->otpAuthService->resetPasswordWithOtp(
@@ -286,6 +286,10 @@ class AuthController extends ApiController
             'hasPassword' => $user->hasPassword(),
             'is_admin' => $isAdmin,
             'isAdmin' => $isAdmin,
+            'is_influencer' => $user->isInfluencer(),
+            'isInfluencer' => $user->isInfluencer(),
+            'can_explore_all_courses' => $user->canExploreAllCourses(),
+            'canExploreAllCourses' => $user->canExploreAllCourses(),
             'is_protected_owner' => $user->isProtectedOwner(),
             'security_questions_count' => $questionsCount,
             'has_security_questions' => $isAdmin && $questionsCount >= 3,
@@ -338,7 +342,7 @@ class AuthController extends ApiController
             'device_fingerprint' => ['nullable', 'string', 'max:128'],
         ]);
 
-        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
         $deviceFp = $validated['device_fingerprint'] ?? $request->header('X-Device-Fingerprint');
         $rememberMe = (bool) ($validated['remember_me'] ?? false);
 
@@ -402,7 +406,7 @@ class AuthController extends ApiController
         return $this->googleAuthService->getRedirectResponse(
             $request->input('mock_email'),
             $request->input('redirect'),
-            $request->input('referral_code') ?? $request->input('ref') ?? $request->cookie('knzin_ref')
+            $request->input('referral_code') ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code')
         );
     }
 
@@ -475,7 +479,7 @@ class AuthController extends ApiController
             );
         }
 
-        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
 
         $result = $this->googleAuthService->verifyIdToken(
             $token,

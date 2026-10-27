@@ -25,7 +25,7 @@ class AffiliatePayoutController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'amount_cents' => 'required|integer|min:1',
-            'payout_method' => 'required|string|in:mastercard,western_union,manual_contact,usdt,zain_cash,asia_hawala',
+            'payout_method' => 'required|string|in:stripe,mastercard,western_union,manual_contact,usdt,zain_cash,asia_hawala',
             'recipient_details' => 'required|array',
         ]);
 

@@ -12,7 +12,7 @@ import {
 const srcRoot = path.resolve(__dirname, '..');
 
 describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter DB Serial Reveal, 3D Flipping Winner Popup & Clean Raffle Arena', () => {
-  it('1. Enforces strict Admin-only role gate (returns null for regular users and guests — FR-001)', () => {
+  it('1. Enforces Admin-only studio controls while allowing public viewers to watch the live Moving Belt viewport (Feature 032 Decision A5)', () => {
     const studioSrc = fs.readFileSync(
       path.join(srcRoot, 'components/draws/AdminMovingBeltStudio.tsx'),
       'utf8'
@@ -21,8 +21,9 @@ describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter 
     assert.ok(
       studioSrc.includes('useAdminSession()') &&
         studioSrc.includes("can('manage_platform_settings')") &&
-        studioSrc.includes('if (!isAdmin) {\n    return null;\n  }'),
-      'AdminMovingBeltStudio must gate rendering via useAdminSession + manage_platform_settings and return null for non-admins'
+        studioSrc.includes('{isAdmin && (') &&
+        studioSrc.includes('/draws/live-belt'),
+      'AdminMovingBeltStudio must gate studio controls via isAdmin while syncing the Moving Belt viewport for public viewers via /draws/live-belt'
     );
   });
 

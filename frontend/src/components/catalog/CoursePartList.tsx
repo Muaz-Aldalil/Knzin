@@ -1,8 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { PlayCircle, Clock, Ticket, Lock, BookOpen } from 'lucide-react';
+import {
+  PlayCircle,
+  Ticket,
+  Lock,
+  BookOpen,
+  Bookmark,
+  Share2,
+  Check,
+  FileText,
+  Headphones,
+  Video,
+} from 'lucide-react';
 import { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
 import {
   Accordion,
@@ -11,6 +23,10 @@ import {
   AccordionContent,
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
+import { useSavedCourses } from '@/hooks/useSavedCourses';
+import { useAuth } from '@/hooks/useAuth';
+import { shareOrCopyAffiliateUrl } from '@/lib/affiliate-share';
+import { toast } from 'sonner';
 
 export interface CoursePartData {
   id: string;
@@ -23,8 +39,8 @@ export interface CoursePartData {
   part_promotional_tickets: number;
   display_price_label: string;
   resource_types: string[];
-  duration_minutes: number;
   is_free?: boolean;
+  is_unlocked?: boolean;
   video_url?: string | null;
   audio_url?: string | null;
   audio_duration_seconds?: number | null;
@@ -40,22 +56,41 @@ export interface CoursePartData {
 interface CoursePartListProps {
   courseId: string;
   courseTitle: string;
+  courseTitleAr?: string;
+  courseTitleEn?: string;
   courseSlug?: string;
   parts: CoursePartData[];
   onSelectPart: (item: CheckoutItemData) => void;
   isCourseEnrolled?: boolean;
+  canExploreAll?: boolean;
   ownedPartIds?: string[];
   ownedPartNumbers?: number[];
   resumePartNumber?: number;
 }
 
+function resolveMediaUrl(rawUrl?: string | null): string {
+  const raw = (rawUrl || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) {
+    return raw;
+  }
+  if (typeof window !== 'undefined') {
+    const apiHost = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || window.location.origin;
+    return raw.startsWith('/') ? `${apiHost}${raw}` : `${apiHost}/${raw}`;
+  }
+  return raw;
+}
+
 export default function CoursePartList({
   courseId,
   courseTitle,
+  courseTitleAr,
+  courseTitleEn,
   courseSlug,
   parts,
   onSelectPart,
   isCourseEnrolled = false,
+  canExploreAll = false,
   ownedPartIds = [],
   ownedPartNumbers = [],
   resumePartNumber,
@@ -63,9 +98,65 @@ export default function CoursePartList({
   const locale = useLocale();
   const isRtl = locale === 'ar';
   const t = useTranslations('catalog');
+  const { user } = useAuth();
+  const { isSaved, toggleSave } = useSavedCourses();
+  const [sharedPartNum, setSharedPartNum] = useState<number | null>(null);
+
+  const hasExplorerAccess = Boolean(
+    canExploreAll ||
+      user?.can_explore_all_courses ||
+      user?.canExploreAllCourses ||
+      user?.is_admin ||
+      user?.isAdmin ||
+      user?.is_influencer ||
+      user?.isInfluencer
+  );
+
+  const handleToggleSavePart = (e: React.MouseEvent, part: CoursePartData) => {
+    e.stopPropagation();
+    const added = toggleSave({
+      slug: courseSlug || 'course',
+      title_ar: courseTitleAr || courseTitle,
+      title_en: courseTitleEn || courseTitle,
+      partNumber: part.part_number,
+      partTitle_ar: part.title_ar,
+      partTitle_en: part.title_en,
+      priceUsd: Number((part.part_price_cents / 100).toFixed(2)),
+      tickets: part.part_promotional_tickets,
+      itemType: 'part',
+    });
+
+    toast.success(
+      added
+        ? isRtl
+          ? `تم حفظ الجزء ${part.part_number} في المحفوظات`
+          : `Part ${part.part_number} saved to My Learning Hub`
+        : isRtl
+          ? `تمت إزالة الجزء ${part.part_number} من المحفوظات`
+          : `Part ${part.part_number} removed from Saved`
+    );
+  };
+
+  const handleSharePart = async (e: React.MouseEvent, part: CoursePartData) => {
+    e.stopPropagation();
+    const partTitle = isRtl ? part.title_ar : part.title_en;
+    await shareOrCopyAffiliateUrl({
+      pathOrUrl: `/${locale}/courses/${courseSlug || 'course'}?part=${part.part_number}`,
+      title: `${courseTitle} - ${partTitle}`,
+      user,
+      locale,
+    });
+    setSharedPartNum(part.part_number);
+    setTimeout(() => setSharedPartNum(null), 2000);
+    toast.success(
+      isRtl
+        ? 'تم نسخ رابط إحالة هذا الجزء (عمولة الشريك 40%)!'
+        : 'Part affiliate link copied (40% partner commission)!'
+    );
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
         <div>
           <h3 className="text-lg font-black text-content-primary flex items-center gap-2">
@@ -74,79 +165,93 @@ export default function CoursePartList({
           </h3>
           <p className="text-xs text-content-secondary mt-0.5">
             {isRtl
-              ? 'مخطط المنهاج التطبيقي مقسم لأجزاء مركزة (ملفات PDF + ملخصات صوتية)'
-              : 'Practical curriculum divided into focused modular parts (PDFs + Audio Summaries)'}
+              ? 'اختر أي جزء لعرض الوصف وملف الـ PDF والشرح الصوتي أو المرئي مباشرة داخل التطبيق'
+              : 'Select any part to view its description, in-app PDF reader, and audio/video directly inside the app'}
           </p>
         </div>
         <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs text-content-muted font-bold tabular-nums">
-          {parts.length} {isRtl ? 'أجزاء تطبيقية' : 'Training Parts'}
+          {parts.length} {isRtl ? 'أجزاء' : 'Parts'}
         </span>
       </div>
 
-      {/* Vertex-style Timeline Curriculum with shadcn Accordion */}
+      {/* Simplified Modular Parts List with Inline Non-Downloadable Stage */}
       <div className="relative rounded-2xl border border-border-subtle bg-surface shadow-sm overflow-hidden divide-y divide-border-subtle">
         <Accordion type="multiple" defaultValue={['part-1']} className="w-full">
           {parts.map((part) => {
             const partTitle = isRtl ? part.title_ar : part.title_en;
             const syllabus = isRtl ? part.syllabus_ar : part.syllabus_en;
-            const isFirstFree = part.is_free !== undefined ? part.is_free : (part.part_number === 1);
+            const isFirstFree = part.is_free !== undefined ? part.is_free : part.part_number === 1;
             const isOwnedPart =
               isCourseEnrolled ||
+              hasExplorerAccess ||
               ownedPartIds.includes(part.id) ||
               ownedPartNumbers.includes(part.part_number);
-            const isPartAccessible = isOwnedPart || isFirstFree;
+            const isPartAccessible = isOwnedPart || isFirstFree || part.part_price_cents === 0;
             const isResumedPart = resumePartNumber !== undefined && resumePartNumber === part.part_number;
             const lessonHref = `/courses/${courseSlug || 'course'}/learn?part=${part.part_number}`;
+            const partSaved = isSaved(courseSlug || 'course', part.part_number);
+            const partPriceFormatted = `$${(part.part_price_cents / 100).toFixed(2)}`;
+
+            const resolvedPdf = resolveMediaUrl(part.pdf_url);
+            const resolvedAudio = resolveMediaUrl(part.audio_url);
+            const resolvedVideo = resolveMediaUrl(part.video_url);
 
             return (
               <AccordionItem
                 key={part.id}
                 value={`part-${part.part_number}`}
+                data-testid={`course-part-item-${part.part_number}`}
                 className="border-b border-border-subtle last:border-b-0 hover:bg-surface-secondary/20 transition-colors"
               >
                 <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  {/* Left: Timeline Node & Title */}
-                  <div className="flex items-start gap-4 flex-1">
-                    {/* Node circle on neutral dark surface per Law 2 */}
+                  {/* Start: Part Number, Title & Price = Ticket */}
+                  <div className="flex items-start gap-3.5 flex-1 min-w-0">
                     <div className="relative flex flex-col items-center shrink-0">
                       <span
                         className={`flex size-9 items-center justify-center rounded-xl text-xs font-black font-mono tabular-nums bg-surface-secondary ${
-                          isPartAccessible
-                            ? 'text-emerald-400'
-                            : 'text-content-secondary'
+                          isPartAccessible ? 'text-emerald-400' : 'text-content-secondary'
                         }`}
                       >
                         {part.part_number}
                       </span>
                     </div>
 
-                    <div className="space-y-1.5 flex-1 min-w-0">
-                      <div className="flex items-center gap-3 flex-wrap">
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="text-xs font-extrabold text-primary">
+                          {isRtl ? `الجزء ${part.part_number}` : `Part ${part.part_number}`}
+                        </span>
+
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-brand-gold font-mono tabular-nums">
+                          <Ticket className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {part.part_price_cents === 0 || isFirstFree
+                              ? isRtl
+                                ? 'مجاني'
+                                : 'Free'
+                              : isRtl
+                                ? `(${partPriceFormatted} = ${part.part_promotional_tickets} تذكرة)`
+                                : `(${partPriceFormatted} = ${part.part_promotional_tickets} Ticket)`}
+                          </span>
+                        </span>
+
                         {isPartAccessible ? (
-                          <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-emerald-400 font-semibold text-[11px]">
+                          <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold text-[11px]">
                             <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
                             <span>
                               {isOwnedPart
-                                ? (isRtl ? 'متاح للدراسة' : 'Unlocked')
-                                : (isRtl ? 'معاينة مفتوحة' : 'Free Preview')}
+                                ? isRtl
+                                  ? 'مفتوح بالكامل'
+                                  : 'Unlocked'
+                                : isRtl
+                                  ? 'معاينة مفتوحة'
+                                  : 'Free Preview'}
                             </span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-medium text-content-muted">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-content-muted">
                             <Lock className="w-3 h-3 text-content-muted shrink-0" />
-                            <span>{isRtl ? `الجزء ${part.part_number}` : `Part ${part.part_number}`}</span>
-                          </span>
-                        )}
-
-                        <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-mono text-content-muted tabular-nums">
-                          <Clock className="w-3 h-3" />
-                          <span>{part.duration_minutes} {isRtl ? 'دقيقة' : 'min'}</span>
-                        </span>
-
-                        {!isFirstFree && (
-                          <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] font-bold text-brand-gold tabular-nums">
-                            <Ticket className="w-3 h-3" />
-                            <span>{part.part_promotional_tickets} {isRtl ? 'تذكرة سحب مرفقة' : 'Included Ticket'}</span>
+                            <span>{isRtl ? 'مغلق' : 'Locked'}</span>
                           </span>
                         )}
                       </div>
@@ -157,36 +262,219 @@ export default function CoursePartList({
                     </div>
                   </div>
 
-                  {/* Right: Actions & USD-Only Pricing */}
-                  <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border-subtle">
+                  {/* End: Save Part, Share Part Affiliate Link & Unlock/Open Button */}
+                  <div className="flex items-center justify-between md:justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border-subtle">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleSavePart(e, part)}
+                        data-testid={`part-save-btn-${part.part_number}`}
+                        aria-label={isRtl ? 'حفظ هذا الجزء' : 'Save this part'}
+                        className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                          partSaved
+                            ? 'bg-brand-gold/15 border-brand-gold/40 text-brand-gold'
+                            : 'bg-surface-secondary border-border-subtle text-content-secondary hover:text-content-primary'
+                        }`}
+                      >
+                        <Bookmark className={`w-4 h-4 ${partSaved ? 'fill-brand-gold' : ''}`} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => void handleSharePart(e, part)}
+                        data-testid={`part-share-btn-${part.part_number}`}
+                        aria-label={isRtl ? 'مشاركة رابط الإحالة لهذا الجزء' : 'Share affiliate link for this part'}
+                        className="w-9 h-9 rounded-lg border border-border-subtle bg-surface-secondary text-content-secondary hover:text-brand-gold flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        {sharedPartNum === part.part_number ? (
+                          <Check className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <Share2 className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+
                     {isPartAccessible ? (
                       <Link
                         href={lessonHref as any}
                         data-testid={`start-part-btn-${part.part_number}`}
-                        className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5"
+                        className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5"
                       >
                         <PlayCircle className="w-4 h-4" />
                         <span>
                           {isResumedPart
-                            ? (isRtl ? 'متابعة الدرس' : 'Continue Lesson')
-                            : (isRtl ? 'بدء الدرس' : 'Start Lesson')}
+                            ? isRtl
+                              ? 'متابعة الدرس'
+                              : 'Continue Lesson'
+                            : isRtl
+                              ? 'فتح صفحة الدرس'
+                              : 'Open Lesson'}
                         </span>
                       </Link>
                     ) : (
-                      <div className="flex items-center gap-3">
-                        <div className="text-start md:text-end">
-                          <bdi dir="ltr" className="text-sm sm:text-base font-extrabold text-content-primary font-mono tabular-nums block">
-                            ${(part.part_price_cents / 100).toFixed(2)}
-                          </bdi>
-                        </div>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        data-testid={`buy-part-btn-${part.part_number}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectPart({
+                            courseId,
+                            courseTitle,
+                            itemType: 'part',
+                            partId: part.id,
+                            partNumber: part.part_number,
+                            partTitle,
+                            priceCents: part.part_price_cents,
+                            promotionalTickets: part.part_promotional_tickets,
+                            displayPriceLabel: partPriceFormatted,
+                          });
+                        }}
+                        className="font-bold text-xs rounded-lg font-mono tabular-nums"
+                      >
+                        {isRtl
+                          ? `شراء الجزء (${partPriceFormatted} = ${part.part_promotional_tickets} تذكرة)`
+                          : `Buy Part (${partPriceFormatted} = ${part.part_promotional_tickets} Ticket)`}
+                      </Button>
+                    )}
+                  </div>
+                </div>
 
+                {/* Expandable Part Description & Inline Non-Downloadable Content */}
+                <AccordionTrigger className="px-5 py-2.5 text-xs font-bold text-content-secondary hover:text-content-primary hover:bg-transparent">
+                  <span>
+                    {isPartAccessible
+                      ? isRtl
+                        ? 'عرض وصف الجزء والمحتوى (PDF / صوت / فيديو داخل التطبيق)'
+                        : 'View Part Description & In-App Content (PDF / Audio / Video)'
+                      : isRtl
+                        ? 'عرض وصف هذا الجزء'
+                        : 'View Part Description'}
+                  </span>
+                </AccordionTrigger>
+
+                <AccordionContent className="px-4 sm:px-5 pb-5 text-xs sm:text-sm text-content-secondary leading-relaxed">
+                  <div
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="p-4 rounded-xl bg-surface-secondary/60 border border-border-subtle space-y-4 select-none"
+                  >
+                    {/* 1. Admin Part Description */}
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-extrabold text-primary block">
+                        {isRtl ? 'وصف ومحتوى هذا الجزء:' : 'Part Description & Overview:'}
+                      </span>
+                      <p className="font-medium text-content-primary leading-relaxed whitespace-pre-line">
+                        {syllabus}
+                      </p>
+                    </div>
+
+                    {/* 2. Inline Protected Media Viewers (When Unlocked / Free / Admin / Influencer) */}
+                    {isPartAccessible ? (
+                      <div className="space-y-4 pt-2 border-t border-border-subtle">
+                        {/* Inline Audio Player (Non-downloadable) */}
+                        {resolvedAudio && (
+                          <div
+                            data-testid={`inline-part-audio-${part.part_number}`}
+                            className="p-3.5 rounded-xl bg-surface border border-border-subtle space-y-2"
+                          >
+                            <div className="flex items-center gap-2 text-xs font-extrabold text-primary">
+                              <Headphones className="w-4 h-4 shrink-0" />
+                              <span>
+                                {isRtl
+                                  ? 'الملخص الصوتي (استماع داخل التطبيق فقط - غير قابل للتحميل)'
+                                  : 'Audio Summary (In-App Stream Only - Non-Downloadable)'}
+                              </span>
+                            </div>
+                            <audio
+                              controls
+                              controlsList="nodownload noplaybackrate"
+                              onContextMenu={(e) => e.preventDefault()}
+                              preload="metadata"
+                              src={resolvedAudio}
+                              className="w-full h-9"
+                            />
+                          </div>
+                        )}
+
+                        {/* Inline Video Player (Non-downloadable) */}
+                        {resolvedVideo && (
+                          <div
+                            data-testid={`inline-part-video-${part.part_number}`}
+                            className="p-3.5 rounded-xl bg-surface border border-border-subtle space-y-2"
+                          >
+                            <div className="flex items-center gap-2 text-xs font-extrabold text-primary">
+                              <Video className="w-4 h-4 shrink-0" />
+                              <span>
+                                {isRtl
+                                  ? 'الفيديو التطبيقي (مشاهدة داخل التطبيق فقط - غير قابل للتحميل)'
+                                  : 'Training Video (In-App View Only - Non-Downloadable)'}
+                              </span>
+                            </div>
+                            <video
+                              controls
+                              controlsList="nodownload"
+                              disablePictureInPicture
+                              onContextMenu={(e) => e.preventDefault()}
+                              playsInline
+                              preload="metadata"
+                              src={resolvedVideo}
+                              className="w-full aspect-video rounded-lg bg-black object-contain"
+                            />
+                          </div>
+                        )}
+
+                        {/* Inline PDF Reader (Non-downloadable) */}
+                        {resolvedPdf ? (
+                          <div
+                            data-testid={`inline-part-pdf-${part.part_number}`}
+                            className="rounded-xl bg-surface border border-border-subtle overflow-hidden"
+                          >
+                            <div className="p-3 bg-surface-secondary border-b border-border-subtle flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-xs font-extrabold text-brand-gold">
+                                <FileText className="w-4 h-4 shrink-0" />
+                                <span>
+                                  {isRtl
+                                    ? part.pdf_title_ar || 'ملف الـ PDF التطبيقي (قراءة داخل التطبيق فقط)'
+                                    : part.pdf_title_en || 'Practical PDF Guide (In-App Reading Only)'}
+                                </span>
+                              </div>
+                            </div>
+                            <iframe
+                              src={`${resolvedPdf}#toolbar=0&navpanes=0&scrollbar=1`}
+                              title={partTitle}
+                              className="w-full h-[460px] sm:h-[560px] border-0 bg-surface"
+                            />
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between flex-wrap gap-3 pt-1">
+                            <span className="text-xs text-content-secondary">
+                              {isRtl
+                                ? 'افتح مشغل الدرس لعرض الحقيبة التطبيقية التفاعلية الكاملة (PDF + الصوت داخل التطبيق).'
+                                : 'Open the lesson player to view the full interactive study guide (in-app PDF & Audio).'}
+                            </span>
+                            <Link
+                              href={lessonHref as any}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors"
+                            >
+                              <PlayCircle className="w-3.5 h-3.5" />
+                              <span>{isRtl ? 'فتح محتوى الجزء داخل التطبيق' : 'Open In-App Part Content'}</span>
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="pt-2 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <span className="text-xs text-content-muted">
+                          {isRtl
+                            ? 'ملف الـ PDF والمقطع الصوتي/المرئي متاحان للفتح داخل التطبيق فور شراء هذا الجزء أو الباقة الكاملة.'
+                            : 'The in-app PDF and audio/video stream unlock immediately upon purchasing this part or the full bundle.'}
+                        </span>
                         <Button
                           type="button"
                           variant="primary"
                           size="sm"
-                          data-testid={`buy-part-btn-${part.part_number}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
+                          onClick={() =>
                             onSelectPart({
                               courseId,
                               courseTitle,
@@ -196,35 +484,17 @@ export default function CoursePartList({
                               partTitle,
                               priceCents: part.part_price_cents,
                               promotionalTickets: part.part_promotional_tickets,
-                              displayPriceLabel: `$${(part.part_price_cents / 100).toFixed(2)}`,
-                            });
-                          }}
-                          className="font-bold text-xs rounded-lg"
+                              displayPriceLabel: partPriceFormatted,
+                            })
+                          }
+                          className="font-bold text-xs rounded-lg shrink-0 font-mono tabular-nums"
                         >
-                          {isRtl ? 'فتح الجزء ($2.00)' : 'Unlock ($2.00)'}
+                          {isRtl
+                            ? `شراء هذا الجزء (${partPriceFormatted} = ${part.part_promotional_tickets} تذكرة)`
+                            : `Buy Part (${partPriceFormatted} = ${part.part_promotional_tickets} Ticket)`}
                         </Button>
                       </div>
                     )}
-                  </div>
-                </div>
-
-                {/* Collapsible Syllabus Details via Accordion */}
-                <AccordionTrigger className="px-5 py-2 text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-transparent">
-                  <span>{isRtl ? 'تفاصيل المحاور والملفات المرفقة' : 'View Syllabus & Included Files'}</span>
-                </AccordionTrigger>
-                <AccordionContent className="px-5 pb-4 text-xs sm:text-sm text-content-secondary leading-relaxed bg-surface-secondary/50 rounded-xl mx-4 mb-3">
-                  <p className="font-medium pt-2">{syllabus}</p>
-                  <div className="mt-3 flex items-center gap-3 flex-wrap text-[11px] text-content-muted">
-                    <span className="font-bold text-content-primary">{isRtl ? 'المحتوى المرفق:' : 'Included:'}</span>
-                    <span className="inline-flex items-center bg-transparent border-0 p-0 text-content-secondary">
-                      {isRtl ? '• دليل تطبيقي (PDF)' : '• Practical Guide (PDF)'}
-                    </span>
-                    <span className="inline-flex items-center bg-transparent border-0 p-0 text-content-secondary">
-                      {isRtl ? '• ملخص صوتي مركّز (MP3)' : '• Audio Summary (MP3)'}
-                    </span>
-                    <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold font-semibold">
-                      {isRtl ? '• تذكرة سحب مرفقة' : '• Included Draw Ticket'}
-                    </span>
                   </div>
                 </AccordionContent>
               </AccordionItem>

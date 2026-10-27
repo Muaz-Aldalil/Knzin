@@ -19,17 +19,22 @@ class AffiliateAttributionService
             return null;
         }
 
-        // 1. Try finding by learner_code directly on users table
-        $user = User::where('learner_code', $normalized)->first();
+        // 1. Try finding by learner_code directly on users table (case-insensitive)
+        $user = User::where('learner_code', $normalized)
+            ->orWhere('learner_code', strtoupper($normalized))
+            ->first();
         if ($user && $user->status === 'deactivated' && $user->merged_into_user_id) {
             $user = User::where('id', $user->merged_into_user_id)->where('status', 'active')->first();
         } elseif ($user && $user->status !== 'active') {
             $user = null;
         }
 
-        // 2. If not found, try finding via custom_slug on affiliate_profiles
+        // 2. If not found, try finding via custom_slug on affiliate_profiles (case-insensitive)
         if ($user === null) {
-            $profile = AffiliateProfile::where('custom_slug', $normalized)
+            $profile = AffiliateProfile::where(function ($q) use ($normalized) {
+                $q->where('custom_slug', $normalized)
+                  ->orWhere('custom_slug', strtolower($normalized));
+            })
                 ->where('status', 'active')
                 ->with('user')
                 ->first();
@@ -49,10 +54,14 @@ class AffiliateAttributionService
             return null;
         }
 
+        $effectiveRateBps = (int) ($user->custom_commission_rate_bps
+            ?? app(\App\Services\PlatformSettingsService::class)->get('affiliate.commission_rate_bps', 4000));
+
         return [
             'valid' => true,
             'referrer_id' => $user->id,
             'referral_code' => $user->learner_code,
+            'commission_rate_bps' => $effectiveRateBps,
             'referrer' => [
                 'display_name' => $user->display_name ?? 'KNZiN Member',
                 'avatar_url' => $user->avatar_url,
@@ -125,16 +134,55 @@ class AffiliateAttributionService
         $ipHash = $ip ? hash('sha256', $ip . $salt) : null;
         $uaHash = $userAgent ? hash('sha256', $userAgent . $salt) : null;
 
+        // Resolve immutable locked commission rate:
+        // 1. Buyer's permanently locked rate from initial attribution/signup (if same referrer)
+        // 2. Referrer's custom rate (e.g., Influencer/Partner locked rate)
+        // 3. Current platform default rate (4000 bps = 40%)
+        $lockedBuyerRate = ($buyerUser && $buyerUser->referred_by_user_id === $referrer->id && $buyerUser->locked_commission_rate_bps !== null)
+            ? (int) $buyerUser->locked_commission_rate_bps
+            : null;
+
+        $commissionRateBps = (int) ($lockedBuyerRate
+            ?? $referrer->custom_commission_rate_bps
+            ?? app(\App\Services\PlatformSettingsService::class)->get('affiliate.commission_rate_bps', 4000));
+
         return ReferralAttribution::create([
             'order_id' => $order->id,
             'referrer_user_id' => $referrer->id,
             'buyer_user_id' => $order->user_id,
             'referral_code' => $resolved['referral_code'],
             'campaign_tag' => $campaignTag,
-            'commission_rate_bps' => app(\App\Services\PlatformSettingsService::class)->get('affiliate.commission_rate_bps', 4000),
+            'commission_rate_bps' => $commissionRateBps,
             'attribution_type' => 'cookie',
             'ip_hash' => $ipHash,
             'user_agent_hash' => $uaHash,
         ]);
+    }
+
+    /**
+     * Permanently bind referrer and lock the commission rate on the referred buyer account
+     * so future purchases (even 1, 2, or 3+ years later) preserve the exact rate at attribution time.
+     */
+    public function lockReferralOnUser(User $buyer, User|string $referrer, ?int $explicitRateBps = null): void
+    {
+        $referrerUser = is_string($referrer) ? User::find($referrer) : $referrer;
+        if (!$referrerUser || $this->isSelfReferral($referrerUser, $buyer->id, $buyer->email)) {
+            return;
+        }
+
+        $updates = [];
+        if (empty($buyer->referred_by_user_id)) {
+            $updates['referred_by_user_id'] = $referrerUser->id;
+        }
+
+        if ($buyer->locked_commission_rate_bps === null && ($buyer->referred_by_user_id === null || $buyer->referred_by_user_id === $referrerUser->id)) {
+            $updates['locked_commission_rate_bps'] = $explicitRateBps
+                ?? (int) ($referrerUser->custom_commission_rate_bps
+                    ?? app(\App\Services\PlatformSettingsService::class)->get('affiliate.commission_rate_bps', 4000));
+        }
+
+        if (!empty($updates)) {
+            $buyer->update($updates);
+        }
     }
 }

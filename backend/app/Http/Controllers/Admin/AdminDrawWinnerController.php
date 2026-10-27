@@ -89,9 +89,119 @@ class AdminDrawWinnerController extends ApiController
             payload: $payload
         );
 
+        $resolved = (new DrawWinnerResource($concludedDraw))->resolve($request);
+        $winningSerial = DrawLifecycleService::normalizeTicketSerial(
+            (string) ($concludedDraw->winner?->winning_ticket_serial ?? $payload['winning_ticket_serial'] ?? 'KNZ-9042')
+        );
+        $pool = $this->drawLifecycle->buildBeltPool(
+            draw: $concludedDraw,
+            totalSlots: 84,
+            landingIndex: 64,
+            actor: $request->user()
+        );
+        $tickets = $pool['tickets'] ?? [];
+        $tickets[64] = $winningSerial;
+
+        \Illuminate\Support\Facades\Cache::put('knzin_live_belt_spin', [
+            'status' => 'spinning',
+            'spin_id' => (string) ($request->input('spin_id') ?: \Illuminate\Support\Str::uuid()),
+            'draw_id' => (string) $concludedDraw->id,
+            'tier' => (string) ($concludedDraw->tier ?: ($payload['tier'] ?? 'daily')),
+            'winning_ticket_serial' => $winningSerial,
+            'winner_masked_name' => (string) ($resolved['winner']['masked_name'] ?? $concludedDraw->winner?->winner_masked_name ?? ''),
+            'winner_governorate' => (string) ($resolved['winner']['governorate'] ?? $concludedDraw->winner?->winner_governorate ?? ''),
+            'prize_title_ar' => (string) ($concludedDraw->prize?->title_ar ?? '$500 كاش'),
+            'prize_title_en' => (string) ($concludedDraw->prize?->title_en ?? '$500 Cash'),
+            'valuation_usd' => (float) ($concludedDraw->prize?->valuation_usd ?? 500),
+            'landing_index' => 64,
+            'tickets' => array_values($tickets),
+            'concluded_draw' => $resolved,
+            'started_at' => now('UTC')->toIso8601String(),
+        ], now()->addMinutes(5));
+
         return $this->successResponse([
-            'concluded_draw' => (new DrawWinnerResource($concludedDraw))->resolve($request),
+            'concluded_draw' => $resolved,
         ]);
+    }
+
+    /**
+     * Broadcast or clear a live Moving-Belt spin state for public viewers on /draws.
+     */
+    public function broadcastLiveBelt(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['nullable', 'string', 'in:spinning,settled,idle,typing,rolling,revealed'],
+            'spin_id' => ['nullable', 'string', 'max:100'],
+            'draw_id' => ['nullable', 'string', 'max:100'],
+            'tier' => ['nullable', 'string', 'in:hourly,daily,weekly,monthly'],
+            'winning_ticket_serial' => ['nullable', 'string', 'max:64'],
+            'winner_masked_name' => ['nullable', 'string', 'max:120'],
+            'winner_governorate' => ['nullable', 'string', 'max:80'],
+            'prize_title_ar' => ['nullable', 'string', 'max:255'],
+            'prize_title_en' => ['nullable', 'string', 'max:255'],
+            'valuation_usd' => ['nullable', 'numeric', 'min:0'],
+            'prize_valuation_usd' => ['nullable', 'numeric', 'min:0'],
+            'belt_spin_seconds' => ['nullable', 'integer', 'min:3', 'max:120'],
+            'landing_index' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'tickets' => ['nullable', 'array'],
+            'tickets.*' => ['string', 'max:64'],
+            'belt_tickets' => ['nullable', 'array'],
+            'belt_tickets.*' => ['string', 'max:64'],
+        ]);
+
+        $status = $validated['status'] ?? 'spinning';
+        if ($status === 'idle') {
+            \Illuminate\Support\Facades\Cache::forget('knzin_live_belt_spin');
+            return $this->successResponse(['live_spin' => ['status' => 'idle', 'spin_id' => null]]);
+        }
+
+        $existing = \Illuminate\Support\Facades\Cache::get('knzin_live_belt_spin', []);
+        $winningSerial = isset($validated['winning_ticket_serial'])
+            ? DrawLifecycleService::normalizeTicketSerial((string) $validated['winning_ticket_serial'])
+            : ($existing['winning_ticket_serial'] ?? '#KNZ-9042');
+        $effectiveUsd = isset($validated['prize_valuation_usd'])
+            ? (float) $validated['prize_valuation_usd']
+            : (isset($validated['valuation_usd']) ? (float) $validated['valuation_usd'] : ($existing['valuation_usd'] ?? 500));
+        $effectiveTickets = $validated['belt_tickets'] ?? $validated['tickets'] ?? ($existing['tickets'] ?? []);
+        $spinSeconds = (int) ($validated['belt_spin_seconds'] ?? ($existing['belt_spin_seconds'] ?? 12));
+        $maskedName = $validated['winner_masked_name'] ?? ($existing['winner_masked_name'] ?? '');
+        $governorate = $validated['winner_governorate'] ?? ($existing['winner_governorate'] ?? '');
+        $prizeTitleAr = $validated['prize_title_ar'] ?? ($existing['prize_title_ar'] ?? '$500 كاش');
+        $prizeTitleEn = $validated['prize_title_en'] ?? ($existing['prize_title_en'] ?? '$500 Cash');
+
+        $state = array_merge(is_array($existing) ? $existing : [], [
+            'status' => $status,
+            'spin_id' => (string) ($validated['spin_id'] ?? \Illuminate\Support\Str::uuid()),
+            'draw_id' => $validated['draw_id'] ?? ($existing['draw_id'] ?? null),
+            'tier' => $validated['tier'] ?? ($existing['tier'] ?? 'daily'),
+            'winning_ticket_serial' => $winningSerial,
+            'winner_masked_name' => $maskedName,
+            'winner_governorate' => $governorate,
+            'prize_title_ar' => $prizeTitleAr,
+            'prize_title_en' => $prizeTitleEn,
+            'valuation_usd' => $effectiveUsd,
+            'prize_valuation_usd' => $effectiveUsd,
+            'belt_spin_seconds' => $spinSeconds,
+            'landing_index' => (int) ($validated['landing_index'] ?? ($existing['landing_index'] ?? 64)),
+            'tickets' => $effectiveTickets,
+            'belt_tickets' => $effectiveTickets,
+            'winner' => [
+                'winning_ticket_serial' => $winningSerial,
+                'selection_mode' => 'targeted',
+                'masked_name' => $maskedName,
+                'governorate' => $governorate,
+                'country_code' => 'SD',
+                'belt_spin_seconds' => $spinSeconds,
+                'prize_valuation_usd' => $effectiveUsd,
+                'prize_title_ar' => $prizeTitleAr,
+                'prize_title_en' => $prizeTitleEn,
+            ],
+            'started_at' => now('UTC')->toIso8601String(),
+        ]);
+
+        \Illuminate\Support\Facades\Cache::put('knzin_live_belt_spin', $state, now()->addMinutes(5));
+
+        return $this->successResponse(['live_spin' => $state]);
     }
 
     /**

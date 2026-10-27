@@ -118,9 +118,9 @@ class AffiliateLedgerEntry extends Model
     public function scopeMatureAvailable(Builder $query): Builder
     {
         return $query->where(function (Builder $q) {
-            // Mature credits
+            // Mature credits (including instant promotional cash award credits)
             $q->where(function (Builder $credits) {
-                $credits->whereIn('entry_type', ['sales_commission', 'co_prize_credit', 'reversal_credit'])
+                $credits->whereIn('entry_type', ['sales_commission', 'co_prize_credit', 'promotional_award_credit', 'reversal_credit'])
                     ->where(function (Builder $status) {
                         $status->whereIn('status', ['available', 'cleared'])
                             ->orWhere(function (Builder $maturePending) {

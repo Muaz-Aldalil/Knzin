@@ -7,7 +7,7 @@ import { useRouter } from '@/i18n/routing';
 import { X, Ticket, Loader2 } from 'lucide-react';
 import LegalShieldCheckbox from './LegalShieldCheckbox';
 import { QuizAnswers } from './AntiPiracyQuizModal';
-import PaymentGatewaySelector, { PaymentGatewayType } from './PaymentGatewaySelector';
+import { PaymentGatewayType } from './PaymentGatewaySelector';
 import { useCheckout } from '@/hooks/useCheckout';
 import { useAuth } from '@/hooks/useAuth';
 import { getPreferredLoginPath } from '@/lib/admin/device';
@@ -296,18 +296,7 @@ export default function CheckoutBottomSheet({
             </div>
           </div>
 
-          {/* 2. Payment Method Selection (100% USD) */}
-          <div data-testid="checkout-step-payment-methods">
-            <PaymentGatewaySelector
-              selectedGateway={selectedGateway}
-              onSelectGateway={setSelectedGateway}
-              amountIqd={item.itemType === 'bundle' ? 10 : 2}
-              amountUsdCents={item.itemType === 'bundle' ? 1000 : 200}
-              disabled={isLoading || isInitiatingPayment}
-            />
-          </div>
-
-          {/* 3. Required Legal Shield Acknowledgment Checkbox */}
+          {/* 2. Required Legal Shield Acknowledgment & Terms/Privacy Checkbox (Single Payment Method — No Gateway Selector) */}
           <div data-testid="checkout-step-acknowledgment">
             <LegalShieldCheckbox
               checked={legalAgreed}

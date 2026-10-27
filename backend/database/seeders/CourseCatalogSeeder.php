@@ -768,6 +768,7 @@ class CourseCatalogSeeder extends Seeder
             // Universal USD-only pricing, 12 Included Draw Tickets on $10 6-Part Bundle (vs 6 tickets when bought individually)
             $cData['bundle_price_cents'] = 1000;
             $cData['bundle_promotional_tickets'] = 12;
+            $cData['sort_order'] = $cData['sort_order'] ?? ($idx + 1);
             $cData['sales_base_count'] = $cData['sales_base_count'] ?? (2397 + ($idx * 43));
             $cData['compare_at_price_cents'] = 1200;
             $cData['compare_at_tickets'] = 6;
@@ -809,6 +810,7 @@ class CourseCatalogSeeder extends Seeder
                 $pData['audio_title_en'] = $pData['audio_title_en'] ?? "Built-In Audio Lesson (MP3) — {$pData['title_en']}";
                 $pData['preview_summary_ar'] = str_replace($regionalSearch, $regionalReplace, $pData['preview_summary_ar'] ?? $pData['syllabus_ar']);
                 $pData['preview_summary_en'] = str_replace($regionalSearch, $regionalReplace, $pData['preview_summary_en'] ?? $pData['syllabus_en']);
+                unset($pData['duration_minutes']);
 
                 CoursePart::updateOrCreate(
                     [

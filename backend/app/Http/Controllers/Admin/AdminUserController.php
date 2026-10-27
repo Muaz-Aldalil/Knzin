@@ -3,13 +3,22 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
+use App\Http\Requests\Admin\AdminFormRequest;
 use App\Http\Requests\Admin\ListUsersRequest;
 use App\Http\Resources\Admin\AdminUserResource;
 use App\Models\User;
+use App\Services\Admin\AdminAuditWriter;
+use App\Support\AdminCapabilities;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class AdminUserController extends ApiController
 {
+    public function __construct(
+        protected AdminAuditWriter $auditWriter
+    ) {
+    }
+
     /**
      * Search global user directory for administrative operations.
      */
@@ -17,15 +26,16 @@ class AdminUserController extends ApiController
     {
         $perPage = min(25, max(1, (int) $request->query('per_page', 15)));
         $page = max(1, (int) $request->query('page', 1));
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search', ''));
 
         $query = User::with(['adminCapabilities'])->withCount(['orders', 'adminSecurityQuestions'])->orderBy('created_at', 'desc');
 
-        if ($search) {
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
-                $q->where('email', 'like', "{$search}%")
-                  ->orWhere('id', $search)
-                  ->orWhere('learner_code', $search);
+                $q->where('email', 'like', "%{$search}%")
+                  ->orWhere('display_name', 'like', "%{$search}%")
+                  ->orWhere('id', 'like', "{$search}%")
+                  ->orWhere('learner_code', 'like', "%{$search}%");
             });
         }
 
@@ -40,5 +50,56 @@ class AdminUserController extends ApiController
                 'total' => $paginator->total(),
             ],
         ]);
+    }
+
+    /**
+     * Grant or revoke Influencer course-exploration permission for a user.
+     */
+    public function toggleInfluencer(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'is_influencer' => ['nullable', 'boolean'],
+            'custom_commission_rate_bps' => ['nullable', 'integer', 'min:0', 'max:10000'],
+        ]);
+
+        $targetUser = User::findOrFail($id);
+        $beforeState = [
+            'is_influencer' => (bool) $targetUser->is_influencer,
+            'custom_commission_rate_bps' => $targetUser->custom_commission_rate_bps,
+        ];
+
+        $newIsInfluencer = array_key_exists('is_influencer', $validated) && $validated['is_influencer'] !== null
+            ? (bool) $validated['is_influencer']
+            : !((bool) $targetUser->is_influencer);
+
+        $targetUser->is_influencer = $newIsInfluencer;
+        if (array_key_exists('custom_commission_rate_bps', $validated) && $validated['custom_commission_rate_bps'] !== null) {
+            $targetUser->custom_commission_rate_bps = (int) $validated['custom_commission_rate_bps'];
+        } elseif ($newIsInfluencer && $targetUser->custom_commission_rate_bps === null) {
+            $targetUser->custom_commission_rate_bps = 4000;
+        }
+        $targetUser->save();
+
+        $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_ADMIN_CAPABILITIES);
+        $this->auditWriter->record(
+            context: $auditContext,
+            action: $newIsInfluencer ? 'grant_influencer_permission' : 'revoke_influencer_permission',
+            targetType: 'user',
+            targetId: (string) $targetUser->id,
+            beforeState: $beforeState,
+            afterState: [
+                'is_influencer' => (bool) $targetUser->is_influencer,
+                'custom_commission_rate_bps' => $targetUser->custom_commission_rate_bps,
+            ],
+            outcome: 'success',
+            reasonCode: $newIsInfluencer ? 'INFLUENCER_GRANTED' : 'INFLUENCER_REVOKED'
+        );
+
+        $fresh = $targetUser->fresh()->load(['adminCapabilities'])->loadCount(['orders', 'adminSecurityQuestions']);
+        $resolved = (new AdminUserResource($fresh))->resolve($request);
+
+        return $this->successResponse(array_merge($resolved, [
+            'user' => $resolved,
+        ]));
     }
 }

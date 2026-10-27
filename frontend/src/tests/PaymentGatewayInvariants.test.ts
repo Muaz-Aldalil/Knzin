@@ -63,14 +63,15 @@ describe('Feature 007: Payment Gateway & Polling UI Invariants', () => {
     assert.ok(!selectorSrc.includes("id: 'asiahawala'"), 'Digital Wallet 2 (asiahawala) must be removed');
   });
 
-  it('defaults CheckoutBottomSheet to stripe gateway while keeping simulator selectable in dev', () => {
+  it('defaults CheckoutBottomSheet to stripe gateway directly without gateway selector box (Feature 032 Decision A6)', () => {
     const sheetSrc = fs.readFileSync(
       path.join(SRC_ROOT, 'components/checkout/CheckoutBottomSheet.tsx'),
       'utf8'
     );
     assert.ok(
-      sheetSrc.includes("useState<PaymentGatewayType>('stripe')"),
-      'CheckoutBottomSheet must default selectedGateway to stripe'
+      sheetSrc.includes("useState<PaymentGatewayType>('stripe')") &&
+        !sheetSrc.includes('<PaymentGatewaySelector'),
+      'CheckoutBottomSheet must default selectedGateway to stripe without rendering PaymentGatewaySelector'
     );
   });
 

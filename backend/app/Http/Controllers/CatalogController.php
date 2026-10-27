@@ -28,7 +28,9 @@ class CatalogController extends ApiController
 
         $courses = Cache::remember($cacheKey, 300, function () use ($sort, $limit, $category) {
             $query = Course::where('is_active', true)
-                ->withCount('parts');
+                ->withCount('parts')
+                ->orderByRaw('CASE WHEN bundle_price_cents = 0 THEN 0 ELSE 1 END ASC')
+                ->orderBy('sort_order', 'asc');
 
             if ($sort === 'newest') {
                 $query->orderBy('created_at', 'desc');

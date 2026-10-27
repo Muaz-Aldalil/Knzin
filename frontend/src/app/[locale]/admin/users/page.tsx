@@ -9,7 +9,8 @@ import { DataTable, Column } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { CapabilityManager } from '@/components/admin/CapabilityManager';
 import { formatDate } from '@/lib/admin/format';
-import { UserCheck, Search, Shield, ShieldCheck, X, Copy, Check, Lock } from 'lucide-react';
+import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
+import { UserCheck, Search, Shield, ShieldCheck, X, Copy, Check, Lock, Sparkles } from 'lucide-react';
 
 const CAPABILITY_LABELS: Record<string, { ar: string; en: string }> = {
   manage_admin_capabilities: { ar: 'إدارة المشرفين', en: 'Manage Admins' },
@@ -25,6 +26,7 @@ export default function AdminUsersPage() {
   const isAr = locale === 'ar';
 
   const { user: currentAdmin } = useAdminSession();
+  const { showSuccess, showError } = useAdminFeedback();
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
@@ -37,7 +39,30 @@ export default function AdminUsersPage() {
     isLoading,
     grantCapability,
     revokeCapability,
+    toggleInfluencer,
+    isTogglingInfluencer,
   } = useAdminUsers(page, activeSearch);
+
+  const handleToggleInfluencer = async (item: UserItem) => {
+    const nextValue = !item.is_influencer;
+    try {
+      await toggleInfluencer({ userId: item.id, is_influencer: nextValue });
+      showSuccess(
+        nextValue
+          ? isAr
+            ? 'تم منح المستخدم صلاحية مؤثر (استكشاف جميع الدورات والمحتوى).'
+            : 'Influencer permission granted (full course exploration unlocked).'
+          : isAr
+            ? 'تم إلغاء صلاحية المؤثر من المستخدم.'
+            : 'Influencer permission revoked.'
+      );
+      if (selectedUser && String(selectedUser.id) === String(item.id)) {
+        setSelectedUser((prev) => (prev ? { ...prev, is_influencer: nextValue } : null));
+      }
+    } catch (err: any) {
+      showError(err?.message || (isAr ? 'فشل تحديث صلاحية المؤثر.' : 'Failed to update Influencer permission.'));
+    }
+  };
 
   const handleCopyId = (id: string | number) => {
     const strId = String(id);
@@ -90,21 +115,37 @@ export default function AdminUsersPage() {
     },
     {
       key: 'email',
-      header: isAr ? 'البريد الإلكتروني' : 'User Email',
+      header: isAr ? 'المستخدم والبريد' : 'User & Email',
       className: 'min-w-[200px] max-w-[280px]',
       render: (item) => (
         <div className="space-y-0.5 py-0.5 min-w-0">
+          {item.display_name && (
+            <span className="font-extrabold text-content-primary text-xs block truncate">
+              {item.display_name}
+            </span>
+          )}
           <span
             className="font-bold text-content-primary text-sm block truncate"
             title={item.email}
           >
             {item.email}
           </span>
-          {item.learner_code && (
-            <span className="font-mono text-xs text-primary block truncate font-medium">
-              <bdi dir="ltr">{item.learner_code}</bdi>
-            </span>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            {item.learner_code && (
+              <span className="font-mono text-xs text-primary block truncate font-medium">
+                <bdi dir="ltr">{item.learner_code}</bdi>
+              </span>
+            )}
+            {item.is_influencer && (
+              <span
+                data-testid={`user-influencer-badge-${item.id}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-gold/15 text-brand-gold text-[10px] font-extrabold border border-brand-gold/30"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>{isAr ? 'مؤثر معتمد' : 'Influencer'}</span>
+              </span>
+            )}
+          </div>
         </div>
       ),
     },
@@ -195,7 +236,26 @@ export default function AdminUsersPage() {
         }
 
         return (
-          <div className="flex items-center justify-end whitespace-nowrap">
+          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+            <button
+              type="button"
+              disabled={isTogglingInfluencer}
+              onClick={() => void handleToggleInfluencer(item)}
+              data-testid={`toggle-influencer-btn-${item.id}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                item.is_influencer
+                  ? 'bg-brand-gold/15 border-brand-gold/40 text-brand-gold hover:bg-brand-gold/25'
+                  : 'bg-surface-elevated border-border-subtle text-content-secondary hover:text-brand-gold'
+              }`}
+              title={
+                isAr
+                  ? 'منح أو سحب صلاحية مؤثر (استكشاف جميع الدورات مجاناً)'
+                  : 'Grant or revoke Influencer course exploration permission'
+              }
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>{item.is_influencer ? (isAr ? 'مؤثر ✓' : 'Influencer ✓') : (isAr ? 'منح مؤثر' : 'Make Influencer')}</span>
+            </button>
             <button
               onClick={() => handleSelectUserForAccess(item)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs cursor-pointer active:scale-95"
@@ -327,13 +387,13 @@ export default function AdminUsersPage() {
 
           {/* Search */}
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
+            <div className="relative flex-1 sm:w-72">
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={isAr ? 'بحث بالبريد أو المعرف...' : 'Search email or ID...'}
-                className="w-full sm:w-64 ps-10 pe-4 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary focus:outline-hidden transition-colors"
+                placeholder={isAr ? 'بحث بالاسم، البريد، المعرف أو الكود...' : 'Search username, email, ID or code...'}
+                className="w-full sm:w-72 ps-10 pe-4 py-2 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary focus:outline-hidden transition-colors"
               />
               <Search className="w-4 h-4 text-content-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -379,6 +439,8 @@ export default function AdminUsersPage() {
           <CapabilityManager
             user={selectedUser}
             currentUserId={currentAdmin?.id}
+            onToggleInfluencer={() => handleToggleInfluencer(selectedUser)}
+            isTogglingInfluencer={isTogglingInfluencer}
             onGrant={async (cap, just) => {
               await grantCapability({ userId: selectedUser.id, capability: cap, justification: just });
               // update local selected user

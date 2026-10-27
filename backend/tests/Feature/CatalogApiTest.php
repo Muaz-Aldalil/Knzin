@@ -128,7 +128,6 @@ class CatalogApiTest extends TestCase
                             'part_promotional_tickets',
                             'display_price_label',
                             'resource_types',
-                            'duration_minutes',
                         ],
                     ],
                 ],

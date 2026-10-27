@@ -27,6 +27,7 @@ export function AffiliateLedgerTable({
 
   const filterOptions: { label: string; value: LedgerEntryType }[] = [
     { label: isRtl ? 'الكل' : 'All', value: 'all' },
+    { label: isRtl ? 'الجوائز والمكافآت النقدية' : 'Cash Prizes & Awards', value: 'promotional_award_credit' },
     { label: isRtl ? 'عمولات المبيعات' : 'Sales Commissions', value: 'sales_commission' },
     { label: isRtl ? 'مكافآت السحب (40%)' : '40% Co-Prize', value: 'co_prize_credit' },
     { label: isRtl ? 'سحوبات الأرباح' : 'Payout Debits', value: 'payout_debit' },
@@ -81,6 +82,13 @@ export function AffiliateLedgerTable({
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-content-secondary">
             <ArrowDownLeft className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             <span>{isRtl ? 'مكافأة فوز 40%' : '40% Co-Prize'}</span>
+          </span>
+        );
+      case 'promotional_award_credit':
+        return (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-content-secondary">
+            <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span>{isRtl ? 'جائزة / مكافأة نقدية' : 'Cash Prize / Award'}</span>
           </span>
         );
       case 'payout_debit':

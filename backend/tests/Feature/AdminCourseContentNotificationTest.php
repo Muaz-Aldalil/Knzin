@@ -166,7 +166,6 @@ class AdminCourseContentNotificationTest extends TestCase
             part: $this->coursePart,
             data: [
                 'video_url' => 'https://example.com/videos/lesson1_v2.mp4',
-                'duration_minutes' => 60,
             ],
             actor: $this->admin,
             auditContext: $this->auditContext
@@ -197,7 +196,6 @@ class AdminCourseContentNotificationTest extends TestCase
                 'title_en' => 'New Advanced Part',
                 'syllabus_ar' => 'محتوى متقدم',
                 'syllabus_en' => 'Advanced Content',
-                'duration_minutes' => 30,
             ],
             actor: $this->admin,
             auditContext: $this->auditContext

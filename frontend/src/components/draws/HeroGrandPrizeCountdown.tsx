@@ -15,10 +15,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/api-client';
 
-const SHOWCASE_TIERS: DrawTier[] = ['monthly', 'weekly', 'daily'];
+const SHOWCASE_TIERS: DrawTier[] = ['weekly', 'monthly', 'daily', 'hourly'];
 const TIER_PRIORITY: Record<DrawTier, number> = {
-  monthly: 1,
-  weekly: 2,
+  weekly: 1,
+  monthly: 2,
   daily: 3,
   hourly: 4,
 };
@@ -261,7 +261,71 @@ export function HeroGrandPrizeCountdown() {
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      {/* Main Interactive Hero Draw Card (Cycles across Monthly, Weekly, Daily) */}
+      {/* Stacked Active Draw Tier Bars (Weekly, Monthly, Daily, Hourly — matching Admin Draws) */}
+      <div
+        data-testid="landing-draw-tiers-stack"
+        className="space-y-2.5"
+      >
+        {threeDrawCards.map((drawCard, idx) => {
+          const isSelected = idx === safeIndex;
+          const tierLabel = getDrawNameByTier(drawCard.tier, isAr, drawCard.title);
+          const usdVal = drawCard.prize?.valuation_usd
+            ? `$${drawCard.prize.valuation_usd.toLocaleString()}`
+            : '';
+          const tierColors: Record<string, string> = {
+            weekly: 'border-amber-500/70 bg-amber-950/35 text-amber-300',
+            monthly: 'border-purple-500/70 bg-purple-950/35 text-purple-300',
+            daily: 'border-emerald-500/70 bg-emerald-950/35 text-emerald-300',
+            hourly: 'border-sky-500/70 bg-sky-950/35 text-sky-300',
+          };
+          const barStyle =
+            tierColors[drawCard.tier] || 'border-primary/60 bg-surface-secondary text-primary';
+
+          return (
+            <button
+              key={drawCard.id}
+              type="button"
+              onClick={() => setActiveIndex(idx)}
+              data-testid={`landing-draw-tier-bar-${drawCard.tier}`}
+              className={`w-full rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 transition-all cursor-pointer ${barStyle} ${
+                isSelected ? 'ring-2 ring-amber-400/50 shadow-md' : 'opacity-90 hover:opacity-100'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+                <span>
+                  {drawCard.tier === 'weekly'
+                    ? '🔥'
+                    : drawCard.tier === 'monthly'
+                    ? '👑'
+                    : drawCard.tier === 'daily'
+                    ? '⚡'
+                    : '⏱️'}
+                </span>
+                <span>{tierLabel}</span>
+                {usdVal && (
+                  <bdi dir="ltr" className="font-black">
+                    ({usdVal})
+                  </bdi>
+                )}
+              </div>
+              <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
+                <span className="opacity-85">{isAr ? 'تبقى:' : 'Ends in:'}</span>
+                <div className="scale-90 origin-end">
+                  <CountdownClock
+                    targetDate={drawCard.ends_at}
+                    serverTimeUtc={serverTimeUtc}
+                    size="sm"
+                    showDays={drawCard.tier === 'monthly' || drawCard.tier === 'weekly'}
+                    variant="overlay"
+                  />
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Interactive Hero Draw Card (Cycles across Monthly, Weekly, Daily, Hourly) */}
       <div
         data-testid="hero-grand-prize-card"
         data-active-draw-tier={activeDraw.tier}

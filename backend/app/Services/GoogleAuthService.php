@@ -139,12 +139,12 @@ class GoogleAuthService
         }
 
         // Attach referral_code if provided and not yet attributed
-        $referralCode = $request->input('referral_code') ?? $request->input('ref') ?? $request->cookie('knzin_ref');
+        $referralCode = $request->input('referral_code') ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
         if (empty($googleUser->referred_by_user_id) && !empty($referralCode)) {
             $attributionService = app(\App\Services\AffiliateAttributionService::class);
             $resolved = $attributionService->resolveReferralCode((string) $referralCode);
             if ($resolved && !$attributionService->isSelfReferral($resolved['referrer_id'], $googleUser->id, $googleUser->email)) {
-                $googleUser->update(['referred_by_user_id' => $resolved['referrer_id']]);
+                $attributionService->lockReferralOnUser($googleUser, $resolved['referrer_id'], $resolved['commission_rate_bps'] ?? null);
             }
         }
 
@@ -288,7 +288,7 @@ class GoogleAuthService
             $attributionService = app(\App\Services\AffiliateAttributionService::class);
             $resolved = $attributionService->resolveReferralCode($referralCode);
             if ($resolved && !$attributionService->isSelfReferral($resolved['referrer_id'], $user->id, $user->email)) {
-                $user->update(['referred_by_user_id' => $resolved['referrer_id']]);
+                $attributionService->lockReferralOnUser($user, $resolved['referrer_id'], $resolved['commission_rate_bps'] ?? null);
             }
         }
 

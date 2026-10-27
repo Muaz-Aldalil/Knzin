@@ -697,6 +697,7 @@ class OtpAuthService
                 'status' => 'active',
                 'email_verified_at' => now(),
                 'referred_by_user_id' => $guestHasPaidOrder ? $guestUser?->referred_by_user_id : null,
+                'locked_commission_rate_bps' => $guestHasPaidOrder ? $guestUser?->locked_commission_rate_bps : null,
                 'registration_device_fingerprint' => $cleanFp,
             ];
 
@@ -716,6 +717,7 @@ class OtpAuthService
                 'email_verified_at' => $user->email_verified_at ?? now(),
                 'avatar_url' => $user->avatar_url ?? $guestUser?->avatar_url,
                 'referred_by_user_id' => $user->referred_by_user_id ?? ($guestHasPaidOrder ? $guestUser?->referred_by_user_id : null),
+                'locked_commission_rate_bps' => $user->locked_commission_rate_bps ?? ($guestHasPaidOrder ? $guestUser?->locked_commission_rate_bps : null),
             ];
 
             if (!empty($pendingDisplayName) && (empty($user->display_name) || $user->display_name === 'ضيف')) {
@@ -780,14 +782,14 @@ class OtpAuthService
 
     protected function applyReferralCode(User $user, string $referralCode): void
     {
+        $attributionService = app(\App\Services\AffiliateAttributionService::class);
         $directReferrer = User::where('id', $referralCode)->orWhere('learner_code', $referralCode)->first();
         if ($directReferrer && $directReferrer->id !== $user->id) {
-            $user->update(['referred_by_user_id' => $directReferrer->id]);
+            $attributionService->lockReferralOnUser($user, $directReferrer);
         } else {
-            $attributionService = app(\App\Services\AffiliateAttributionService::class);
             $resolved = $attributionService->resolveReferralCode($referralCode);
             if ($resolved && !$attributionService->isSelfReferral($resolved['referrer_id'], $user->id, $user->email)) {
-                $user->update(['referred_by_user_id' => $resolved['referrer_id']]);
+                $attributionService->lockReferralOnUser($user, $resolved['referrer_id'], $resolved['commission_rate_bps'] ?? null);
             }
         }
     }

@@ -44,6 +44,11 @@ class AdminCourseService
             [$normalizedCategories, $categoryAr, $categoryEn] = $this->resolveCategoriesForWrite($data);
             $this->syncFiltersIntoCmsRegistry($normalizedCategories, $actor);
 
+            $bundlePriceCents = (int) ($data['bundle_price_cents'] ?? 1000);
+            $defaultSortOrder = $bundlePriceCents === 0
+                ? 0
+                : ((int) Course::max('sort_order') + 1);
+
             $course = Course::create([
                 'slug' => $slug,
                 'title_ar' => $data['title_ar'],
@@ -54,9 +59,10 @@ class AdminCourseService
                 'description_ar' => $data['description_ar'],
                 'description_en' => $data['description_en'] ?? $data['description_ar'],
                 'cover_image_url' => $data['cover_image_url'] ?? '',
-                'bundle_price_cents' => (int) ($data['bundle_price_cents'] ?? 1000),
+                'bundle_price_cents' => $bundlePriceCents,
                 'bundle_promotional_tickets' => (int) ($data['bundle_promotional_tickets'] ?? 15),
-                'display_price_label' => $data['display_price_label'] ?? $this->formatIqdPrice((int) ($data['bundle_price_cents'] ?? 1000)),
+                'display_price_label' => $data['display_price_label'] ?? $this->formatIqdPrice($bundlePriceCents),
+                'sort_order' => isset($data['sort_order']) ? max(0, (int) $data['sort_order']) : $defaultSortOrder,
                 'is_active' => $data['is_active'] ?? true,
                 'outcomes' => $data['outcomes'] ?? null,
                 'curriculum_summary_ar' => $data['curriculum_summary_ar'] ?? null,
@@ -118,9 +124,16 @@ class AdminCourseService
             if (isset($data['bundle_price_cents'])) {
                 $cents = max(0, (int) $data['bundle_price_cents']);
                 $updateFields['bundle_price_cents'] = $cents;
+                if ($cents === 0 && !isset($data['sort_order'])) {
+                    $updateFields['sort_order'] = 0;
+                }
                 if (!isset($data['display_price_label'])) {
                     $updateFields['display_price_label'] = $this->formatIqdPrice($cents);
                 }
+            }
+
+            if (isset($data['sort_order'])) {
+                $updateFields['sort_order'] = max(0, (int) $data['sort_order']);
             }
 
             if (isset($data['bundle_promotional_tickets'])) {
@@ -273,7 +286,6 @@ class AdminCourseService
                 'part_promotional_tickets' => $tickets,
                 'display_price_label' => $data['display_price_label'] ?? $this->formatIqdPrice($partPrice),
                 'resource_types' => $data['resource_types'] ?? ['video', 'pdf'],
-                'duration_minutes' => (int) ($data['duration_minutes'] ?? 45),
                 'is_active' => $data['is_active'] ?? true,
                 'is_free' => (bool) ($data['is_free'] ?? ($partNumber === 1)),
                 'video_url' => $data['video_url'] ?? null,
@@ -315,7 +327,7 @@ class AdminCourseService
             foreach ([
                 'title_ar', 'title_en', 'syllabus_ar', 'syllabus_en',
                 'preview_summary_ar', 'preview_summary_en',
-                'resource_types', 'duration_minutes', 'is_active', 'is_free',
+                'resource_types', 'is_active', 'is_free',
                 'video_url', 'audio_url', 'audio_title_ar', 'audio_title_en',
                 'pdf_url', 'pdf_title_ar', 'pdf_title_en'
             ] as $field) {
@@ -361,7 +373,7 @@ class AdminCourseService
             $hasLearnerChanges = $part->wasChanged([
                 'title_ar', 'title_en', 'syllabus_ar', 'syllabus_en',
                 'preview_summary_ar', 'preview_summary_en',
-                'resource_types', 'duration_minutes', 'is_active', 'is_free',
+                'resource_types', 'is_active', 'is_free',
                 'video_url', 'audio_url', 'audio_title_ar', 'audio_title_en',
                 'pdf_url', 'pdf_title_ar', 'pdf_title_en', 'part_number'
             ]);
@@ -534,6 +546,78 @@ class AdminCourseService
             }
 
             return CoursePart::where('course_id', $course->id)->orderBy('part_number', 'asc')->get()->toArray();
+        });
+    }
+
+    /**
+     * Reorder a course in the catalog (top, bottom, up, down, or explicit sort_order),
+     * always keeping free courses (bundle_price_cents === 0) pinned at the top.
+     */
+    public function reorderCourse(Course $course, ?string $direction, ?int $explicitSortOrder, User $actor, AdminAuditContext $auditContext): Course
+    {
+        return DB::transaction(function () use ($course, $direction, $explicitSortOrder, $actor, $auditContext) {
+            $beforeSortOrder = (int) $course->sort_order;
+
+            $isFreeTier = (int) $course->bundle_price_cents === 0;
+            $tierCourses = Course::query()
+                ->when(
+                    $isFreeTier,
+                    fn ($q) => $q->where('bundle_price_cents', 0),
+                    fn ($q) => $q->where('bundle_price_cents', '>', 0)
+                )
+                ->orderBy('sort_order', 'asc')
+                ->orderBy('sales_base_count', 'desc')
+                ->orderBy('created_at', 'asc')
+                ->get()
+                ->values();
+
+            $ids = $tierCourses->pluck('id')->all();
+            $currentIndex = array_search($course->id, $ids, true);
+
+            if ($currentIndex !== false && count($ids) > 1) {
+                array_splice($ids, $currentIndex, 1);
+
+                if ($direction === 'top') {
+                    array_unshift($ids, $course->id);
+                } elseif ($direction === 'bottom') {
+                    $ids[] = $course->id;
+                } elseif ($direction === 'up') {
+                    $newIndex = max(0, $currentIndex - 1);
+                    array_splice($ids, $newIndex, 0, [$course->id]);
+                } elseif ($direction === 'down') {
+                    $newIndex = min(count($ids), $currentIndex + 1);
+                    array_splice($ids, $newIndex, 0, [$course->id]);
+                } elseif ($explicitSortOrder !== null) {
+                    $clampedIndex = max(0, min(count($ids), $explicitSortOrder));
+                    array_splice($ids, $clampedIndex, 0, [$course->id]);
+                } else {
+                    array_splice($ids, $currentIndex, 0, [$course->id]);
+                }
+
+                $offset = $isFreeTier ? 0 : 100;
+                foreach ($ids as $idx => $id) {
+                    Course::where('id', $id)->update(['sort_order' => $offset + $idx]);
+                }
+            } elseif ($explicitSortOrder !== null) {
+                $course->update(['sort_order' => max(0, $explicitSortOrder)]);
+            }
+
+            $fresh = $course->fresh();
+
+            $this->auditWriter->record(
+                context: $auditContext,
+                action: 'reorder_course',
+                targetType: 'course',
+                targetId: (string) $course->id,
+                beforeState: ['sort_order' => $beforeSortOrder],
+                afterState: ['sort_order' => (int) $fresh->sort_order, 'direction' => $direction],
+                outcome: 'success',
+                reasonCode: 'COURSE_REORDERED'
+            );
+
+            $this->clearCatalogCache();
+
+            return $fresh;
         });
     }
 

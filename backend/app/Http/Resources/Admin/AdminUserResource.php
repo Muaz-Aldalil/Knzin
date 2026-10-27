@@ -41,6 +41,12 @@ class AdminUserResource extends JsonResource
             'can_remake_security_questions' => $isAdmin,
             'active_capabilities' => $activeCapabilities,
             'capabilities' => $activeCapabilities,
+            'is_influencer' => (bool) ($this->is_influencer ?? false),
+            'can_explore_all_courses' => method_exists($this->resource, 'canExploreAllCourses')
+                ? $this->resource->canExploreAllCourses()
+                : ($isAdmin || (bool) ($this->is_influencer ?? false)),
+            'custom_commission_rate_bps' => $this->custom_commission_rate_bps,
+            'locked_commission_rate_bps' => $this->locked_commission_rate_bps,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

@@ -36,7 +36,6 @@ class CoursePart extends Model
         'part_promotional_tickets',
         'display_price_label',
         'resource_types',
-        'duration_minutes',
         'is_active',
         'is_free',
         'video_url',
@@ -60,7 +59,6 @@ class CoursePart extends Model
             'part_price_cents' => 'integer',
             'part_promotional_tickets' => 'integer',
             'resource_types' => 'array',
-            'duration_minutes' => 'integer',
             'is_active' => 'boolean',
             'is_free' => 'boolean',
         ];

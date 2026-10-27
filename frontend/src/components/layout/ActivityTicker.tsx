@@ -175,28 +175,13 @@ export function ActivityTicker({ variant = 'default' }: ActivityTickerProps = {}
       data-testid="activity-ticker"
       data-variant={variant}
       data-speed={siteShell?.ticker_speed || 'normal'}
-      aria-label={isAr ? 'شريط النشاط المباشر' : 'Live Activity Ticker'}
+      aria-label={isAr ? 'شريط الأخبار والنشاط' : 'Activity News Belt'}
       className={`h-10 w-full overflow-hidden relative flex items-center group z-30 select-none ${
         isHeroVariant
           ? 'bg-slate-950/45 backdrop-blur-md border-b border-white/10 text-white'
           : 'bg-surface-secondary/85 backdrop-blur-xs border-b border-border-subtle'
       }`}
     >
-      {/* Visual pulse & Live indicator tag */}
-      <div
-        className={`shrink-0 flex items-center gap-1.5 px-3 py-1 border-e text-primary font-bold text-xs uppercase tracking-wider z-10 shadow-xs ${
-          isHeroVariant
-            ? 'bg-slate-950/70 border-white/10'
-            : 'bg-surface-primary border-border-subtle'
-        }`}
-      >
-        <span className="relative flex h-2 w-2">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
-        </span>
-        <span className="text-[11px] font-semibold">{t('badge')}</span>
-      </div>
-
       {/* Marquee Track with hover/focus pause, twin w-max sub-tracks for zero-gap infinite loop & bdi isolation */}
       <div className="flex-1 overflow-hidden relative ticker-viewport">
         <div

@@ -53,14 +53,32 @@ class AffiliatePayoutStatusNotification extends Notification implements ShouldQu
         $affiliateUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/') . '/affiliate';
 
         if ($this->eventType === 'requested_admin') {
-            $affiliateName = $this->payout->user?->display_name ?? 'شريك كنزين';
-            $adminUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/') . '/admin';
+            $affiliateName = $this->payout->user?->display_name ?? 'مستخدم كنزين';
+            $affiliateEmail = $this->payout->user?->email ?? '';
+            $details = is_array($this->payout->recipient_details) ? $this->payout->recipient_details : [];
+            $contactIdentifier = $details['account_identifier'] ?? $details['phone_number'] ?? $details['account_number'] ?? $details['phone'] ?? '';
+            $recipientFullName = $details['account_name'] ?? $details['recipient_name'] ?? $affiliateName;
+            $userNotes = $details['notes'] ?? '';
+            $adminUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/') . '/admin/payouts';
 
-            return (new MailMessage)
-                ->subject("💸 طلب سحب أرباح عمولة جديد #{$payoutNumber} ({$amountFormatted}) | New Affiliate Payout Request")
+            $mail = (new MailMessage)
+                ->subject("💸 طلب سحب رصيد نقدي جديد #{$payoutNumber} ({$amountFormatted}) | New Cash Withdrawal Request")
                 ->greeting("مرحباً {$notifiable->display_name}")
-                ->line("قدّم الشريك {$affiliateName} طلب سحب أرباح تسويق بالعمولة رقم #{$payoutNumber} بقيمة {$amountFormatted}.")
-                ->action('مراجعة وتسوية الطلب في لوحة الإدارة / Review Payout Request', $adminUrl);
+                ->line("قدّم المستخدم {$affiliateName}" . ($affiliateEmail ? " ({$affiliateEmail})" : '') . " طلب سحب رصيد نقدي من المحفظة رقم #{$payoutNumber} بقيمة {$amountFormatted}.")
+                ->line("قناة الاستلام / التواصل المطلوبة: {$this->payout->payout_method} | اسم المستلم: {$recipientFullName}" . ($contactIdentifier ? " | بيانات التواصل/الحساب: {$contactIdentifier}" : ''));
+
+            if ($userNotes) {
+                $mail->line("ملاحظات المستخدم للإدارة: {$userNotes}");
+            }
+
+            return $mail
+                ->action('مراجعة وتسوية الطلب في لوحة الإدارة / Review Withdrawal Request', $adminUrl)
+                ->view('emails.layout', [
+                    'badgeLabel' => 'WITHDRAWAL REQUEST',
+                    'calloutLabel' => 'طلب سحب رصيد نقدي من المحفظة',
+                    'calloutValue' => $amountFormatted,
+                    'calloutMeta' => "رقم الطلب: {$payoutNumber} | المستلم: {$recipientFullName} ({$this->payout->payout_method})",
+                ]);
         }
 
         if ($this->eventType === 'rejected') {
@@ -116,16 +134,21 @@ class AffiliatePayoutStatusNotification extends Notification implements ShouldQu
         $ref = $this->payout->admin_reference_number;
 
         if ($this->eventType === 'requested_admin') {
-            $affiliateName = $this->payout->user?->display_name ?? 'شريك كنزين';
+            $affiliateName = $this->payout->user?->display_name ?? 'مستخدم كنزين';
+            $affiliateEmail = $this->payout->user?->email ?? '';
+            $details = is_array($this->payout->recipient_details) ? $this->payout->recipient_details : [];
+            $contactIdentifier = $details['account_identifier'] ?? $details['phone_number'] ?? $details['account_number'] ?? $details['phone'] ?? '';
+            $recipientFullName = $details['account_name'] ?? $details['recipient_name'] ?? $affiliateName;
+            $userNotes = $details['notes'] ?? null;
 
             return [
                 'category' => 'admin_ops',
-                'title_ar' => "💸 طلب سحب أرباح شريك جديد (#{$payoutNumber})",
-                'title_en' => "💸 New Affiliate Payout Request (#{$payoutNumber})",
-                'body_ar' => "قدّم الشريك {$affiliateName} طلب سحب أرباح عمولة بقيمة {$amountDisplay}. انقر لمراجعة وتسوية الطلب.",
-                'body_en' => "Partner {$affiliateName} submitted an affiliate payout request of {$amountDisplay}. Click to review and settle.",
+                'title_ar' => "💸 طلب سحب رصيد نقدي جديد (#{$payoutNumber})",
+                'title_en' => "💸 New Cash Withdrawal Request (#{$payoutNumber})",
+                'body_ar' => "قدّم {$affiliateName}" . ($affiliateEmail ? " ({$affiliateEmail})" : '') . " طلب سحب رصيد نقدي بقيمة {$amountDisplay} عبر ({$this->payout->payout_method})" . ($contactIdentifier ? " — التواصل/الحساب: {$contactIdentifier}" : '') . ". انقر لمراجعة وتسوية الطلب.",
+                'body_en' => "{$affiliateName}" . ($affiliateEmail ? " ({$affiliateEmail})" : '') . " submitted a cash withdrawal request of {$amountDisplay} via ({$this->payout->payout_method})" . ($contactIdentifier ? " — Contact/Account: {$contactIdentifier}" : '') . ". Click to review and settle.",
                 'action_type' => 'navigate',
-                'action_url' => '/admin',
+                'action_url' => '/admin/payouts',
                 'entity_type' => 'payout',
                 'entity_id' => (string) $this->payout->id,
                 'metadata' => [
@@ -135,7 +158,12 @@ class AffiliatePayoutStatusNotification extends Notification implements ShouldQu
                     'amount_cents' => $effectiveCents,
                     'amount_usd' => $amountNumber,
                     'currency' => 'USD',
+                    'payout_method' => $this->payout->payout_method,
                     'affiliate_name' => $affiliateName,
+                    'affiliate_email' => $affiliateEmail,
+                    'recipient_name' => $recipientFullName,
+                    'contact_identifier' => $contactIdentifier,
+                    'notes' => $userNotes,
                 ],
             ];
         }

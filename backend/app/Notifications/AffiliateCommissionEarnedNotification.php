@@ -5,12 +5,11 @@ namespace App\Notifications;
 use App\Models\AffiliateLedgerEntry;
 use App\Models\Order;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Ramsey\Uuid\Uuid;
 
-class AffiliateCommissionEarnedNotification extends Notification implements ShouldQueue
+class AffiliateCommissionEarnedNotification extends Notification
 {
     use Queueable;
 

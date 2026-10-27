@@ -306,7 +306,7 @@ class AdminSalesNotificationTest extends TestCase
                 $payload = $notif->toArray($this->financeAdmin);
                 return $notif->payout->id === $payout->id
                     && $payload['category'] === 'admin_ops'
-                    && $payload['action_url'] === '/admin';
+                    && $payload['action_url'] === '/admin/payouts';
             }
         );
 

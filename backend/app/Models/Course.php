@@ -30,6 +30,7 @@ class Course extends Model
         'cover_image_url',
         'bundle_price_cents',
         'bundle_promotional_tickets',
+        'sort_order',
         'sales_base_count',
         'compare_at_price_cents',
         'compare_at_tickets',
@@ -51,6 +52,7 @@ class Course extends Model
         return [
             'bundle_price_cents' => 'integer',
             'bundle_promotional_tickets' => 'integer',
+            'sort_order' => 'integer',
             'sales_base_count' => 'integer',
             'compare_at_price_cents' => 'integer',
             'compare_at_tickets' => 'integer',

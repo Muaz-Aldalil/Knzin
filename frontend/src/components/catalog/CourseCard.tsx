@@ -1,11 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { Ticket, PlayCircle } from 'lucide-react';
+import { Ticket, PlayCircle, Bookmark, Share2, Check } from 'lucide-react';
 import { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
 import { EnrolledCourseItem } from '@/hooks/useLearnerDashboard';
+import { useSavedCourses } from '@/hooks/useSavedCourses';
+import { buildAffiliateShareUrl } from '@/lib/affiliate-share';
+import { toast } from 'sonner';
 
 export interface CourseData {
   id: string;
@@ -21,6 +24,8 @@ export interface CourseData {
   bundle_promotional_tickets: number;
   display_price_label: string;
   parts_count: number;
+  sort_order?: number;
+  is_free_course?: boolean;
   category_ar?: string | null;
   category_en?: string | null;
   categories?: Array<{ name_ar: string; name_en: string }> | null;
@@ -45,11 +50,56 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
 
   const isBundleOwned = enrolledCourse?.entitlement_type === 'bundle';
   const isPartOwned = enrolledCourse?.entitlement_type === 'part';
+  const isFreeCourse = course.bundle_price_cents === 0 || Boolean(course.is_free_course);
   const resumePart = enrolledCourse?.resume_part_number || 1;
   const progressPct = enrolledCourse?.overall_progress_percentage ?? 0;
 
+  const { isCourseSaved, toggleSaveCourse } = useSavedCourses();
+  const isSaved = isCourseSaved(course.slug);
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const handleToggleSave = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const added = toggleSaveCourse({
+      course_id: course.id,
+      slug: course.slug,
+      title_ar: course.title_ar,
+      title_en: course.title_en,
+      cover_image_url: course.cover_image_url,
+      bundle_price_cents: course.bundle_price_cents,
+    });
+    toast.success(
+      added
+        ? isAr
+          ? 'تم حفظ الدورة في قائمة المحفوظات'
+          : 'Course saved to your favorites'
+        : isAr
+        ? 'تمت إزالة الدورة من المحفوظات'
+        : 'Course removed from favorites'
+    );
+  };
+
+  const handleShareCourse = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const shareUrl = buildAffiliateShareUrl(`/${locale}/courses/${course.slug}`);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedShare(true);
+      toast.success(
+        isAr
+          ? 'تم نسخ رابط الدورة مع كود الإحالة الخاص بك (40% عمولة)'
+          : 'Course affiliate link copied (40% commission)!'
+      );
+      setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      toast.error(isAr ? 'تعذر نسخ الرابط' : 'Failed to copy link');
+    }
+  };
+
   const handleBundleClick = (e: React.MouseEvent) => {
-    if (isBundleOwned) return;
+    if (isBundleOwned || isFreeCourse) return;
     if (onQuickCheckout) {
       e.preventDefault();
       onQuickCheckout({
@@ -70,7 +120,14 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
           {/* Metadata Row — Borderless inline typography per Law 1 (NO-TEXT-BADGES).
               When the user has already purchased the course (bundle or part), hide "Purchased X+ times" and keep only the tickets. */}
           <div className="flex items-center justify-between gap-2 mb-2.5 text-xs">
-            {!isBundleOwned && !isPartOwned ? (
+            {isFreeCourse ? (
+              <span
+                data-testid="course-card-free-badge"
+                className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-emerald-400 font-extrabold"
+              >
+                <span>{isAr ? 'دورة مجانية بالكامل' : 'Free Course'}</span>
+              </span>
+            ) : !isBundleOwned && !isPartOwned ? (
               <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-content-secondary font-semibold tabular-nums">
                 <span>{t('purchasedCount', { count: purchaseCount.toLocaleString() })}</span>
               </span>
@@ -78,10 +135,40 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
               <span />
             )}
 
-            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
-              <Ticket className="w-3.5 h-3.5 shrink-0" />
-              <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+                <Ticket className="w-3.5 h-3.5 shrink-0" />
+                <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
+              </span>
+
+              <button
+                type="button"
+                onClick={handleToggleSave}
+                data-testid={`course-card-save-${course.slug}`}
+                aria-label={isAr ? 'حفظ الدورة' : 'Save course'}
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                  isSaved
+                    ? 'bg-primary/15 border-primary/40 text-primary'
+                    : 'bg-surface-secondary border-border-subtle text-content-secondary hover:text-content-primary'
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" fill={isSaved ? 'currentColor' : 'none'} />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShareCourse}
+                data-testid={`course-card-share-${course.slug}`}
+                aria-label={isAr ? 'مشاركة رابط الإحالة للدورة' : 'Share course affiliate link'}
+                className="p-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-content-secondary hover:text-primary transition-colors cursor-pointer"
+              >
+                {copiedShare ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Share2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Title & Description as Interactive Link */}

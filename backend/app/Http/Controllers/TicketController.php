@@ -3,9 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\GenerateTicketsJob;
+use App\Models\AffiliateLedgerEntry;
+use App\Models\AffiliatePayout;
 use App\Models\Draw;
 use App\Models\Order;
+use App\Models\PromotionalAward;
 use App\Models\Ticket;
+use App\Services\Admin\PromotionalAwardService;
+use App\Services\AffiliateCommissionService;
+use App\Services\AffiliatePayoutService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +20,8 @@ use Illuminate\Support\Facades\Cache;
 class TicketController extends ApiController
 {
     /**
-     * Get the authenticated learner's promotional tickets and dynamic draw eligibility.
+     * Get the authenticated learner's promotional tickets, dynamic draw eligibility,
+     * and unified cash prize wallet summary.
      * Adheres to contracts/tickets.contract.md.
      */
     public function index(Request $request): JsonResponse
@@ -23,6 +30,63 @@ class TicketController extends ApiController
         if (!$user) {
             return $this->failResponse('ERR_UNAUTHORIZED', 'Unauthenticated', [], 401);
         }
+
+        // 0. Sync any promotional cash awards into the user's wallet ledger and sweep matured commissions
+        app(PromotionalAwardService::class)->syncUserPromotionalAwardsToLedger($user->id);
+        app(AffiliateCommissionService::class)->sweepMaturedCommissionsForUser($user->id);
+
+        /** @var AffiliatePayoutService $payoutService */
+        $payoutService = app(AffiliatePayoutService::class);
+        $availableCents = $payoutService->calculateAvailableBalance($user->id);
+        $pendingCents = $payoutService->calculatePendingBalance($user->id);
+        $lifetimeEarnedCents = $payoutService->calculateLifetimeEarned($user->id);
+        $minPayoutCents = $payoutService->resolveEffectiveMinimumPayoutCents($user->id);
+        $totalWithdrawnCents = abs((int) AffiliateLedgerEntry::where('user_id', $user->id)
+            ->where('entry_type', 'payout_debit')
+            ->whereIn('status', ['cleared', 'available'])
+            ->sum('amount_cents'));
+
+        $promotionalAwards = PromotionalAward::where('recipient_user_id', $user->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get()
+            ->map(function (PromotionalAward $award) {
+                $cents = (int) ($award->valuation_usd_cents ?? 0);
+                return [
+                    'id' => (string) $award->id,
+                    'draw_id' => $award->draw_id,
+                    'award_title' => (string) $award->award_title,
+                    'award_details' => $award->award_details,
+                    'reason' => (string) $award->reason,
+                    'valuation_usd_cents' => $cents,
+                    'valuation_formatted' => sprintf('$%.2f', $cents / 100),
+                    'created_at' => $award->created_at?->toISOString(),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $recentPayouts = AffiliatePayout::where('user_id', $user->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get()
+            ->map(function (AffiliatePayout $payout) {
+                return [
+                    'payout_number' => $payout->payout_number,
+                    'amount_cents' => $payout->amount_cents,
+                    'amount_formatted' => sprintf('$%.2f', $payout->amount_cents / 100),
+                    'payout_method' => $payout->payout_method,
+                    'status' => $payout->status,
+                    'admin_reference_number' => $payout->admin_reference_number,
+                    'admin_notes' => $payout->admin_notes,
+                    'created_at' => $payout->created_at?->toISOString(),
+                    'processed_at' => $payout->processed_at?->toISOString(),
+                ];
+            })
+            ->values()
+            ->all();
 
         // 1. Check for pending ticket orders and trigger async re-dispatch with throttle guard
         $pendingOrders = Order::where('user_id', $user->id)
@@ -168,6 +232,20 @@ class TicketController extends ApiController
             'server_time_utc' => $serverTimeUtc->toISOString(),
             'active_draws' => empty($activeDraws) ? (object) [] : $activeDraws,
             'tickets' => $ticketsData,
+            'wallet' => [
+                'available_cents' => $availableCents,
+                'available_formatted' => sprintf('$%.2f', $availableCents / 100),
+                'pending_cents' => $pendingCents,
+                'pending_formatted' => sprintf('$%.2f', $pendingCents / 100),
+                'lifetime_earned_cents' => $lifetimeEarnedCents,
+                'lifetime_earned_formatted' => sprintf('$%.2f', $lifetimeEarnedCents / 100),
+                'total_withdrawn_cents' => $totalWithdrawnCents,
+                'total_withdrawn_formatted' => sprintf('$%.2f', $totalWithdrawnCents / 100),
+                'minimum_payout_cents' => $minPayoutCents,
+                'minimum_payout_formatted' => sprintf('$%.2f', $minPayoutCents / 100),
+                'promotional_awards' => $promotionalAwards,
+                'recent_payouts' => $recentPayouts,
+            ],
         ]);
     }
 }

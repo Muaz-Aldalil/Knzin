@@ -1,0 +1,34 @@
+# Tasks: Main Page Reordering, Simplified Course & Part Player, Influencer Permissions, Permanent Affiliate Attribution & Live Draw Belt (`032-landing-course-influencer-affiliate-and-live-draw`)
+
+**Feature ID**: `032-landing-course-influencer-affiliate-and-live-draw`  
+**Tasks Version**: 1.0.0  
+**Status**: Ready for Implementation
+
+---
+
+## Phase 1: Database Migrations & Permanent Session Configuration
+- [x] T001 [US2] Create `backend/database/migrations/2026_10_27_000001_drop_duration_minutes_from_course_parts_table.php` to drop `duration_minutes` from `course_parts` and remove `duration_minutes` from `backend/app/Models/CoursePart.php`, `backend/app/Http/Resources/CoursePartResource.php`, `backend/app/Services/MediaProtectionService.php`, and factories/seeders.
+- [x] T002 [US3] Create `backend/database/migrations/2026_10_27_000002_add_influencer_and_permanent_referral_lock_to_users_table.php` adding `is_influencer`, `referred_by_user_id`, `locked_commission_rate_bps`, and `custom_commission_rate_bps` to `users`, and update `backend/app/Models/User.php`.
+- [x] T003 [P] [US3] Update `backend/config/sanctum.php` (`'expiration' => null`) and `frontend/src/lib/referral-cookie.ts` + `frontend/src/hooks/useAuth.ts` for permanent 10-year browser cookies (`max-age=315360000`) and `localStorage` backup.
+
+## Phase 2: Backend Course Sorting, Influencer Access, No-Download Media, Multi-Year Attribution & Live Belt Broadcast
+- [x] T004 [US1] Update `backend/app/Http/Controllers/CatalogController.php`, `backend/app/Services/Admin/AdminCourseService.php`, `backend/app/Http/Controllers/Admin/AdminCourseController.php`, and `backend/routes/api.php` to pin free courses (`bundle_price_cents = 0`) at the top and implement `PATCH /api/v1/admin/courses/{id}/reorder` (`up`, `down`, `top`, `bottom`).
+- [x] T005 [US2] [US3] Update `backend/app/Services/EntitlementService.php`, `backend/app/Support/AdminCapabilities.php`, `backend/app/Http/Controllers/Admin/AdminUserController.php`, and `backend/routes/api.php` to grant Admins and Influencers (`is_influencer` / `explore_all_courses`) full course/part access without buying, support searching users by username/email/ID (`id` / `learner_code`), and expose `PATCH /api/v1/admin/users/{id}/influencer`.
+- [x] T006 [P] [US2] Update `backend/app/Http/Controllers/LessonPlaybackController.php` and `backend/app/Http/Controllers/MediaStreamController.php` to enforce `Content-Disposition: inline` on all PDF, MP3, and video endpoints (prohibiting file downloads).
+- [x] T007 [US3] Update `backend/app/Http/Controllers/AuthController.php`, `backend/app/Services/AffiliateAttributionService.php`, `backend/app/Services/OrderService.php`, `backend/app/Services/AffiliateCommissionService.php`, and `backend/app/Notifications/AffiliateCommissionEarnedNotification.php` to support `X-Referral-Code` fallback, case-insensitive `learner_code` lookup, permanent `referred_by_user_id` & `locked_commission_rate_bps` rate locking, and guaranteed dual notifications (1 in-app `database` + 1 `mail` email per referral course purchase).
+- [x] T008 [P] [US4] Update `backend/app/Http/Controllers/Admin/AdminDrawController.php`, `backend/app/Http/Controllers/DrawController.php`, and `backend/routes/api.php` to broadcast the Admin's live belt spin (`knzin_live_belt_spin`) and expose `GET /api/v1/draws/live-belt` for normal users watching `/draws`.
+
+## Phase 3: Frontend Main Page Reordering, WhatsApp Removal, 5-Course Pagination & Saved Courses (`localStorage`)
+- [x] T009 [US1] Unmount `FloatingWhatsAppButton` in `frontend/src/components/layout/SiteFrame.tsx`, remove WhatsApp fields in `frontend/src/app/[locale]/admin/landing/site-shell/page.tsx`, and remove the `"Live"` (`مباشر`) indicator pill in `frontend/src/components/layout/ActivityTicker.tsx`.
+- [x] T010 [US1] Create `frontend/src/components/affiliate/PartnerPromoDarkCard.tsx` (`media_1793085465315_9a8ccaed.png`) and update `frontend/src/components/catalog/CatalogClientView.tsx` to replace the old Hero banner with **Last 3 Winners → Stacked Active Draw Tiers (Monthly, Weekly, Daily, Hourly) → Courses (`5` at a time + `عرض المزيد (N)` remaining count) → Partner 40% Dark Card → FAQ**.
+- [x] T011 [P] [US2] Create `frontend/src/hooks/useSavedCourses.ts` (`localStorage` key `knzin_saved_courses_v1`) and wire it into `frontend/src/components/catalog/CourseCard.tsx` and `frontend/src/components/dashboard/LearnerDashboardView.tsx` (rendering the dedicated **Saved Courses / الدورات المحفوظة** section in `/[locale]/dashboard`).
+
+## Phase 4: Simplified Course & Inline Part Player, Checkout Modal, Mobile Partner Page, Admin Controls & Public Live Draw Belt
+- [x] T012 [US2] [US3] Update `frontend/src/components/course/LearningOutcomes.tsx` (remove 4 icons), `frontend/src/components/course/CourseDetailClientView.tsx`, `frontend/src/components/catalog/CoursePartList.tsx`, `frontend/src/components/lesson/LessonHeader.tsx`, `frontend/src/components/lesson/LessonSidebar.tsx`, and `frontend/src/components/lesson/LessonPlayerClientView.tsx` to remove all part timers (`duration_minutes`), render the Golden Full-Package banner at top, expand the Admin's part description + inline non-downloadable PDF/Audio/Video directly inside `/courses/[slug]`, wire `useSavedCourses`, and ensure all Share buttons copy `?ref=${learner_code}`.
+- [x] T013 [P] [US3] Update `frontend/src/components/checkout/CheckoutBottomSheet.tsx` to remove `<PaymentGatewaySelector />` so clicking Buy shows only the summary, `LegalShieldCheckbox`, and `المتابعة للدفع` (`Proceed to Pay`).
+- [x] T014 [P] [US3] Redesign `frontend/src/components/affiliate/AffiliateDashboardView.tsx`, `frontend/src/components/affiliate/AffiliateKpiCards.tsx`, `frontend/src/components/affiliate/ReferralLinkCard.tsx` (`3` signups = 1 free ticket), and `frontend/src/components/affiliate/AffiliateLedgerTable.tsx` for mobile screens featuring `PartnerPromoDarkCard`.
+- [x] T015 [P] [US1] [US3] Update `frontend/src/app/[locale]/admin/courses/page.tsx` (add `Up / Down / Top / Bottom` course sorting & remove `duration_minutes`) and `frontend/src/app/[locale]/admin/users/page.tsx` (search by username/email/ID & toggle Influencer permission).
+- [x] T016 [US4] Update `frontend/src/components/draws/AdminMovingBeltStudio.tsx` so normal users on `/[locale]/draws` see **only the Moving Belt viewport** (`#KNZ-••••` dots when idle) and automatically watch live ticket numbers type out, the belt spin and stop on the winner, the Winner popup, and click Close to view the Last 10 Winners whenever the Admin starts a live draw.
+
+## Phase 5: Automated Full-Stack Verification
+- [x] T017 [US1] [US2] [US3] [US4] Create `backend/tests/Feature/LandingCourseInfluencerAffiliateLiveDrawTest.php` and `frontend/src/tests/LandingCourseInfluencerAffiliateLiveDrawInvariants.test.ts` and run full verification gates (`php artisan test`, `npx tsc --noEmit`, `npx tsx --test`).

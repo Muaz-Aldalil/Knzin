@@ -11,6 +11,7 @@ import { AffiliateKpiCards } from './AffiliateKpiCards';
 import { ReferralLinkCard } from './ReferralLinkCard';
 import { AffiliateLedgerTable } from './AffiliateLedgerTable';
 import { PayoutRequestModal } from './PayoutRequestModal';
+import { PartnerPromoDarkCard } from './PartnerPromoDarkCard';
 import { getApiBaseUrl } from '@/lib/api-client';
 
 interface AffiliateDashboardViewProps {
@@ -191,9 +192,15 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
   const activeMinPayoutFormatted = commissionPolicy?.minimum_payout_formatted || '$15.00';
 
   return (
-    <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+    <div className="max-w-7xl mx-auto py-5 sm:py-8 px-3.5 sm:px-6 lg:px-8 space-y-6 sm:space-y-8 overflow-x-clip">
+      {/* Dark Partner 40% & Request Payout Hero Card (Mobile-First Screenshot Design) */}
+      <PartnerPromoDarkCard
+        variant="affiliate"
+        onRequestPayout={onOpenPayoutModal || (() => setIsPayoutModalOpen(true))}
+      />
+
       {/* Top Header & Program Vision */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-subtle pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-subtle pb-5">
         <div>
           <div className="inline-flex items-center gap-1.5 text-primary text-xs font-semibold mb-2">
             <Sparkles className="w-3.5 h-3.5" />

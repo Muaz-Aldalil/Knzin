@@ -80,7 +80,7 @@ class ProgressController extends ApiController
         $inputWatchSeconds = (int) $validated['watch_seconds'];
         $durationSeconds = $part->duration_seconds
             ? (int) $part->duration_seconds
-            : (((int) $part->duration_minutes) * 60);
+            : 0;
         if ($durationSeconds > 0) {
             $inputWatchSeconds = min($durationSeconds, $inputWatchSeconds);
         }

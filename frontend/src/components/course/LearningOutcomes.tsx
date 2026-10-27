@@ -1,7 +1,6 @@
 'use client';
 
 import { useLocale } from 'next-intl';
-import { Wrench, ShieldCheck, Sparkles, Layers, Cpu, Palette, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface OutcomeItem {
@@ -197,16 +196,6 @@ const defaultOutcomesBySlug: Record<string, OutcomeItem[]> = {
   ],
 };
 
-const iconComponents = {
-  wrench: Wrench,
-  shield: ShieldCheck,
-  sparkles: Sparkles,
-  layers: Layers,
-  cpu: Cpu,
-  palette: Palette,
-  zap: Zap,
-};
-
 export function LearningOutcomes({
   slug,
   outcomes: customOutcomes,
@@ -230,24 +219,16 @@ export function LearningOutcomes({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 pt-1">
-        {outcomes.map((item, index) => {
-          const Icon = item.icon ? iconComponents[item.icon] : Sparkles;
-          return (
-            <div key={index} className="flex items-start gap-3.5">
-              <div className="size-7 rounded-lg bg-surface-secondary text-primary flex items-center justify-center shrink-0 mt-0.5">
-                <Icon className="w-3.5 h-3.5" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-sm font-semibold text-content-primary leading-snug">
-                  {item.title}
-                </h3>
-                <p className="text-xs text-content-secondary leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-            </div>
-          );
-        })}
+        {outcomes.map((item, index) => (
+          <div key={index} className="space-y-1">
+            <h3 className="text-sm font-semibold text-content-primary leading-snug">
+              {item.title}
+            </h3>
+            <p className="text-xs text-content-secondary leading-relaxed">
+              {item.description}
+            </p>
+          </div>
+        ))}
       </div>
     </section>
   );

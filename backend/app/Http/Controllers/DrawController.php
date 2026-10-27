@@ -108,4 +108,21 @@ class DrawController extends ApiController
             'draws' => DrawWinnerResource::collection($draws),
         ]);
     }
+
+    /**
+     * Return public live Moving-Belt state so normal users on /draws can watch the Admin's
+     * live draw spin (Hourly, Daily, Weekly, Monthly), ticket typing, and 3D Winner Card popup in real time.
+     */
+    public function liveBeltState(Request $request): JsonResponse
+    {
+        $state = Cache::get('knzin_live_belt_spin');
+
+        return $this->successResponse([
+            'server_time_utc' => Carbon::now('UTC')->toIso8601String(),
+            'live_spin' => $state ?: [
+                'status' => 'idle',
+                'spin_id' => null,
+            ],
+        ]);
+    }
 }
