@@ -450,7 +450,7 @@ export function AdminMovingBeltStudio({
       setTimeoutSeconds(12);
       return { tickets: uniqueTickets, winner: fallbackWinner };
     }
-  }, [isAr, selectedDraw, tierValuationUsd]);
+  }, [isAdmin, isAr, selectedDraw, tierValuationUsd]);
 
   useEffect(() => {
     if (!isAdmin) return;
