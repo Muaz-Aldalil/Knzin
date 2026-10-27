@@ -52,10 +52,11 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
     assert.ok(catalog.includes('const COURSES_MORE_STEP = 5;'), 'Courses More button must expand 5 at a time');
     assert.ok(catalog.includes('data-testid="catalog-courses-more-toggle"'), 'Catalog must render dynamic More/Collapse button');
 
-    // Stacked draw tiers (Weekly, Monthly, Daily, Hourly)
+    // Stacked draw tiers (Monthly, Weekly, Daily, Hourly)
     assert.ok(
-      countdown.includes("['weekly', 'monthly', 'daily', 'hourly']"),
-      'HeroGrandPrizeCountdown must render stacked active draw tier rows (Weekly, Monthly, Daily, Hourly)'
+      countdown.includes("['monthly', 'weekly', 'daily', 'hourly']") &&
+        catalog.includes('grid grid-cols-1 lg:grid-cols-2'),
+      'HeroGrandPrizeCountdown must render 3-draw FAQ accordion rows inside the 2-column desktop Hero grid'
     );
   });
 
@@ -66,7 +67,13 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
     const lessonVideo = readSrc('components/lesson/LessonVideoPlayer.tsx');
 
     assert.ok(!outcomes.includes('lucide-react'), 'LearningOutcomes must not render icons beside outcome text');
-    assert.ok(courseDetail.includes('data-testid="course-top-full-package-banner"'), 'CourseDetailClientView must render top Full Package banner with price and tickets');
+    assert.ok(!courseDetail.includes('data-testid="course-top-full-package-banner"'), 'CourseDetailClientView must not render duplicated top Full Package banner');
+    assert.ok(
+      !courseDetail.includes('from-[#1e1a0f]') &&
+        courseDetail.includes('grid grid-cols-2 gap-2.5') &&
+        courseDetail.includes('data-testid="course-top-buy-bundle-btn"'),
+      'CourseDetailClientView bundle card must use semantic light/dark tokens, put Save & Share on one line (grid-cols-2), and Buy Package on a full-width new line'
+    );
     assert.ok(courseDetail.includes('data-testid="course-detail-save-btn"'), 'CourseDetailClientView must render Save (Bookmark) button');
     assert.ok(courseDetail.includes('handleShareCourse'), 'CourseDetailClientView must support sharing course with 40% affiliate link');
 
@@ -110,5 +117,25 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
     assert.ok(adminUsers.includes('user-influencer-badge-') && adminUsers.includes('toggleInfluencer'), 'Admin users page must expose Influencer permission toggle');
     assert.ok(affiliateView.includes('<PartnerPromoDarkCard'), 'AffiliateDashboardView must render PartnerPromoDarkCard hero banner');
     assert.ok(beltStudio.includes('/draws/live-belt') && beltStudio.includes('/admin/draws/live-belt/broadcast'), 'AdminMovingBeltStudio must broadcast and poll live belt spins for public viewers');
+
+    const partnerCard = readSrc('components/affiliate/PartnerPromoDarkCard.tsx');
+    const payoutModal = readSrc('components/affiliate/PayoutRequestModal.tsx');
+    assert.ok(
+      partnerCard.includes('bg-surface') &&
+        partnerCard.includes('border-border-subtle') &&
+        partnerCard.includes('text-content-primary') &&
+        partnerCard.includes('data-testid="partner-promo-min-withdraw-tooltip"') &&
+        partnerCard.includes('Minimum withdraw is $15') &&
+        partnerCard.includes('aria-disabled={!isEligibleForPayout}') &&
+        !partnerCard.includes('🤝') &&
+        !partnerCard.includes('🎟️') &&
+        !partnerCard.includes('💳'),
+      'PartnerPromoDarkCard must use KNZiN semantic light/dark tokens, contain zero emojis, disable payout button below $15, and show Minimum withdraw is $15 tooltip on click'
+    );
+    assert.ok(
+      payoutModal.includes('data-testid="payout-full-name-input"') &&
+        payoutModal.includes('data-testid="payout-id-document-input"'),
+      'PayoutRequestModal must ask for Full Name and optional ID Picture upload'
+    );
   });
 });

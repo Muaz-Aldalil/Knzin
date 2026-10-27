@@ -3,11 +3,16 @@
 import { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { AdminGuard } from '@/components/admin/AdminGuard';
-import { useAdminCmsSection } from '@/hooks/admin/useAdminCms';
+import { useAdminCmsSection, setCmsLiveDraft } from '@/hooks/admin/useAdminCms';
 import { REALISTIC_TICKER_ANNOUNCEMENTS } from '@/hooks/useActivityFeed';
 import { SiteShellSectionContent, TickerAnnouncementItem, HowItWorksStepItem } from '@/types/cms';
 import { CmsFormLayout } from '@/components/admin/cms/CmsFormLayout';
-import { DEFAULT_SUPPORT_EMAIL, SOCIAL_PLATFORMS } from '@/lib/social-links';
+import {
+  DEFAULT_SUPPORT_EMAIL,
+  SOCIAL_PLATFORMS,
+  isSocialPlatformEnabled,
+  resolveSocialLinks,
+} from '@/lib/social-links';
 import {
   Globe,
   Loader2,
@@ -23,6 +28,8 @@ import {
   ArrowUp,
   ArrowDown,
   Gauge,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 const TICKER_COUNTRY_OPTIONS = [
@@ -66,7 +73,27 @@ export default function AdminSiteShellCmsPage() {
     field: K,
     value: SiteShellSectionContent[K]
   ) => {
-    setFormData((prev) => (prev ? { ...prev, [field]: value } : prev));
+    setFormData((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, [field]: value };
+      setCmsLiveDraft('site_shell', next as Record<string, any>);
+      return next;
+    });
+  };
+
+  const handleSetAllSocialPlatformsEnabled = (enabled: boolean) => {
+    setFormData((prev) => {
+      if (!prev) return prev;
+      const next: SiteShellSectionContent = { ...prev };
+      for (const platform of SOCIAL_PLATFORMS) {
+        next[platform.cmsEnabledKey] = enabled;
+        if (enabled && (!next[platform.cmsKey] || !next[platform.cmsKey]?.trim())) {
+          next[platform.cmsKey] = platform.defaultUrl;
+        }
+      }
+      setCmsLiveDraft('site_shell', next as Record<string, any>);
+      return next;
+    });
   };
 
   const handleSave = async () => {
@@ -455,20 +482,49 @@ export default function AdminSiteShellCmsPage() {
           className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-5"
           data-testid="admin-support-social-links-section"
         >
-          <div className="border-b border-border-subtle pb-3">
-            <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
-              <Globe className="w-5 h-5 text-primary" />
-              <span>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border-subtle pb-3">
+            <div>
+              <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
+                <Globe className="w-5 h-5 text-primary" />
+                <span>
+                  {isAr
+                    ? 'البريد الإلكتروني للدعم وروابط التواصل الاجتماعي (Support & Social Links)'
+                    : 'Support Email & Social Media Links'}
+                </span>
+              </h2>
+              <p className="text-xs text-content-secondary mt-0.5">
                 {isAr
-                  ? 'البريد الإلكتروني للدعم وروابط التواصل الاجتماعي (Support & Social Links)'
-                  : 'Support Email & Social Media Links'}
+                  ? 'تحكم كامل في إظهار أو إخفاء أي منصة تواصل اجتماعي للمستخدمين في قائمة "المزيد" للهاتف وتذييل الموقع. المنصات المعطّلة أو ذات الرابط الفارغ لا تظهر للمستخدمين.'
+                  : 'Full control to enable or hide any social media platform in the mobile "More" drawer and global footer. Disabled platforms or empty URLs are hidden from users.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <span
+                data-testid="admin-active-social-count"
+                className="text-xs font-bold text-primary tabular-nums px-2.5 py-1 rounded-lg bg-surface-secondary border border-border-subtle"
+              >
+                <bdi dir="ltr">
+                  {resolveSocialLinks(formData).length} / {SOCIAL_PLATFORMS.length}
+                </bdi>{' '}
+                {isAr ? 'مفعّل' : 'Visible'}
               </span>
-            </h2>
-            <p className="text-xs text-content-secondary mt-0.5">
-              {isAr
-                ? 'تظهر هذه الروابط والبريد الإلكتروني للدعم الفني في قائمة "المزيد" للهاتف وتذييل الموقع.'
-                : 'Displayed in the mobile "More" side drawer and the global site footer.'}
-            </p>
+              <button
+                type="button"
+                onClick={() => handleSetAllSocialPlatformsEnabled(true)}
+                data-testid="enable-all-social-btn"
+                className="px-2.5 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-primary transition-colors cursor-pointer"
+              >
+                {isAr ? 'إظهار الكل' : 'Enable All'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetAllSocialPlatformsEnabled(false)}
+                data-testid="disable-all-social-btn"
+                className="px-2.5 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-secondary hover:text-content-primary transition-colors cursor-pointer"
+              >
+                {isAr ? 'إخفاء الكل' : 'Disable All'}
+              </button>
+            </div>
           </div>
 
           <div>
@@ -481,28 +537,117 @@ export default function AdminSiteShellCmsPage() {
               placeholder={DEFAULT_SUPPORT_EMAIL}
               value={formData.support_email ?? DEFAULT_SUPPORT_EMAIL}
               onChange={(e) => handleChange('support_email', e.target.value)}
+              data-cms-bound-path="support_email"
               data-testid="input-support-email"
               className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-mono"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {SOCIAL_PLATFORMS.map((platform) => (
-              <div key={platform.id}>
-                <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {platform.label} URL
-                </label>
-                <input
-                  type="url"
-                  dir="ltr"
-                  placeholder={platform.defaultUrl}
-                  value={formData[platform.cmsKey] ?? platform.defaultUrl}
-                  onChange={(e) => handleChange(platform.cmsKey, e.target.value)}
-                  data-testid={`input-social-${platform.id}`}
-                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-mono"
-                />
-              </div>
-            ))}
+            {SOCIAL_PLATFORMS.map((platform) => {
+              const PlatformIcon = platform.icon;
+              const isToggleEnabled = isSocialPlatformEnabled(formData, platform);
+              const rawVal = formData[platform.cmsKey];
+              const rawUrl =
+                typeof rawVal === 'string'
+                  ? rawVal
+                  : rawVal === null
+                    ? ''
+                    : platform.defaultUrl;
+              const hasNonEmptyUrl = rawUrl.trim().length > 0;
+              const isRenderedToUsers = isToggleEnabled && hasNonEmptyUrl;
+
+              return (
+                <div
+                  key={platform.id}
+                  data-testid={`admin-social-card-${platform.id}`}
+                  className={`p-4 rounded-xl border transition-colors space-y-3 ${
+                    isRenderedToUsers
+                      ? 'bg-surface-secondary/50 border-border-subtle'
+                      : 'bg-surface-secondary/20 border-border-subtle/60 opacity-75'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                          isRenderedToUsers
+                            ? 'bg-surface border-border-subtle text-primary'
+                            : 'bg-surface/60 border-border-subtle/50 text-content-muted'
+                        }`}
+                      >
+                        <PlatformIcon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-xs font-bold text-content-primary truncate">
+                          {platform.label}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                            isRenderedToUsers ? 'text-emerald-500' : 'text-content-muted'
+                          }`}
+                        >
+                          {isRenderedToUsers ? (
+                            <>
+                              <Eye className="w-3 h-3" />
+                              <span>{isAr ? 'ظاهر للمستخدمين' : 'Visible to users'}</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3 h-3" />
+                              <span>
+                                {!isToggleEnabled
+                                  ? isAr
+                                    ? 'معطّل (مخفي)'
+                                    : 'Disabled (Hidden)'
+                                  : isAr
+                                    ? 'بدون رابط (مخفي)'
+                                    : 'Empty URL (Hidden)'}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    <label
+                      className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-content-primary select-none shrink-0"
+                      title={
+                        isAr
+                          ? 'تفعيل أو تعطيل ظهور أيقونة المنصة للمستخدمين'
+                          : 'Enable or disable rendering this platform icon to users'
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isToggleEnabled}
+                        onChange={(e) => handleChange(platform.cmsEnabledKey, e.target.checked)}
+                        data-cms-bound-path={platform.cmsEnabledKey}
+                        data-testid={`toggle-social-${platform.id}`}
+                        className="w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer"
+                      />
+                      <span>{isToggleEnabled ? (isAr ? 'مفعّل' : 'Enabled') : isAr ? 'مخفي' : 'Hidden'}</span>
+                    </label>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-content-secondary mb-1">
+                      {isAr ? `رابط ${platform.label} (URL)` : `${platform.label} URL`}
+                    </label>
+                    <input
+                      type="url"
+                      dir="ltr"
+                      placeholder={platform.defaultUrl}
+                      value={rawUrl}
+                      onChange={(e) => handleChange(platform.cmsKey, e.target.value)}
+                      data-cms-bound-path={platform.cmsKey}
+                      data-testid={`input-social-${platform.id}`}
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary font-mono disabled:opacity-60"
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 

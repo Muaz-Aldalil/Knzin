@@ -233,11 +233,17 @@ export interface SiteShellSectionContent {
   header_cta_label_en?: string;
   header_cta_url?: string;
   support_email?: string;
+  social_facebook_enabled?: boolean;
   social_facebook_url?: string;
+  social_instagram_enabled?: boolean;
   social_instagram_url?: string;
+  social_x_enabled?: boolean;
   social_x_url?: string;
+  social_tiktok_enabled?: boolean;
   social_tiktok_url?: string;
+  social_youtube_enabled?: boolean;
   social_youtube_url?: string;
+  social_linkedin_enabled?: boolean;
   social_linkedin_url?: string;
 }
 

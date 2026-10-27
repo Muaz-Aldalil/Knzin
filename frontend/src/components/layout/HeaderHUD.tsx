@@ -122,7 +122,6 @@ export default function HeaderHUD() {
   const [isTicketsDrawerOpen, setIsTicketsDrawerOpen] = useState(false);
   const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
   const { unreadCount } = useNotifications();
-  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -154,16 +153,6 @@ export default function HeaderHUD() {
       window.removeEventListener('knzin:open-search', handleCustomOpen);
       window.removeEventListener('knzin:open-tickets-drawer', handleCustomTicketsOpen);
     };
-  }, []);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrolled = window.scrollY > 15;
-      setIsScrolled((prev) => (prev !== scrolled ? scrolled : prev));
-    };
-    handleScroll();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   useEffect(() => {
@@ -365,11 +354,7 @@ export default function HeaderHUD() {
         dir={isRtl ? 'rtl' : 'ltr'}
         data-testid="top-glassy-navbar"
         data-hero-integrated="true"
-        className={`sticky top-0 z-40 w-full text-content-primary transition-[background-color,border-color,box-shadow] duration-200 border-b ${
-          isScrolled
-            ? 'bg-surface border-border-subtle shadow-xs'
-            : 'bg-surface border-border-subtle'
-        }`}
+        className="sticky top-0 z-40 w-full text-content-primary transition-[background-color,border-color,box-shadow] duration-200 border-b bg-surface border-border-subtle"
       >
       {/* Main Navigation Bar */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2.5 sm:gap-4">
@@ -451,7 +436,7 @@ export default function HeaderHUD() {
             <Link
               href="/affiliate"
               data-testid="mobile-top-wallet-chip"
-              className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle hover:bg-surface-elevated text-content-primary text-xs font-medium transition-colors shrink-0"
+              className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle hover:border-border text-content-primary text-xs font-medium transition-colors shrink-0"
               title={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
               aria-label={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
             >
@@ -469,7 +454,7 @@ export default function HeaderHUD() {
             </Link>
           )}
 
-          {/* Ticket Counter HUD — opens TicketLedgerDrawer without navigating (Desktop >= 1024px) */}
+          {/* Ticket Counter HUD: opens TicketLedgerDrawer without navigating (Desktop >= 1024px) */}
           <button
             type="button"
             data-tour="header-tickets"
@@ -510,7 +495,7 @@ export default function HeaderHUD() {
               href={loginHref}
               data-default-href="/auth/login"
               data-testid="header-signin-cta"
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-2xs cursor-pointer shrink-0"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer shrink-0"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>{isRtl ? 'تسجيل الدخول' : 'Sign In'}</span>
@@ -522,7 +507,7 @@ export default function HeaderHUD() {
             <Link
               href="/admin"
               data-testid="header-admin-direct-link"
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-semibold transition-colors shrink-0"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-secondary hover:border-border border border-border-subtle text-content-primary text-xs font-semibold transition-colors shrink-0"
               title={isRtl ? 'لوحة التحكم الإدارية' : 'Admin Dashboard'}
             >
               <Shield className="w-3.5 h-3.5 text-brand-gold shrink-0" />
@@ -538,7 +523,7 @@ export default function HeaderHUD() {
                   id="user-menu-trigger"
                   data-testid="user-menu-trigger"
                   data-tour="header-menu"
-                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:bg-surface-elevated transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:border-border transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
                 >
                   {resolvedAvatarUrl ? (
                     <img
@@ -561,7 +546,7 @@ export default function HeaderHUD() {
                   data-tour="header-menu"
                   aria-label={isRtl ? 'التفضيلات والمساعدة' : 'Preferences & Help'}
                   title={isRtl ? 'التفضيلات والمساعدة' : 'Preferences & Help'}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:bg-surface-elevated transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:border-border transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
                 >
                   <Globe className="w-3.5 h-3.5 text-primary" />
                   <ChevronDown className="w-3 h-3 text-content-muted" />
@@ -578,7 +563,7 @@ export default function HeaderHUD() {
                     {isDark ? (
                       <Sun className="w-4 h-4 text-accent" />
                     ) : (
-                      <Moon className="w-4 h-4 text-blue-500" />
+                      <Moon className="w-4 h-4 text-primary" />
                     )}
                     <span>{t('theme')}</span>
                   </div>
@@ -736,12 +721,12 @@ export default function HeaderHUD() {
       className="fixed bottom-[calc(0.65rem+env(safe-area-inset-bottom))] inset-x-3 sm:inset-x-6 z-[45] lg:hidden max-w-md sm:max-w-lg mx-auto rounded-full bg-surface border border-border-subtle shadow-[0_8px_32px_rgba(0,0,0,0.45)] transition-[transform,opacity,background-color,border-color,box-shadow] duration-300"
     >
       <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-2 items-center">
-        {/* Tab 1: Courses / Home */}
+        {/* Tab 1: Courses (1 word) */}
         <Link
           href="/"
           onClick={() => handleRouteTabClick('/')}
           aria-current={isHomeTabActive ? 'page' : undefined}
-          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-colors active:scale-[0.95] cursor-pointer select-none ${
             isHomeTabActive
               ? 'text-primary font-semibold'
               : 'text-content-muted hover:text-content-primary font-medium'
@@ -749,17 +734,17 @@ export default function HeaderHUD() {
         >
           <Home className="w-5 h-5 shrink-0" />
           <span className="text-[10px] leading-tight truncate max-w-full px-1">
-            {t('courses')}
+            {isRtl ? 'الدورات' : 'Courses'}
           </span>
         </Link>
 
-        {/* Tab 2: Draws */}
+        {/* Tab 2: Draws (1 word) */}
         <Link
           href="/raffle"
           onClick={() => handleRouteTabClick('/raffle')}
           data-tour="nav-draws"
           aria-current={isDrawsTabActive ? 'page' : undefined}
-          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-colors active:scale-[0.95] cursor-pointer select-none ${
             isDrawsTabActive
               ? 'text-primary font-semibold'
               : 'text-content-muted hover:text-content-primary font-medium'
@@ -767,17 +752,17 @@ export default function HeaderHUD() {
         >
           <Trophy className="w-5 h-5 shrink-0" />
           <span className="text-[10px] leading-tight truncate max-w-full px-1">
-            {t('raffle')}
+            {isRtl ? 'السحوبات' : 'Draws'}
           </span>
         </Link>
 
-        {/* Tab 3: My Learning */}
+        {/* Tab 3: Learning (1 word) */}
         <Link
           href="/dashboard"
           onClick={() => handleRouteTabClick('/dashboard')}
           data-tour="header-tickets"
           aria-current={isLearningTabActive ? 'page' : undefined}
-          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-colors active:scale-[0.95] cursor-pointer select-none ${
             isLearningTabActive
               ? 'text-primary font-semibold'
               : 'text-content-muted hover:text-content-primary font-medium'
@@ -787,18 +772,18 @@ export default function HeaderHUD() {
             <BookOpen className="w-5 h-5 shrink-0" />
           </div>
           <span className="text-[10px] leading-tight truncate max-w-full px-1">
-            {isRtl ? 'دوراتي' : 'My Learning'}
+            {isRtl ? 'دوراتي' : 'Learning'}
           </span>
         </Link>
 
-        {/* Tab 4: Account / Profile Page Route */}
+        {/* Tab 4: Account / Profile Page Route (1 word) */}
         <Link
           href="/profile"
           data-tour="header-menu"
           onClick={handleToggleMobileProfile}
           aria-current={isProfileTabActive ? 'page' : undefined}
           aria-label={isRtl ? 'حسابي والقائمة' : 'My Account & Menu'}
-          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none ${
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-colors active:scale-[0.95] cursor-pointer select-none ${
             isProfileTabActive
               ? 'text-primary font-semibold'
               : 'text-content-muted hover:text-content-primary font-medium'
@@ -806,7 +791,7 @@ export default function HeaderHUD() {
         >
           {user ? (
             <div
-              className={`relative w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
+              className={`relative w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-colors ${
                 isProfileTabActive
                   ? 'bg-surface-secondary text-primary ring-1.5 ring-primary'
                   : 'bg-surface-secondary text-content-primary'
@@ -834,14 +819,14 @@ export default function HeaderHUD() {
           </span>
         </Link>
 
-        {/* Tab 5: More Options Drawer Toggle (Notifications, Settings, Tickets, 40% Partner) */}
+        {/* Tab 5: More Options Drawer Toggle (1 word) */}
         <button
           type="button"
           data-testid="mobile-bottom-nav-more"
           onClick={handleToggleMobileMore}
           aria-expanded={isMoreTabActive}
           aria-label={isRtl ? 'المزيد' : 'More'}
-          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-all active:scale-[0.95] cursor-pointer select-none touch-manipulation ${
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-colors active:scale-[0.95] cursor-pointer select-none touch-manipulation ${
             isMoreTabActive
               ? 'text-primary font-semibold'
               : 'text-content-muted hover:text-content-primary font-medium'

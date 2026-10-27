@@ -46,12 +46,19 @@ class EvaluateDrawAlertsCommand extends Command
             ->get();
 
         $dispatchedCount = 0;
+        $imminentCutoff = $now->copy()->addSeconds(60);
 
         foreach ($draws as $draw) {
-            // Stream active users holding eligible active non-reserve tickets (regardless of purchase date before starts_at) + active Admins
-            User::query()
+            $isImminent60s = $draw->ends_at !== null && $draw->ends_at->lessThanOrEqualTo($imminentCutoff);
+
+            // For imminent draws (<= 60s remaining), notify ALL active users in the app;
+            // for standard 3-hour pre-draw reminders, notify active ticket holders + admins.
+            $userQuery = User::query()
                 ->where('status', 'active')
-                ->where(function ($outer) use ($draw) {
+                ->where('email', '!=', 'reserve-pool@knzin.com');
+
+            if (!$isImminent60s) {
+                $userQuery->where(function ($outer) use ($draw) {
                     $outer->whereHas('tickets', function ($q) use ($draw) {
                         $q->where('status', 'active')
                             ->where(function ($sub) {
@@ -69,16 +76,24 @@ class EvaluateDrawAlertsCommand extends Command
                     ->orWhereHas('adminCapabilities', function ($capQuery) {
                         $capQuery->active();
                     });
-                })
+                });
+            }
+
+            $userQuery
                 ->with(['notificationPreferences', 'adminCapabilities'])
-                ->chunkById(250, function ($users) use ($draw, &$dispatchedCount) {
+                ->chunkById(250, function ($users) use ($draw, $isImminent60s, &$dispatchedCount) {
                     $chunkUserIds = $users->pluck('id')->all();
+                    $alertWindow = $isImminent60s ? 'imminent_60s' : '3h';
+                    $cycleKey = $draw->ends_at?->timestamp ?? 'active';
 
                     $expectedIds = [];
                     foreach ($users as $u) {
+                        $seed = $isImminent60s
+                            ? "draw_imminent_60s:{$draw->id}:{$cycleKey}:{$u->id}"
+                            : "draw_15m:{$draw->id}:{$u->id}";
                         $expectedIds[$u->id] = Uuid::uuid5(
                             Uuid::NAMESPACE_OID,
-                            "draw_15m:{$draw->id}:{$u->id}"
+                            $seed
                         )->toString();
                     }
 
@@ -126,7 +141,7 @@ class EvaluateDrawAlertsCommand extends Command
                         $isAdminRecipient = $user->isProtectedOwner()
                             || $user->adminCapabilities->where('status', 'active')->isNotEmpty();
 
-                        if ($activeCount <= 0 && !$isAdminRecipient) {
+                        if (!$isImminent60s && $activeCount <= 0 && !$isAdminRecipient) {
                             continue;
                         }
 
@@ -138,7 +153,13 @@ class EvaluateDrawAlertsCommand extends Command
                                 ->all()
                             : [];
 
-                        $user->notify(new LiveDrawAlertNotification($draw, $user, $activeCount, $sampleSerials));
+                        $user->notify(new LiveDrawAlertNotification(
+                            $draw,
+                            $user,
+                            $activeCount,
+                            $sampleSerials,
+                            $alertWindow
+                        ));
                         $dispatchedCount++;
                     }
                 });

@@ -314,9 +314,44 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
 5. **Frontend Default Gateway Consistency (`CheckoutBottomSheet.tsx` & `PaymentStatusMonitor.tsx`)**:
    - Defaulted `selectedGateway` to `'stripe'` while keeping `'simulator'` selectable in local/dev environments, and added clean `isExpired` session recovery UX.
 
+---
 
+## [DEC-018] Comprehensive Bilingual SEO, Geo-Regional SEO (Iraq & MENA) & Generative Engine Optimization (GEO / AI Search) (`034-seo-and-geo-optimization`)
+**Status:** IMPLEMENTED  
+**Date:** 2026-10-27  
 
+### Decision
+1. **Zero Visual UI Mutation & Centralized SEO/GEO Engine (`frontend/src/lib/seo.ts`, `JsonLdScript.tsx`)**:
+   - Preserved 100% of existing visual UI components untouched; implemented all SEO and GEO capabilities via `<head>` metadata (`generateMetadata`), `<script type="application/ld+json">` structured data graphs, `robots.ts`, `sitemap.ts`, and `/llms.txt` / `/llms-full.txt` route handlers.
+   - Resolved canonical origin via `NEXT_PUBLIC_SITE_URL` (with `SITE_URL` / `NEXT_PUBLIC_APP_URL` support) and `https://knzin.com` as the deterministic production fallback.
+2. **Bilingual + Geo-Regional Metadata (`ar`, `ar-IQ`, `en`, `x-default`) & `/draws` → `/raffle` Canonical Consolidation**:
+   - Replaced static Arabic layout metadata in `frontend/src/app/[locale]/layout.tsx` with locale-aware `generateMetadata` emitting `alternates.languages` (`ar`, `ar-IQ`, `en`, `x-default`), localized `openGraph` (`ar_IQ` / `en_US`), `twitter` (`summary_large_image`), and Iraq Geo-Regional tags (`geo.region: IQ`, `geo.placename`, `ICBM: 33.3152, 44.3661`, `content-language`).
+   - Added dynamic `generateMetadata` across `/[locale]`, `/[locale]/courses/[slug]` (with server-fetched course title, description, and cover image), `/[locale]/raffle`, `/[locale]/draws` (canonicalized to `/[locale]/raffle` to prevent duplicate-content indexing), `/[locale]/affiliate`, and `/[locale]/search` (`search/layout.tsx`).
+3. **Schema.org JSON-LD Entity Graphs for Rich Results & AI Search**:
+   - Injected `EducationalOrganization` (serving `IQ` & `MENA`), `WebSite` (`SearchAction` targeting `/[locale]/search?q={search_term_string}`), `ItemList` (active courses with USD `Offer`s), and `FAQPage` (authoritative localized platform Q&A) on `/[locale]`.
+   - Injected `Course` + `Product` (USD price, syllabus sections, provider) and `BreadcrumbList` on `/[locale]/courses/[slug]`, and `WebPage` + `BreadcrumbList` on `/[locale]/raffle`.
+4. **Crawlability, Private Route `X-Robots-Tag` Shield & AI/GEO Knowledge Endpoints (`/llms.txt` & `/llms-full.txt`)**:
+   - Created `frontend/src/app/robots.ts` welcoming both standard search crawlers and AI search engines (`GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `ClaudeBot`, `Google-Extended`, `Applebot-Extended`) on public routes while disallowing private/admin/account/checkout/player paths.
+   - Enforced `X-Robots-Tag: noindex, nofollow, noarchive` in `frontend/src/middleware.ts` for all private/admin/auth/player routes.
+   - Created `frontend/src/app/sitemap.ts`, `frontend/src/app/llms.txt/route.ts`, and `frontend/src/app/llms-full.txt/route.ts` to expose live bilingual course catalogs, USD pricing ($2 part / $10 bundle), promotional draw tiers, and the 40% direct affiliate commission + 40% co-prize split in structured Markdown for LLM citation.
 
+---
+
+## [DEC-019] Admin Per-Platform Social Media Visibility & URL Control (`035-admin-social-links-visibility`)
+**Status:** IMPLEMENTED  
+**Date:** 2026-10-27  
+
+### Decision
+1. **Per-Platform Visibility Toggles + Empty-URL Auto-Hide (`site_shell` CMS)**:
+   - Added `social_<platform>_enabled` (`facebook`, `instagram`, `x`, `tiktok`, `youtube`, `linkedin`, defaulting to `true`) in `LandingCmsService::getDefaults('site_shell')` and `SiteShellSectionContent` (`frontend/src/types/cms.ts`).
+   - Updated `resolveSocialLinks(siteShell)` (`frontend/src/lib/social-links.tsx`) so any platform with `social_<id>_enabled === false` OR an empty/cleared URL (`""`) is filtered out and never rendered to users.
+   - Updated `LandingCmsService::sanitizeSectionData()` so cleared string CMS fields arriving as `null` via Laravel's `ConvertEmptyStringsToNull` middleware are persisted as `''` rather than falling back to canonical defaults.
+2. **Clean Collapse in Public Mobile "More" Drawer & Footer (`MobileMoreDrawer.tsx` & `Footer.tsx`)**:
+   - When 1–4 platforms are enabled, `MobileMoreDrawer.tsx` centers the active icon buttons with balanced spacing (`justify-center gap-3`); when 5–6 are enabled, it distributes them across the row (`justify-between gap-2`).
+   - When all 6 platforms are disabled (`socialLinks.length === 0`), `mobile-more-social-row` in `MobileMoreDrawer.tsx` and `footer-section-social` in `Footer.tsx` collapse cleanly (with `footer-section-knzin` expanding to `lg:col-span-12`).
+3. **Admin Site Shell Control Cards & Live Preview (`/[locale]/admin/landing/site-shell` & `CmsFormLayout.tsx`)**:
+   - Upgraded `/[locale]/admin/landing/site-shell` to display per-platform cards with platform icon, live status badge (`Visible to users` vs `Disabled (Hidden)` / `Empty URL (Hidden)`), explicit Enable/Disable checkbox (`toggle-social-${id}`), URL input (`input-social-${id}`), active count badge (`X / 6`), and bulk `Enable All` / `Disable All` actions.
+   - Added real-time Mobile "More" Drawer Social Icons Row preview alongside the Footer preview in `CmsFormLayout.tsx`.
 
 
 

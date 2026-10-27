@@ -102,9 +102,11 @@ class AdminDrawWinnerController extends ApiController
         $tickets = $pool['tickets'] ?? [];
         $tickets[64] = $winningSerial;
 
+        $spinId = (string) ($request->input('spin_id') ?: \Illuminate\Support\Str::uuid());
+
         \Illuminate\Support\Facades\Cache::put('knzin_live_belt_spin', [
             'status' => 'spinning',
-            'spin_id' => (string) ($request->input('spin_id') ?: \Illuminate\Support\Str::uuid()),
+            'spin_id' => $spinId,
             'draw_id' => (string) $concludedDraw->id,
             'tier' => (string) ($concludedDraw->tier ?: ($payload['tier'] ?? 'daily')),
             'winning_ticket_serial' => $winningSerial,
@@ -118,6 +120,8 @@ class AdminDrawWinnerController extends ApiController
             'concluded_draw' => $resolved,
             'started_at' => now('UTC')->toIso8601String(),
         ], now()->addMinutes(5));
+
+        $this->dispatchLiveBeltSpinNotifications($concludedDraw, $spinId);
 
         return $this->successResponse([
             'concluded_draw' => $resolved,
@@ -201,7 +205,69 @@ class AdminDrawWinnerController extends ApiController
 
         \Illuminate\Support\Facades\Cache::put('knzin_live_belt_spin', $state, now()->addMinutes(5));
 
+        if ($status === 'spinning') {
+            $targetDraw = !empty($state['draw_id'])
+                ? Draw::find($state['draw_id'])
+                : Draw::where('is_published', true)
+                    ->where('tier', $state['tier'] ?? 'daily')
+                    ->orderBy('ends_at', 'asc')
+                    ->first();
+            if ($targetDraw) {
+                $this->dispatchLiveBeltSpinNotifications($targetDraw, (string) $state['spin_id']);
+            }
+        }
+
         return $this->successResponse(['live_spin' => $state]);
+    }
+
+    /**
+     * Dispatch in-app notification to all active users when a Live Moving-Belt spin begins.
+     */
+    protected function dispatchLiveBeltSpinNotifications(Draw $draw, string $spinId): void
+    {
+        if (!\Illuminate\Support\Facades\Cache::add("knzin_live_spin_notified:{$spinId}", 1, 300)) {
+            return;
+        }
+
+        \App\Models\User::query()
+            ->where('status', 'active')
+            ->where('email', '!=', 'reserve-pool@knzin.com')
+            ->with('notificationPreferences')
+            ->chunkById(250, function ($users) use ($draw, $spinId) {
+                $expectedIds = [];
+                foreach ($users as $u) {
+                    $expectedIds[$u->id] = \Ramsey\Uuid\Uuid::uuid5(
+                        \Ramsey\Uuid\Uuid::NAMESPACE_OID,
+                        "draw_live_spin:{$spinId}:{$u->id}"
+                    )->toString();
+                }
+
+                $existingNotifIds = array_flip(
+                    \Illuminate\Support\Facades\DB::table('notifications')
+                        ->whereIn('id', array_values($expectedIds))
+                        ->pluck('id')
+                        ->all()
+                );
+
+                foreach ($users as $user) {
+                    $prefs = $user->notificationPreferences;
+                    if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->prize_draw_promotions === false)) {
+                        continue;
+                    }
+                    if (isset($existingNotifIds[$expectedIds[$user->id]])) {
+                        continue;
+                    }
+
+                    $user->notify(new \App\Notifications\LiveDrawAlertNotification(
+                        draw: $draw,
+                        user: $user,
+                        activeTicketCount: 1,
+                        sampleSerials: [],
+                        alertWindow: 'live_spin',
+                        spinId: $spinId
+                    ));
+                }
+            });
     }
 
     /**

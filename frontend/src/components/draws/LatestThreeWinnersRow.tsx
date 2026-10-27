@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useConcludedDraws } from '@/hooks/useDraws';
@@ -9,41 +9,32 @@ import { resolveAvatarUrl } from '@/lib/api/profile';
 import { ConcludedDrawItem } from '@/types/draws';
 import { Trophy, ChevronRight } from 'lucide-react';
 
-const WINNER_SLIDE_INTERVAL_MS = 3500;
-
-function getWinnerFirstName(item: ConcludedDrawItem, isAr: boolean): string {
-  const explicitFirst = item.winner?.first_name?.trim();
-  if (explicitFirst) {
-    return explicitFirst.split(/\s+/)[0];
-  }
+function getWinnerDisplayName(item: ConcludedDrawItem, isAr: boolean): string {
   const masked = item.winner?.masked_name?.trim();
   if (masked) {
-    return masked.split(/\s+/)[0];
+    return masked.replace(/\*+/g, '.');
   }
-  return isAr ? 'فائز' : 'Winner';
+  const explicitFirst = item.winner?.first_name?.trim();
+  if (explicitFirst) {
+    return explicitFirst;
+  }
+  return isAr ? 'فائز معتمد' : 'Verified Winner';
 }
 
-function getPrizeWonLabel(item: ConcludedDrawItem, isAr: boolean): string {
+function getPrizeFormattedUsd(item: ConcludedDrawItem): string {
   const valuation = item.prize?.valuation_usd;
-  const formattedUsd =
-    typeof valuation === 'number' && valuation > 0
-      ? `$${valuation.toLocaleString()}`
-      : '';
+  if (typeof valuation === 'number' && valuation > 0) {
+    return `$${valuation.toLocaleString()}`;
+  }
   const rawTitle = item.prize?.title?.trim() || '';
-
-  if (formattedUsd && rawTitle) {
-    if (rawTitle.includes(formattedUsd)) {
-      return rawTitle;
-    }
-    return `${formattedUsd} — ${rawTitle}`;
+  const match = rawTitle.match(/\$[0-9,]+/);
+  if (match) {
+    return match[0];
   }
-  if (formattedUsd) {
-    return isAr ? `${formattedUsd} جائزة نقدية` : `${formattedUsd} Cash Prize`;
-  }
-  return rawTitle || (isAr ? 'جائزة السحب' : 'Draw Prize');
+  return '$1,000';
 }
 
-function WinnerMiniCard({
+function WinnerSmallPillCard({
   item,
   index,
   isAr,
@@ -53,59 +44,55 @@ function WinnerMiniCard({
   isAr: boolean;
 }) {
   const [imgError, setImgError] = useState(false);
-  const firstName = getWinnerFirstName(item, isAr);
-  const prizeWon = getPrizeWonLabel(item, isAr);
-  const resolvedAvatar = !imgError
-    ? resolveAvatarUrl(item.winner?.avatar_url)
-    : null;
-  const fallbackPrizeImg = item.prize?.image_url || '/assets/prizes/default.png';
+  const displayName = getWinnerDisplayName(item, isAr);
+  const prizeUsd = getPrizeFormattedUsd(item);
+  const resolvedAvatar = !imgError ? resolveAvatarUrl(item.winner?.avatar_url) : null;
+  const initialChar = displayName.replace(/[^a-zA-Z\u0600-\u06FF]/g, '').charAt(0) || 'K';
 
   return (
     <div
       data-testid={`latest-winner-card-${index + 1}`}
-      className="w-full bg-slate-950 text-white rounded-2xl overflow-hidden"
+      className="inline-flex items-center justify-between gap-3 rounded-2xl border border-border-subtle hover:border-border bg-surface px-4 py-2.5 text-content-primary transition-colors shrink-0 min-w-[180px]"
     >
-      {/* Top Image Box with Smooth Bottom Gradient Fade (21st.dev Testimonial Box Pattern) */}
-      <div className="relative -mt-px overflow-hidden rounded-t-2xl h-[185px] sm:h-[200px] w-full bg-slate-900">
+      {/* Winner Name + Prize Amount (Zero emojis, semantic light/dark tokens, no truncation of amount) */}
+      <div className="min-w-0 flex-1 text-start">
+        <p
+          data-testid={`latest-winner-first-name-${index + 1}`}
+          className="text-xs sm:text-sm font-extrabold text-content-primary whitespace-nowrap"
+        >
+          {displayName}
+        </p>
+
+        <p
+          data-testid={`latest-winner-prize-${index + 1}`}
+          className="mt-0.5 text-xs sm:text-sm font-bold text-primary tabular-nums inline-flex items-center gap-1 whitespace-nowrap"
+        >
+          <Trophy className="w-3.5 h-3.5 text-brand-gold shrink-0" />
+          <bdi dir="ltr" className="text-content-secondary font-extrabold whitespace-nowrap">
+            ({prizeUsd})
+          </bdi>
+        </p>
+      </div>
+
+      {/* Circular Winner Avatar (with clean CSS fallback so broken images never appear) */}
+      <div className="shrink-0">
         {resolvedAvatar ? (
           <img
             src={resolvedAvatar}
-            alt={firstName}
+            alt={displayName}
             data-testid={`latest-winner-avatar-${index + 1}`}
             onError={() => setImgError(true)}
-            className="h-full w-full rounded-t-2xl hover:scale-105 transition-all duration-300 object-cover object-center"
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover object-center border border-border-subtle bg-surface-secondary"
           />
         ) : (
-          <img
-            src={fallbackPrizeImg}
-            alt={item.prize?.title || firstName}
-            data-testid={`latest-winner-avatar-fallback-${index + 1}`}
-            className="h-full w-full rounded-t-2xl hover:scale-105 transition-all duration-300 object-cover object-center"
-          />
+          <div
+            data-testid={`latest-winner-avatar-${index + 1}`}
+            aria-label={displayName}
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-surface-secondary border border-border-subtle flex items-center justify-center text-sm font-black text-primary select-none"
+          >
+            {initialChar}
+          </div>
         )}
-        <div className="absolute bottom-0 z-10 h-28 w-full bg-gradient-to-t pointer-events-none from-slate-950 via-slate-950/60 to-transparent" />
-      </div>
-
-      {/* Bottom Content Area: Prize Won (Above Divider) + Winner Name & Draw Label (Below Divider) */}
-      <div className="px-4 pb-4 pt-1 text-start">
-        <p
-          data-testid={`latest-winner-prize-${index + 1}`}
-          className="text-sm sm:text-base font-bold text-primary truncate tabular-nums border-b border-slate-800 pb-3.5 flex items-center gap-2"
-        >
-          <Trophy className="w-4 h-4 text-primary shrink-0" />
-          <bdi dir="ltr" className="truncate">
-            {prizeWon}
-          </bdi>
-        </p>
-        <p
-          data-testid={`latest-winner-first-name-${index + 1}`}
-          className="mt-3 text-sm sm:text-base font-bold text-white truncate"
-        >
-          — {firstName}
-        </p>
-        <p className="mt-0.5 text-xs font-medium text-slate-400 truncate">
-          {item.title || (isAr ? 'فائز معتمد في السحب' : 'Verified Draw Winner')}
-        </p>
       </div>
     </div>
   );
@@ -119,16 +106,6 @@ export function LatestThreeWinnersRow() {
   const heroCms = cmsData?.sections?.hero;
 
   const latestThree = (draws || []).slice(0, 3);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-
-  useEffect(() => {
-    if (isPaused || latestThree.length <= 1) return;
-    const timer = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % latestThree.length);
-    }, WINNER_SLIDE_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [isPaused, latestThree.length]);
 
   if (heroCms?.latest_winners_visible === false) {
     return null;
@@ -136,11 +113,15 @@ export function LatestThreeWinnersRow() {
 
   if (isLoading && latestThree.length === 0) {
     return (
-      <section
-        data-testid="latest-three-winners-row"
-        className="space-y-3"
-      >
-        <div className="h-20 rounded-xl bg-surface border border-border-subtle animate-pulse p-4" />
+      <section data-testid="latest-three-winners-row" className="space-y-2.5">
+        <div className="flex items-stretch gap-2.5 overflow-hidden">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-16 flex-1 min-w-[180px] rounded-2xl bg-surface border border-border-subtle animate-pulse p-3"
+            />
+          ))}
+        </div>
       </section>
     );
   }
@@ -149,81 +130,82 @@ export function LatestThreeWinnersRow() {
     return null;
   }
 
-  const safeIndex = activeIndex % latestThree.length;
+  // Repeat the 3 winners within each half-track so the marquee fills wide viewports without gaps
+  const repeatedTrackWinners = [...latestThree, ...latestThree];
 
   return (
     <section
       data-testid="latest-three-winners-row"
+      dir={isAr ? 'rtl' : 'ltr'}
       aria-label={isAr ? 'آخر 3 فائزين في السحوبات' : 'Last 3 Draw Winners'}
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      className="flex flex-col justify-center space-y-3.5"
+      className="flex flex-col justify-between space-y-2.5 overflow-hidden"
     >
+      {/* Compact Header Row */}
       <div className="flex items-center justify-between px-1">
         <Link
           href="/raffle"
-          className="inline-flex items-center gap-1 text-sm font-extrabold text-content-primary hover:text-primary transition-colors"
+          className="inline-flex items-center text-xs sm:text-sm font-extrabold text-content-primary hover:text-primary transition-colors"
         >
           <span>
             {(isAr ? heroCms?.latest_winners_title_ar : heroCms?.latest_winners_title_en) ||
               (isAr ? 'آخر الفائزين في السحوبات' : 'Recent Draw Winners')}
           </span>
-          <ChevronRight className="w-4 h-4 text-content-muted rtl:rotate-180" />
         </Link>
 
-        {latestThree.length > 1 && (
-          <div className="flex items-center gap-1.5">
-            {latestThree.map((item, idx) => {
-              const isCurrent = idx === safeIndex;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-label={`${idx + 1}`}
-                  onClick={() => setActiveIndex(idx)}
-                  className={`rounded-full transition-all duration-300 cursor-pointer ${
-                    isCurrent
-                      ? 'w-2 h-2 bg-primary'
-                      : 'w-1.5 h-1.5 bg-content-muted/35 hover:bg-content-muted/60'
-                  }`}
-                />
-              );
-            })}
-          </div>
-        )}
+        <Link
+          href="/raffle"
+          data-testid="latest-winners-explore-all"
+          className="inline-flex items-center gap-0.5 text-[11px] sm:text-xs font-bold text-primary hover:underline"
+        >
+          <span>
+            {(isAr ? heroCms?.latest_winners_cta_ar : heroCms?.latest_winners_cta_en) ||
+              (isAr ? 'استكشف جميع الفائزين' : 'Explore all')}
+          </span>
+          <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
+        </Link>
       </div>
 
-      {/* Single-Box-At-A-Time Horizontal Winner Slider */}
+      {/* Infinite Looping Marquee Belt (Twin w-max sub-tracks for zero-gap loop, just like ActivityTicker) */}
       <div
-        data-testid="latest-winners-horizontal-box"
-        dir="ltr"
-        className="relative overflow-hidden rounded-2xl bg-slate-950 border border-border-subtle shadow-2xs"
+        data-testid="latest-winners-compact-grid"
+        className="w-full overflow-hidden relative ticker-viewport group select-none"
       >
         <div
-          data-testid="latest-winners-horizontal-track"
-          className="flex transition-transform duration-500 ease-out"
-          style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+          tabIndex={0}
+          aria-label={isAr ? 'شريط آخر الفائزين المتصل' : 'Continuous recent winners belt'}
+          style={{ '--ticker-duration': '22s' } as React.CSSProperties}
+          className="animate-marquee flex items-center w-max whitespace-nowrap group-hover:[animation-play-state:paused] focus:[animation-play-state:paused] focus-within:[animation-play-state:paused] focus-visible:outline-hidden"
         >
-          {latestThree.map((item, idx) => (
-            <div
-              key={item.id}
-              dir={isAr ? 'rtl' : 'ltr'}
-              className="w-full shrink-0"
-            >
-              <WinnerMiniCard item={item} index={idx} isAr={isAr} />
-            </div>
-          ))}
+          <div
+            data-marquee-track="primary"
+            className="flex items-stretch gap-2.5 pe-2.5 w-max shrink-0"
+          >
+            {repeatedTrackWinners.map((item, idx) => (
+              <WinnerSmallPillCard
+                key={`primary-${item.id}-${idx}`}
+                item={item}
+                index={idx % latestThree.length}
+                isAr={isAr}
+              />
+            ))}
+          </div>
+
+          <div
+            data-marquee-track="duplicate"
+            aria-hidden="true"
+            className="flex items-stretch gap-2.5 pe-2.5 w-max shrink-0"
+          >
+            {repeatedTrackWinners.map((item, idx) => (
+              <WinnerSmallPillCard
+                key={`duplicate-${item.id}-${idx}`}
+                item={item}
+                index={idx % latestThree.length}
+                isAr={isAr}
+              />
+            ))}
+          </div>
         </div>
       </div>
-
-      <Link
-        href="/raffle"
-        data-testid="latest-winners-explore-all"
-        className="w-full h-10 rounded-full bg-primary hover:bg-primary-hover text-white text-xs font-bold flex items-center justify-center transition-colors shadow-2xs"
-      >
-        {(isAr ? heroCms?.latest_winners_cta_ar : heroCms?.latest_winners_cta_en) ||
-          (isAr ? 'استكشف جميع الفائزين' : 'Explore all')}
-      </Link>
     </section>
   );
 }

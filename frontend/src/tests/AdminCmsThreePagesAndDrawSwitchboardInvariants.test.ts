@@ -41,22 +41,18 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
     assert.ok(countdownSource.includes('countdown_badge_ar'), 'HeroGrandPrizeCountdown supports CMS countdown badge');
     assert.ok(countdownSource.includes('countdown_watch_cta_ar'), 'HeroGrandPrizeCountdown supports CMS watch CTA');
     assert.ok(
-      countdownSource.includes('text-xs font-bold text-primary') &&
-        countdownSource.includes('bg-primary hover:bg-primary-hover text-white') &&
-        countdownSource.includes("['weekly', 'monthly', 'daily', 'hourly']"),
-      'HeroGrandPrizeCountdown uses primary color for top draw badge, renders stacked active draw tier rows (Weekly, Monthly, Daily, Hourly), and primary CTAs'
+      countdownSource.includes("['monthly', 'weekly', 'daily', 'hourly']") &&
+        countdownSource.includes('draw-accordion-trigger-') &&
+        countdownSource.includes('draw-accordion-panel-'),
+      'HeroGrandPrizeCountdown renders the 3-draw FAQ-style accordion (Monthly, Weekly, Daily) with down arrow revealing the countdown timer'
     );
     assert.ok(latestWinnersSource.includes('latest_winners_title_ar'), 'LatestThreeWinnersRow supports CMS title override');
     assert.ok(latestWinnersSource.includes('latest_winners_visible === false'), 'LatestThreeWinnersRow honors CMS visibility toggle');
     assert.ok(
-      latestWinnersSource.includes('font-bold text-primary truncate') &&
-        latestWinnersSource.includes('Trophy className="w-4 h-4 text-primary shrink-0"') &&
-        latestWinnersSource.includes('data-testid="latest-winners-horizontal-box"') &&
-        latestWinnersSource.includes('translateX(-${safeIndex * 100}%)') &&
-        latestWinnersSource.includes('object-cover object-center') &&
-        !latestWinnersSource.includes('object-top') &&
-        latestWinnersSource.includes('bg-primary hover:bg-primary-hover text-white'),
-      'LatestThreeWinnersRow renders a horizontal single-box-at-a-time winner slider with center-cropped winner photo or default draw image, primary color prize labels/trophy icons, and primary Explore All button'
+      latestWinnersSource.includes('data-testid="latest-winners-compact-grid"') &&
+        latestWinnersSource.includes('latest-winner-card-') &&
+        latestWinnersSource.includes('object-cover object-center'),
+      'LatestThreeWinnersRow renders compact small pill winner cards with circular avatar, name, flag, and prize valuation'
     );
     assert.ok(faqSource.includes('referral_faq'), 'FaqAccordion renders dynamic CMS FAQ items and headings');
   });

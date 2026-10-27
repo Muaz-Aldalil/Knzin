@@ -1,36 +1,32 @@
 # Engineering Progress & Working State (KNZiN)
 
 ## 1. Executive Status
-- **Current Milestone**: `033-stripe-high-concurrency-hardening-and-e2e-verification` (Stripe 10K–1M Users/Day Scale Hardening, Non-Blocking Initiation, Webhook Concurrency, Bulk Ticket Minting, SMTP Failover & Live Stripe MCP E2E Verification)
+- **Current Milestone**: `035-admin-social-links-visibility` (Admin Per-Platform Social Media Visibility & URL Control across Mobile "More" Drawer, Global Footer & Site Shell CMS)
 - **Status**: `READY_FOR_ACCEPTANCE`
-- **Last Updated**: 2026-10-26T06:19:30+02:00
+- **Last Updated**: 2026-10-27T12:58:00+02:00
 
 ## 2. Working Tree & Scope State
 - **Target Branch**: `main`
-- **Active Modified Files in Current Milestone (`12` Modified, `0` Created, `0` Deleted)**:
-  - `frontend/src/components/checkout/CheckoutBottomSheet.tsx` (`MODIFIED`: Defaulted `selectedGateway` to `'stripe'` and removed physical `left: 0` scroll property)
-  - `frontend/src/hooks/usePaymentStatus.ts` (`MODIFIED`: Forwarded `?session_id` query param to `/payment-status`, exposed `total_amount_cents` and `isExpired`)
-  - `frontend/src/components/checkout/PaymentStatusMonitor.tsx` (`MODIFIED`: Added bilingual expired session recovery state alongside failed/canceled states)
-  - `frontend/src/tests/PaymentGatewayInvariants.test.ts` (`MODIFIED`: Added invariants for default `stripe` gateway selection, `session_id` forwarding, and `isExpired` handling)
-  - `backend/app/Http/Controllers/PaymentController.php` (`MODIFIED`: Refactored `pay()` into 3-Phase non-blocking reservation releasing DB locks before Stripe HTTP calls; added 5s per-transaction polling lock with `?session_id` bypass; fixed `'currency' => 'USD'` and added `'total_amount_cents'`)
-  - `backend/app/Services/Payments/Drivers/StripeDriver.php` (`MODIFIED`: Added deterministic `Idempotency-Key` header on Checkout Session creation; mapped `expired` and `pending` webhook statuses accurately)
-  - `backend/app/Http/Controllers/PaymentWebhookController.php` (`MODIFIED`: Added concurrency-safe `resolveOrCreateWebhookLog()`, row-locked webhook fulfillment, and `expired`/`pending` state transitions)
-  - `backend/app/Services/TicketMintingService.php` (`MODIFIED`: Replaced per-ticket `Ticket::create()` SQL loop with batched `DB::table('tickets')->insertOrIgnore()` for 10K–1M user scale)
-  - `backend/app/Services/OrderService.php`, `backend/app/Jobs/GenerateTicketsJob.php`, `backend/app/Services/AffiliateCommissionService.php` & `backend/config/mail.php` (`MODIFIED`: Added 3s SMTP timeout and resilient mail transport failover so unreachable SMTP servers never block or crash synchronous webhook/polling fulfillment)
-  - `backend/tests/Feature/StripePaymentTest.php` (`MODIFIED`: Added feature tests for `Idempotency-Key` header, `checkout.session.expired` webhook handling, and active `session_id` polling reconciliation with 12-ticket bulk minting)
-- **Uncommitted User Changes Preserved**: `Yes` (All prior uncommitted work across `backend/` and `frontend/` preserved intact)
+- **Active Files in Current Milestone (`0` Created, `8` Modified, `0` Deleted = `8` Total)**:
+  - `backend/app/Services/LandingCmsService.php` (`MODIFIED`: Added `social_<platform>_enabled => true` defaults for all 6 platforms in `site_shell` and preserved intentionally cleared string fields as `''` in `sanitizeSectionData()`)
+  - `frontend/src/types/cms.ts` (`MODIFIED`: Added `social_<platform>_enabled?: boolean` fields to `SiteShellSectionContent`)
+  - `frontend/src/lib/social-links.tsx` (`MODIFIED`: Added `cmsEnabledKey`, `isSocialPlatformEnabled()`, and updated `resolveSocialLinks()` to exclude any platform that is disabled or has an empty URL)
+  - `frontend/src/components/layout/MobileMoreDrawer.tsx` (`MODIFIED`: Conditionally rendered `mobile-more-social-row` only when `socialLinks.length > 0` and centered 1–4 active icons with `justify-center gap-3`)
+  - `frontend/src/components/layout/Footer.tsx` (`MODIFIED`: Conditionally rendered `footer-section-social` only when `socialLinks.length > 0` and expanded `footer-section-knzin` to `lg:col-span-12` when all social platforms are disabled)
+  - `frontend/src/app/[locale]/admin/landing/site-shell/page.tsx` (`MODIFIED`: Added per-platform Enable/Disable toggles, live visibility badges, active platform counter `X / 6`, bulk `Enable All` / `Disable All` buttons, and instant live-draft synchronization)
+  - `frontend/src/components/admin/cms/CmsFormLayout.tsx` (`MODIFIED`: Added Mobile "More" Drawer social icons row live preview above the `<Footer />` preview in the `site_shell` preview panel)
+  - `frontend/src/tests/MobileSocialNavigationInvariants.test.ts` & `backend/tests/Feature/Admin/SiteWideCmsTest.php` (`MODIFIED`: Added full unit/integration coverage for per-platform enable/disable toggles, empty-URL auto-hiding, and all-disabled section collapse)
+- **Uncommitted User Changes Preserved**: `Yes`
 
 ## 3. Completed Subtasks & Empirical Verification
-- [x] **Subtask 1**: Defaulted `CheckoutBottomSheet.tsx` to `'stripe'`, forwarded `?session_id` in `usePaymentStatus.ts`, and handled `isExpired` in `PaymentStatusMonitor.tsx` — Verified via `PaymentGatewayInvariants.test.ts` (`7/7 passed`) and `agent_os.py scan` (`[PASS]`).
-- [x] **Subtask 2**: Decoupled MySQL row locks from external Stripe HTTP calls in `PaymentController::pay()`, added `Idempotency-Key` header in `StripeDriver::initiatePayment()`, and throttled active polling in `PaymentController::paymentStatus()`.
-- [x] **Subtask 3**: Hardened `PaymentWebhookController`, `StripeDriver::verifyWebhook()`, `TicketMintingService` bulk inserts, and SMTP failover in `OrderService` / `GenerateTicketsJob` / `AffiliateCommissionService`.
-- [x] **Subtask 4**: Verified live End-to-End against running Backend (`127.0.0.1:8001`), Frontend (`localhost:3000`), MySQL (`knzin_db`), and **Stripe MCP (`acct_1UMVl7ABiEEKBZEz`)** (`cs_test_a1DFbcnT9D6Ysr2R2uWCTBMlAmJh9xR3MMXbZVEhZrLGdcNOvJSHOKAWF9` & `cs_test_a1aWbIUmOcg9P1hrY6h9m9JErMcI8M8omzHFgyct3QZQgsZXXvpfW1Nj0G`).
+- [x] **Subtask 1**: Backend `LandingCmsService` defaults + empty-string preservation — Verified via `php artisan test tests/Feature/Admin/SiteWideCmsTest.php` (`9/9 passed`, `74 assertions`).
+- [x] **Subtask 2**: Frontend `resolveSocialLinks` filtering, `MobileMoreDrawer.tsx` & `Footer.tsx` conditional rendering, and `/[locale]/admin/landing/site-shell` per-platform toggles — Verified via `MobileSocialNavigationInvariants.test.ts` & `AdminCmsThreePagesAndDrawSwitchboardInvariants.test.ts` (`14/14 passed`) and `tsc --noEmit` (`Exit code: 0`).
 
 ## 4. Current In-Progress Work
 - None — all tasks complete and verified.
 
 ## 5. Known Blockers, Failing Tests & Edge Cases
-- None (`0` failing tests, `0` guard violations).
+- None (`0` failing tests, `0` TypeScript errors).
 
 ## 6. Immediate Next Executable Actions
-1. Ready for Owner manual browser test using the live Stripe Checkout Session link or next instruction.
+1. Ready for Owner acceptance review.

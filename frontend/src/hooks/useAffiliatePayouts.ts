@@ -22,6 +22,7 @@ export interface PayoutRequestPayload {
     notes?: string;
     [key: string]: any;
   };
+  id_document?: File | null;
 }
 
 export interface PayoutResponseData {
@@ -68,11 +69,25 @@ export function useAffiliatePayouts() {
   });
 
   const requestPayoutMutation = useMutation<PayoutResponseData, ApiError, PayoutRequestPayload>({
-    mutationFn: (payload: PayoutRequestPayload) =>
-      apiClient<PayoutResponseData>('/affiliate/payouts/request', {
+    mutationFn: (payload: PayoutRequestPayload) => {
+      if (payload.id_document) {
+        const formData = new FormData();
+        formData.append('amount_cents', String(payload.amount_cents));
+        formData.append('payout_method', payload.payout_method);
+        formData.append('recipient_details', JSON.stringify(payload.recipient_details));
+        formData.append('id_document', payload.id_document);
+        return apiClient<PayoutResponseData>('/affiliate/payouts/request', {
+          method: 'POST',
+          body: formData,
+        });
+      }
+
+      const { id_document: _unused, ...jsonPayload } = payload;
+      return apiClient<PayoutResponseData>('/affiliate/payouts/request', {
         method: 'POST',
-        body: JSON.stringify(payload),
-      }),
+        body: JSON.stringify(jsonPayload),
+      });
+    },
     onSuccess: () => {
       // Invalidate learner wallet/tickets, affiliate dashboard, ledger, and payout history on new request
       queryClient.invalidateQueries({ queryKey: ['learner', 'tickets'] });

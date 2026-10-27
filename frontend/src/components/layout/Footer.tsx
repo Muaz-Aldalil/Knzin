@@ -60,7 +60,7 @@ export default function Footer() {
           {/* 1. KNZiN SECTION: BRAND IDENTITY & TRUST PILLARS */}
           <div
             data-testid="footer-section-knzin"
-            className="lg:col-span-7 space-y-4"
+            className={`${socialLinks.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}
           >
             <Link href="/" className="inline-flex items-center gap-2.5 group focus:outline-none">
               <KnzinTreasureIcon variant="dark-surface" className="w-9 h-9 shrink-0" />
@@ -91,39 +91,42 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* 2. SOCIAL MEDIA SECTION (روابط وسائل التواصل الاجتماعي) */}
-          <div
-            data-testid="footer-section-social"
-            className="lg:col-span-5 space-y-3"
-          >
-            <h3 className="text-white font-bold text-sm tracking-wide border-b border-slate-700/50 pb-2">
-              {t('colSocial')}
-            </h3>
-            <ul className="space-y-2.5 text-xs">
-              {socialLinks.map((social) => {
-                const SocialIcon = social.icon;
-                return (
-                  <li key={social.id}>
-                    <a
-                      href={social.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between group p-1.5 -mx-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
-                    >
-                      <span className="text-slate-300 group-hover:text-white font-medium">
-                        {social.label}
-                      </span>
-                      <div
-                        className={`w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-slate-300 group-hover:text-white transition-colors ${social.footerHoverClass}`}
+          {/* 2. SOCIAL MEDIA SECTION (روابط وسائل التواصل الاجتماعي) — hidden cleanly when all platforms are disabled */}
+          {socialLinks.length > 0 && (
+            <div
+              data-testid="footer-section-social"
+              className="lg:col-span-5 space-y-3"
+            >
+              <h3 className="text-white font-bold text-sm tracking-wide border-b border-slate-700/50 pb-2">
+                {t('colSocial')}
+              </h3>
+              <ul className="space-y-2.5 text-xs">
+                {socialLinks.map((social) => {
+                  const SocialIcon = social.icon;
+                  return (
+                    <li key={social.id}>
+                      <a
+                        href={social.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid={`footer-social-${social.id}`}
+                        className="flex items-center justify-between group p-1.5 -mx-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
                       >
-                        <SocialIcon className="w-4 h-4" />
-                      </div>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+                        <span className="text-slate-300 group-hover:text-white font-medium">
+                          {social.label}
+                        </span>
+                        <div
+                          className={`w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-slate-300 group-hover:text-white transition-colors ${social.footerHoverClass}`}
+                        >
+                          <SocialIcon className="w-4 h-4" />
+                        </div>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
 
         {/* =========================================================================

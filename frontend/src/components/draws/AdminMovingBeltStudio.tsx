@@ -346,6 +346,57 @@ export function AdminMovingBeltStudio({
       prize_title_en: selectedDraw?.prize?.title || 'Grand Cash Prize',
     };
 
+    if (!isAdmin) {
+      try {
+        const publicRes = await apiClient<{
+          live_spin?: {
+            belt_tickets?: string[];
+            tickets?: string[];
+            belt_spin_seconds?: number;
+            winner?: AdminBeltWinnerPayload;
+          } | null;
+        }>('/draws/live-belt');
+        const spin = publicRes?.live_spin;
+        const rawTickets = spin?.belt_tickets || spin?.tickets || [];
+        const normalizedWinnerSerial = sanitizeBeltTicketSerial(
+          spin?.winner?.winning_ticket_serial || fallbackSerial,
+          7749
+        );
+        const uniqueTickets = ensureUniqueBeltSerials(
+          rawTickets,
+          normalizedWinnerSerial,
+          TOTAL_BELT_SLOTS,
+          LANDING_INDEX
+        );
+        const spinSeconds = Math.max(
+          3,
+          Math.min(120, Number(spin?.belt_spin_seconds ?? spin?.winner?.belt_spin_seconds ?? 12) || 12)
+        );
+        const resolvedPublicWinner: AdminBeltWinnerPayload = spin?.winner
+          ? {
+              ...spin.winner,
+              winning_ticket_serial: normalizedWinnerSerial,
+              belt_spin_seconds: spinSeconds,
+            }
+          : fallbackWinner;
+        setBeltTickets(uniqueTickets);
+        setWinnerPayload(resolvedPublicWinner);
+        setTimeoutSeconds(spinSeconds);
+        return { tickets: uniqueTickets, winner: resolvedPublicWinner };
+      } catch {
+        const uniqueTickets = ensureUniqueBeltSerials(
+          [],
+          fallbackSerial,
+          TOTAL_BELT_SLOTS,
+          LANDING_INDEX
+        );
+        setBeltTickets(uniqueTickets);
+        setWinnerPayload(fallbackWinner);
+        setTimeoutSeconds(12);
+        return { tickets: uniqueTickets, winner: fallbackWinner };
+      }
+    }
+
     if (!selectedDraw?.id) {
       const uniqueTickets = ensureUniqueBeltSerials(
         [],
@@ -717,6 +768,83 @@ export function AdminMovingBeltStudio({
     };
   }, [isAdmin, isAr, tierValuationUsd, triggerThreeStepSpinWithPool]);
 
+  // Auto-focus & auto-spin Moving Belt when user arrives from an Imminent / Live Draw Notification (?autospin=1 or #admin-moving-belt-studio or knzin:focus-moving-belt)
+  const autoSpinTriggeredRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const activateBeltFromNotification = (customDetail?: {
+      drawId?: string | null;
+      tier?: string | null;
+      autospin?: boolean;
+    }) => {
+      const params = new URLSearchParams(window.location.search);
+      const hash = window.location.hash;
+      const tierParam = (customDetail?.tier || params.get('tier') || '') as DrawTier;
+      const drawParam = customDetail?.drawId || params.get('draw') || '';
+      const shouldAutoSpin =
+        customDetail?.autospin === true ||
+        params.get('autospin') === '1' ||
+        hash === '#admin-moving-belt-studio' ||
+        hash === '#moving-belt';
+
+      if (
+        tierParam &&
+        (['hourly', 'daily', 'weekly', 'monthly'] as DrawTier[]).includes(tierParam)
+      ) {
+        setSelectedTier(tierParam);
+      } else if (drawParam && activeDraws.length > 0) {
+        const matched = activeDraws.find((d) => d.id === drawParam);
+        if (matched) {
+          setSelectedTier(matched.tier);
+        }
+      }
+
+      if (!shouldAutoSpin) return;
+
+      requestAnimationFrame(() => {
+        const beltEl =
+          viewportRef.current ||
+          document.getElementById('admin-moving-belt-studio') ||
+          (document.querySelector('[data-testid="moving-belt-viewport"]') as HTMLElement | null);
+        if (beltEl) {
+          beltEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+
+      const spinKey = `${drawParam || 'any'}:${tierParam || selectedTier}`;
+      if (autoSpinTriggeredRef.current === spinKey && (phase === 'typing' || phase === 'rolling')) {
+        return;
+      }
+      autoSpinTriggeredRef.current = spinKey;
+
+      const timer = setTimeout(() => {
+        if (phase !== 'typing' && phase !== 'rolling') {
+          void handleStartLiveDraw();
+        }
+      }, 280);
+
+      return () => clearTimeout(timer);
+    };
+
+    const cleanup = activateBeltFromNotification();
+
+    const handleCustomFocus = (ev: Event) => {
+      const customEv = ev as CustomEvent<{
+        drawId?: string | null;
+        tier?: string | null;
+        autospin?: boolean;
+      }>;
+      activateBeltFromNotification(customEv.detail || { autospin: true });
+    };
+
+    window.addEventListener('knzin:focus-moving-belt', handleCustomFocus);
+    return () => {
+      if (typeof cleanup === 'function') cleanup();
+      window.removeEventListener('knzin:focus-moving-belt', handleCustomFocus);
+    };
+  }, [activeDraws, handleStartLiveDraw, phase, selectedTier]);
+
   const resolvedWinner: AdminBeltWinnerPayload = winnerPayload ?? {
     winning_ticket_serial: beltTickets[LANDING_INDEX] || '#KNZ-26-7K4M-9P2X',
     selection_mode: 'targeted',
@@ -731,13 +859,14 @@ export function AdminMovingBeltStudio({
 
   return (
     <section
+      id="admin-moving-belt-studio"
       data-testid="admin-moving-belt-studio"
       aria-label={
         isAr
           ? 'شريط السحب النقدي المباشر'
           : 'Live Cash Draw Moving Belt'
       }
-      className="relative w-full space-y-4"
+      className="relative w-full space-y-4 scroll-mt-24"
     >
       {/* Keyframes for 3D Winner Card Flip (`rotateY`) & Dual Left/Right Party Popper Cannon Sprinkles */}
       <style>{`

@@ -1,3 +1,4 @@
-import RafflePage from '../raffle/page';
+import RafflePage, { generateMetadata } from '../raffle/page';
 
+export { generateMetadata };
 export default RafflePage;

@@ -44,7 +44,7 @@ export function resolveNotificationDestination(notification: NotificationItemTyp
     return `${rawUrl}${sep}from=admin_sales`;
   }
 
-  // 2. Draw Alerts & New Prize Promotions -> deep-link to specific draw card & tier on /draws
+  // 2. Draw Alerts & New Prize Promotions -> deep-link to specific draw card & Moving Belt on /draws
   if (
     (notification.entity_type === 'draw' || notification.category === 'prize_draw_promotions') &&
     rawUrl === '/draws'
@@ -52,10 +52,17 @@ export function resolveNotificationDestination(notification: NotificationItemTyp
     const params = new URLSearchParams();
     const drawId = (meta.draw_id as string) || notification.entity_id || '';
     const tier = (meta.tier as string) || '';
+    const shouldAutoSpin =
+      meta.autospin === true ||
+      meta.alert_window === 'imminent_60s' ||
+      meta.alert_window === 'live_spin' ||
+      typeof meta.active_ticket_count === 'number';
     if (drawId) params.set('draw', drawId);
     if (tier) params.set('tier', tier);
+    if (shouldAutoSpin) params.set('autospin', '1');
     const qs = params.toString();
-    return qs ? `/draws?${qs}` : '/draws';
+    const hash = shouldAutoSpin ? '#admin-moving-belt-studio' : '';
+    return qs ? `/draws?${qs}${hash}` : `/draws${hash}`;
   }
 
   // 3. Winner KYC Notification -> pass winning ticket serial & prize context to /account/kyc

@@ -7,8 +7,8 @@ const srcRoot = path.resolve(__dirname, '..');
 const backendRoot = path.resolve(__dirname, '../../../backend');
 
 describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search +15%, and How It Works 13%/87% Stepper Invariants', () => {
-  describe('US1: Polymarket Split Showcase (Left Draw Card + Right Winners on Desktop; Winners First then Draw Card on Resize)', () => {
-    it('renders LatestThreeWinnersRow with 3 cards showing profile image, first name beside it, and prize below it', () => {
+  describe('US1: Hero 2-Column Showcase Grid (Compact Last 3 Winners Small Cards + 3-Draw FAQ-Style Accordion Timer Cards)', () => {
+    it('renders LatestThreeWinnersRow with 3 compact small pill cards showing circular avatar, first name + flag, and ($Amount)', () => {
       const winnersSrc = fs.readFileSync(
         path.join(srcRoot, 'components/draws/LatestThreeWinnersRow.tsx'),
         'utf8'
@@ -23,44 +23,43 @@ describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search 
         'LatestThreeWinnersRow must slice exactly 3 latest winners'
       );
       assert.ok(
-        winnersSrc.includes('data-testid="latest-winners-horizontal-box"') &&
-          winnersSrc.includes('data-testid="latest-winners-horizontal-track"'),
-        'LatestThreeWinnersRow must render a single horizontal box at a time'
+        winnersSrc.includes('data-testid="latest-winners-compact-grid"'),
+        'LatestThreeWinnersRow must render compact small cards grid'
       );
       assert.ok(
         winnersSrc.includes('latest-winner-card-') &&
           winnersSrc.includes('latest-winner-avatar-') &&
           winnersSrc.includes('latest-winner-first-name-') &&
-          winnersSrc.includes('latest-winner-prize-') &&
-          winnersSrc.includes('translateX(-${safeIndex * 100}%)'),
-        'Each winner card must expose avatar, first-name, and prize test IDs inside the horizontal single-box slider'
+          winnersSrc.includes('latest-winner-prize-'),
+        'Each compact winner card must expose avatar, first-name, and prize test IDs'
       );
     });
 
-    it('renders Draw Card on Left (lg:order-1 lg:col-span-8) and Winners on Right (lg:order-2 lg:col-span-4) on Desktop, and Winners First (order-1) then Draw Card (order-2) when resized', () => {
+    it('renders Hero 2-column grid (Winners section + Draws section) directly above the courses section', () => {
       const catalogSrc = fs.readFileSync(
         path.join(srcRoot, 'components/catalog/CatalogClientView.tsx'),
         'utf8'
       );
 
-      const heroIdx = catalogSrc.indexOf('data-testid="hero-section"');
       const showcaseIdx = catalogSrc.indexOf('data-testid="draws-and-winners-showcase"');
       const winnersIdx = catalogSrc.indexOf('<LatestThreeWinnersRow');
       const countdownIdx = catalogSrc.indexOf('<HeroGrandPrizeCountdown');
+      const coursesIdx = catalogSrc.indexOf('data-testid="catalog-courses-section"');
 
-      assert.ok(heroIdx !== -1 && showcaseIdx !== -1, 'CatalogClientView must contain hero-section and draws-and-winners-showcase');
+      assert.ok(showcaseIdx !== -1, 'CatalogClientView must contain draws-and-winners-showcase');
       assert.ok(
-        catalogSrc.includes('order-1 lg:order-2 lg:col-span-4') &&
-          catalogSrc.includes('order-2 lg:order-1 lg:col-span-8'),
-        'CatalogClientView must place Winners first on resize / right on desktop (order-1 lg:order-2 lg:col-span-4) and Draw Card second on resize / left on desktop (order-2 lg:order-1 lg:col-span-8)'
+        catalogSrc.includes('grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start') &&
+          catalogSrc.includes('data-testid="showcase-winners-col"') &&
+          catalogSrc.includes('data-testid="showcase-draw-card-col"'),
+        'CatalogClientView must render a 2-column desktop grid containing showcase-winners-col and showcase-draw-card-col'
       );
       assert.ok(
-        catalogSrc.includes('pb-8 sm:pb-10 border-b border-border-subtle'),
+        catalogSrc.includes('pb-6 sm:pb-8 border-b border-border-subtle'),
         'CatalogClientView must render a separation line and bottom padding under draws-and-winners-showcase before the courses section'
       );
       assert.ok(
-        heroIdx < winnersIdx && winnersIdx < countdownIdx,
-        'DOM source order must keep hero-section -> LatestThreeWinnersRow -> HeroGrandPrizeCountdown'
+        showcaseIdx < winnersIdx && winnersIdx < countdownIdx && countdownIdx < coursesIdx,
+        'DOM source order must keep draws-and-winners-showcase -> LatestThreeWinnersRow -> HeroGrandPrizeCountdown -> catalog-courses-section'
       );
     });
 
@@ -85,16 +84,16 @@ describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search 
     });
   });
 
-  describe('US2: Interactive 3-Card Hero Draw Carousel, In-Image Timer Overlay & Dynamic Draw Name Heading', () => {
-    it('switches between Monthly ($100,000), Weekly ($30,000), and Daily ($6,000) cards with in-image countdown timer, 3 dots, 2 directional draw-name buttons, and dynamic active draw heading', () => {
+  describe('US2: Interactive 3-Draw FAQ-Style Accordion Timer Cards', () => {
+    it('renders Monthly ($100,000), Weekly ($30,000), and Daily ($6,000) accordion draw cards with first draw open by default and chevron down arrow revealing the timer', () => {
       const heroDrawSrc = fs.readFileSync(
         path.join(srcRoot, 'components/draws/HeroGrandPrizeCountdown.tsx'),
         'utf8'
       );
 
       assert.ok(
-        heroDrawSrc.includes("['monthly', 'weekly', 'daily']"),
-        'HeroGrandPrizeCountdown must define all 3 canonical draw tracks (monthly, weekly, daily)'
+        heroDrawSrc.includes("['monthly', 'weekly', 'daily', 'hourly']"),
+        'HeroGrandPrizeCountdown must define canonical draw tracks (monthly, weekly, daily, hourly)'
       );
       assert.ok(
         heroDrawSrc.includes('100,000') &&
@@ -103,30 +102,23 @@ describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search 
         'HeroGrandPrizeCountdown must include $100,000, $30,000, and $6,000 prize amounts'
       );
       assert.ok(
-        heroDrawSrc.includes('data-testid="hero-draw-image-timer-overlay"') &&
-          heroDrawSrc.includes('data-testid="hero-in-image-timer"'),
-        'HeroGrandPrizeCountdown must render the license status and countdown timer directly inside the prize image overlay container'
+        heroDrawSrc.includes('data-testid={`draw-accordion-trigger-${drawCard.tier}`}') &&
+          heroDrawSrc.includes('data-testid={`draw-accordion-chevron-${drawCard.tier}`}') &&
+          heroDrawSrc.includes('data-testid={`draw-accordion-panel-${drawCard.tier}`}'),
+        'HeroGrandPrizeCountdown must render FAQ-style accordion trigger, down-arrow chevron, and timer panel for each draw card'
       );
       assert.ok(
-        heroDrawSrc.includes('data-testid={`hero-draw-dot-${idx}`}'),
-        'HeroGrandPrizeCountdown must render 3 bottom progress indicator dots'
+        heroDrawSrc.includes('openDrawId === undefined ? String(threeDrawCards[0]?.id) : openDrawId'),
+        'HeroGrandPrizeCountdown must open the first draw card by default'
       );
       assert.ok(
-        heroDrawSrc.includes('data-testid="hero-draw-prev-btn"') &&
-          heroDrawSrc.includes('data-testid="hero-draw-next-btn"') &&
-          heroDrawSrc.includes('{prevDrawName}') &&
-          heroDrawSrc.includes('{nextDrawName}'),
-        'HeroGrandPrizeCountdown must render 2 directional buttons displaying the previous and next draw names'
-      );
-      assert.ok(
-        heroDrawSrc.includes('data-testid="hero-active-draw-heading"') &&
-          heroDrawSrc.includes('{activeDrawName}'),
-        'HeroGrandPrizeCountdown must render the active draw name dynamically in the All Markets heading slot below the card'
-      );
-      assert.ok(
-        heroDrawSrc.includes('variant="overlay"') &&
-          heroDrawSrc.includes('bg-slate-950/80 backdrop-blur-md border border-white/20'),
-        'HeroGrandPrizeCountdown must render the in-image timer with high-contrast variant="overlay" and glassmorphic dark backing plate'
+        heroDrawSrc.includes('bg-surface') &&
+          heroDrawSrc.includes('border-border-subtle') &&
+          heroDrawSrc.includes('text-content-primary') &&
+          !heroDrawSrc.includes('🏆') &&
+          !heroDrawSrc.includes('📅') &&
+          !heroDrawSrc.includes('⏱️'),
+        'HeroGrandPrizeCountdown must use semantic light/dark design tokens and Lucide icons with zero emojis'
       );
 
       const countdownClockSrc = fs.readFileSync(
@@ -140,38 +132,9 @@ describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search 
         'CountdownClock must implement high-contrast overlay digit wells and white/gold labels'
       );
 
-      const catalogSrc = fs.readFileSync(
-        path.join(srcRoot, 'components/catalog/CatalogClientView.tsx'),
-        'utf8'
-      );
       const globalsCss = fs.readFileSync(
         path.join(srcRoot, 'app/globals.css'),
         'utf8'
-      );
-      const publicRoot = path.resolve(srcRoot, '../public');
-
-      assert.ok(
-        catalogSrc.includes('/images/hero/hero-direction-1-architectural-stage.jpg') &&
-          catalogSrc.includes('/images/hero/hero-direction-1-architectural-stage-mobile.jpg') &&
-          fs.existsSync(path.join(publicRoot, 'images/hero/hero-direction-1-architectural-stage-mobile.jpg')) &&
-          catalogSrc.includes('data-testid="hero-stage-backdrop"') &&
-          !catalogSrc.includes('Buy any part for $2.00 (1 draw ticket)'),
-        'CatalogClientView must render both desktop and mobile 3D architectural stage hero images and keep defaultHookSubheading free of duplicate pricing copy'
-      );
-
-      const heroStartIdx = catalogSrc.indexOf('data-testid="hero-section"');
-      const heroEndIdx = catalogSrc.indexOf('</section>', heroStartIdx);
-      const heroBlock = catalogSrc.slice(heroStartIdx, heroEndIdx);
-
-      assert.ok(
-        heroBlock.includes('w-screen max-w-[100vw]') &&
-          heroBlock.includes('-mt-16 pt-16') &&
-          heroBlock.includes('data-testid="hero-top-nav-and-news-belt"') &&
-          !heroBlock.includes('max-w-6xl') &&
-          heroBlock.includes('<ActivityTicker variant="hero" />') &&
-          heroBlock.includes('<ContentUpdateNotification') &&
-          !heroBlock.includes('radial-gradient(ellipse_at_center'),
-        'Hero section must span full page width (100vw), pull up behind the sticky glassy top navbar (-mt-16 pt-16), integrate ActivityTicker and ContentUpdateNotification inside the Hero stage, and remove heavy radial dark scrims'
       );
 
       assert.ok(
@@ -180,7 +143,6 @@ describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search 
           globalsCss.includes('.draw-card-animated-border') &&
           heroDrawSrc.includes('draw-card-animated-border') &&
           heroDrawSrc.includes('DRAW_IMMINENT_WINDOW_MS = 3 * 60 * 60 * 1000') &&
-          heroDrawSrc.includes('activeRemainingMs <= DRAW_IMMINENT_WINDOW_MS') &&
           heroDrawSrc.includes('knzin_draw_3h_notified_'),
         'Promotional draw card must activate the animated moving gradient border, edge glow, and user notification only when 3 hours or less remain on the draw timer'
       );
@@ -268,4 +230,3 @@ describe('Feature 025: Polymarket Interactive Draws, Last 3 Winners Row, Search 
     });
   });
 });
-

@@ -428,17 +428,18 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         onDismiss={dismissUpdate}
       />
 
-      {/* 1. Reordered Main Page Top Section:
-           - Under News Belt: Last 3 Winners (LatestThreeWinnersRow) moving with existing functionality
-           - Under Last 3 Winners: Active Draw Tiers (Weekly, Monthly, Daily, Hourly) based on Admin Draws */}
+      {/* 1. Hero 2-Column Showcase Grid:
+           - Mobile: Stacked (1. Last 3 Winners in compact small cards -> 2. 3 Draws Accordion with down arrow timer)
+           - Desktop (lg): 2-Column Grid (Div 1: Last 3 Winners | Div 2: 3 Draws Accordion)
+           - Directly underneath: All Courses (#catalog) */}
       <div
         data-testid="draws-and-winners-showcase"
-        className="my-2 pb-6 sm:pb-8 border-b border-border-subtle space-y-6"
+        className="my-2 pb-6 sm:pb-8 border-b border-border-subtle grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start"
       >
         <div
           data-testid="showcase-winners-col"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="w-full"
+          className="w-full min-w-0"
         >
           <LatestThreeWinnersRow />
         </div>
@@ -446,7 +447,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         <div
           data-testid="showcase-draw-card-col"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="w-full"
+          className="w-full min-w-0"
         >
           <HeroGrandPrizeCountdown />
         </div>

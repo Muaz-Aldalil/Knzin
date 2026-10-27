@@ -91,6 +91,12 @@ describe('Feature 021 — UI Navigation, Interactive Hit-Testing & Landing Page 
     assert.ok(header.includes('z-[45]'), 'Mobile bottom navigation bar must use z-[45]');
     assert.ok(header.includes('data-testid="mobile-bottom-nav-more"'), 'Mobile bottom More button must have data-testid');
     assert.ok(header.includes('touch-manipulation'), 'Mobile bottom More button must include touch-manipulation');
+    assert.ok(
+      header.includes("isRtl ? 'الدورات' : 'Courses'") &&
+        header.includes("isRtl ? 'السحوبات' : 'Draws'") &&
+        header.includes("isRtl ? 'دوراتي' : 'Learning'"),
+      'Mobile bottom capsule nav must render single-word labels (Courses/الدورات, Draws/السحوبات, Learning/دوراتي)'
+    );
     assert.ok(drawer.includes('data-slot="drawer-overlay"') && drawer.includes('data-slot="drawer-content"'), 'NotificationDrawer must mark overlay and content slots');
   });
 

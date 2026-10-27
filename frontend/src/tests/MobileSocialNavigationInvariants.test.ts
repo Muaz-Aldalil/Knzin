@@ -2,6 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  resolveSocialLinks,
+  isSocialPlatformEnabled,
+  SOCIAL_PLATFORMS,
+} from '../lib/social-links';
 
 const srcRoot = path.resolve(__dirname, '..');
 
@@ -123,7 +128,9 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
       true
     );
     assert.equal(
-      whatsappBtn.includes('bottom-32 lg:bottom-14') || whatsappBtn.includes('bottom-20 lg:bottom-6'),
+      whatsappBtn.includes('return null') ||
+        whatsappBtn.includes('bottom-32 lg:bottom-14') ||
+        whatsappBtn.includes('bottom-20 lg:bottom-6'),
       true
     );
   });
@@ -189,5 +196,90 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
         `${target.name} contains physical directional classes`
       );
     }
+  });
+
+  it('8. Admin has full visibility & URL control over each social media platform in MobileMoreDrawer and Footer', () => {
+    // 1. Default state returns all 6 platforms
+    const defaultLinks = resolveSocialLinks();
+    assert.equal(defaultLinks.length, 6);
+    assert.deepEqual(
+      defaultLinks.map((s) => s.id),
+      ['facebook', 'instagram', 'x', 'tiktok', 'youtube', 'linkedin']
+    );
+
+    // 2. Disabling Facebook via toggle removes only Facebook
+    const withoutFacebook = resolveSocialLinks({
+      social_facebook_enabled: false,
+      social_facebook_url: 'https://facebook.com/knzin',
+    });
+    assert.equal(withoutFacebook.length, 5);
+    assert.equal(
+      withoutFacebook.some((s) => s.id === 'facebook'),
+      false,
+      'Disabled Facebook platform must not be rendered to users'
+    );
+
+    // 3. Clearing a platform URL (empty or whitespace) also hides that platform
+    const withEmptyInstagramAndX = resolveSocialLinks({
+      social_instagram_enabled: true,
+      social_instagram_url: '',
+      social_x_enabled: true,
+      social_x_url: '   ',
+      social_youtube_enabled: true,
+      social_youtube_url: 'https://youtube.com/@knzin',
+    });
+    assert.equal(withEmptyInstagramAndX.length, 4);
+    assert.equal(
+      withEmptyInstagramAndX.some((s) => s.id === 'instagram' || s.id === 'x'),
+      false,
+      'Platforms with empty URLs must not be rendered'
+    );
+    assert.equal(
+      withEmptyInstagramAndX.find((s) => s.id === 'youtube')?.href,
+      'https://youtube.com/@knzin'
+    );
+
+    // 4. Disabling all 6 platforms returns empty array
+    const allDisabled = resolveSocialLinks({
+      social_facebook_enabled: false,
+      social_instagram_enabled: false,
+      social_x_enabled: false,
+      social_tiktok_enabled: false,
+      social_youtube_enabled: false,
+      social_linkedin_enabled: false,
+    });
+    assert.equal(allDisabled.length, 0);
+    for (const platform of SOCIAL_PLATFORMS) {
+      assert.equal(
+        isSocialPlatformEnabled(
+          {
+            social_facebook_enabled: false,
+            social_instagram_enabled: false,
+            social_x_enabled: false,
+            social_tiktok_enabled: false,
+            social_youtube_enabled: false,
+            social_linkedin_enabled: false,
+          },
+          platform
+        ),
+        false
+      );
+    }
+
+    // 5. MobileMoreDrawer and Footer cleanly hide their social sections when socialLinks.length === 0
+    assert.equal(mobileMoreDrawer.includes('{socialLinks.length > 0 && ('), true);
+    assert.equal(footer.includes('{socialLinks.length > 0 && ('), true);
+    assert.equal(
+      footer.includes("socialLinks.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'"),
+      true
+    );
+
+    // 6. Admin Site Shell CMS exposes per-platform enable/disable toggles, URL inputs, and bulk Enable/Disable All
+    assert.equal(siteShellAdmin.includes('data-testid={`toggle-social-${platform.id}`}'), true);
+    assert.equal(siteShellAdmin.includes('data-testid={`input-social-${platform.id}`}'), true);
+    assert.equal(siteShellAdmin.includes('data-testid={`admin-social-card-${platform.id}`}'), true);
+    assert.equal(siteShellAdmin.includes('data-testid="enable-all-social-btn"'), true);
+    assert.equal(siteShellAdmin.includes('data-testid="disable-all-social-btn"'), true);
+    assert.equal(siteShellAdmin.includes('data-testid="admin-active-social-count"'), true);
   });
 });

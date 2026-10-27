@@ -132,6 +132,16 @@ export default function AdminPayoutsPage() {
                   {item.recipient_details.notes}
                 </span>
               )}
+              {item.recipient_details.id_document_url && (
+                <a
+                  href={item.recipient_details.id_document_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-bold text-primary hover:underline block"
+                >
+                  {isAr ? 'عرض صورة الهوية المرفقة' : 'View Attached ID Picture'}
+                </a>
+              )}
             </>
           ) : (
             <span className="text-content-muted">

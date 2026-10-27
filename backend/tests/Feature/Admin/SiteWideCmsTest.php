@@ -55,6 +55,12 @@ class SiteWideCmsTest extends TestCase
         $this->assertTrue($sections['site_shell']['ticker_enabled']);
         $this->assertEquals('normal', $sections['site_shell']['ticker_speed']);
         $this->assertTrue($sections['site_shell']['ticker_include_live_feed']);
+        $this->assertTrue($sections['site_shell']['social_facebook_enabled']);
+        $this->assertTrue($sections['site_shell']['social_instagram_enabled']);
+        $this->assertTrue($sections['site_shell']['social_x_enabled']);
+        $this->assertTrue($sections['site_shell']['social_tiktok_enabled']);
+        $this->assertTrue($sections['site_shell']['social_youtube_enabled']);
+        $this->assertTrue($sections['site_shell']['social_linkedin_enabled']);
         $this->assertCount(15, $sections['site_shell']['ticker_announcements']);
         $tickerTypes = array_unique(array_column($sections['site_shell']['ticker_announcements'], 'type'));
         $this->assertContains('winner', $tickerTypes);
@@ -175,15 +181,25 @@ class SiteWideCmsTest extends TestCase
 
         $shellResp = $this->withHeaders($headers)->putJson('/api/v1/admin/cms/landing/site_shell', [
             'whatsapp_enabled' => false,
+            'social_facebook_enabled' => false,
+            'social_tiktok_enabled' => false,
+            'social_instagram_url' => '',
         ]);
         $shellResp->assertStatus(200);
         $this->assertFalse($shellResp->json('data.content.whatsapp_enabled'));
+        $this->assertFalse($shellResp->json('data.content.social_facebook_enabled'));
+        $this->assertFalse($shellResp->json('data.content.social_tiktok_enabled'));
+        $this->assertSame('', $shellResp->json('data.content.social_instagram_url'));
 
         // 3. Confirm public consumption reflects state transition
         $publicUpdated = $this->getJson('/api/v1/content/site-wide');
         $this->assertFalse($publicUpdated->json('data.sections.course_detail.is_visible'));
         $this->assertEquals('Updated Guarantee Headline', $publicUpdated->json('data.sections.course_detail.guarantee_headline_en'));
         $this->assertFalse($publicUpdated->json('data.sections.site_shell.whatsapp_enabled'));
+        $this->assertFalse($publicUpdated->json('data.sections.site_shell.social_facebook_enabled'));
+        $this->assertFalse($publicUpdated->json('data.sections.site_shell.social_tiktok_enabled'));
+        $this->assertSame('', $publicUpdated->json('data.sections.site_shell.social_instagram_url'));
+        $this->assertTrue($publicUpdated->json('data.sections.site_shell.social_youtube_enabled'));
     }
 
     public function test_repeatable_content_ordering_and_manipulation(): void

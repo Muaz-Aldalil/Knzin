@@ -9,6 +9,7 @@ use App\Services\AffiliatePayoutService;
 use App\Services\PlatformSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class AffiliatePayoutController extends Controller
@@ -23,10 +24,19 @@ class AffiliatePayoutController extends Controller
      */
     public function requestPayout(Request $request): JsonResponse
     {
+        $rawRecipientDetails = $request->input('recipient_details');
+        if (is_string($rawRecipientDetails)) {
+            $decoded = json_decode($rawRecipientDetails, true);
+            if (is_array($decoded)) {
+                $request->merge(['recipient_details' => $decoded]);
+            }
+        }
+
         $validator = Validator::make($request->all(), [
             'amount_cents' => 'required|integer|min:1',
             'payout_method' => 'required|string|in:stripe,mastercard,western_union,manual_contact,usdt,zain_cash,asia_hawala',
             'recipient_details' => 'required|array',
+            'id_document' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
 
         if ($validator->fails()) {
@@ -52,12 +62,22 @@ class AffiliatePayoutController extends Controller
             ], 403);
         }
 
+        $recipientDetails = (array) $request->input('recipient_details');
+        if ($request->hasFile('id_document')) {
+            $file = $request->file('id_document');
+            $storedPath = Storage::disk('public')->putFile('payout-id-documents', $file);
+            if ($storedPath) {
+                $recipientDetails['id_document_url'] = '/storage/' . ltrim($storedPath, '/');
+                $recipientDetails['id_document_name'] = $file->getClientOriginalName();
+            }
+        }
+
         try {
             $payout = $this->payoutService->requestPayout(
                 user: $user,
                 amountCents: (int) $request->input('amount_cents'),
                 payoutMethod: (string) $request->input('payout_method'),
-                recipientDetails: (array) $request->input('recipient_details')
+                recipientDetails: $recipientDetails
             );
 
             return response()->json([

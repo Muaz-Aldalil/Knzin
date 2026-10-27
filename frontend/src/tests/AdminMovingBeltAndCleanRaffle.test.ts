@@ -437,10 +437,10 @@ describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter 
     );
 
     assert.ok(
-      heroDrawSrc.includes('imminentDraws.length > 0') &&
-        heroDrawSrc.includes('return [imminentDraws[0]]') &&
-        heroDrawSrc.includes('threeDrawCards.length > 1 &&'),
-      'HeroGrandPrizeCountdown.tsx must isolate and pin any draw with under a 3-hour timer on the homepage and hide carousel controls when pinned'
+      heroDrawSrc.includes('disappears_at') &&
+        heroDrawSrc.includes('draw-accordion-trigger-') &&
+        heroDrawSrc.includes('draw-accordion-panel-'),
+      'HeroGrandPrizeCountdown.tsx must filter out expired disappears_at draws and render the 3-draw FAQ-style accordion'
     );
   });
 });

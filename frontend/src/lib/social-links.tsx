@@ -19,6 +19,14 @@ export type SocialCmsFieldKey =
   | 'social_youtube_url'
   | 'social_linkedin_url';
 
+export type SocialCmsEnabledKey =
+  | 'social_facebook_enabled'
+  | 'social_instagram_enabled'
+  | 'social_x_enabled'
+  | 'social_tiktok_enabled'
+  | 'social_youtube_enabled'
+  | 'social_linkedin_enabled';
+
 export interface SocialIconProps {
   className?: string;
 }
@@ -75,6 +83,7 @@ export interface SocialPlatformConfig {
   id: SocialPlatformId;
   label: string;
   cmsKey: SocialCmsFieldKey;
+  cmsEnabledKey: SocialCmsEnabledKey;
   defaultUrl: string;
   icon: React.ComponentType<SocialIconProps>;
   footerHoverClass: string;
@@ -93,6 +102,7 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformConfig[] = [
     id: 'facebook',
     label: 'Facebook',
     cmsKey: 'social_facebook_url',
+    cmsEnabledKey: 'social_facebook_enabled',
     defaultUrl: 'https://facebook.com',
     icon: FacebookIcon,
     footerHoverClass: 'group-hover:bg-[#1877F2]',
@@ -101,6 +111,7 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformConfig[] = [
     id: 'instagram',
     label: 'Instagram',
     cmsKey: 'social_instagram_url',
+    cmsEnabledKey: 'social_instagram_enabled',
     defaultUrl: 'https://instagram.com',
     icon: InstagramIcon,
     footerHoverClass:
@@ -110,6 +121,7 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformConfig[] = [
     id: 'x',
     label: 'X (Twitter)',
     cmsKey: 'social_x_url',
+    cmsEnabledKey: 'social_x_enabled',
     defaultUrl: 'https://x.com',
     icon: XIcon,
     footerHoverClass: 'group-hover:bg-black group-hover:border group-hover:border-slate-600',
@@ -118,6 +130,7 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformConfig[] = [
     id: 'tiktok',
     label: 'TikTok',
     cmsKey: 'social_tiktok_url',
+    cmsEnabledKey: 'social_tiktok_enabled',
     defaultUrl: 'https://tiktok.com',
     icon: TikTokIcon,
     footerHoverClass: 'group-hover:bg-black group-hover:border group-hover:border-slate-600',
@@ -126,6 +139,7 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformConfig[] = [
     id: 'youtube',
     label: 'YouTube',
     cmsKey: 'social_youtube_url',
+    cmsEnabledKey: 'social_youtube_enabled',
     defaultUrl: 'https://youtube.com',
     icon: YouTubeIcon,
     footerHoverClass: 'group-hover:bg-[#FF0000]',
@@ -134,11 +148,19 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformConfig[] = [
     id: 'linkedin',
     label: 'LinkedIn',
     cmsKey: 'social_linkedin_url',
+    cmsEnabledKey: 'social_linkedin_enabled',
     defaultUrl: 'https://linkedin.com',
     icon: LinkedInIcon,
     footerHoverClass: 'group-hover:bg-[#0A66C2]',
   },
 ];
+
+export function isSocialPlatformEnabled(
+  siteShell: Partial<SiteShellSectionContent> | null | undefined,
+  platform: Pick<SocialPlatformConfig, 'cmsEnabledKey'>
+): boolean {
+  return siteShell?.[platform.cmsEnabledKey] !== false;
+}
 
 export function resolveSupportEmail(
   siteShell?: Partial<SiteShellSectionContent> | null
@@ -150,11 +172,38 @@ export function resolveSupportEmail(
 export function resolveSocialLinks(
   siteShell?: Partial<SiteShellSectionContent> | null
 ): ResolvedSocialLink[] {
-  return SOCIAL_PLATFORMS.map((platform) => {
-    const rawValue = siteShell?.[platform.cmsKey]?.trim();
-    return {
-      ...platform,
-      href: rawValue || platform.defaultUrl,
-    };
-  });
+  const resolved: ResolvedSocialLink[] = [];
+
+  for (const platform of SOCIAL_PLATFORMS) {
+    if (!isSocialPlatformEnabled(siteShell, platform)) {
+      continue;
+    }
+
+    const hasExplicitUrlKey =
+      siteShell !== null &&
+      siteShell !== undefined &&
+      Object.prototype.hasOwnProperty.call(siteShell, platform.cmsKey) &&
+      siteShell[platform.cmsKey] !== undefined;
+
+    if (hasExplicitUrlKey) {
+      const trimmedUrl =
+        typeof siteShell?.[platform.cmsKey] === 'string'
+          ? siteShell[platform.cmsKey]!.trim()
+          : '';
+      if (!trimmedUrl) {
+        continue;
+      }
+      resolved.push({
+        ...platform,
+        href: trimmedUrl,
+      });
+    } else {
+      resolved.push({
+        ...platform,
+        href: platform.defaultUrl,
+      });
+    }
+  }
+
+  return resolved;
 }

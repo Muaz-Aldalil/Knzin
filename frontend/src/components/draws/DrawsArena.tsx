@@ -125,18 +125,30 @@ export function DrawsArena() {
     return () => clearTimeout(timer);
   }, [activeDraws, refetchActiveDraws]);
 
-  // Deep-link section & notification query param target resolution (?draw=...&tier=... or #hash)
+  // Deep-link section & notification query param target resolution (?draw=...&tier=...&autospin=1 or #hash)
   useEffect(() => {
     const syncWithLocation = () => {
       if (typeof window === 'undefined') return;
       const params = new URLSearchParams(window.location.search);
       const drawParam = params.get('draw');
       const tierParam = params.get('tier');
+      const autoSpinParam = params.get('autospin');
       if (drawParam) setHighlightedDrawId(drawParam);
       if (tierParam) setHighlightedTier(tierParam);
 
       const hash = window.location.hash;
-      if (hash === '#hall-of-fame' || hash === '#concluded') {
+      if (
+        hash === '#admin-moving-belt-studio' ||
+        hash === '#moving-belt' ||
+        autoSpinParam === '1'
+      ) {
+        requestAnimationFrame(() => {
+          const el =
+            document.getElementById('admin-moving-belt-studio') ||
+            (document.querySelector('[data-testid="admin-moving-belt-studio"]') as HTMLElement | null);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      } else if (hash === '#hall-of-fame' || hash === '#concluded') {
         requestAnimationFrame(() => {
           const el = document.getElementById('hall-of-fame');
           if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -189,11 +201,20 @@ export function DrawsArena() {
     return null;
   }, [orderedActiveDraws, highlightedDrawId, highlightedTier]);
 
-  // Auto-scroll to highlighted draw card when arriving from a Draw Notification
+  // Auto-scroll to Moving Belt (when autospin/belt hash is present) or highlighted draw card when arriving from a Draw Notification
   useEffect(() => {
     if (!targetedActiveDraw || typeof window === 'undefined') return;
     const timer = setTimeout(() => {
-      const el = document.getElementById(`draw-card-${targetedActiveDraw.id}`);
+      const params = new URLSearchParams(window.location.search);
+      const hash = window.location.hash;
+      const focusBelt =
+        params.get('autospin') === '1' ||
+        hash === '#admin-moving-belt-studio' ||
+        hash === '#moving-belt';
+      const el = focusBelt
+        ? document.getElementById('admin-moving-belt-studio') ||
+          (document.querySelector('[data-testid="admin-moving-belt-studio"]') as HTMLElement | null)
+        : document.getElementById(`draw-card-${targetedActiveDraw.id}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }

@@ -307,29 +307,33 @@ export function MobileMoreDrawer({
 
           {/* BOTTOM SECTION: Social Media Row -> Support Email -> FAQ Link */}
           <div className="pt-4 border-t border-border-subtle space-y-3" data-testid="mobile-more-help-social-section">
-            {/* 1. Row with all Social Media Links */}
-            <div
-              data-testid="mobile-more-social-row"
-              className="flex items-center justify-between gap-2 px-1"
-            >
-              {socialLinks.map((social) => {
-                const SocialIcon = social.icon;
-                return (
-                  <a
-                    key={social.id}
-                    href={social.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={social.label}
-                    title={social.label}
-                    data-testid={`mobile-more-social-${social.id}`}
-                    className="w-11 h-11 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary border border-border-subtle flex items-center justify-center text-content-secondary hover:text-primary transition-colors touch-manipulation"
-                  >
-                    <SocialIcon className="w-4 h-4" />
-                  </a>
-                );
-              })}
-            </div>
+            {/* 1. Row with enabled Social Media Links (hidden cleanly if all platforms are disabled) */}
+            {socialLinks.length > 0 && (
+              <div
+                data-testid="mobile-more-social-row"
+                className={`flex items-center ${
+                  socialLinks.length >= 5 ? 'justify-between gap-2' : 'justify-center gap-3'
+                } px-1`}
+              >
+                {socialLinks.map((social) => {
+                  const SocialIcon = social.icon;
+                  return (
+                    <a
+                      key={social.id}
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={social.label}
+                      title={social.label}
+                      data-testid={`mobile-more-social-${social.id}`}
+                      className="w-11 h-11 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary border border-border-subtle flex items-center justify-center text-content-secondary hover:text-primary transition-colors touch-manipulation"
+                    >
+                      <SocialIcon className="w-4 h-4" />
+                    </a>
+                  );
+                })}
+              </div>
+            )}
 
             {/* 2. Support Email (Directly under Social Media Row) */}
             <a

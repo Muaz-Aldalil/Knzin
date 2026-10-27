@@ -228,15 +228,18 @@ class LandingCmsService
     }
 
     /**
-     * Sanitize inputs against script injection.
+     * Sanitize inputs against script injection and preserve intentionally cleared string fields as ''.
      */
     protected function sanitizeSectionData(string $section, array $data): array
     {
+        $defaults = $this->getDefaults($section);
         $sanitized = [];
         foreach ($data as $k => $v) {
             if (is_string($v)) {
                 $clean = strip_tags($v);
                 $sanitized[$k] = trim($clean);
+            } elseif ($v === null && array_key_exists($k, $defaults) && is_string($defaults[$k])) {
+                $sanitized[$k] = '';
             } elseif (is_array($v)) {
                 $sanitized[$k] = $this->sanitizeRecursive($v);
             } else {
@@ -671,11 +674,17 @@ class LandingCmsService
                 'header_cta_label_en' => 'Get Started',
                 'header_cta_url' => '/courses',
                 'support_email' => 'support@knzin.com',
+                'social_facebook_enabled' => true,
                 'social_facebook_url' => 'https://facebook.com',
+                'social_instagram_enabled' => true,
                 'social_instagram_url' => 'https://instagram.com',
+                'social_x_enabled' => true,
                 'social_x_url' => 'https://x.com',
+                'social_tiktok_enabled' => true,
                 'social_tiktok_url' => 'https://tiktok.com',
+                'social_youtube_enabled' => true,
                 'social_youtube_url' => 'https://youtube.com',
+                'social_linkedin_enabled' => true,
                 'social_linkedin_url' => 'https://linkedin.com',
             ],
 

@@ -47,9 +47,10 @@ describe('Public Draw Seed Commitment Invariants', () => {
       'HeroGrandPrizeCountdown must import and render SeedCommitmentBadge'
     );
     assert.ok(
-      content.includes('commitmentHash={activeDraw.seed_commitment_hash}') ||
+      content.includes('commitmentHash={drawCard.seed_commitment_hash}') ||
+        content.includes('commitmentHash={activeDraw.seed_commitment_hash}') ||
         content.includes('commitmentHash={grandDraw.seed_commitment_hash}'),
-      'HeroGrandPrizeCountdown must bind activeDraw.seed_commitment_hash or grandDraw.seed_commitment_hash'
+      'HeroGrandPrizeCountdown must bind drawCard.seed_commitment_hash or activeDraw.seed_commitment_hash'
     );
   });
 

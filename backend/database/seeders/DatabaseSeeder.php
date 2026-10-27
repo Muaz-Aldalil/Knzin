@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CourseCatalogSeeder::class,
             AdminReserveTicketSeeder::class,
+            DrawShowcaseSeeder::class,
         ]);
     }
 }

@@ -24,14 +24,29 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
         public Draw $draw,
         public ?User $user = null,
         public readonly int $activeTicketCount = 1,
-        public readonly array $sampleSerials = []
+        public readonly array $sampleSerials = [],
+        public readonly string $alertWindow = '3h',
+        public readonly ?string $spinId = null
     ) {
         if ($user) {
             $this->id = Uuid::uuid5(
                 Uuid::NAMESPACE_OID,
-                "draw_15m:{$draw->id}:{$user->id}"
+                $this->buildIdempotencySeed((string) $user->id)
             )->toString();
         }
+    }
+
+    protected function buildIdempotencySeed(string $userId): string
+    {
+        if ($this->alertWindow === 'live_spin' && $this->spinId) {
+            return "draw_live_spin:{$this->spinId}:{$userId}";
+        }
+        if ($this->alertWindow === 'imminent_60s') {
+            $cycleKey = $this->draw->ends_at?->timestamp ?? 'active';
+            return "draw_imminent_60s:{$this->draw->id}:{$cycleKey}:{$userId}";
+        }
+
+        return "draw_15m:{$this->draw->id}:{$userId}";
     }
 
     /**
@@ -44,8 +59,10 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
         // Enforce deterministic UUIDv5 primary key per notifiable user
         $this->id = Uuid::uuid5(
             Uuid::NAMESPACE_OID,
-            "draw_15m:{$this->draw->id}:{$notifiable->id}"
+            $this->buildIdempotencySeed((string) $notifiable->id)
         )->toString();
+
+        $isImminentOrLiveSpin = in_array($this->alertWindow, ['imminent_60s', 'live_spin'], true);
 
         // Option 13A: Governed by prize_draw_promotions consent toggle per channel
         if (method_exists($notifiable, 'allowsNotificationCategory')) {
@@ -53,7 +70,7 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
             if ($notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'database')) {
                 $channels[] = 'database';
             }
-            if ($notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'mail')) {
+            if (!$isImminentOrLiveSpin && $notifiable->allowsNotificationCategory('prize_draw_promotions', false, 'mail')) {
                 $channels[] = 'mail';
             }
             return $channels;
@@ -64,7 +81,7 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
             return [];
         }
 
-        return ['database', 'mail'];
+        return $isImminentOrLiveSpin ? ['database'] : ['database', 'mail'];
     }
 
     /**
@@ -124,12 +141,32 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
+        $isImminent = $this->alertWindow === 'imminent_60s';
+        $isLiveSpin = $this->alertWindow === 'live_spin';
+
+        if ($isLiveSpin) {
+            $titleAr = 'شريط السحب المباشر يتحرك الآن!';
+            $titleEn = 'Live Draw Moving Belt is spinning NOW!';
+            $bodyAr = "بدأ السحب المباشر على {$this->draw->title_ar}! اضغط هنا للانتقال مباشرة إلى صفحة السحوبات ومشاهدة شريط التذاكر المتحرك.";
+            $bodyEn = "The live draw for {$this->draw->title_en} is spinning now! Tap here to open the Draw page and watch the moving ticket belt.";
+        } elseif ($isImminent) {
+            $titleAr = 'السحب المباشر يبدأ خلال ثوانٍ! شاهد الشريط المتحرك';
+            $titleEn = 'Live Draw starts in seconds! Watch the Moving Belt';
+            $bodyAr = "السحب على جائزة {$this->draw->title_ar} على وشك البدء خلال أقل من دقيقة! اضغط هنا لمشاهدة شريط التذاكر المتحرك مباشرة.";
+            $bodyEn = "The draw for {$this->draw->title_en} is about to happen in under a minute! Tap here to watch the moving ticket belt live.";
+        } else {
+            $titleAr = 'اقترب موعد السحب المباشر (تبقّى أقل من 3 ساعات)!';
+            $titleEn = 'Live Draw starts within 3 hours!';
+            $bodyAr = "السحب على جائزة {$this->draw->title_ar} سيبدأ خلال أقل من 3 ساعات. لديك {$this->activeTicketCount} تذكرة نشطة مؤهلة!";
+            $bodyEn = "The live draw for {$this->draw->title_en} starts within 3 hours. You have {$this->activeTicketCount} active eligible tickets!";
+        }
+
         return [
             'category' => 'prize_draw_promotions',
-            'title_ar' => "اقترب موعد السحب المباشر (تبقّى أقل من 3 ساعات)!",
-            'title_en' => "Live Draw starts within 3 hours!",
-            'body_ar' => "السحب على جائزة {$this->draw->title_ar} سيبدأ خلال أقل من 3 ساعات. لديك {$this->activeTicketCount} تذكرة نشطة مؤهلة!",
-            'body_en' => "The live draw for {$this->draw->title_en} starts within 3 hours. You have {$this->activeTicketCount} active eligible tickets!",
+            'title_ar' => $titleAr,
+            'title_en' => $titleEn,
+            'body_ar' => $bodyAr,
+            'body_en' => $bodyEn,
             'action_type' => 'navigate',
             'action_url' => '/draws',
             'entity_type' => 'draw',
@@ -142,6 +179,10 @@ class LiveDrawAlertNotification extends Notification implements ShouldQueue
                 'ends_at' => $this->draw->ends_at?->toIso8601String(),
                 'active_ticket_count' => $this->activeTicketCount,
                 'sample_serials' => array_values(array_slice($this->sampleSerials, 0, 5)),
+                'alert_window' => $this->alertWindow,
+                'spin_id' => $this->spinId,
+                'autospin' => true,
+                'target_section' => 'admin-moving-belt-studio',
             ],
         ];
     }

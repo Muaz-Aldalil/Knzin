@@ -15,6 +15,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { PwaProvider, PWA_FEATURE_ENABLED } from '@/components/pwa/PwaProvider';
 import { InstallPwaModal } from '@/components/pwa/InstallPwaModal';
 import { TopInstallPromptBanner } from '@/components/pwa/TopInstallPromptBanner';
+import { buildLocalizedMetadata } from '@/lib/seo';
 
 const tajawal = Tajawal({
   subsets: ['arabic', 'latin'],
@@ -30,28 +31,46 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export const metadata: Metadata = {
-  title: 'كَنزين | منصة الدورات المهنية والجوائز الترويجية',
-  description: 'منصة كَنزين للتدريب المهني التطبيقي واكتساب المهارات العملية مع تذاكر سحب ترويجية مجانية مرفقة.',
-  ...(PWA_FEATURE_ENABLED
-    ? {
-        manifest: '/manifest.webmanifest',
-        appleWebApp: {
-          capable: true,
-          statusBarStyle: 'black-translucent',
-          title: 'كَنزين',
-        },
-      }
-    : {}),
-  icons: {
-    icon: [
-      { url: '/icons/icon.svg', type: 'image/svg+xml' },
-      { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
-    ],
-    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
-  },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const isAr = locale !== 'en';
+  const baseMeta = buildLocalizedMetadata({
+    locale,
+    pathname: '',
+    titleAr: 'كَنزين | منصة الدورات المهنية والجوائز الترويجية',
+    titleEn: 'KNZiN | Practical Vocational Courses & Promotional Prizes',
+    descriptionAr:
+      'منصة كَنزين للتدريب المهني التطبيقي واكتساب المهارات العملية في السوق العراقي والعربي مع تذاكر سحب ترويجية مجانية مرفقة.',
+    descriptionEn:
+      'KNZiN practical vocational training platform: master real-world trade & digital skills in Iraq and MENA with complimentary promotional prize draw tickets.',
+  });
+
+  return {
+    ...baseMeta,
+    ...(PWA_FEATURE_ENABLED
+      ? {
+          manifest: '/manifest.webmanifest',
+          appleWebApp: {
+            capable: true,
+            statusBarStyle: 'black-translucent',
+            title: isAr ? 'كَنزين' : 'KNZiN',
+          },
+        }
+      : {}),
+    icons: {
+      icon: [
+        { url: '/icons/icon.svg', type: 'image/svg+xml' },
+        { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+      ],
+      apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    },
+  };
+}
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

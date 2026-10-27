@@ -28,6 +28,7 @@ import { FaqAccordion } from '@/components/faq/FaqAccordion';
 import { ActivityTicker } from '@/components/layout/ActivityTicker';
 import Footer from '@/components/layout/Footer';
 import { ReferralLinkCard } from '@/components/affiliate/ReferralLinkCard';
+import { resolveSocialLinks } from '@/lib/social-links';
 
 interface CmsFormLayoutProps {
   title: string;
@@ -300,7 +301,54 @@ export function CmsFormLayout({
         return <ActivityTicker />;
       }
       if (activeSubBlock === 'footer') {
-        return <Footer />;
+        const previewSocialLinks = resolveSocialLinks(c);
+        return (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-surface border border-border-subtle p-4 space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-content-primary">
+                  {pAr
+                    ? 'معاينة شريط أيقونات التواصل في قائمة الهاتف (Mobile More Drawer)'
+                    : 'Mobile "More" Drawer Social Icons Row Preview'}
+                </span>
+                <span className="font-semibold text-primary tabular-nums">
+                  <bdi dir="ltr">{previewSocialLinks.length}</bdi>{' '}
+                  {pAr ? 'أيقونات ظاهرة' : 'visible'}
+                </span>
+              </div>
+              {previewSocialLinks.length > 0 ? (
+                <div
+                  className={`flex items-center ${
+                    previewSocialLinks.length >= 5 ? 'justify-between gap-2' : 'justify-center gap-3'
+                  } max-w-md mx-auto px-1`}
+                >
+                  {previewSocialLinks.map((social) => {
+                    const SocialIcon = social.icon;
+                    return (
+                      <a
+                        key={social.id}
+                        href={social.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={social.label}
+                        className="w-11 h-11 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary border border-border-subtle flex items-center justify-center text-content-secondary hover:text-primary transition-colors"
+                      >
+                        <SocialIcon className="w-4 h-4" />
+                      </a>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-content-muted text-center py-2">
+                  {pAr
+                    ? 'جميع منصات التواصل معطّلة حالياً — سيختفي شريط الأيقونات تلقائياً.'
+                    : 'All social platforms are disabled — the social row is cleanly hidden.'}
+                </p>
+              )}
+            </div>
+            <Footer />
+          </div>
+        );
       }
       if (activeSubBlock === 'whatsapp') {
         return (
