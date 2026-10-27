@@ -1,0 +1,121 @@
+'use client';
+
+import React from 'react';
+import { AlertCircle } from 'lucide-react';
+import { ApiError } from '@/lib/api-client';
+
+export interface FieldErrorProps {
+  id?: string;
+  message?: string | null;
+  className?: string;
+}
+
+/**
+ * Reusable inline field error message rendered directly beneath an input field.
+ */
+export function FieldError({ id, message, className = '' }: FieldErrorProps) {
+  if (!message) return null;
+
+  return (
+    <p
+      id={id}
+      role="alert"
+      aria-live="polite"
+      data-field-error="true"
+      className={`mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 leading-relaxed ${className}`.trim()}
+    >
+      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+      <span>{message}</span>
+    </p>
+  );
+}
+
+/**
+ * Returns the border and focus-ring classes for an input based on whether it has an active field error.
+ */
+export function fieldInputClass(
+  hasError?: string | boolean | null,
+  validClasses = 'border-border-subtle focus:border-primary focus:ring-primary/40',
+  errorClasses = 'border-rose-500 dark:border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/30'
+): string {
+  return hasError ? errorClasses : validClasses;
+}
+
+/**
+ * Scrolls the errored input field (and its adjacent inline error message) into the center of the user's viewport
+ * and focuses the input so the user immediately sees what needs attention even on tall forms.
+ */
+export function scrollToFieldError(inputId?: string): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  window.requestAnimationFrame(() => {
+    let target: HTMLElement | null = null;
+
+    if (inputId) {
+      target = document.getElementById(inputId);
+    }
+
+    if (!target) {
+      target =
+        (document.querySelector('[aria-invalid="true"]') as HTMLElement | null) ||
+        (document.querySelector('[data-field-error="true"]') as HTMLElement | null);
+    }
+
+    if (!target) return;
+
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement
+    ) {
+      try {
+        target.focus({ preventScroll: true });
+      } catch {
+        target.focus();
+      }
+    }
+  });
+}
+
+/**
+ * Extracts per-field validation errors from an ApiError (or generic error) and maps them
+ * to UI field keys, falling back to `fallbackField` when the backend returns a top-level message.
+ */
+export function extractApiFieldErrors(
+  err: unknown,
+  fallbackField: string,
+  fallbackMessage: string,
+  keyMap: Record<string, string> = {}
+): { fieldErrors: Record<string, string>; firstFieldKey: string } {
+  const fieldErrors: Record<string, string> = {};
+
+  if (err instanceof ApiError && err.errors && typeof err.errors === 'object') {
+    for (const [rawKey, messages] of Object.entries(err.errors)) {
+      const firstMsg = Array.isArray(messages) ? messages[0] : String(messages || '');
+      if (!firstMsg) continue;
+      const mappedKey = keyMap[rawKey] || rawKey;
+      if (!fieldErrors[mappedKey]) {
+        fieldErrors[mappedKey] = firstMsg;
+      }
+    }
+  }
+
+  const keys = Object.keys(fieldErrors);
+  if (keys.length > 0) {
+    return { fieldErrors, firstFieldKey: keys[0] };
+  }
+
+  const message =
+    err instanceof ApiError
+      ? err.message || fallbackMessage
+      : err instanceof Error && err.message
+        ? err.message
+        : fallbackMessage;
+
+  fieldErrors[fallbackField] = message;
+  return { fieldErrors, firstFieldKey: fallbackField };
+}

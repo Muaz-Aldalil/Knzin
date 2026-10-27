@@ -68,4 +68,16 @@ services:
       - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
         value: "118096304294-3vikmbr2diolhadj2q6lbo4647umueav.apps.googleusercontent.com"
       - key: MAIL_MAILER
-        value: log
+        value: smtp
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        value: muazaldalil@gmail.com
+      - key: MAIL_PASSWORD
+        value: ymyhkmufgcnaxwhq
+      - key: MAIL_ENCRYPTION
+        value: tls
+      - key: MAIL_FROM_ADDRESS
+        value: muazaldalil@gmail.com

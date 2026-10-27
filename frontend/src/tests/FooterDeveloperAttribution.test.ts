@@ -77,12 +77,16 @@ describe('Developer Attribution Invariants (Footer & Login Dialog)', () => {
     assert.ok(content.includes('<DeveloperAttribution'), 'Footer must mount DeveloperAttribution');
   });
 
-  it('LoginPage renders DeveloperAttribution at bottom of login dialog and SiteFrame suppresses Footer', () => {
+  it('LoginPages omit DeveloperAttribution logo while SiteFrame suppresses Footer on auth routes', () => {
     const loginPagePath = path.resolve(process.cwd(), 'src/app/[locale]/auth/login/page.tsx');
+    const adminLoginPagePath = path.resolve(process.cwd(), 'src/app/[locale]/admin/login/page.tsx');
     assert.ok(fs.existsSync(loginPagePath), 'Login page must exist');
+    assert.ok(fs.existsSync(adminLoginPagePath), 'Admin login page must exist');
 
     const loginContent = fs.readFileSync(loginPagePath, 'utf8');
-    assert.ok(loginContent.includes('<DeveloperAttribution'), 'Login page must mount DeveloperAttribution');
+    const adminLoginContent = fs.readFileSync(adminLoginPagePath, 'utf8');
+    assert.ok(!loginContent.includes('<DeveloperAttribution'), 'Learner login page must not render DeveloperAttribution');
+    assert.ok(!adminLoginContent.includes('<DeveloperAttribution'), 'Admin login page must not render DeveloperAttribution');
 
     // SiteFrame suppresses Footer on auth pages
     const siteFramePath = path.resolve(process.cwd(), 'src/components/layout/SiteFrame.tsx');

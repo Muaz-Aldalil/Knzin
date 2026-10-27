@@ -545,8 +545,11 @@ class OtpAuthService
             ]);
         }
 
-        // Only expose dev_code in automated PHPUnit 'testing' environment; in local and production, OTP is delivered strictly via email
-        $exposeDevCode = app()->environment('testing');
+        // Expose dev_code only in non-production environments when running automated tests or when KNZIN_EXPOSE_DEV_OTP is enabled
+        $exposeDevCode = !app()->isProduction() && (
+            app()->environment('testing') ||
+            (bool) config('knzin.auth.expose_dev_otp', false)
+        );
 
         return [
             'email' => $normalizedEmail,

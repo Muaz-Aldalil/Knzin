@@ -26,7 +26,12 @@ import {
   X,
   PlusCircle,
 } from 'lucide-react';
-import { DeveloperAttribution } from '@/components/layout/DeveloperAttribution';
+import {
+  FieldError,
+  fieldInputClass,
+  scrollToFieldError,
+  extractApiFieldErrors,
+} from '@/components/ui/field-error';
 import GoogleIdentityButton from '@/components/auth/GoogleIdentityButton';
 import {
   InputOTP,
@@ -117,7 +122,18 @@ function LoginContent() {
   const [, setAdminDevCode] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setError(null);
+  };
 
   const activateAdminChallenge = useCallback(
     (challenge: {
@@ -139,9 +155,10 @@ function LoginContent() {
         adminEmail: challenge.email || email || null,
       });
       setAdminAnswers({ 1: '', 2: '', 3: '' });
-      setCode('');
+      setCode(challenge.dev_code || '');
       setAdminDevCode(challenge.dev_code ?? null);
       setError(null);
+      setFieldErrors({});
 
       if (challenge.step === 'setup_security_questions') {
         const defaults =
@@ -243,6 +260,7 @@ function LoginContent() {
       setTabSlideDirection(nextTab === 'signup' ? 'forward' : 'backward');
       setMode(nextTab);
       setError(null);
+      setFieldErrors({});
       setInfoMessage(null);
     },
     [mode]
@@ -346,46 +364,56 @@ function LoginContent() {
     process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH !== 'false' ||
     process.env.NODE_ENV !== 'production';
 
-  const handleApiError = (err: unknown, fallbackAr: string, fallbackEn: string) => {
+  const handleApiError = (
+    err: unknown,
+    fallbackAr: string,
+    fallbackEn: string,
+    fallbackField = 'email',
+    fallbackInputId?: string
+  ) => {
+    let resolvedMsg = isRtl ? fallbackAr : fallbackEn;
+    let targetField = fallbackField;
+
     if (err instanceof ApiError) {
       if (err.code === 'AUTH_ADMIN_PORTAL_REQUIRED') {
         markAsAdminDevice({ adminEmail: email || null });
-        setError(
-          isRtl
-            ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
-            : 'Invalid email or password.'
-        );
         if (typeof window !== 'undefined') {
           window.location.replace(`/${locale}/admin/login`);
         }
         return;
       }
       if (err.code === 'AUTH_ACCOUNT_EXISTS') {
-        setError(
-          isRtl
-            ? 'هذا البريد الإلكتروني مسجل بحساب مسبقاً. يرجى تسجيل الدخول بكلمة المرور الخاصة بك.'
-            : 'An account with this email already exists. Please sign in with your password.'
-        );
+        resolvedMsg = isRtl
+          ? 'هذا البريد الإلكتروني مسجل بحساب مسبقاً. يرجى تسجيل الدخول بكلمة المرور الخاصة بك.'
+          : 'An account with this email already exists. Please sign in with your password.';
+        targetField = 'signup_email';
+        setFieldErrors({ [targetField]: resolvedMsg });
+        scrollToFieldError('signup-email');
         return;
       }
       if (err.code === 'AUTH_REMEMBER_TOKEN_EXPIRED' || err.code === 'AUTH_REMEMBER_TOKEN_INVALID') {
-        setError(
-          isRtl
-            ? 'انتهت صلاحية الدخول السريع لهذا الحساب. يرجى إدخال كلمة المرور للمتابعة.'
-            : 'Quick sign-in for this account has expired. Please enter your password to continue.'
-        );
+        resolvedMsg = isRtl
+          ? 'انتهت صلاحية الدخول السريع لهذا الحساب. يرجى إدخال كلمة المرور للمتابعة.'
+          : 'Quick sign-in for this account has expired. Please enter your password to continue.';
+        targetField = 'signin_password';
+        setFieldErrors({ [targetField]: resolvedMsg });
+        scrollToFieldError('auth-password');
         return;
       }
       const rawMsg = err.message || '';
       const hasArabicChars = /[\u0600-\u06FF]/.test(rawMsg);
       if (!isRtl && hasArabicChars) {
-        setError(fallbackEn);
+        resolvedMsg = fallbackEn;
       } else {
-        setError(rawMsg || (isRtl ? fallbackAr : fallbackEn));
+        resolvedMsg = rawMsg || (isRtl ? fallbackAr : fallbackEn);
       }
     } else {
-      setError(isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'A network connection error occurred.');
+      resolvedMsg = isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'A network connection error occurred.';
     }
+
+    const { fieldErrors: apiErrors } = extractApiFieldErrors(err, targetField, resolvedMsg);
+    setFieldErrors(apiErrors);
+    scrollToFieldError(fallbackInputId);
   };
 
   // 1-Click Sign In via Remembered Account Card
@@ -393,6 +421,7 @@ function LoginContent() {
     setSigningInRememberedEmail(account.email);
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     setInfoMessage(null);
 
     try {
@@ -406,7 +435,9 @@ function LoginContent() {
       handleApiError(
         err,
         'انتهت صلاحية الدخول السريع لهذا الحساب. يرجى إدخال كلمة المرور للمتابعة.',
-        'Quick sign-in for this account has expired. Please enter your password to continue.'
+        'Quick sign-in for this account has expired. Please enter your password to continue.',
+        'signin_password',
+        'auth-password'
       );
     } finally {
       setSigningInRememberedEmail(null);
@@ -419,18 +450,28 @@ function LoginContent() {
     e.preventDefault();
     const targetEmail = email.trim().toLowerCase();
 
+    const nextErrors: Record<string, string> = {};
     if (!targetEmail || !targetEmail.includes('@') || !targetEmail.includes('.')) {
-      setError(isRtl ? 'يرجى إدخال عنوان بريد إلكتروني صالح.' : 'Please enter a valid email address.');
-      return;
+      nextErrors.signin_email = isRtl
+        ? 'يرجى إدخال عنوان بريد إلكتروني صالح (مثال: name@example.com).'
+        : 'Please enter a valid email address (e.g. name@example.com).';
     }
 
     if (password.length < 6) {
-      setError(isRtl ? 'يرجى إدخال كلمة المرور الخاصة بك.' : 'Please enter your password.');
+      nextErrors.signin_password = isRtl
+        ? 'يرجى إدخال كلمة المرور الخاصة بك (6 أحرف على الأقل).'
+        : 'Please enter your password (at least 6 characters).';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      scrollToFieldError(nextErrors.signin_email ? 'auth-email' : 'auth-password');
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     setInfoMessage(null);
 
     try {
@@ -441,7 +482,7 @@ function LoginContent() {
       }
       if (res.requires_otp) {
         setEmail(targetEmail);
-        setCode('');
+        setCode(res.dev_code || '');
         setMode('otp_verify');
         setInfoMessage(
           isRtl
@@ -453,7 +494,9 @@ function LoginContent() {
       handleApiError(
         err,
         'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
-        'Invalid email or password.'
+        'Invalid email or password.',
+        'signin_password',
+        'auth-password'
       );
     } finally {
       setIsLoading(false);
@@ -465,42 +508,50 @@ function LoginContent() {
     e.preventDefault();
     const targetEmail = email.trim().toLowerCase();
 
+    const nextErrors: Record<string, string> = {};
+    let firstInputId: string | undefined;
+
     if (!targetEmail || !targetEmail.includes('@') || !targetEmail.includes('.')) {
-      setError(isRtl ? 'يرجى إدخال عنوان بريد إلكتروني صالح.' : 'Please enter a valid email address.');
-      return;
+      nextErrors.signup_email = isRtl
+        ? 'يرجى إدخال عنوان بريد إلكتروني صالح لتأكيد الحساب.'
+        : 'Please enter a valid email address to verify your account.';
+      firstInputId = 'signup-email';
     }
 
     if (password.length < 8) {
-      setError(
-        isRtl
-          ? 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.'
-          : 'Password must be at least 8 characters long.'
-      );
-      return;
+      nextErrors.signup_password = isRtl
+        ? 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.'
+        : 'Password must be at least 8 characters long.';
+      if (!firstInputId) firstInputId = 'signup-password';
     }
 
-    if (password !== passwordConfirmation) {
-      setError(
-        isRtl
-          ? 'تأكيد كلمة المرور غير مطابق لكلمة المرور.'
-          : 'Password confirmation does not match.'
-      );
+    if (!passwordConfirmation || password !== passwordConfirmation) {
+      nextErrors.signup_password_confirmation = isRtl
+        ? 'تأكيد كلمة المرور غير مطابق لكلمة المرور.'
+        : 'Password confirmation does not match.';
+      if (!firstInputId) firstInputId = 'signup-password-confirm';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      scrollToFieldError(firstInputId);
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     setInfoMessage(null);
 
     try {
-      await registerWithPassword(
+      const res = await registerWithPassword(
         targetEmail,
         password,
         passwordConfirmation,
         displayName
       );
       setEmail(targetEmail);
-      setCode('');
+      setCode(res?.dev_code || '');
       setMode('otp_verify');
       setInfoMessage(
         isRtl
@@ -511,7 +562,9 @@ function LoginContent() {
       handleApiError(
         err,
         'تعذر إنشاء الحساب. يرجى التحقق من البيانات والمحاولة مرة أخرى.',
-        'Could not create account. Please check your details and try again.'
+        'Could not create account. Please check your details and try again.',
+        'signup_email',
+        'signup-email'
       );
     } finally {
       setIsLoading(false);
@@ -524,12 +577,18 @@ function LoginContent() {
     const cleanCode = code.trim();
 
     if (cleanCode.length !== 6) {
-      setError(isRtl ? 'رمز التحقق يجب أن يتكون من 6 أرقام.' : 'Verification code must be 6 digits.');
+      setFieldErrors({
+        otp_code: isRtl
+          ? 'رمز التحقق يجب أن يتكون من 6 أرقام.'
+          : 'Verification code must be 6 digits.',
+      });
+      scrollToFieldError('auth-code');
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
 
     try {
       await verifyOtp(email, cleanCode, password || undefined, rememberMe);
@@ -537,7 +596,9 @@ function LoginContent() {
       handleApiError(
         err,
         'رمز التحقق غير صحيح أو انتهت صلاحيته.',
-        'Invalid or expired verification code.'
+        'Invalid or expired verification code.',
+        'otp_code',
+        'auth-code'
       );
     } finally {
       setIsLoading(false);
@@ -550,18 +611,24 @@ function LoginContent() {
     const targetEmail = email.trim().toLowerCase();
 
     if (!targetEmail || !targetEmail.includes('@') || !targetEmail.includes('.')) {
-      setError(isRtl ? 'يرجى إدخال عنوان بريد إلكتروني صالح.' : 'Please enter a valid email address.');
+      setFieldErrors({
+        forgot_email: isRtl
+          ? 'يرجى إدخال عنوان بريد إلكتروني صالح لإرسال رمز الاستعادة.'
+          : 'Please enter a valid email address to receive the recovery code.',
+      });
+      scrollToFieldError('forgot-email');
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     setInfoMessage(null);
 
     try {
-      await requestPasswordReset(targetEmail);
+      const res = await requestPasswordReset(targetEmail);
       setEmail(targetEmail);
-      setCode('');
+      setCode(res?.dev_code || '');
       setPassword('');
       setPasswordConfirmation('');
       setMode('otp_reset');
@@ -574,7 +641,9 @@ function LoginContent() {
       handleApiError(
         err,
         'فشل إرسال رمز استعادة كلمة المرور.',
-        'Failed to send password recovery code.'
+        'Failed to send password recovery code.',
+        'forgot_email',
+        'forgot-email'
       );
     } finally {
       setIsLoading(false);
@@ -586,31 +655,39 @@ function LoginContent() {
     e.preventDefault();
     const cleanCode = code.trim();
 
+    const nextErrors: Record<string, string> = {};
+    let firstInputId: string | undefined;
+
     if (cleanCode.length !== 6) {
-      setError(isRtl ? 'رمز التحقق يجب أن يتكون من 6 أرقام.' : 'Verification code must be 6 digits.');
-      return;
+      nextErrors.reset_code = isRtl
+        ? 'رمز الاستعادة يجب أن يتكون من 6 أرقام.'
+        : 'Recovery verification code must be 6 digits.';
+      firstInputId = 'reset-code';
     }
 
     if (password.length < 8) {
-      setError(
-        isRtl
-          ? 'يجب أن تتكون كلمة المرور الجديدة من 8 أحرف على الأقل.'
-          : 'New password must be at least 8 characters long.'
-      );
-      return;
+      nextErrors.reset_password = isRtl
+        ? 'يجب أن تتكون كلمة المرور الجديدة من 8 أحرف على الأقل.'
+        : 'New password must be at least 8 characters long.';
+      if (!firstInputId) firstInputId = 'reset-password';
     }
 
-    if (password !== passwordConfirmation) {
-      setError(
-        isRtl
-          ? 'تأكيد كلمة المرور غير مطابق.'
-          : 'Password confirmation does not match.'
-      );
+    if (!passwordConfirmation || password !== passwordConfirmation) {
+      nextErrors.reset_password_confirmation = isRtl
+        ? 'تأكيد كلمة المرور غير مطابق لكلمة المرور الجديدة.'
+        : 'Password confirmation does not match.';
+      if (!firstInputId) firstInputId = 'reset-password-confirm';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      scrollToFieldError(firstInputId);
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
 
     try {
       await resetPasswordWithOtp(email, cleanCode, password, passwordConfirmation);
@@ -618,7 +695,9 @@ function LoginContent() {
       handleApiError(
         err,
         'تعذر إعادة تعيين كلمة المرور. يرجى التأكد من صحة الرمز.',
-        'Failed to reset password. Please check your verification code.'
+        'Failed to reset password. Please check your verification code.',
+        'reset_code',
+        'reset-code'
       );
     } finally {
       setIsLoading(false);
@@ -628,11 +707,14 @@ function LoginContent() {
   const handleSendOtp = async () => {
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     try {
       if (mode === 'otp_reset') {
-        await requestPasswordReset(email);
+        const res = await requestPasswordReset(email);
+        if (res?.dev_code) setCode(res.dev_code);
       } else {
-        await sendOtp(email, password || undefined);
+        const res = await sendOtp(email, password || undefined);
+        if (res?.dev_code) setCode(res.dev_code);
       }
       setInfoMessage(
         isRtl
@@ -640,7 +722,13 @@ function LoginContent() {
           : `Verification code resent to ${email}`
       );
     } catch (err) {
-      handleApiError(err, 'فشل إعادة إرسال الرمز.', 'Failed to resend code.');
+      handleApiError(
+        err,
+        'فشل إعادة إرسال الرمز.',
+        'Failed to resend code.',
+        mode === 'otp_reset' ? 'reset_code' : 'otp_code',
+        mode === 'otp_reset' ? 'reset-code' : 'auth-code'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -658,6 +746,7 @@ function LoginContent() {
     if (!adminChallengeToken) return;
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     setInfoMessage(null);
 
     try {
@@ -680,7 +769,7 @@ function LoginContent() {
         setAdminQuestions(res.default_questions);
       }
       setAdminAnswers({ 1: '', 2: '', 3: '' });
-      setCode('');
+      setCode(res.dev_code || '');
       setAdminDevCode(res.dev_code ?? null);
       setMode('admin_setup_questions');
       setInfoMessage(
@@ -693,7 +782,9 @@ function LoginContent() {
       handleApiError(
         err,
         'تعذر إرسال رمز إعادة تعيين الأسئلة الأمنية.',
-        'Failed to send security questions reset code.'
+        'Failed to send security questions reset code.',
+        'admin_answer_1',
+        'auth-admin-ans-1'
       );
     } finally {
       setIsLoading(false);
@@ -710,36 +801,44 @@ function LoginContent() {
     const q2 = (adminQuestions[1]?.question_text ?? '').trim();
     const q3 = (adminQuestions[2]?.question_text ?? '').trim();
 
-    if (!a1 || !a2 || !a3) {
-      setError(
-        isRtl
-          ? 'يرجى الإجابة على جميع الأسئلة الأمنية الثلاثة للمتابعة.'
-          : 'Please answer all 3 security questions to continue.'
-      );
-      return;
+    const nextErrors: Record<string, string> = {};
+    let firstErroredInputId: string | undefined;
+
+    if (mode === 'admin_setup_questions' && code.trim().length !== 6) {
+      nextErrors.admin_otp_code = isRtl
+        ? 'يرجى إدخال رمز التأكيد المكون من 6 أرقام المرسل إلى بريدك الإلكتروني.'
+        : 'Please enter the 6-digit confirmation code sent to your email.';
+      firstErroredInputId = 'auth-admin-setup-otp';
     }
 
-    if (mode === 'admin_setup_questions') {
-      if (!q1 || !q2 || !q3) {
-        setError(
-          isRtl
-            ? 'يرجى كتابة نصوص الأسئلة الأمنية الثلاثة بشكل كامل.'
-            : 'Please enter all 3 security question texts.'
-        );
-        return;
+    for (const idx of [1, 2, 3]) {
+      if (mode === 'admin_setup_questions') {
+        const qText = (adminQuestions[idx - 1]?.question_text ?? '').trim();
+        if (!qText) {
+          nextErrors[`admin_question_${idx}`] = isRtl
+            ? `يرجى كتابة نص السؤال الأمني (${idx}).`
+            : `Please enter the text for security question #${idx}.`;
+          if (!firstErroredInputId) firstErroredInputId = `auth-admin-qtext-${idx}`;
+        }
       }
-      if (code.trim().length !== 6) {
-        setError(
-          isRtl
-            ? 'يرجى إدخال رمز التأكيد المكون من 6 أرقام المرسل إلى بريدك الإلكتروني.'
-            : 'Please enter the 6-digit confirmation code sent to your email.'
-        );
-        return;
+      const ans = (adminAnswers[idx] ?? '').trim();
+      if (!ans) {
+        nextErrors[`admin_answer_${idx}`] = isRtl
+          ? `يرجى إدخال الإجابة السرية للسؤال الأمني (${idx}).`
+          : `Please enter the secret answer for security question #${idx}.`;
+        if (!firstErroredInputId) firstErroredInputId = `auth-admin-ans-${idx}`;
       }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      scrollToFieldError(firstErroredInputId);
+      return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
 
     try {
       const deviceFp = getOrCreateDeviceFingerprint();
@@ -775,10 +874,16 @@ function LoginContent() {
         void goToDestination();
       }
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : '';
+      const isOtpErr =
+        mode === 'admin_setup_questions' &&
+        (errMsg.includes('رمز') || errMsg.toLowerCase().includes('code') || errMsg.toLowerCase().includes('otp'));
       handleApiError(
         err,
         'إجابات الأسئلة الأمنية غير صحيحة أو انتهت صلاحية الرمز.',
-        'Security question answers are incorrect or code expired.'
+        'Security question answers are incorrect or code expired.',
+        isOtpErr ? 'admin_otp_code' : 'admin_answer_1',
+        isOtpErr ? 'auth-admin-setup-otp' : 'auth-admin-ans-1'
       );
       setIsLoading(false);
     }
@@ -1105,7 +1210,7 @@ function LoginContent() {
 
           {/* MODE 1B: SIGN IN WITH EMAIL & PASSWORD */}
           {mode === 'signin' && !showRememberedAccountsView && (
-            <form onSubmit={handleSignIn} className="space-y-4">
+            <form onSubmit={handleSignIn} noValidate className="space-y-4">
               {rememberedAccounts.length > 0 && (
                 <div className="flex justify-end">
                   <button
@@ -1113,6 +1218,7 @@ function LoginContent() {
                     onClick={() => {
                       setUseAnotherAccount(false);
                       setError(null);
+                      setFieldErrors({});
                     }}
                     className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                   >
@@ -1132,13 +1238,22 @@ function LoginContent() {
                     type="email"
                     autoComplete="email"
                     required
+                    aria-invalid={Boolean(fieldErrors.signin_email || fieldErrors.email)}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearFieldError('signin_email');
+                      clearFieldError('email');
+                    }}
                     placeholder="name@example.com"
                     dir="ltr"
-                    className="w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.signin_email || fieldErrors.email)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                 </div>
+                <FieldError
+                  id="auth-email-error"
+                  message={fieldErrors.signin_email || fieldErrors.email}
+                />
               </div>
 
               <div>
@@ -1152,6 +1267,7 @@ function LoginContent() {
                       setTabSlideDirection('forward');
                       setMode('forgot');
                       setError(null);
+                      setFieldErrors({});
                       setInfoMessage(null);
                     }}
                     className="text-xs font-semibold text-primary hover:underline cursor-pointer"
@@ -1166,11 +1282,16 @@ function LoginContent() {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     required
+                    aria-invalid={Boolean(fieldErrors.signin_password || fieldErrors.password)}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearFieldError('signin_password');
+                      clearFieldError('password');
+                    }}
                     placeholder="••••••••"
                     dir="ltr"
-                    className="w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.signin_password || fieldErrors.password)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                   <button
                     type="button"
@@ -1181,6 +1302,10 @@ function LoginContent() {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                <FieldError
+                  id="auth-password-error"
+                  message={fieldErrors.signin_password || fieldErrors.password}
+                />
               </div>
 
               {/* Remember Me Checkbox */}
@@ -1223,7 +1348,7 @@ function LoginContent() {
 
           {/* MODE 2: CREATE ACCOUNT WITH PASSWORD + OTP */}
           {mode === 'signup' && (
-            <form onSubmit={handleSignUp} className="space-y-4">
+            <form onSubmit={handleSignUp} noValidate className="space-y-4">
               <div>
                 <label htmlFor="signup-name" className="block text-xs font-semibold text-content-secondary mb-2">
                   {isRtl ? 'الاسم الكامل أو اللقب (اختياري)' : 'Display Name (Optional)'}
@@ -1234,12 +1359,17 @@ function LoginContent() {
                     id="signup-name"
                     type="text"
                     autoComplete="name"
+                    aria-invalid={Boolean(fieldErrors.display_name)}
                     value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
+                    onChange={(e) => {
+                      setDisplayName(e.target.value);
+                      clearFieldError('display_name');
+                    }}
                     placeholder={isRtl ? 'مثال: أحمد محمد' : 'e.g. Ahmed Mohammed'}
-                    className="w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.display_name)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                 </div>
+                <FieldError id="signup-name-error" message={fieldErrors.display_name} />
               </div>
 
               <div>
@@ -1253,13 +1383,22 @@ function LoginContent() {
                     type="email"
                     autoComplete="email"
                     required
+                    aria-invalid={Boolean(fieldErrors.signup_email || fieldErrors.email)}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearFieldError('signup_email');
+                      clearFieldError('email');
+                    }}
                     placeholder="name@example.com"
                     dir="ltr"
-                    className="w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.signup_email || fieldErrors.email)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                 </div>
+                <FieldError
+                  id="signup-email-error"
+                  message={fieldErrors.signup_email || fieldErrors.email}
+                />
               </div>
 
               <div>
@@ -1274,11 +1413,16 @@ function LoginContent() {
                     autoComplete="new-password"
                     required
                     minLength={8}
+                    aria-invalid={Boolean(fieldErrors.signup_password || fieldErrors.password)}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearFieldError('signup_password');
+                      clearFieldError('password');
+                    }}
                     placeholder="••••••••"
                     dir="ltr"
-                    className="w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.signup_password || fieldErrors.password)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                   <button
                     type="button"
@@ -1289,6 +1433,10 @@ function LoginContent() {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                <FieldError
+                  id="signup-password-error"
+                  message={fieldErrors.signup_password || fieldErrors.password}
+                />
               </div>
 
               <div>
@@ -1303,11 +1451,18 @@ function LoginContent() {
                     autoComplete="new-password"
                     required
                     minLength={8}
+                    aria-invalid={Boolean(
+                      fieldErrors.signup_password_confirmation || fieldErrors.password_confirmation
+                    )}
                     value={passwordConfirmation}
-                    onChange={(e) => setPasswordConfirmation(e.target.value)}
+                    onChange={(e) => {
+                      setPasswordConfirmation(e.target.value);
+                      clearFieldError('signup_password_confirmation');
+                      clearFieldError('password_confirmation');
+                    }}
                     placeholder="••••••••"
                     dir="ltr"
-                    className="w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.signup_password_confirmation || fieldErrors.password_confirmation)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                   <button
                     type="button"
@@ -1318,6 +1473,12 @@ function LoginContent() {
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                <FieldError
+                  id="signup-password-confirm-error"
+                  message={
+                    fieldErrors.signup_password_confirmation || fieldErrors.password_confirmation
+                  }
+                />
               </div>
 
               <button
@@ -1363,7 +1524,7 @@ function LoginContent() {
 
           {/* MODE 3: FORGOT / RESTORE PASSWORD (EMAIL STEP) */}
           {mode === 'forgot' && (
-            <form onSubmit={handleForgotPasswordRequest} className="space-y-4">
+            <form onSubmit={handleForgotPasswordRequest} noValidate className="space-y-4">
               <div>
                 <label htmlFor="forgot-email" className="block text-xs font-semibold text-content-secondary mb-2">
                   {isRtl ? 'البريد الإلكتروني المرتبط بحسابك' : 'Account Email Address'}
@@ -1375,13 +1536,22 @@ function LoginContent() {
                     type="email"
                     autoComplete="email"
                     required
+                    aria-invalid={Boolean(fieldErrors.forgot_email || fieldErrors.email)}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearFieldError('forgot_email');
+                      clearFieldError('email');
+                    }}
                     placeholder="name@example.com"
                     dir="ltr"
-                    className="w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.forgot_email || fieldErrors.email)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                 </div>
+                <FieldError
+                  id="forgot-email-error"
+                  message={fieldErrors.forgot_email || fieldErrors.email}
+                />
               </div>
 
               <button
@@ -1409,6 +1579,7 @@ function LoginContent() {
                     setTabSlideDirection('backward');
                     setMode('signin');
                     setError(null);
+                    setFieldErrors({});
                     setInfoMessage(null);
                   }}
                   className="text-xs font-semibold text-content-secondary hover:text-content-primary cursor-pointer"
@@ -1421,7 +1592,7 @@ function LoginContent() {
 
           {/* MODE 4: 6-DIGIT OTP VERIFICATION (FOR SIGNUP OR FIRST-TIME PASSWORD ACTIVATION) */}
           {mode === 'otp_verify' && (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
+            <form onSubmit={handleVerifyOtp} noValidate className="space-y-4">
               <div className="space-y-2.5">
                 <label htmlFor="auth-code" className="block text-xs font-semibold text-content-secondary text-center">
                   {isRtl ? 'رمز التحقق (6 أرقام — يدعم اللصق المباشر)' : '6-Digit Verification Code (Supports Paste)'}
@@ -1434,8 +1605,13 @@ function LoginContent() {
                     pattern="[0-9]*"
                     autoComplete="one-time-code"
                     autoFocus
+                    aria-invalid={Boolean(fieldErrors.otp_code || fieldErrors.code)}
                     value={code}
-                    onChange={(val) => setCode(val.replace(/\D/g, ''))}
+                    onChange={(val) => {
+                      setCode(val.replace(/\D/g, ''));
+                      clearFieldError('otp_code');
+                      clearFieldError('code');
+                    }}
                   >
                     <InputOTPGroup>
                       <InputOTPSlot index={0} />
@@ -1450,11 +1626,16 @@ function LoginContent() {
                     </InputOTPGroup>
                   </InputOTP>
                 </div>
+                <FieldError
+                  id="auth-code-error"
+                  message={fieldErrors.otp_code || fieldErrors.code}
+                  className="justify-center text-center"
+                />
               </div>
 
               <button
                 type="submit"
-                disabled={isLoading || code.trim().length !== 6}
+                disabled={isLoading}
                 className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
               >
                 {isLoading ? (
@@ -1478,6 +1659,7 @@ function LoginContent() {
                     setMode('signin');
                     setCode('');
                     setError(null);
+                    setFieldErrors({});
                   }}
                   className="text-content-secondary hover:text-content-primary transition-colors cursor-pointer"
                 >
@@ -1498,7 +1680,7 @@ function LoginContent() {
 
           {/* MODE 5: RESTORE PASSWORD WITH 6-DIGIT OTP + NEW PASSWORD */}
           {mode === 'otp_reset' && (
-            <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+            <form onSubmit={handleResetPasswordSubmit} noValidate className="space-y-4">
               <div className="space-y-2.5">
                 <label htmlFor="reset-code" className="block text-xs font-semibold text-content-secondary text-center">
                   {isRtl ? 'رمز الاستعادة المرسل للبريد (6 أرقام — يدعم اللصق)' : '6-Digit Recovery Code (Supports Paste)'}
@@ -1511,8 +1693,13 @@ function LoginContent() {
                     pattern="[0-9]*"
                     autoComplete="one-time-code"
                     autoFocus
+                    aria-invalid={Boolean(fieldErrors.reset_code || fieldErrors.code)}
                     value={code}
-                    onChange={(val) => setCode(val.replace(/\D/g, ''))}
+                    onChange={(val) => {
+                      setCode(val.replace(/\D/g, ''));
+                      clearFieldError('reset_code');
+                      clearFieldError('code');
+                    }}
                   >
                     <InputOTPGroup>
                       <InputOTPSlot index={0} />
@@ -1527,6 +1714,11 @@ function LoginContent() {
                     </InputOTPGroup>
                   </InputOTP>
                 </div>
+                <FieldError
+                  id="reset-code-error"
+                  message={fieldErrors.reset_code || fieldErrors.code}
+                  className="justify-center text-center"
+                />
               </div>
 
               <div>
@@ -1541,11 +1733,16 @@ function LoginContent() {
                     autoComplete="new-password"
                     required
                     minLength={8}
+                    aria-invalid={Boolean(fieldErrors.reset_password || fieldErrors.password)}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearFieldError('reset_password');
+                      clearFieldError('password');
+                    }}
                     placeholder="••••••••"
                     dir="ltr"
-                    className="w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.reset_password || fieldErrors.password)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                   <button
                     type="button"
@@ -1556,6 +1753,10 @@ function LoginContent() {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                <FieldError
+                  id="reset-password-error"
+                  message={fieldErrors.reset_password || fieldErrors.password}
+                />
               </div>
 
               <div>
@@ -1570,11 +1771,18 @@ function LoginContent() {
                     autoComplete="new-password"
                     required
                     minLength={8}
+                    aria-invalid={Boolean(
+                      fieldErrors.reset_password_confirmation || fieldErrors.password_confirmation
+                    )}
                     value={passwordConfirmation}
-                    onChange={(e) => setPasswordConfirmation(e.target.value)}
+                    onChange={(e) => {
+                      setPasswordConfirmation(e.target.value);
+                      clearFieldError('reset_password_confirmation');
+                      clearFieldError('password_confirmation');
+                    }}
                     placeholder="••••••••"
                     dir="ltr"
-                    className="w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.reset_password_confirmation || fieldErrors.password_confirmation)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
                   <button
                     type="button"
@@ -1585,11 +1793,17 @@ function LoginContent() {
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                <FieldError
+                  id="reset-password-confirm-error"
+                  message={
+                    fieldErrors.reset_password_confirmation || fieldErrors.password_confirmation
+                  }
+                />
               </div>
 
               <button
                 type="submit"
-                disabled={isLoading || code.trim().length !== 6}
+                disabled={isLoading}
                 className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
               >
                 {isLoading ? (
@@ -1613,6 +1827,7 @@ function LoginContent() {
                     setMode('signin');
                     setCode('');
                     setError(null);
+                    setFieldErrors({});
                   }}
                   className="text-content-secondary hover:text-content-primary transition-colors cursor-pointer"
                 >
@@ -1635,6 +1850,7 @@ function LoginContent() {
           {(mode === 'admin_questions' || mode === 'admin_setup_questions') && (
             <form
               onSubmit={handleVerifyAdminQuestions}
+              noValidate
               data-testid="auth-admin-questions-form"
               className="space-y-4"
             >
@@ -1655,8 +1871,13 @@ function LoginContent() {
                       inputMode="numeric"
                       pattern="[0-9]*"
                       autoComplete="one-time-code"
+                      aria-invalid={Boolean(fieldErrors.admin_otp_code || fieldErrors.otp_code)}
                       value={code}
-                      onChange={(val) => setCode(val.replace(/\D/g, ''))}
+                      onChange={(val) => {
+                        setCode(val.replace(/\D/g, ''));
+                        clearFieldError('admin_otp_code');
+                        clearFieldError('otp_code');
+                      }}
                     >
                       <InputOTPGroup>
                         <InputOTPSlot index={0} />
@@ -1671,11 +1892,18 @@ function LoginContent() {
                       </InputOTPGroup>
                     </InputOTP>
                   </div>
+                  <FieldError
+                    id="auth-admin-setup-otp-error"
+                    message={fieldErrors.admin_otp_code || fieldErrors.otp_code}
+                    className="justify-center text-center"
+                  />
                 </div>
               )}
 
               {adminQuestions.map((q, idx) => {
                 const qIndex = q.index || idx + 1;
+                const qError = fieldErrors[`admin_question_${qIndex}`];
+                const aError = fieldErrors[`admin_answer_${qIndex}`];
                 return (
                   <div
                     key={qIndex}
@@ -1695,6 +1923,7 @@ function LoginContent() {
                           id={`auth-admin-qtext-${qIndex}`}
                           type="text"
                           required
+                          aria-invalid={Boolean(qError)}
                           value={q.question_text}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -1705,9 +1934,11 @@ function LoginContent() {
                                   : item
                               )
                             );
+                            clearFieldError(`admin_question_${qIndex}`);
                           }}
-                          className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
+                          className={`w-full px-3.5 py-2 rounded-xl bg-surface border ${fieldInputClass(qError)} text-content-primary text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 transition-all`}
                         />
+                        <FieldError id={`auth-admin-qtext-${qIndex}-error`} message={qError} />
                       </div>
                     ) : (
                       <div className="flex items-start gap-2">
@@ -1729,18 +1960,21 @@ function LoginContent() {
                       type="text"
                       required
                       autoComplete="off"
+                      aria-invalid={Boolean(aError)}
                       value={adminAnswers[qIndex] ?? ''}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setAdminAnswers((prev) => ({
                           ...prev,
                           [qIndex]: e.target.value,
-                        }))
-                      }
+                        }));
+                        clearFieldError(`admin_answer_${qIndex}`);
+                      }}
                       placeholder={
                         isRtl ? 'أدخل الإجابة السرية هنا...' : 'Enter secret answer...'
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                      className={`w-full px-3.5 py-2.5 rounded-xl bg-surface border ${fieldInputClass(aError)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                     />
+                    <FieldError id={`auth-admin-ans-${qIndex}-error`} message={aError} />
                   </div>
                 );
               })}
@@ -1779,6 +2013,7 @@ function LoginContent() {
                     setTabSlideDirection('backward');
                     setMode('signin');
                     setError(null);
+                    setFieldErrors({});
                     setInfoMessage(null);
                   }}
                   className="text-content-secondary hover:text-content-primary font-semibold cursor-pointer"
@@ -1804,11 +2039,6 @@ function LoginContent() {
               </div>
             </form>
           )}
-        </div>
-
-        {/* Developer Attribution at bottom of login dialog */}
-        <div className="w-full border-t border-border-subtle mt-8 pt-6">
-          <DeveloperAttribution logoSize={56} />
         </div>
       </div>
     </div>

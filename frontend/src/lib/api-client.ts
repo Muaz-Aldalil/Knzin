@@ -181,7 +181,8 @@ export async function apiClient<T = any>(
     throw new ApiError(
       (data as any)?.message || `HTTP Error ${response.status}`,
       (data as any)?.code || 'ERR_HTTP',
-      response.status
+      response.status,
+      (data as any)?.errors
     );
   }
 

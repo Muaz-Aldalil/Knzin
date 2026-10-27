@@ -30,7 +30,12 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
-import { DeveloperAttribution } from '@/components/layout/DeveloperAttribution';
+import {
+  FieldError,
+  fieldInputClass,
+  scrollToFieldError,
+  extractApiFieldErrors,
+} from '@/components/ui/field-error';
 import {
   InputOTP,
   InputOTPGroup,
@@ -116,7 +121,18 @@ function AdminLoginContent() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setError(null);
+  };
 
   useEffect(() => {
     const savedDevice = getAdminDeviceRecord();
@@ -196,8 +212,9 @@ function AdminLoginContent() {
     setChallengeToken(challenge.challenge_token);
     setIsNewDevice(Boolean(challenge.is_new_device));
     setAnswers({ 1: '', 2: '', 3: '' });
-    setOtpCode('');
+    setOtpCode(challenge.dev_code || '');
     setError(null);
+    setFieldErrors({});
 
     if (challenge.step === 'setup_security_questions') {
       setQuestions(
@@ -230,6 +247,7 @@ function AdminLoginContent() {
     if (!challengeToken) return;
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     setInfoMessage(null);
 
     try {
@@ -246,7 +264,7 @@ function AdminLoginContent() {
         setQuestions(res.default_questions);
       }
       setAnswers({ 1: '', 2: '', 3: '' });
-      setOtpCode('');
+      setOtpCode(res.dev_code || '');
       setStep('setup_questions');
       setInfoMessage(
         res.message ||
@@ -255,15 +273,14 @@ function AdminLoginContent() {
             : `A 6-digit confirmation code was sent to ${res.email || email} to remake your security questions.`)
       );
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError(
-          isRtl
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : isRtl
             ? 'تعذر إرسال رمز إعادة تعيين الأسئلة الأمنية.'
-            : 'Failed to send security questions reset code.'
-        );
-      }
+            : 'Failed to send security questions reset code.';
+      setFieldErrors({ answer_1: msg });
+      scrollToFieldError('admin-q-1');
     } finally {
       setIsLoading(false);
     }
@@ -275,18 +292,27 @@ function AdminLoginContent() {
     const targetEmail = (overrideEmail ?? email).trim().toLowerCase();
     const targetPassword = overridePassword ?? password;
 
+    const nextErrors: Record<string, string> = {};
     if (!targetEmail || !targetEmail.includes('@')) {
-      setError(isRtl ? 'يرجى إدخال البريد الإلكتروني الإداري.' : 'Please enter the administrator email.');
-      return;
+      nextErrors.email = isRtl
+        ? 'يرجى إدخال بريد إلكتروني إداري صحيح (مثال: admin@knzin.com).'
+        : 'Please enter a valid administrator email address (e.g. admin@knzin.com).';
+    }
+    if (targetPassword.length < 6) {
+      nextErrors.password = isRtl
+        ? 'يرجى إدخال كلمة المرور الإدارية (6 أحرف على الأقل).'
+        : 'Please enter the administrator password (at least 6 characters).';
     }
 
-    if (targetPassword.length < 6) {
-      setError(isRtl ? 'يرجى إدخال كلمة المرور الإدارية.' : 'Please enter the administrator password.');
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      scrollToFieldError(nextErrors.email ? 'admin-email' : 'admin-password');
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     setInfoMessage(null);
 
     try {
@@ -310,7 +336,7 @@ function AdminLoginContent() {
       setChallengeToken(res.challenge_token);
       setIsNewDevice(Boolean(res.is_new_device));
       setAnswers({ 1: '', 2: '', 3: '' });
-      setOtpCode('');
+      setOtpCode(res.dev_code || '');
 
       if (res.step === 'setup_security_questions') {
         setQuestions(
@@ -336,16 +362,19 @@ function AdminLoginContent() {
         );
       }
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(
-          err.message ||
-            (isRtl
-              ? 'بيانات الدخول الإدارية غير صحيحة أو الحساب غير مصرح له.'
-              : 'Invalid administrative credentials or unauthorized account.')
-        );
-      } else {
-        setError(isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'Network connection error.');
-      }
+      const fallbackMsg = isRtl
+        ? 'بيانات الدخول الإدارية غير صحيحة أو الحساب غير مصرح له.'
+        : 'Invalid administrative credentials or unauthorized account.';
+      const isEmailError =
+        err instanceof ApiError &&
+        (err.code === 'ERR_UNAUTHORIZED_ADMIN' || err.code === 'ERR_USER_NOT_FOUND');
+      const { fieldErrors: apiErrors, firstFieldKey } = extractApiFieldErrors(
+        err,
+        isEmailError ? 'email' : 'password',
+        fallbackMsg
+      );
+      setFieldErrors(apiErrors);
+      scrollToFieldError(firstFieldKey === 'email' ? 'admin-email' : 'admin-password');
     } finally {
       setIsLoading(false);
     }
@@ -359,26 +388,44 @@ function AdminLoginContent() {
     const a2 = (answers[2] ?? '').trim();
     const a3 = (answers[3] ?? '').trim();
 
-    if (!a1 || !a2 || !a3) {
-      setError(
-        isRtl
-          ? 'يرجى الإجابة على جميع الأسئلة الأمنية الثلاثة للمتابعة.'
-          : 'Please answer all 3 security questions to continue.'
-      );
-      return;
-    }
+    const nextErrors: Record<string, string> = {};
+    let firstErroredInputId: string | undefined;
 
     if (step === 'setup_questions' && otpCode.trim().length !== 6) {
-      setError(
-        isRtl
-          ? 'يرجى إدخال رمز التحقق المكون من 6 أرقام المرسل إلى بريدك.'
-          : 'Please enter the 6-digit verification code sent to your email.'
-      );
+      nextErrors.otp_code = isRtl
+        ? 'يرجى إدخال رمز التحقق المكون من 6 أرقام المرسل إلى بريدك الإلكتروني.'
+        : 'Please enter the 6-digit verification code sent to your email.';
+      firstErroredInputId = 'admin-setup-otp';
+    }
+
+    for (const idx of [1, 2, 3]) {
+      if (step === 'setup_questions') {
+        const qText = (questions[idx - 1]?.question_text ?? '').trim();
+        if (!qText) {
+          nextErrors[`question_${idx}`] = isRtl
+            ? `يرجى كتابة نص السؤال الأمني (${idx}).`
+            : `Please enter the text for security question #${idx}.`;
+          if (!firstErroredInputId) firstErroredInputId = `admin-qtext-${idx}`;
+        }
+      }
+      const ans = (answers[idx] ?? '').trim();
+      if (!ans) {
+        nextErrors[`answer_${idx}`] = isRtl
+          ? `يرجى إدخال الإجابة السرية للسؤال الأمني (${idx}).`
+          : `Please enter the secret answer for security question #${idx}.`;
+        if (!firstErroredInputId) firstErroredInputId = `admin-q-${idx}`;
+      }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      scrollToFieldError(firstErroredInputId);
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
 
     try {
       const deviceFp = getOrCreateAdminDeviceFingerprint();
@@ -408,15 +455,23 @@ function AdminLoginContent() {
 
       completeAdminRedirect(res);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(
-          err.message ||
-            (isRtl
-              ? 'إجابات الأسئلة الأمنية غير صحيحة.'
-              : 'Security question answers are incorrect.')
-        );
+      const fallbackMsg = isRtl
+        ? 'إجابات الأسئلة الأمنية غير صحيحة.'
+        : 'Security question answers are incorrect.';
+      const errMessage = err instanceof Error ? err.message : fallbackMsg;
+      const isOtpError =
+        step === 'setup_questions' &&
+        (errMessage.includes('رمز') ||
+          errMessage.toLowerCase().includes('code') ||
+          errMessage.toLowerCase().includes('otp') ||
+          (err instanceof ApiError && Boolean(err.errors?.otp_code || err.errors?.code)));
+
+      if (isOtpError) {
+        setFieldErrors({ otp_code: errMessage });
+        scrollToFieldError('admin-setup-otp');
       } else {
-        setError(isRtl ? 'حدث خطأ أثناء التحقق الأمني.' : 'Error during security verification.');
+        setFieldErrors({ answer_1: errMessage });
+        scrollToFieldError('admin-q-1');
       }
       setIsLoading(false);
     }
@@ -428,12 +483,18 @@ function AdminLoginContent() {
     const targetEmail = email.trim().toLowerCase();
 
     if (!targetEmail || !targetEmail.includes('@')) {
-      setError(isRtl ? 'يرجى إدخال البريد الإلكتروني الإداري.' : 'Please enter the administrator email.');
+      setFieldErrors({
+        forgot_email: isRtl
+          ? 'يرجى إدخال بريد إلكتروني إداري صحيح لإرسال رمز الاستعادة.'
+          : 'Please enter a valid administrator email to receive the recovery code.',
+      });
+      scrollToFieldError('admin-forgot-email');
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
     setInfoMessage(null);
 
     try {
@@ -445,7 +506,7 @@ function AdminLoginContent() {
       setEmail(targetEmail);
       setQuestions(res.questions ?? []);
       setAnswers({ 1: '', 2: '', 3: '' });
-      setOtpCode('');
+      setOtpCode(res.dev_code || '');
       setPassword('');
       setPasswordConfirmation('');
       setStep('forgot_reset');
@@ -456,11 +517,14 @@ function AdminLoginContent() {
             : `A 6-digit OTP was sent to ${targetEmail}. Please enter the code and answer all 3 security questions.`)
       );
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message || (isRtl ? 'تعذر بدء استعادة كلمة المرور الإدارية.' : 'Failed to initiate admin password recovery.'));
-      } else {
-        setError(isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'Network connection error.');
-      }
+      const fallbackMsg = isRtl
+        ? 'تعذر بدء استعادة كلمة المرور الإدارية.'
+        : 'Failed to initiate admin password recovery.';
+      const { fieldErrors: apiErrors } = extractApiFieldErrors(err, 'forgot_email', fallbackMsg, {
+        email: 'forgot_email',
+      });
+      setFieldErrors(apiErrors);
+      scrollToFieldError('admin-forgot-email');
     } finally {
       setIsLoading(false);
     }
@@ -474,28 +538,48 @@ function AdminLoginContent() {
     const a2 = (answers[2] ?? '').trim();
     const a3 = (answers[3] ?? '').trim();
 
+    const nextErrors: Record<string, string> = {};
+    let firstErroredInputId: string | undefined;
+
     if (otpCode.trim().length !== 6) {
-      setError(isRtl ? 'رمز التحقق يجب أن يتكون من 6 أرقام.' : 'Verification code must be 6 digits.');
-      return;
+      nextErrors.reset_otp = isRtl
+        ? 'رمز الاستعادة المرسل للبريد يجب أن يتكون من 6 أرقام.'
+        : 'The email verification code must be 6 digits.';
+      firstErroredInputId = 'admin-reset-otp';
     }
 
-    if (!a1 || !a2 || !a3) {
-      setError(isRtl ? 'يرجى الإجابة على جميع الأسئلة الأمنية الثلاثة.' : 'Please answer all 3 security questions.');
-      return;
+    for (const idx of [1, 2, 3]) {
+      if (!(answers[idx] ?? '').trim()) {
+        nextErrors[`reset_answer_${idx}`] = isRtl
+          ? `يرجى إدخال الإجابة السرية للسؤال الأمني (${idx}).`
+          : `Please enter the secret answer for security question #${idx}.`;
+        if (!firstErroredInputId) firstErroredInputId = `reset-q-${idx}`;
+      }
     }
 
     if (password.length < 8) {
-      setError(isRtl ? 'كلمة المرور الإدارية الجديدة يجب أن تتكون من 8 أحرف على الأقل.' : 'New admin password must be at least 8 characters.');
-      return;
+      nextErrors.reset_password = isRtl
+        ? 'كلمة المرور الإدارية الجديدة يجب أن تتكون من 8 أحرف على الأقل.'
+        : 'New admin password must be at least 8 characters.';
+      if (!firstErroredInputId) firstErroredInputId = 'admin-new-pwd';
     }
 
-    if (password !== passwordConfirmation) {
-      setError(isRtl ? 'تأكيد كلمة المرور غير مطابق.' : 'Password confirmation does not match.');
+    if (!passwordConfirmation || password !== passwordConfirmation) {
+      nextErrors.reset_password_confirmation = isRtl
+        ? 'تأكيد كلمة المرور غير مطابق لكلمة المرور الجديدة.'
+        : 'Password confirmation does not match the new password.';
+      if (!firstErroredInputId) firstErroredInputId = 'admin-new-pwd-confirm';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      scrollToFieldError(firstErroredInputId);
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setFieldErrors({});
 
     try {
       const deviceFp = getOrCreateAdminDeviceFingerprint();
@@ -517,10 +601,23 @@ function AdminLoginContent() {
 
       completeAdminRedirect(res);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message || (isRtl ? 'تعذر استعادة كلمة المرور الإدارية.' : 'Failed to reset admin password.'));
+      const fallbackMsg = isRtl
+        ? 'تعذر استعادة كلمة المرور الإدارية.'
+        : 'Failed to reset admin password.';
+      const errMessage = err instanceof Error ? err.message : fallbackMsg;
+      if (
+        errMessage.includes('رمز') ||
+        errMessage.toLowerCase().includes('code') ||
+        errMessage.toLowerCase().includes('otp')
+      ) {
+        setFieldErrors({ reset_otp: errMessage });
+        scrollToFieldError('admin-reset-otp');
+      } else if (errMessage.includes('سؤال') || errMessage.includes('أسئلة') || errMessage.toLowerCase().includes('question')) {
+        setFieldErrors({ reset_answer_1: errMessage });
+        scrollToFieldError('reset-q-1');
       } else {
-        setError(isRtl ? 'حدث خطأ أثناء حفظ كلمة المرور.' : 'Error resetting password.');
+        setFieldErrors({ reset_password: errMessage });
+        scrollToFieldError('admin-new-pwd');
       }
       setIsLoading(false);
     }
@@ -637,7 +734,7 @@ function AdminLoginContent() {
 
         {/* STEP 1: ADMIN EMAIL & PASSWORD */}
         {step === 'credentials' && (
-          <form onSubmit={handleStep1Submit} className="space-y-4">
+          <form onSubmit={handleStep1Submit} noValidate className="space-y-4">
             <div>
               <label htmlFor="admin-email" className="block text-xs font-semibold text-content-secondary mb-2">
                 {isRtl ? 'البريد الإلكتروني الإداري' : 'Administrator Email'}
@@ -649,13 +746,18 @@ function AdminLoginContent() {
                   type="email"
                   autoComplete="username"
                   required
+                  aria-invalid={Boolean(fieldErrors.email)}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError('email');
+                  }}
                   placeholder="admin@knzin.com"
                   dir="ltr"
-                  className="w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                  className={`w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.email)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                 />
               </div>
+              <FieldError id="admin-email-error" message={fieldErrors.email} />
             </div>
 
             <div>
@@ -668,6 +770,7 @@ function AdminLoginContent() {
                   onClick={() => {
                     setStep('forgot_request');
                     setError(null);
+                    setFieldErrors({});
                     setInfoMessage(null);
                   }}
                   className="text-xs font-semibold text-primary hover:underline cursor-pointer"
@@ -682,11 +785,15 @@ function AdminLoginContent() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
+                  aria-invalid={Boolean(fieldErrors.password)}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFieldError('password');
+                  }}
                   placeholder="••••••••"
                   dir="ltr"
-                  className="w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                  className={`w-full ps-11 pe-11 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.password)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                 />
                 <button
                   type="button"
@@ -697,6 +804,7 @@ function AdminLoginContent() {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              <FieldError id="admin-password-error" message={fieldErrors.password} />
             </div>
 
             <button
@@ -740,7 +848,7 @@ function AdminLoginContent() {
 
         {/* STEP 2: 3 SECURITY QUESTIONS CHALLENGE (OR FIRST-TIME SETUP / REMAKE) */}
         {(step === 'questions' || step === 'setup_questions') && (
-          <form onSubmit={handleStep2Submit} className="space-y-4">
+          <form onSubmit={handleStep2Submit} noValidate className="space-y-4">
             {step === 'setup_questions' && (
               <div className="space-y-2.5 pb-2 border-b border-border-subtle">
                 <label htmlFor="admin-setup-otp" className="block text-xs font-semibold text-content-secondary text-center">
@@ -753,8 +861,12 @@ function AdminLoginContent() {
                     inputMode="numeric"
                     pattern="[0-9]*"
                     autoComplete="one-time-code"
+                    aria-invalid={Boolean(fieldErrors.otp_code)}
                     value={otpCode}
-                    onChange={(val) => setOtpCode(val.replace(/\D/g, ''))}
+                    onChange={(val) => {
+                      setOtpCode(val.replace(/\D/g, ''));
+                      clearFieldError('otp_code');
+                    }}
                   >
                     <InputOTPGroup>
                       <InputOTPSlot index={0} />
@@ -769,11 +881,18 @@ function AdminLoginContent() {
                     </InputOTPGroup>
                   </InputOTP>
                 </div>
+                <FieldError
+                  id="admin-setup-otp-error"
+                  message={fieldErrors.otp_code}
+                  className="justify-center text-center"
+                />
               </div>
             )}
 
             {questions.map((q, idx) => {
               const qIndex = q.index || idx + 1;
+              const qError = fieldErrors[`question_${qIndex}`];
+              const aError = fieldErrors[`answer_${qIndex}`];
               return (
                 <div key={qIndex} className="p-3.5 rounded-2xl bg-surface-secondary/60 border border-border-subtle space-y-2">
                   {step === 'setup_questions' ? (
@@ -790,6 +909,7 @@ function AdminLoginContent() {
                         id={`admin-qtext-${qIndex}`}
                         type="text"
                         required
+                        aria-invalid={Boolean(qError)}
                         value={q.question_text}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -800,9 +920,11 @@ function AdminLoginContent() {
                                 : item
                             )
                           );
+                          clearFieldError(`question_${qIndex}`);
                         }}
-                        className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
+                        className={`w-full px-3.5 py-2 rounded-xl bg-surface border ${fieldInputClass(qError)} text-content-primary text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 transition-all`}
                       />
+                      <FieldError id={`admin-qtext-${qIndex}-error`} message={qError} />
                     </div>
                   ) : (
                     <div className="flex items-start gap-2">
@@ -821,16 +943,19 @@ function AdminLoginContent() {
                     type="text"
                     required
                     autoComplete="off"
+                    aria-invalid={Boolean(aError)}
                     value={answers[qIndex] ?? ''}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setAnswers((prev) => ({
                         ...prev,
                         [qIndex]: e.target.value,
-                      }))
-                    }
+                      }));
+                      clearFieldError(`answer_${qIndex}`);
+                    }}
                     placeholder={isRtl ? 'أدخل الإجابة السرية هنا...' : 'Enter secret answer...'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                    className={`w-full px-3.5 py-2.5 rounded-xl bg-surface border ${fieldInputClass(aError)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                   />
+                  <FieldError id={`admin-q-${qIndex}-error`} message={aError} />
                 </div>
               );
             })}
@@ -863,6 +988,7 @@ function AdminLoginContent() {
                 onClick={() => {
                   setStep('credentials');
                   setError(null);
+                  setFieldErrors({});
                   setInfoMessage(null);
                 }}
                 className="font-semibold text-content-secondary hover:text-content-primary cursor-pointer"
@@ -887,7 +1013,7 @@ function AdminLoginContent() {
 
         {/* STEP 3A: ADMIN FORGOT PASSWORD REQUEST */}
         {step === 'forgot_request' && (
-          <form onSubmit={handleForgotRequest} className="space-y-4">
+          <form onSubmit={handleForgotRequest} noValidate className="space-y-4">
             <div>
               <label htmlFor="admin-forgot-email" className="block text-xs font-semibold text-content-secondary mb-2">
                 {isRtl ? 'البريد الإلكتروني للمشرف' : 'Administrator Email'}
@@ -898,13 +1024,18 @@ function AdminLoginContent() {
                   id="admin-forgot-email"
                   type="email"
                   required
+                  aria-invalid={Boolean(fieldErrors.forgot_email)}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError('forgot_email');
+                  }}
                   placeholder="admin@knzin.com"
                   dir="ltr"
-                  className="w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-medium transition-all"
+                  className={`w-full ps-11 pe-4 py-3 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.forgot_email)} text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-2 text-sm font-medium transition-all`}
                 />
               </div>
+              <FieldError id="admin-forgot-email-error" message={fieldErrors.forgot_email} />
             </div>
 
             <button
@@ -931,6 +1062,7 @@ function AdminLoginContent() {
                 onClick={() => {
                   setStep('credentials');
                   setError(null);
+                  setFieldErrors({});
                   setInfoMessage(null);
                 }}
                 className="text-xs font-semibold text-content-secondary hover:text-content-primary cursor-pointer"
@@ -943,7 +1075,7 @@ function AdminLoginContent() {
 
         {/* STEP 3B: ADMIN FORGOT PASSWORD RESET (OTP + 3 QUESTIONS + NEW PASSWORD) */}
         {step === 'forgot_reset' && (
-          <form onSubmit={handleForgotResetSubmit} className="space-y-4">
+          <form onSubmit={handleForgotResetSubmit} noValidate className="space-y-4">
             <div className="space-y-2">
               <label htmlFor="admin-reset-otp" className="block text-xs font-semibold text-content-secondary text-center">
                 {isRtl ? '1. رمز الاستعادة المرسل للبريد (6 أرقام — يدعم اللصق)' : '1. 6-Digit Email OTP (Supports Paste)'}
@@ -955,8 +1087,12 @@ function AdminLoginContent() {
                   inputMode="numeric"
                   pattern="[0-9]*"
                   autoComplete="one-time-code"
+                  aria-invalid={Boolean(fieldErrors.reset_otp)}
                   value={otpCode}
-                  onChange={(val) => setOtpCode(val.replace(/\D/g, ''))}
+                  onChange={(val) => {
+                    setOtpCode(val.replace(/\D/g, ''));
+                    clearFieldError('reset_otp');
+                  }}
                 >
                   <InputOTPGroup>
                     <InputOTPSlot index={0} />
@@ -971,6 +1107,11 @@ function AdminLoginContent() {
                   </InputOTPGroup>
                 </InputOTP>
               </div>
+              <FieldError
+                id="admin-reset-otp-error"
+                message={fieldErrors.reset_otp}
+                className="justify-center text-center"
+              />
             </div>
 
             <div className="space-y-3 pt-2 border-t border-border-subtle">
@@ -979,6 +1120,7 @@ function AdminLoginContent() {
               </p>
               {questions.map((q, idx) => {
                 const qIndex = q.index || idx + 1;
+                const resetAnsError = fieldErrors[`reset_answer_${qIndex}`];
                 return (
                   <div key={qIndex} className="p-3 rounded-2xl bg-surface-secondary/60 border border-border-subtle space-y-1.5">
                     <label htmlFor={`reset-q-${qIndex}`} className="block text-xs font-semibold text-content-secondary">
@@ -989,16 +1131,19 @@ function AdminLoginContent() {
                       type="text"
                       required
                       autoComplete="off"
+                      aria-invalid={Boolean(resetAnsError)}
                       value={answers[qIndex] ?? ''}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setAnswers((prev) => ({
                           ...prev,
                           [qIndex]: e.target.value,
-                        }))
-                      }
+                        }));
+                        clearFieldError(`reset_answer_${qIndex}`);
+                      }}
                       placeholder={isRtl ? 'الإجابة السرية...' : 'Secret answer...'}
-                      className="w-full px-3 py-2 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm"
+                      className={`w-full px-3 py-2 rounded-xl bg-surface border ${fieldInputClass(resetAnsError)} text-content-primary text-sm focus:outline-none focus:ring-2 transition-all`}
                     />
+                    <FieldError id={`reset-q-${qIndex}-error`} message={resetAnsError} />
                   </div>
                 );
               })}
@@ -1014,12 +1159,17 @@ function AdminLoginContent() {
                   type="password"
                   required
                   minLength={8}
+                  aria-invalid={Boolean(fieldErrors.reset_password)}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFieldError('reset_password');
+                  }}
                   placeholder="••••••••"
                   dir="ltr"
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm"
+                  className={`w-full px-4 py-2.5 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.reset_password)} text-content-primary text-sm focus:outline-none focus:ring-2 transition-all`}
                 />
+                <FieldError id="admin-new-pwd-error" message={fieldErrors.reset_password} />
               </div>
               <div>
                 <label htmlFor="admin-new-pwd-confirm" className="block text-xs font-semibold text-content-secondary mb-1.5">
@@ -1030,18 +1180,26 @@ function AdminLoginContent() {
                   type="password"
                   required
                   minLength={8}
+                  aria-invalid={Boolean(fieldErrors.reset_password_confirmation)}
                   value={passwordConfirmation}
-                  onChange={(e) => setPasswordConfirmation(e.target.value)}
+                  onChange={(e) => {
+                    setPasswordConfirmation(e.target.value);
+                    clearFieldError('reset_password_confirmation');
+                  }}
                   placeholder="••••••••"
                   dir="ltr"
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm"
+                  className={`w-full px-4 py-2.5 rounded-xl bg-surface-secondary border ${fieldInputClass(fieldErrors.reset_password_confirmation)} text-content-primary text-sm focus:outline-none focus:ring-2 transition-all`}
+                />
+                <FieldError
+                  id="admin-new-pwd-confirm-error"
+                  message={fieldErrors.reset_password_confirmation}
                 />
               </div>
             </div>
 
             <button
               type="submit"
-              disabled={isLoading || otpCode.trim().length !== 6}
+              disabled={isLoading}
               className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-50"
             >
               {isLoading ? (
@@ -1071,10 +1229,6 @@ function AdminLoginContent() {
           >
             {isRtl ? 'دخول المتدربين' : 'Learner Sign In'}
           </Link>
-        </div>
-
-        <div className="w-full border-t border-border-subtle mt-6 pt-6">
-          <DeveloperAttribution logoSize={52} />
         </div>
       </div>
     </div>

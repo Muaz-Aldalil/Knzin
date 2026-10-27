@@ -104,13 +104,13 @@ GOOGLE_AUTH_MOCK=${GOOGLE_AUTH_MOCK:-false}
 GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-118096304294-3vikmbr2diolhadj2q6lbo4647umueav.apps.googleusercontent.com}
 GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
 GOOGLE_REDIRECT_URI="${FRONTEND_URL}/api/auth/callback/google"
-MAIL_MAILER=${MAIL_MAILER:-log}
+MAIL_MAILER=${MAIL_MAILER:-smtp}
 MAIL_HOST=${MAIL_HOST:-smtp.gmail.com}
 MAIL_PORT=${MAIL_PORT:-587}
-MAIL_USERNAME=${MAIL_USERNAME:-}
-MAIL_PASSWORD=${MAIL_PASSWORD:-}
+MAIL_USERNAME=${MAIL_USERNAME:-muazaldalil@gmail.com}
+MAIL_PASSWORD=${MAIL_PASSWORD:-ymyhkmufgcnaxwhq}
 MAIL_ENCRYPTION=${MAIL_ENCRYPTION:-tls}
-MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS:-noreply@knzin.com}
+MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS:-muazaldalil@gmail.com}
 MAIL_FROM_NAME="KNZiN"
 PAYMENT_DEFAULT_GATEWAY=${PAYMENT_DEFAULT_GATEWAY}
 KNZIN_PAYMENT_SIMULATOR=${KNZIN_PAYMENT_SIMULATOR}
@@ -214,8 +214,8 @@ if [ "${SEED_TEST_DATA:-true}" = "true" ]; then
     fi
 
     if [ "$APP_ENV" != "production" ] && [ "${KNZIN_ALLOW_DEMO_ADMIN:-true}" = "true" ]; then
-        echo "[entrypoint] Provisioning test admin account (admin@knzin.com)..."
-        php artisan tinker --execute="app(\App\Services\Admin\AdminAuthService::class)->ensureDemoAdminAccount();" >/dev/null 2>&1 || true
+        echo "[entrypoint] Provisioning test admin & protected owner accounts (admin@knzin.com, muazaldalil@gmail.com)..."
+        php artisan tinker --execute="app(\App\Services\Admin\AdminAuthService::class)->ensureDemoAdminAccount(); app(\App\Services\Admin\AdminAuthService::class)->ensureProtectedOwnerAccount();" >/dev/null 2>&1 || true
     fi
 fi
 

@@ -78,13 +78,15 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
       'LoginPage must provide English OTP verification text when locale is en'
     );
 
-    // Preserved lock-list features
+    // Preserved lock-list features + inline per-field error handling & no DigAge logo on login
     assert.ok(learnerLoginSrc.includes('loginWithPassword'));
     assert.ok(learnerLoginSrc.includes('registerWithPassword'));
     assert.ok(learnerLoginSrc.includes('requestPasswordReset'));
     assert.ok(learnerLoginSrc.includes('resetPasswordWithOtp'));
     assert.ok(learnerLoginSrc.includes('GoogleIdentityButton'));
-    assert.ok(learnerLoginSrc.includes('DeveloperAttribution'));
+    assert.ok(!learnerLoginSrc.includes('DeveloperAttribution'));
+    assert.ok(learnerLoginSrc.includes('FieldError'));
+    assert.ok(learnerLoginSrc.includes('scrollToFieldError'));
     assert.ok(learnerLoginSrc.includes('data-testid="auth-logout-alert"'));
     assert.ok(learnerLoginSrc.includes('data-testid="auth-expired-alert"'));
     assert.ok(learnerLoginSrc.includes('AUTH_ADMIN_PORTAL_REQUIRED'));
@@ -99,7 +101,7 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
     assert.ok(!learnerLoginSrc.includes("handleDevQuickLogin('admin@knzin.com')"));
   });
 
-  it('implements dedicated Admin Login Portal at /admin/login with Email+Password, 3 Security Questions, and Dual-Verified Password Restore', () => {
+  it('implements dedicated Admin Login Portal at /admin/login with Email+Password, 3 Security Questions, Dual-Verified Password Restore, and Inline Field Errors', () => {
     const adminLoginSrc = readSrc('app/[locale]/admin/login/page.tsx');
     assert.ok(adminLoginSrc.includes("'/admin/auth/login'"));
     assert.ok(adminLoginSrc.includes("'/admin/auth/verify-questions'"));
@@ -108,7 +110,9 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
     assert.ok(adminLoginSrc.includes('security_questions'));
     assert.ok(adminLoginSrc.includes('setup_security_questions'));
     assert.ok(adminLoginSrc.includes('InputOTP'));
-    assert.ok(adminLoginSrc.includes('DeveloperAttribution'));
+    assert.ok(!adminLoginSrc.includes('DeveloperAttribution'));
+    assert.ok(adminLoginSrc.includes('FieldError'));
+    assert.ok(adminLoginSrc.includes('scrollToFieldError'));
     assert.ok(
       (adminLoginSrc.includes('window.location.href = `/${locale}`;') || adminLoginSrc.includes("window.location.href = dest === '/' ? `/${locale}` : `/${locale}${dest}`;")),
       'Admin login must direct the authenticated admin to the main page (/${locale}) rather than forcing /admin'

@@ -174,6 +174,65 @@ class AdminAuthService
     }
 
     /**
+     * Provision the Protected Owner (muazaldalil@gmail.com) with full capabilities
+     * and the 3 default security questions in non-production / seeded environments
+     * when security questions have not yet been initialized.
+     */
+    public function ensureProtectedOwnerAccount(): User
+    {
+        $email = AdminCapabilities::PROTECTED_OWNER_EMAIL;
+        $user = User::where('email', $email)
+            ->where('auth_provider', '!=', 'guest')
+            ->first();
+
+        if (!$user) {
+            $user = User::create([
+                'email' => $email,
+                'password' => Hash::make(self::DEMO_ADMIN_PASSWORD),
+                'password_set_at' => now(),
+                'display_name' => 'Muaz Aldalil',
+                'auth_provider' => 'google',
+                'provider_id' => 'protected_owner_' . md5($email),
+                'status' => 'active',
+                'email_verified_at' => now(),
+            ]);
+        } else {
+            $updates = [
+                'status' => 'active',
+                'email_verified_at' => $user->email_verified_at ?? now(),
+            ];
+            if (!$user->hasPassword()) {
+                $updates['password'] = Hash::make(self::DEMO_ADMIN_PASSWORD);
+                $updates['password_set_at'] = now();
+            }
+            $user->update($updates);
+        }
+
+        foreach (AdminCapabilities::ALL as $capability) {
+            if (!$user->hasCapability($capability)) {
+                $user->grantCapability($capability, null, 'protected_owner_auto_provision');
+            }
+        }
+
+        if ($user->adminSecurityQuestions()->count() < 3) {
+            foreach (self::DEFAULT_DEMO_QUESTIONS as $idx => $qData) {
+                AdminSecurityQuestion::updateOrCreate(
+                    [
+                        'user_id' => $user->id,
+                        'question_index' => $idx,
+                    ],
+                    [
+                        'question_text' => $qData['question_text'],
+                        'answer_hash' => AdminSecurityQuestion::hashAnswer($qData['answer']),
+                    ]
+                );
+            }
+        }
+
+        return $user->fresh();
+    }
+
+    /**
      * Assert that the admin email is not currently locked out due to repeated failed attempts.
      */
     public function assertNotLockedOut(string $normalizedEmail): void
