@@ -14,6 +14,10 @@ export function recordAuthoritativeServerTime(serverTimeUtc?: string | null): vo
   lastRecordedServerOffsetMs = serverMs - Date.now();
 }
 
+export function getAuthoritativeNowMs(): number {
+  return Date.now() + lastRecordedServerOffsetMs;
+}
+
 interface UseCountdownOptions {
   targetDate: string; // ISO 8601 string
   serverTimeUtc?: string; // Authoritative reference from server

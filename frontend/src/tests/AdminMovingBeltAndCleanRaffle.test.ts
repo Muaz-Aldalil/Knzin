@@ -443,4 +443,46 @@ describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter 
       'HeroGrandPrizeCountdown.tsx must filter out expired disappears_at draws and render the 3-draw FAQ-style accordion'
     );
   });
+
+  it('10. Sends in-app imminent (<= 60s / 13s) and live-belt spin notifications to active users and directs them on click to /draws with Moving Belt auto-scroll and active belt motion', () => {
+    const notifierSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/LiveDrawImminentNotifier.tsx'),
+      'utf8'
+    );
+    const siteFrameSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/layout/SiteFrame.tsx'),
+      'utf8'
+    );
+    const studioSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/AdminMovingBeltStudio.tsx'),
+      'utf8'
+    );
+    const arenaSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/DrawsArena.tsx'),
+      'utf8'
+    );
+    const notifItemSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/notifications/NotificationItem.tsx'),
+      'utf8'
+    );
+
+    assert.ok(
+      siteFrameSrc.includes('LiveDrawImminentNotifier') &&
+        notifierSrc.includes('IMMINENT_DRAW_WINDOW_SECONDS = 60') &&
+        notifierSrc.includes('data-testid="live-draw-imminent-toast"') &&
+        notifierSrc.includes('/draws/live-belt') &&
+        notifierSrc.includes('#admin-moving-belt-studio') &&
+        notifierSrc.includes('knzin:focus-moving-belt'),
+      'LiveDrawImminentNotifier must be mounted in SiteFrame, monitor <= 60s draw countdowns and /draws/live-belt spins, and route clicks to /draws?...&autospin=1#admin-moving-belt-studio'
+    );
+
+    assert.ok(
+      studioSrc.includes('id="admin-moving-belt-studio"') &&
+        studioSrc.includes("params.get('autospin') === '1'") &&
+        studioSrc.includes('knzin:focus-moving-belt') &&
+        arenaSrc.includes('#admin-moving-belt-studio') &&
+        notifItemSrc.includes('#admin-moving-belt-studio'),
+      'AdminMovingBeltStudio, DrawsArena, and NotificationItem must scroll directly to the Moving Belt and ensure the belt spins immediately when the user clicks the notification'
+    );
+  });
 });

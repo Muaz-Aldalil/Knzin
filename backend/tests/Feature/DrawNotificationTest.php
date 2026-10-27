@@ -332,4 +332,51 @@ class DrawNotificationTest extends TestCase
             }
         );
     }
+
+    public function test_imminent_draw_within_60_seconds_notifies_all_active_users_and_primes_moving_belt_spin(): void
+    {
+        Notification::fake();
+
+        $imminentDraw = $this->createDraw([
+            'tier' => 'hourly',
+            'title_ar' => 'السحب الساعي ($100 كاش)',
+            'title_en' => 'Hourly Draw ($100 Cash)',
+            'status' => 'active',
+            'is_published' => true,
+            'ends_at' => Carbon::now()->addSeconds(13),
+        ]);
+
+        $exitCode = Artisan::call('notifications:evaluate-draw-alerts');
+        $this->assertEquals(0, $exitCode);
+
+        // Both ticket holder and active non-ticket holder receive the imminent <=60s notification
+        Notification::assertSentTo(
+            $this->ticketHolder,
+            LiveDrawAlertNotification::class,
+            function (LiveDrawAlertNotification $notification) use ($imminentDraw) {
+                $payload = $notification->toArray($this->ticketHolder);
+                return $notification->draw->id === $imminentDraw->id
+                    && $notification->alertWindow === 'imminent_60s'
+                    && $payload['metadata']['autospin'] === true
+                    && $payload['metadata']['target_section'] === 'admin-moving-belt-studio';
+            }
+        );
+
+        Notification::assertSentTo(
+            $this->nonTicketHolder,
+            LiveDrawAlertNotification::class,
+            function (LiveDrawAlertNotification $notification) use ($imminentDraw) {
+                return $notification->draw->id === $imminentDraw->id
+                    && $notification->alertWindow === 'imminent_60s';
+            }
+        );
+
+        // Public live-belt endpoint returns imminent_draw and primes live_spin so users arriving on /draws see the belt moving
+        $response = $this->getJson('/api/v1/draws/live-belt');
+        $response->assertStatus(200);
+        $response->assertJsonPath('data.imminent_draw.draw_id', $imminentDraw->id);
+        $response->assertJsonPath('data.live_spin.status', 'spinning');
+        $response->assertJsonPath('data.live_spin.draw_id', $imminentDraw->id);
+        $this->assertCount(84, $response->json('data.live_spin.belt_tickets'));
+    }
 }

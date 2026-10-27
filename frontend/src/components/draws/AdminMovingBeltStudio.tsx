@@ -866,7 +866,7 @@ export function AdminMovingBeltStudio({
           ? 'شريط السحب النقدي المباشر'
           : 'Live Cash Draw Moving Belt'
       }
-      className="relative w-full space-y-4 scroll-mt-24"
+      className="relative w-full space-y-4"
     >
       {/* Keyframes for 3D Winner Card Flip (`rotateY`) & Dual Left/Right Party Popper Cannon Sprinkles */}
       <style>{`

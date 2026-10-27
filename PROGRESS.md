@@ -1,26 +1,29 @@
 # Engineering Progress & Working State (KNZiN)
 
 ## 1. Executive Status
-- **Current Milestone**: `035-admin-social-links-visibility` (Admin Per-Platform Social Media Visibility & URL Control across Mobile "More" Drawer, Global Footer & Site Shell CMS)
+- **Current Milestone**: `036-imminent-draw-moving-belt-notifications` (Imminent `<= 60s` / `13s` & Live Moving-Belt In-App Notifications with Direct Belt Auto-Scroll & Motion Sync)
 - **Status**: `READY_FOR_ACCEPTANCE`
-- **Last Updated**: 2026-10-27T12:58:00+02:00
+- **Last Updated**: 2026-10-27T13:18:00+02:00
 
 ## 2. Working Tree & Scope State
 - **Target Branch**: `main`
-- **Active Files in Current Milestone (`0` Created, `8` Modified, `0` Deleted = `8` Total)**:
-  - `backend/app/Services/LandingCmsService.php` (`MODIFIED`: Added `social_<platform>_enabled => true` defaults for all 6 platforms in `site_shell` and preserved intentionally cleared string fields as `''` in `sanitizeSectionData()`)
-  - `frontend/src/types/cms.ts` (`MODIFIED`: Added `social_<platform>_enabled?: boolean` fields to `SiteShellSectionContent`)
-  - `frontend/src/lib/social-links.tsx` (`MODIFIED`: Added `cmsEnabledKey`, `isSocialPlatformEnabled()`, and updated `resolveSocialLinks()` to exclude any platform that is disabled or has an empty URL)
-  - `frontend/src/components/layout/MobileMoreDrawer.tsx` (`MODIFIED`: Conditionally rendered `mobile-more-social-row` only when `socialLinks.length > 0` and centered 1–4 active icons with `justify-center gap-3`)
-  - `frontend/src/components/layout/Footer.tsx` (`MODIFIED`: Conditionally rendered `footer-section-social` only when `socialLinks.length > 0` and expanded `footer-section-knzin` to `lg:col-span-12` when all social platforms are disabled)
-  - `frontend/src/app/[locale]/admin/landing/site-shell/page.tsx` (`MODIFIED`: Added per-platform Enable/Disable toggles, live visibility badges, active platform counter `X / 6`, bulk `Enable All` / `Disable All` buttons, and instant live-draft synchronization)
-  - `frontend/src/components/admin/cms/CmsFormLayout.tsx` (`MODIFIED`: Added Mobile "More" Drawer social icons row live preview above the `<Footer />` preview in the `site_shell` preview panel)
-  - `frontend/src/tests/MobileSocialNavigationInvariants.test.ts` & `backend/tests/Feature/Admin/SiteWideCmsTest.php` (`MODIFIED`: Added full unit/integration coverage for per-platform enable/disable toggles, empty-URL auto-hiding, and all-disabled section collapse)
+- **Active Files in Current Milestone (`1` Created, `10` Modified, `0` Deleted = `11` Total)**:
+  - `frontend/src/components/draws/LiveDrawImminentNotifier.tsx` (`CREATED`: Global active-user in-app slide-down notification listener for `<= 60s` imminent draw countdowns and live Moving Belt spins)
+  - `frontend/src/components/layout/SiteFrame.tsx` (`MODIFIED`: Mounted `<LiveDrawImminentNotifier />` across all public/learner pages)
+  - `frontend/src/hooks/useCountdown.ts` (`MODIFIED`: Exported `getAuthoritativeNowMs()` for drift-free countdown evaluation)
+  - `frontend/src/components/draws/AdminMovingBeltStudio.tsx` (`MODIFIED`: Added `id="admin-moving-belt-studio"`, public `/draws/live-belt` pool resolution for non-admin viewers, and automatic scroll + belt spin activation on notification arrival)
+  - `frontend/src/components/draws/DrawsArena.tsx` (`MODIFIED`: Prioritized `#admin-moving-belt-studio` / `autospin=1` scroll targeting when arriving from a draw notification)
+  - `frontend/src/components/notifications/NotificationItem.tsx` (`MODIFIED`: Updated `resolveNotificationDestination()` to route draw notifications to `/draws?...&autospin=1#admin-moving-belt-studio`)
+  - `backend/app/Notifications/LiveDrawAlertNotification.php` (`MODIFIED`: Added `imminent_60s` and `live_spin` alert window support and `autospin` metadata)
+  - `backend/app/Console/Commands/EvaluateDrawAlertsCommand.php` (`MODIFIED`: Dispatched `imminent_60s` database alerts to all active users when a draw is within `<= 60s` of concluding)
+  - `backend/app/Http/Controllers/DrawController.php` (`MODIFIED`: Enhanced `liveBeltState()` to expose `imminent_draw` and prime an 84-ticket `live_spin` when a draw enters its final 60 seconds)
+  - `backend/app/Http/Controllers/Admin/AdminDrawWinnerController.php` (`MODIFIED`: Dispatched `live_spin` database notifications to active users when Admin triggers `broadcastLiveBelt` or `executeLive`)
+  - `backend/tests/Feature/DrawNotificationTest.php` & `frontend/src/tests/AdminMovingBeltAndCleanRaffle.test.ts` (`MODIFIED`: Added integration & invariant coverage for `<= 60s` / `13s` imminent draw alerts, `live_spin` priming, and Moving Belt auto-scroll/spin)
 - **Uncommitted User Changes Preserved**: `Yes`
 
 ## 3. Completed Subtasks & Empirical Verification
-- [x] **Subtask 1**: Backend `LandingCmsService` defaults + empty-string preservation — Verified via `php artisan test tests/Feature/Admin/SiteWideCmsTest.php` (`9/9 passed`, `74 assertions`).
-- [x] **Subtask 2**: Frontend `resolveSocialLinks` filtering, `MobileMoreDrawer.tsx` & `Footer.tsx` conditional rendering, and `/[locale]/admin/landing/site-shell` per-platform toggles — Verified via `MobileSocialNavigationInvariants.test.ts` & `AdminCmsThreePagesAndDrawSwitchboardInvariants.test.ts` (`14/14 passed`) and `tsc --noEmit` (`Exit code: 0`).
+- [x] **Subtask 1**: Backend imminent (`<= 60s`) & live belt notification dispatch + `liveBeltState` spin priming — Verified via `php artisan test tests/Feature/DrawNotificationTest.php` (`7/7 passed`, `23 assertions`).
+- [x] **Subtask 2**: Frontend `LiveDrawImminentNotifier`, `SiteFrame` mount, and `AdminMovingBeltStudio` / `DrawsArena` auto-scroll & belt spin synchronization — Verified via `AdminMovingBeltAndCleanRaffle.test.ts` & `MobileSocialNavigationInvariants.test.ts` (`18/18 passed`).
 
 ## 4. Current In-Progress Work
 - None — all tasks complete and verified.

@@ -353,5 +353,26 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
    - Upgraded `/[locale]/admin/landing/site-shell` to display per-platform cards with platform icon, live status badge (`Visible to users` vs `Disabled (Hidden)` / `Empty URL (Hidden)`), explicit Enable/Disable checkbox (`toggle-social-${id}`), URL input (`input-social-${id}`), active count badge (`X / 6`), and bulk `Enable All` / `Disable All` actions.
    - Added real-time Mobile "More" Drawer Social Icons Row preview alongside the Footer preview in `CmsFormLayout.tsx`.
 
+---
+
+## [DEC-020] Imminent (`<= 60s` / `13s`) & Live Moving-Belt In-App Notifications with Direct Belt Auto-Scroll & Motion Sync (2026-10-27)
+- **Status**: `LOCKED`
+- **Owner Approved Choices**:
+  - **A1 (Trigger Timing)**: Trigger both when an active draw countdown enters the final 60 seconds (e.g., 1 minute or 13 seconds left) AND immediately whenever the Admin starts a Live Belt Spin.
+  - **A2 (Audience Scope)**: Notify all active users currently browsing the app (both logged-in users and active visitors/guests via the live in-app slide-down banner + Notification Bell entry for logged-in users).
+  - **A3 (Click Behavior on `/draws`)**: Auto-scroll directly to the Moving Belt (`#admin-moving-belt-studio`) on `/draws` and ensure the belt is actively spinning (synchronized to the live draw / final countdown) so users immediately see the belt moving while studio controls remain strictly Admin-only.
+- **Architectural & Implementation Decisions**:
+  1. **Global Active-User Imminent & Live Draw Notifier (`LiveDrawImminentNotifier.tsx` in `SiteFrame.tsx`)**:
+     - Monitors active draw countdowns (`IMMINENT_DRAW_WINDOW_SECONDS = 60`) using authoritative server time (`getAuthoritativeNowMs()`) and polls `/api/v1/draws/live-belt` for live spins (`status === 'spinning'`) and server-evaluated imminent draws.
+     - Renders a bilingual clickable top slide-down toast (`data-testid="live-draw-imminent-toast"`) deduplicated per draw cycle / spin ID.
+  2. **Direct Navigation, Auto-Scroll & Immediate Belt Spin (`AdminMovingBeltStudio.tsx`, `DrawsArena.tsx`, `NotificationItem.tsx`)**:
+     - Clicking the notification routes to `/draws?draw={drawId}&tier={tier}&autospin=1#admin-moving-belt-studio` and dispatches `knzin:focus-moving-belt`.
+     - `DrawsArena.tsx` and `AdminMovingBeltStudio.tsx` scroll `#admin-moving-belt-studio` into the center of the viewport, select the draw's tier, and immediately start/synchronize the Moving Belt spin using public `/draws/live-belt` ticket pool data so non-admin users see the `#KNZ` tickets moving immediately.
+  3. **Backend Imminent 60s & Live Spin Broadcast (`DrawController.php`, `AdminDrawWinnerController.php`, `EvaluateDrawAlertsCommand.php`, `LiveDrawAlertNotification.php`)**:
+     - `EvaluateDrawAlertsCommand` notifies all active users (`alertWindow: 'imminent_60s'`) when a published draw is within `<= 60s` of `ends_at`, while preserving the 3-hour pre-draw reminder for ticket holders.
+     - `DrawController::liveBeltState()` returns `imminent_draw` metadata and primes an 84-ticket `live_spin` state when a draw enters its final 60 seconds.
+     - `AdminDrawWinnerController::broadcastLiveBelt()` and `executeLive()` dispatch `LiveDrawAlertNotification` (`alertWindow: 'live_spin'`) to active users when a live belt spin is triggered.
+
+
 
 
