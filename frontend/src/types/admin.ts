@@ -85,6 +85,7 @@ export interface PayoutRecord {
     account_name?: string;
     recipient_name?: string;
     notes?: string;
+    id_document_url?: string;
     [key: string]: string | number | undefined;
   } | null;
   status: 'requested' | 'processing' | 'completed' | 'rejected';
