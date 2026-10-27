@@ -160,51 +160,8 @@ export function CapabilityManager({
           </div>
         ) : null}
 
-        {/* Influencer Marketing & Full Course Exploration Permission */}
-        {onToggleInfluencer && !isProtectedOwner && (
-          <div
-            data-testid="capability-manager-influencer-card"
-            className="p-4 rounded-2xl bg-brand-gold/10 border border-brand-gold/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-brand-gold shrink-0" />
-                <span className="text-sm font-extrabold text-brand-gold">
-                  {isAr
-                    ? 'صلاحية المؤثر والمسوّق (Influencer Explorer Access)'
-                    : 'Influencer Explorer Access (All Courses Unlocked)'}
-                </span>
-              </div>
-              <p className="text-xs text-content-secondary leading-relaxed">
-                {isAr
-                  ? 'يمنح هذا المستخدم صلاحية الدخول واستكشاف أي دورة وأي جزء في المنصة مجاناً ليتمكن من معاينتها وتسويقها لمتابعيه مع الحصول على عمولة الشريك 40%.'
-                  : 'Grants this user permission to explore and enter any course and part on the platform for free so they can feature it to their followers with 40% partner commission.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={isTogglingInfluencer}
-              onClick={() => void onToggleInfluencer()}
-              data-testid="capability-manager-toggle-influencer-btn"
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer ${
-                user.is_influencer
-                  ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30'
-                  : 'bg-brand-gold hover:bg-amber-400 text-slate-950'
-              }`}
-            >
-              {user.is_influencer
-                ? isAr
-                  ? 'إلغاء صلاحية المؤثر'
-                  : 'Revoke Influencer'
-                : isAr
-                  ? 'منح صلاحية مؤثر'
-                  : 'Grant Influencer Access'}
-            </button>
-          </div>
-        )}
-
         {/* Admin Google Auth & Profile Security Questions Remake Status Banner */}
-        <div className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle text-xs space-y-1.5">
+        <div className="p-3 rounded-xl bg-surface-secondary border border-border-subtle text-xs space-y-1">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="font-bold text-content-primary">
               {isAr
@@ -225,7 +182,7 @@ export function CapabilityManager({
         </div>
 
         {/* Capabilities Grid */}
-        <div className="space-y-2.5 max-h-[60vh] overflow-y-auto px-1">
+        <div className="space-y-2 max-h-[62vh] overflow-y-auto px-0.5">
           {ALL_CAPABILITIES.map((cap) => {
             const userCaps = user.capabilities || user.active_capabilities || [];
             const hasCap = isProtectedOwner || userCaps.includes(cap.key);
@@ -233,7 +190,7 @@ export function CapabilityManager({
             return (
               <div
                 key={cap.key}
-                className={`p-4 rounded-2xl transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
+                className={`p-3 rounded-xl transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                   hasCap
                     ? 'bg-surface-secondary border border-border-subtle'
                     : 'bg-surface-secondary/50'

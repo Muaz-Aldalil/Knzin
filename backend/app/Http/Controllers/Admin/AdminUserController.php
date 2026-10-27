@@ -11,6 +11,7 @@ use App\Services\Admin\AdminAuditWriter;
 use App\Support\AdminCapabilities;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminUserController extends ApiController
 {
@@ -62,38 +63,44 @@ class AdminUserController extends ApiController
             'custom_commission_rate_bps' => ['nullable', 'integer', 'min:0', 'max:10000'],
         ]);
 
-        $targetUser = User::findOrFail($id);
-        $beforeState = [
-            'is_influencer' => (bool) $targetUser->is_influencer,
-            'custom_commission_rate_bps' => $targetUser->custom_commission_rate_bps,
-        ];
-
-        $newIsInfluencer = array_key_exists('is_influencer', $validated) && $validated['is_influencer'] !== null
-            ? (bool) $validated['is_influencer']
-            : !((bool) $targetUser->is_influencer);
-
-        $targetUser->is_influencer = $newIsInfluencer;
-        if (array_key_exists('custom_commission_rate_bps', $validated) && $validated['custom_commission_rate_bps'] !== null) {
-            $targetUser->custom_commission_rate_bps = (int) $validated['custom_commission_rate_bps'];
-        } elseif ($newIsInfluencer && $targetUser->custom_commission_rate_bps === null) {
-            $targetUser->custom_commission_rate_bps = 4000;
-        }
-        $targetUser->save();
-
         $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_ADMIN_CAPABILITIES);
-        $this->auditWriter->record(
-            context: $auditContext,
-            action: $newIsInfluencer ? 'grant_influencer_permission' : 'revoke_influencer_permission',
-            targetType: 'user',
-            targetId: (string) $targetUser->id,
-            beforeState: $beforeState,
-            afterState: [
-                'is_influencer' => (bool) $targetUser->is_influencer,
-                'custom_commission_rate_bps' => $targetUser->custom_commission_rate_bps,
-            ],
-            outcome: 'success',
-            reasonCode: $newIsInfluencer ? 'INFLUENCER_GRANTED' : 'INFLUENCER_REVOKED'
-        );
+
+        $targetUser = DB::transaction(function () use ($id, $validated, $auditContext) {
+            $lockedUser = User::where('id', $id)->lockForUpdate()->firstOrFail();
+
+            $beforeState = [
+                'is_influencer' => (bool) $lockedUser->is_influencer,
+                'custom_commission_rate_bps' => $lockedUser->custom_commission_rate_bps,
+            ];
+
+            $newIsInfluencer = array_key_exists('is_influencer', $validated) && $validated['is_influencer'] !== null
+                ? (bool) $validated['is_influencer']
+                : !((bool) $lockedUser->is_influencer);
+
+            $lockedUser->is_influencer = $newIsInfluencer;
+            if (array_key_exists('custom_commission_rate_bps', $validated) && $validated['custom_commission_rate_bps'] !== null) {
+                $lockedUser->custom_commission_rate_bps = (int) $validated['custom_commission_rate_bps'];
+            } elseif ($newIsInfluencer && $lockedUser->custom_commission_rate_bps === null) {
+                $lockedUser->custom_commission_rate_bps = 4000;
+            }
+            $lockedUser->save();
+
+            $this->auditWriter->record(
+                context: $auditContext,
+                action: $newIsInfluencer ? 'grant_influencer_permission' : 'revoke_influencer_permission',
+                targetType: 'user',
+                targetId: (string) $lockedUser->id,
+                beforeState: $beforeState,
+                afterState: [
+                    'is_influencer' => (bool) $lockedUser->is_influencer,
+                    'custom_commission_rate_bps' => $lockedUser->custom_commission_rate_bps,
+                ],
+                outcome: 'success',
+                reasonCode: $newIsInfluencer ? 'INFLUENCER_GRANTED' : 'INFLUENCER_REVOKED'
+            );
+
+            return $lockedUser;
+        });
 
         $fresh = $targetUser->fresh()->load(['adminCapabilities'])->loadCount(['orders', 'adminSecurityQuestions']);
         $resolved = (new AdminUserResource($fresh))->resolve($request);

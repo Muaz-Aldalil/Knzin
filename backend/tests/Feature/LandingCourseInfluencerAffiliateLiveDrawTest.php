@@ -163,6 +163,19 @@ class LandingCourseInfluencerAffiliateLiveDrawTest extends TestCase
             ->assertJsonPath('data.is_influencer', true)
             ->assertJsonPath('data.can_explore_all_courses', true);
 
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'action' => 'grant_influencer_permission',
+            'target_type' => 'user',
+            'target_id' => (string) $normalUser->id,
+            'outcome' => 'success',
+            'reason_code' => 'INFLUENCER_GRANTED',
+        ]);
+
+        // Ensure AdminUserController::toggleInfluencer wraps the mutation + audit log inside DB::transaction
+        // (since RefreshDatabase already starts an outer transaction in PHPUnit, we also verify the controller source invariant)
+        $controllerSource = file_get_contents(app_path('Http/Controllers/Admin/AdminUserController.php'));
+        $this->assertStringContainsString('DB::transaction(function ()', (string) $controllerSource);
+
         $normalUser->refresh();
         $this->assertTrue($normalUser->is_influencer);
         $this->assertTrue($entitlements->userHasCourseAccess($normalUser->id, $course->id));

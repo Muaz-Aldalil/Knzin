@@ -47,7 +47,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const { data: cmsData } = useSiteWideCms();
   const courseDetail = cmsData?.sections?.course_detail;
   const affiliatePortalCms = cmsData?.sections?.affiliate_portal;
-  const { user, token } = useAuth();
+  const { user, token, refreshUser } = useAuth();
   const { isAdmin: hasAdminAccess } = useAdminAccess(token);
   const isUserAdmin = Boolean(user?.is_admin || user?.isAdmin || hasAdminAccess);
   const isUserInfluencer = Boolean(user?.is_influencer || user?.isInfluencer);
@@ -57,6 +57,13 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
       user?.can_explore_all_courses ||
       user?.canExploreAllCourses
   );
+
+  // Reconcile fresh user permissions (e.g. newly granted Influencer status) into localStorage on mount
+  React.useEffect(() => {
+    if (token) {
+      void refreshUser(true);
+    }
+  }, [token, refreshUser]);
 
   const { isSaved, toggleSave } = useSavedCourses();
 

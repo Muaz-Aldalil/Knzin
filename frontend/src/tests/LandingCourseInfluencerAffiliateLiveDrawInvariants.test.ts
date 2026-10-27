@@ -110,11 +110,24 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
   it('8. Supports Admin Course Reordering, Influencer User Permission toggle, Mobile-First Partner Page, and Public Live Moving Belt Sync', () => {
     const adminCourses = readSrc('app/[locale]/admin/courses/page.tsx');
     const adminUsers = readSrc('app/[locale]/admin/users/page.tsx');
+    const capManager = readSrc('components/admin/CapabilityManager.tsx');
+    const useAdminUsersSrc = readSrc('hooks/admin/useAdminUsers.ts');
+    const courseDetailSrc = readSrc('components/course/CourseDetailClientView.tsx');
     const affiliateView = readSrc('components/affiliate/AffiliateDashboardView.tsx');
     const beltStudio = readSrc('components/draws/AdminMovingBeltStudio.tsx');
 
     assert.ok(adminCourses.includes('handleReorderCourse') && adminCourses.includes('reorderCourse'), 'Admin courses page must support reordering and show Pinned Top badge for free courses');
-    assert.ok(adminUsers.includes('user-influencer-badge-') && adminUsers.includes('toggleInfluencer'), 'Admin users page must expose Influencer permission toggle');
+    assert.ok(
+      adminUsers.includes('user-influencer-badge-') &&
+        adminUsers.includes('toggleInfluencer') &&
+        adminUsers.includes('handleOpenInfluencerConfirm') &&
+        adminUsers.includes('ConfirmDialog') &&
+        adminUsers.includes('minWidth="min-w-full"') &&
+        !capManager.includes('capability-manager-influencer-card') &&
+        useAdminUsersSrc.includes("localStorage.getItem('knzin_user')") &&
+        courseDetailSrc.includes('refreshUser(true)'),
+      'Admin users page must separate Make Influencer (with ConfirmDialog & localStorage sync) from Manage Access (CapabilityManager) and eliminate horizontal table scroll'
+    );
     assert.ok(affiliateView.includes('<PartnerPromoDarkCard'), 'AffiliateDashboardView must render PartnerPromoDarkCard hero banner');
     assert.ok(beltStudio.includes('/draws/live-belt') && beltStudio.includes('/admin/draws/live-belt/broadcast'), 'AdminMovingBeltStudio must broadcast and poll live belt spins for public viewers');
 

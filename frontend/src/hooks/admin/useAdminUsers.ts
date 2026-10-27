@@ -100,7 +100,65 @@ export function useAdminUsers(page = 1, search = '') {
         method: 'PATCH',
         body: JSON.stringify({ is_influencer, custom_commission_rate_bps }),
       }),
-    onSuccess: () => {
+    onSuccess: (res, variables) => {
+      const nextIsInfluencer = Boolean(res?.is_influencer ?? res?.user?.is_influencer ?? variables.is_influencer);
+
+      // Update cached ['admin', 'users'] lists immediately
+      queryClient.setQueriesData<UsersResponse>({ queryKey: ['admin', 'users'] }, (old) => {
+        if (!old || !Array.isArray(old.items)) return old;
+        return {
+          ...old,
+          items: old.items.map((item) =>
+            String(item.id) === String(variables.userId)
+              ? {
+                  ...item,
+                  is_influencer: nextIsInfluencer,
+                  can_explore_all_courses: Boolean(nextIsInfluencer || item.is_protected_owner),
+                  custom_commission_rate_bps:
+                    res?.custom_commission_rate_bps ??
+                    res?.user?.custom_commission_rate_bps ??
+                    variables.custom_commission_rate_bps ??
+                    item.custom_commission_rate_bps,
+                }
+              : item
+          ),
+        };
+      });
+
+      // Synchronize localStorage ('knzin_user') if the updated user matches the active browser session
+      if (typeof window !== 'undefined') {
+        try {
+          const rawSavedUser = localStorage.getItem('knzin_user');
+          if (rawSavedUser) {
+            const parsedUser = JSON.parse(rawSavedUser);
+            const updatedEmail = (res?.email || res?.user?.email || '').trim().toLowerCase();
+            const savedEmail = (parsedUser?.email || '').trim().toLowerCase();
+            if (
+              String(parsedUser?.id) === String(variables.userId) ||
+              (updatedEmail && savedEmail && updatedEmail === savedEmail)
+            ) {
+              const canExplore = Boolean(
+                nextIsInfluencer ||
+                  parsedUser?.is_admin ||
+                  parsedUser?.isAdmin ||
+                  parsedUser?.is_protected_owner
+              );
+              const syncedUser = {
+                ...parsedUser,
+                is_influencer: nextIsInfluencer,
+                isInfluencer: nextIsInfluencer,
+                can_explore_all_courses: canExplore,
+                canExploreAllCourses: canExplore,
+              };
+              localStorage.setItem('knzin_user', JSON.stringify(syncedUser));
+              window.dispatchEvent(new Event('storage'));
+            }
+          }
+        } catch {
+          // Ignore localStorage parse errors
+        }
+      }
+
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'access'] });
     },

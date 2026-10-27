@@ -8,6 +8,7 @@ import { AdminGuard } from '@/components/admin/AdminGuard';
 import { DataTable, Column } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { CapabilityManager } from '@/components/admin/CapabilityManager';
+import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { formatDate } from '@/lib/admin/format';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { UserCheck, Search, Shield, ShieldCheck, X, Copy, Check, Lock, Sparkles } from 'lucide-react';
@@ -31,6 +32,7 @@ export default function AdminUsersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
+  const [influencerConfirmUser, setInfluencerConfirmUser] = useState<UserItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const {
@@ -43,18 +45,33 @@ export default function AdminUsersPage() {
     isTogglingInfluencer,
   } = useAdminUsers(page, activeSearch);
 
-  const handleToggleInfluencer = async (item: UserItem) => {
+  const handleOpenInfluencerConfirm = (item: UserItem) => {
+    if (isProtectedOwnerUser(item)) return;
+    setInfluencerConfirmUser(item);
+  };
+
+  const handleConfirmToggleInfluencer = async () => {
+    if (!influencerConfirmUser) return;
+    const item = influencerConfirmUser;
     const nextValue = !item.is_influencer;
     try {
       await toggleInfluencer({ userId: item.id, is_influencer: nextValue });
+      setInfluencerConfirmUser(null);
       showSuccess(
         nextValue
           ? isAr
-            ? 'تم منح المستخدم صلاحية مؤثر (استكشاف جميع الدورات والمحتوى).'
-            : 'Influencer permission granted (full course exploration unlocked).'
+            ? `تم منح ${item.email} صلاحية مؤثر بنجاح (استكشاف جميع الدورات + عمولة شريك 40%).`
+            : `Influencer permission granted to ${item.email} (full course exploration + 40% partner commission).`
           : isAr
-            ? 'تم إلغاء صلاحية المؤثر من المستخدم.'
-            : 'Influencer permission revoked.'
+            ? `تم إلغاء صلاحية المؤثر من ${item.email} بنجاح.`
+            : `Influencer permission revoked from ${item.email}.`,
+        nextValue
+          ? isAr
+            ? 'تم تفعيل صلاحية المؤثر'
+            : 'Influencer Activated'
+          : isAr
+            ? 'تم إلغاء صلاحية المؤثر'
+            : 'Influencer Revoked'
       );
       if (selectedUser && String(selectedUser.id) === String(item.id)) {
         setSelectedUser((prev) => (prev ? { ...prev, is_influencer: nextValue } : null));
@@ -88,12 +105,12 @@ export default function AdminUsersPage() {
     {
       key: 'id',
       header: isAr ? 'المعرف' : 'ID',
-      className: 'min-w-[125px] whitespace-nowrap',
+      className: 'w-[100px] pe-2 whitespace-nowrap',
       render: (item) => {
         const idStr = String(item.id);
         const isCopied = copiedId === idStr;
         return (
-          <div className="flex items-center gap-1.5 whitespace-nowrap group">
+          <div className="flex items-center gap-1 whitespace-nowrap group">
             <span
               className="font-mono text-xs font-bold text-content-primary bg-surface-elevated px-2 py-0.5 rounded-md inline-block select-all"
               title={idStr}
@@ -116,7 +133,7 @@ export default function AdminUsersPage() {
     {
       key: 'email',
       header: isAr ? 'المستخدم والبريد' : 'User & Email',
-      className: 'min-w-[200px] max-w-[280px]',
+      className: 'min-w-[165px] max-w-[230px] px-2',
       render: (item) => (
         <div className="space-y-0.5 py-0.5 min-w-0">
           {item.display_name && (
@@ -130,7 +147,7 @@ export default function AdminUsersPage() {
           >
             {item.email}
           </span>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {item.learner_code && (
               <span className="font-mono text-xs text-primary block truncate font-medium">
                 <bdi dir="ltr">{item.learner_code}</bdi>
@@ -152,13 +169,13 @@ export default function AdminUsersPage() {
     {
       key: 'status',
       header: isAr ? 'الحالة' : 'Status',
-      className: 'min-w-[100px] whitespace-nowrap text-center',
+      className: 'w-[85px] px-2 whitespace-nowrap text-center',
       render: (item) => <StatusBadge status={item.status} />,
     },
     {
       key: 'capabilities',
       header: isAr ? 'الصلاحيات الإدارية' : 'Admin Capabilities',
-      className: 'min-w-[240px]',
+      className: 'w-[160px] max-w-[180px] ps-2 pe-1',
       render: (item) => {
         const caps = item.capabilities || item.active_capabilities || [];
         if (caps.length === 0 && !isProtectedOwnerUser(item)) {
@@ -168,7 +185,7 @@ export default function AdminUsersPage() {
         // If user has all 6 capabilities or is the protected owner -> display Super Admin badge
         if (caps.length >= 6 || isProtectedOwnerUser(item)) {
           return (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
               <span>{isAr ? 'مشرف عام (كامل الصلاحيات)' : 'Super Admin (All 6)'}</span>
             </span>
@@ -176,8 +193,8 @@ export default function AdminUsersPage() {
         }
 
         return (
-          <div className="flex flex-wrap gap-1 max-w-[320px]">
-            {caps.slice(0, 3).map((c) => {
+          <div className="flex flex-wrap gap-1 max-w-[175px]">
+            {caps.slice(0, 2).map((c) => {
               const label = CAPABILITY_LABELS[c] ? (isAr ? CAPABILITY_LABELS[c].ar : CAPABILITY_LABELS[c].en) : c;
               return (
                 <span
@@ -189,12 +206,12 @@ export default function AdminUsersPage() {
                 </span>
               );
             })}
-            {caps.length > 3 && (
+            {caps.length > 2 && (
               <span
                 className="px-1.5 py-0.5 rounded-md bg-surface-elevated text-content-muted text-[11px] font-medium whitespace-nowrap"
-                title={caps.slice(3).map(c => CAPABILITY_LABELS[c] ? (isAr ? CAPABILITY_LABELS[c].ar : CAPABILITY_LABELS[c].en) : c).join(', ')}
+                title={caps.slice(2).map(c => CAPABILITY_LABELS[c] ? (isAr ? CAPABILITY_LABELS[c].ar : CAPABILITY_LABELS[c].en) : c).join(', ')}
               >
-                +{caps.length - 3} {isAr ? 'أخرى' : 'more'}
+                +{caps.length - 2} {isAr ? 'أخرى' : 'more'}
               </span>
             )}
           </div>
@@ -204,7 +221,7 @@ export default function AdminUsersPage() {
     {
       key: 'created_at',
       header: isAr ? 'تاريخ التسجيل' : 'Registered At',
-      className: 'min-w-[160px] whitespace-nowrap',
+      className: 'w-[110px] ps-1 pe-2 whitespace-nowrap',
       render: (item) => (
         <span className="text-xs text-content-secondary font-medium whitespace-nowrap">
           {formatDate(item.created_at, locale)}
@@ -214,7 +231,7 @@ export default function AdminUsersPage() {
     {
       key: 'actions',
       header: isAr ? 'الإجراءات' : 'Actions',
-      className: 'min-w-[150px] whitespace-nowrap text-end',
+      className: 'w-[205px] ps-2 whitespace-nowrap text-end',
       render: (item) => {
         if (isProtectedOwnerUser(item)) {
           return (
@@ -236,11 +253,11 @@ export default function AdminUsersPage() {
         }
 
         return (
-          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
             <button
               type="button"
               disabled={isTogglingInfluencer}
-              onClick={() => void handleToggleInfluencer(item)}
+              onClick={() => handleOpenInfluencerConfirm(item)}
               data-testid={`toggle-influencer-btn-${item.id}`}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 item.is_influencer
@@ -258,7 +275,7 @@ export default function AdminUsersPage() {
             </button>
             <button
               onClick={() => handleSelectUserForAccess(item)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs cursor-pointer active:scale-95"
               data-testid={`manage-user-caps-${item.id}`}
             >
               <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -354,14 +371,30 @@ export default function AdminUsersPage() {
               <span>{isAr ? 'حساب المالك محمي' : 'Protected Owner'}</span>
             </div>
           ) : (
-            <button
-              onClick={() => handleSelectUserForAccess(item)}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors cursor-pointer active:scale-98 shadow-2xs"
-              data-testid={`manage-user-caps-${item.id}`}
-            >
-              <Shield className="w-4 h-4 text-primary shrink-0" />
-              <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={isTogglingInfluencer}
+                onClick={() => handleOpenInfluencerConfirm(item)}
+                data-testid={`mobile-toggle-influencer-btn-${item.id}`}
+                className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  item.is_influencer
+                    ? 'bg-brand-gold/15 border-brand-gold/40 text-brand-gold hover:bg-brand-gold/25'
+                    : 'bg-surface-elevated border-border-subtle text-content-secondary hover:text-brand-gold'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{item.is_influencer ? (isAr ? 'مؤثر ✓' : 'Influencer ✓') : (isAr ? 'منح مؤثر' : 'Make Influencer')}</span>
+              </button>
+              <button
+                onClick={() => handleSelectUserForAccess(item)}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors cursor-pointer active:scale-98 shadow-2xs"
+                data-testid={`manage-user-caps-${item.id}`}
+              >
+                <Shield className="w-4 h-4 text-primary shrink-0" />
+                <span>{isAr ? 'إدارة الصلاحيات' : 'Manage Access'}</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -430,17 +463,51 @@ export default function AdminUsersPage() {
           emptyMessage={isAr ? 'لم يتم العثور على مستخدمين.' : 'No users found.'}
           mobileRenderer={renderUserMobileCard}
           breakpoint="lg"
-          minWidth="min-w-[960px]"
+          minWidth="min-w-full"
           transitionKey={`${activeSearch}::${page}`}
         />
 
-        {/* Capability Manager Dialog */}
+        {/* Dedicated Influencer Permission Confirmation Modal */}
+        <ConfirmDialog
+          isOpen={!!influencerConfirmUser}
+          title={
+            influencerConfirmUser?.is_influencer
+              ? isAr
+                ? 'إلغاء صلاحية المؤثر (Influencer)'
+                : 'Revoke Influencer Permission'
+              : isAr
+                ? 'منح صلاحية مؤثر معتمد (Influencer)'
+                : 'Grant Influencer Explorer Permission'
+          }
+          description={
+            influencerConfirmUser?.is_influencer
+              ? isAr
+                ? `هل تريد إلغاء صلاحية المؤثر من الحساب (${influencerConfirmUser?.email})؟ سيعود المستخدم إلى نظام الشراء العادي للدورات.`
+                : `Are you sure you want to revoke Influencer access from (${influencerConfirmUser?.email})? They will return to standard course purchase rules.`
+              : isAr
+                ? `هل تريد منح الحساب (${influencerConfirmUser?.email}) صلاحية مؤثر؟ سيحصل المستخدم فوراً على صلاحية استكشاف وفتح جميع الدورات والأجزاء مجاناً لمعاينتها وتسويقها مع عمولة شريك 40%.`
+                : `Grant Influencer permission to (${influencerConfirmUser?.email})? This unlocks all courses and parts for free exploration and sets a 40% partner referral commission.`
+          }
+          confirmText={
+            influencerConfirmUser?.is_influencer
+              ? isAr
+                ? 'تأكيد إلغاء صلاحية المؤثر'
+                : 'Confirm Revoke Influencer'
+              : isAr
+                ? 'تأكيد منح صلاحية المؤثر'
+                : 'Confirm Make Influencer'
+          }
+          isDestructive={Boolean(influencerConfirmUser?.is_influencer)}
+          isLoading={isTogglingInfluencer}
+          onConfirm={() => void handleConfirmToggleInfluencer()}
+          onClose={() => setInfluencerConfirmUser(null)}
+        />
+
+        {/* Capability Manager Dialog (Dedicated strictly to the 6 Administrative Capabilities) */}
         {selectedUser && !isProtectedOwnerUser(selectedUser) && (
           <CapabilityManager
             user={selectedUser}
             currentUserId={currentAdmin?.id}
-            onToggleInfluencer={() => handleToggleInfluencer(selectedUser)}
-            isTogglingInfluencer={isTogglingInfluencer}
             onGrant={async (cap, just) => {
               await grantCapability({ userId: selectedUser.id, capability: cap, justification: just });
               // update local selected user
