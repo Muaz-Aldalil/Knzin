@@ -6,6 +6,11 @@ import { parseVideoUrl, formatTimestamp } from '@/lib/video';
 import { Play, Lock, Sparkles, Ticket, RefreshCw, CheckCircle2, ArrowLeft, ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useWatchDepth } from '@/components/analytics/use-watch-depth';
+import {
+  getLocalMediaResume,
+  saveLessonProgress,
+  saveLocalMediaResume,
+} from '@/lib/progress';
 import { Link } from '@/i18n/routing';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { LessonWatermarkOverlay } from './LessonWatermarkOverlay';
@@ -54,19 +59,45 @@ export function LessonVideoPlayer({
   const { data: cmsData } = useSiteWideCms();
   const lessonCms = cmsData?.sections?.lesson_player;
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const hasRestoredPositionRef = useRef<boolean>(false);
+  const lastSavedVideoSecRef = useRef<number>(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [savedResumeSeconds, setSavedResumeSeconds] = useState<number>(0);
+  const effectiveStartSeconds = startSeconds > 0 ? startSeconds : savedResumeSeconds;
   const [isPlaying, setIsPlaying] = useState(startSeconds > 0 && isUnlocked);
   const [dismissCompletionCard, setDismissCompletionCard] = useState(false);
-  const parsedVideo = parseVideoUrl(videoUrl, startSeconds);
+  const parsedVideo = parseVideoUrl(videoUrl, effectiveStartSeconds);
 
   // Watch depth tracking & MySQL database persistence
   const { depth, isCompleted } = useWatchDepth({
     durationSeconds,
     isPlaying: isPlaying && isUnlocked,
-    startSeconds,
+    startSeconds: effectiveStartSeconds,
     courseSlug,
     partNumber,
   });
+
+  // Load saved resume position when courseSlug or partNumber changes
+  useEffect(() => {
+    hasRestoredPositionRef.current = false;
+    lastSavedVideoSecRef.current = 0;
+    const localResume = getLocalMediaResume(courseSlug, partNumber, 'video');
+    setSavedResumeSeconds(localResume);
+  }, [courseSlug, partNumber]);
+
+  const persistCurrentVideoPosition = (el: HTMLVideoElement | null, forceServerSync = false) => {
+    if (!el || !courseSlug || !partNumber) return;
+    const current = Math.floor(el.currentTime || 0);
+    const total = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : durationSeconds;
+    saveLocalMediaResume(courseSlug, partNumber, 'video', current, total);
+    setSavedResumeSeconds(current);
+
+    if (total > 0 && (forceServerSync || Math.abs(current - lastSavedVideoSecRef.current) >= 5)) {
+      lastSavedVideoSecRef.current = current;
+      const pct = Math.min(100, Math.max(0, Math.round((current / total) * 100)));
+      saveLessonProgress(courseSlug, partNumber, current, pct);
+    }
+  };
 
   const handleRateChange = (rate: number) => {
     setPlaybackRate(rate);
@@ -83,7 +114,7 @@ export function LessonVideoPlayer({
 
   const handleStartPlay = () => {
     setIsPlaying(true);
-    onVideoStart?.(startSeconds);
+    onVideoStart?.(effectiveStartSeconds);
   };
 
   // Autoplay if startSeconds was provided, and reset completion card on part switch
@@ -227,7 +258,18 @@ export function LessonVideoPlayer({
               onLoadedMetadata={() => {
                 if (videoRef.current) {
                   videoRef.current.playbackRate = playbackRate;
+                  if (!hasRestoredPositionRef.current && effectiveStartSeconds > 0) {
+                    const maxSeek =
+                      Number.isFinite(videoRef.current.duration) && videoRef.current.duration > 2
+                        ? Math.max(0, videoRef.current.duration - 2)
+                        : effectiveStartSeconds;
+                    videoRef.current.currentTime = Math.min(effectiveStartSeconds, maxSeek);
+                    hasRestoredPositionRef.current = true;
+                  }
                 }
+              }}
+              onTimeUpdate={() => {
+                persistCurrentVideoPosition(videoRef.current, false);
               }}
               onPlay={() => {
                 setIsPlaying(true);
@@ -235,8 +277,18 @@ export function LessonVideoPlayer({
                   videoRef.current.playbackRate = playbackRate;
                 }
               }}
-              onPause={() => setIsPlaying(false)}
-              onEnded={() => setIsPlaying(false)}
+              onPause={() => {
+                persistCurrentVideoPosition(videoRef.current, true);
+                setIsPlaying(false);
+              }}
+              onEnded={() => {
+                if (courseSlug && partNumber) {
+                  saveLocalMediaResume(courseSlug, partNumber, 'video', durationSeconds, durationSeconds);
+                  saveLessonProgress(courseSlug, partNumber, durationSeconds, 100);
+                }
+                setSavedResumeSeconds(0);
+                setIsPlaying(false);
+              }}
               className="w-full h-full object-contain bg-black"
             />
           )
@@ -268,9 +320,11 @@ export function LessonVideoPlayer({
               </span>
             </div>
 
-            {startSeconds > 0 && (
+            {effectiveStartSeconds > 0 && (
               <div className="absolute top-4 end-4 z-10 px-3 py-1 rounded-full bg-accent text-secondary text-xs font-black shadow-lg">
-                {locale === 'ar' ? `البدء من ${formatTimestamp(startSeconds)}` : `Starts at ${formatTimestamp(startSeconds)}`}
+                {locale === 'ar'
+                  ? `الاستئناف من ${formatTimestamp(effectiveStartSeconds)}`
+                  : `Resumes at ${formatTimestamp(effectiveStartSeconds)}`}
               </div>
             )}
           </div>

@@ -16,6 +16,11 @@ import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import {
+  getLocalMediaResume,
+  saveLessonProgress,
+  saveLocalMediaResume,
+} from '@/lib/progress';
+import {
   buildReferralShareMessage,
   copyTextToClipboard,
   shareOrCopyReferralMessage,
@@ -61,6 +66,8 @@ export function LessonAudioPdfStage({
   const locale = useLocale() as 'ar' | 'en';
   const isAr = locale === 'ar';
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const hasRestoredAudioRef = useRef<boolean>(false);
+  const lastSavedAudioSecRef = useRef<number>(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isShareCopied, setIsShareCopied] = useState(false);
   const [showSharePreview, setShowSharePreview] = useState(false);
@@ -110,6 +117,27 @@ export function LessonAudioPdfStage({
     setPlaybackRate(rate);
     if (audioRef.current) {
       audioRef.current.playbackRate = rate;
+    }
+  };
+
+  useEffect(() => {
+    hasRestoredAudioRef.current = false;
+    lastSavedAudioSecRef.current = 0;
+  }, [courseSlug, partNumber, resolvedAudioUrl]);
+
+  const persistCurrentAudioPosition = (el: HTMLAudioElement | null, forceServerSync = false) => {
+    if (!el || !courseSlug || !partNumber) return;
+    const current = Math.floor(el.currentTime || 0);
+    const total =
+      Number.isFinite(el.duration) && el.duration > 0
+        ? el.duration
+        : audioDurationSeconds || 900;
+    saveLocalMediaResume(courseSlug, partNumber, 'audio', current, total);
+
+    if (total > 0 && (forceServerSync || Math.abs(current - lastSavedAudioSecRef.current) >= 5)) {
+      lastSavedAudioSecRef.current = current;
+      const pct = Math.min(100, Math.max(0, Math.round((current / total) * 100)));
+      saveLessonProgress(courseSlug, partNumber, current, pct);
     }
   };
 
@@ -327,11 +355,38 @@ export function LessonAudioPdfStage({
               onLoadedMetadata={() => {
                 if (audioRef.current) {
                   audioRef.current.playbackRate = playbackRate;
+                  if (!hasRestoredAudioRef.current) {
+                    const savedAudioSec = getLocalMediaResume(courseSlug, partNumber, 'audio');
+                    if (savedAudioSec > 0) {
+                      const maxSeek =
+                        Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 2
+                          ? Math.max(0, audioRef.current.duration - 2)
+                          : savedAudioSec;
+                      audioRef.current.currentTime = Math.min(savedAudioSec, maxSeek);
+                    }
+                    hasRestoredAudioRef.current = true;
+                  }
                 }
+              }}
+              onTimeUpdate={() => {
+                persistCurrentAudioPosition(audioRef.current, false);
               }}
               onPlay={() => {
                 if (audioRef.current) {
                   audioRef.current.playbackRate = playbackRate;
+                }
+              }}
+              onPause={() => {
+                persistCurrentAudioPosition(audioRef.current, true);
+              }}
+              onEnded={() => {
+                const total =
+                  audioRef.current && Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0
+                    ? Math.round(audioRef.current.duration)
+                    : audioDurationSeconds || 900;
+                if (courseSlug && partNumber) {
+                  saveLocalMediaResume(courseSlug, partNumber, 'audio', total, total);
+                  saveLessonProgress(courseSlug, partNumber, total, 100);
                 }
               }}
               className="w-full h-9"

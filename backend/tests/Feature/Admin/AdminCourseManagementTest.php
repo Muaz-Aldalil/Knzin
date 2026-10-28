@@ -124,6 +124,35 @@ class AdminCourseManagementTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_set_and_clear_optional_original_struck_through_price(): void
+    {
+        $course = Course::factory()->create(['bundle_price_cents' => 1000, 'compare_at_price_cents' => 1200]);
+
+        // Set $12.00 original price next to the $10.00 bundle price
+        $this->withHeaders($this->adminHeaders)
+            ->patchJson("/api/v1/admin/courses/{$course->id}", ['compare_at_price_cents' => 1500])
+            ->assertStatus(200)
+            ->assertJsonPath('data.original_bundle_price_cents', 1500);
+        $this->assertDatabaseHas('courses', ['id' => $course->id, 'compare_at_price_cents' => 1500]);
+
+        // Omitting the key leaves it unchanged
+        $this->withHeaders($this->adminHeaders)
+            ->patchJson("/api/v1/admin/courses/{$course->id}", ['bundle_promotional_tickets' => 9])
+            ->assertStatus(200)
+            ->assertJsonPath('data.original_bundle_price_cents', 1500);
+
+        // Clearing (0) hides the strike-through
+        $this->withHeaders($this->adminHeaders)
+            ->patchJson("/api/v1/admin/courses/{$course->id}", ['compare_at_price_cents' => 0])
+            ->assertStatus(200)
+            ->assertJsonPath('data.original_bundle_price_cents', 0);
+
+        // Negative values are rejected
+        $this->withHeaders($this->adminHeaders)
+            ->patchJson("/api/v1/admin/courses/{$course->id}", ['compare_at_price_cents' => -1])
+            ->assertStatus(422);
+    }
+
     public function test_admin_can_show_course_with_ordered_parts(): void
     {
         $course = Course::factory()->create();

@@ -50,7 +50,6 @@ export default function CreateCoursePage() {
   const [selectedCategories, setSelectedCategories] = useState<CourseCategoryEntry[]>([]);
   const [categoryAr, setCategoryAr] = useState('');
   const [categoryEn, setCategoryEn] = useState('');
-  const [slug, setSlug] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [coverImageError, setCoverImageError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
@@ -97,7 +96,8 @@ export default function CreateCoursePage() {
   // Pricing & subscription (clean blank initial state with instructional placeholders)
   const [priceDollars, setPriceDollars] = useState('');
   const [promotionalTickets, setPromotionalTickets] = useState('');
-  const [displayPriceLabel, setDisplayPriceLabel] = useState('');
+  const [originalPriceDollars, setOriginalPriceDollars] = useState('');
+  const [originalPriceError, setOriginalPriceError] = useState<string | null>(null);
 
   // Descriptions
   const [descAr, setDescAr] = useState('');
@@ -112,11 +112,10 @@ export default function CreateCoursePage() {
     setPriceDollars(val);
     const parsed = parseFloat(val);
     if (!isNaN(parsed) && parsed >= 0) {
-      const iqd = Math.round(parsed * 1300);
-      setDisplayPriceLabel(`${iqd.toLocaleString('en-US')} د.ع`);
       // Auto-suggest proportional tickets (e.g. 1.5 tickets per dollar)
       setPromotionalTickets(String(Math.max(1, Math.round(parsed * 1.5))));
     }
+    setOriginalPriceError(null);
   };
 
   const handleAddOutcome = () => {
@@ -161,6 +160,20 @@ export default function CreateCoursePage() {
 
     const priceCents = Math.round(parseFloat(priceDollars || '0') * 100);
 
+    let originalPriceCents = 0;
+    if (originalPriceDollars.trim()) {
+      const parsedOriginal = parseFloat(originalPriceDollars);
+      if (isNaN(parsedOriginal) || parsedOriginal <= priceCents / 100) {
+        const msg = isAr
+          ? 'السعر الأصلي يجب أن يكون أكبر من سعر الاشتراك الحالي، أو اتركه فارغاً.'
+          : 'Original price must be higher than the current bundle price, or leave it empty.';
+        setOriginalPriceError(msg);
+        showError(msg);
+        return;
+      }
+      originalPriceCents = Math.round(parsedOriginal * 100);
+    }
+
     const validOutcomes = outcomes.filter((o) => o.title_ar.trim() || o.title_en.trim());
     const finalCategories = mergePendingCourseFilters(selectedCategories, categoryAr, categoryEn);
 
@@ -171,13 +184,12 @@ export default function CreateCoursePage() {
         category_ar: finalCategories[0]?.name_ar || null,
         category_en: finalCategories[0]?.name_en || null,
         categories: finalCategories,
-        slug: slug.trim() || undefined,
         description_ar: descAr.trim() || titleAr.trim(),
         description_en: descEn.trim() || titleEn.trim(),
         cover_image_url: coverImageUrl.trim() || undefined,
         bundle_price_cents: priceCents,
         bundle_promotional_tickets: parseInt(promotionalTickets, 10) || 15,
-        display_price_label: displayPriceLabel.trim() || undefined,
+        compare_at_price_cents: originalPriceCents,
         is_active: true,
         curriculum_summary_ar: curriculumSummaryAr.trim() || undefined,
         curriculum_summary_en: curriculumSummaryEn.trim() || undefined,
@@ -261,15 +273,16 @@ export default function CreateCoursePage() {
               <CourseCard
                 course={{
                   id: 'preview-course',
-                  slug: slug.trim() || 'preview-course',
+                  slug: 'preview-course',
                   title_ar: titleAr.trim() || 'عنوان الدورة التدريبية',
                   title_en: titleEn.trim() || 'Course Title Preview',
                   description_ar: descAr.trim() || 'وصف مختصر للدورة التدريبية يظهر هنا فور الكتابة...',
                   description_en: descEn.trim() || 'Short course description appears here as you type...',
                   cover_image_url: coverImageUrl.trim(),
                   bundle_price_cents: Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)),
+                  original_bundle_price_cents: Math.round((parseFloat(originalPriceDollars) || 0) * 100),
                   bundle_promotional_tickets: Math.max(1, parseInt(promotionalTickets, 10) || 12),
-                  display_price_label: displayPriceLabel.trim() || '$10.00',
+                  display_price_label: `$${(Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)) / 100).toFixed(2)}`,
                   parts_count: 6,
                   categories: selectedCategories,
                 }}
@@ -327,22 +340,7 @@ export default function CreateCoursePage() {
               onChangeNewFilterEn={setCategoryEn}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'المعرف الفريد (Slug - اختياري)' : 'Custom Slug (Optional)'}
-                </label>
-                <input
-                  type="text"
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                  placeholder="e.g. auto-detailing"
-                  className="w-full px-3.5 py-2.5 bg-surface-elevated border border-border-subtle rounded-xl text-sm font-mono text-content-primary focus:outline-hidden focus:border-primary transition-colors"
-                />
-                <span className="text-[11px] text-content-muted mt-1 block">
-                  {isAr ? 'يتم توليده تلقائياً من العنوان إذا ترك فارغاً.' : 'Auto-generated from title if left empty.'}
-                </span>
-              </div>
+            <div className="grid grid-cols-1 gap-4">
 
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -357,7 +355,8 @@ export default function CreateCoursePage() {
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <input
-                      type="url"
+                      type="text"
+                      inputMode="url"
                       value={coverImageUrl}
                       onChange={(e) => {
                         const normalized = normalizeImageUrl(e.target.value);
@@ -487,15 +486,35 @@ export default function CreateCoursePage() {
 
               <div>
                 <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'الملصق المعروض بالدينار العراقي' : 'IQD Display Label'}
+                  {isAr ? 'السعر الأصلي المشطوب بالدولار ($) - اختياري' : 'Original Price (USD $) - Optional'}
                 </label>
-                <input
-                  type="text"
-                  value={displayPriceLabel}
-                  onChange={(e) => setDisplayPriceLabel(e.target.value)}
-                  placeholder="13,000 د.ع"
-                  className="w-full px-3.5 py-2.5 bg-surface-elevated border border-border-subtle rounded-xl text-sm font-bold text-content-primary focus:outline-hidden focus:border-primary transition-colors"
-                />
+                <div className="relative">
+                  <span className="absolute start-3 top-1/2 -translate-y-1/2 text-content-muted font-bold">$</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    data-testid="course-original-price-input"
+                    value={originalPriceDollars}
+                    onChange={(e) => {
+                      setOriginalPriceDollars(e.target.value);
+                      setOriginalPriceError(null);
+                    }}
+                    placeholder={isAr ? 'مثال: 12.00' : 'e.g. 12.00'}
+                    aria-invalid={!!originalPriceError}
+                    className={`w-full ps-9 pe-3.5 py-2.5 bg-surface-elevated border rounded-xl text-sm font-bold text-content-primary focus:outline-hidden focus:border-primary transition-colors ${
+                      originalPriceError ? 'border-rose-500' : 'border-border-subtle'
+                    }`}
+                  />
+                </div>
+                <span className="text-[11px] text-content-muted mt-1 block">
+                  {isAr
+                    ? 'يظهر بخط مشطوب بجانب السعر الحالي. اتركه فارغاً لإخفائه.'
+                    : 'Shown struck-through next to the current price. Leave empty to hide.'}
+                </span>
+                {originalPriceError && (
+                  <span className="text-[11px] text-rose-400 mt-1 block">{originalPriceError}</span>
+                )}
               </div>
 
               <div>

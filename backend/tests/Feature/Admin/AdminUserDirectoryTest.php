@@ -45,5 +45,27 @@ class AdminUserDirectoryTest extends TestCase
         $uuidSearch = $this->withHeaders($headers)->getJson("/api/v1/admin/users?search={$user1->id}");
         $uuidSearch->assertStatus(200);
         $uuidSearch->assertJsonPath('data.items.0.id', $user1->id);
+
+        // 5. Mockup accounts (admin@knzin.com / LRN-5QQD1G and reserve-pool@knzin.com / LRN-ADMPOOL) are excluded from directory
+        User::factory()->create([
+            'email' => 'admin@knzin.com',
+            'learner_code' => 'LRN-5QQD1G',
+            'display_name' => 'مشرف المنصة',
+            'status' => 'active',
+            'auth_provider' => 'google',
+        ]);
+        User::factory()->create([
+            'email' => 'reserve-pool@knzin.com',
+            'learner_code' => 'LRN-ADMPOOL',
+            'display_name' => 'أحمد م***',
+            'status' => 'active',
+            'auth_provider' => 'guest',
+        ]);
+
+        $allList = $this->withHeaders($headers)->getJson('/api/v1/admin/users');
+        $allList->assertStatus(200);
+        $emails = collect($allList->json('data.items'))->pluck('email')->all();
+        $this->assertNotContains('admin@knzin.com', $emails);
+        $this->assertNotContains('reserve-pool@knzin.com', $emails);
     }
 }

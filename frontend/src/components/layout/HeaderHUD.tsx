@@ -836,7 +836,7 @@ export default function HeaderHUD() {
             <MoreHorizontal className="w-5 h-5 shrink-0 pointer-events-none" />
             {Boolean(user && unreadCount > 0) && (
               <span className="absolute -top-1.5 -end-2 min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-surface pointer-events-none">
-                <bdi dir="ltr">{unreadCount > 99 ? '99+' : unreadCount}</bdi>
+                <bdi dir="ltr">{unreadCount > 9 ? '9+' : unreadCount}</bdi>
               </span>
             )}
           </div>

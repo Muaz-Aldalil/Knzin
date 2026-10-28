@@ -127,6 +127,15 @@ export function PayoutRequestModal({
       return;
     }
 
+    if (!idDocumentFile) {
+      const msg = isRtl
+        ? 'يرجى إرفاق صورة الهوية الشخصية لتأكيد هوية صاحب الحساب.'
+        : 'Please upload your ID picture to verify your identity.';
+      setFieldErrors({ id_document: msg });
+      scrollToFieldError('payout-field-id_document');
+      return;
+    }
+
     try {
       const res = await requestPayout({
         amount_cents: unpaidAvailableCents,
@@ -241,7 +250,7 @@ export function PayoutRequestModal({
                 <FieldError id="payout-error-full_name" message={fieldErrors.full_name} />
               </div>
 
-              {/* 2. Optional ID Picture Upload */}
+              {/* 2. Mandatory ID Picture Upload */}
               <div id="payout-field-id_document">
                 <div className="flex items-center justify-between mb-1.5">
                   <label
@@ -250,8 +259,8 @@ export function PayoutRequestModal({
                   >
                     {isRtl ? 'صورة الهوية الشخصية' : 'ID Picture'}
                   </label>
-                  <span className="text-[11px] font-medium text-content-secondary">
-                    {isRtl ? '(اختياري)' : '(Optional)'}
+                  <span className="text-[11px] font-bold text-rose-500">
+                    {isRtl ? '(إلزامي)' : '(Required)'}
                   </span>
                 </div>
 
@@ -263,6 +272,8 @@ export function PayoutRequestModal({
                   accept="image/jpeg,image/png,image/webp,application/pdf"
                   onChange={handleFileChange}
                   disabled={!isEligible || isSubmitting}
+                  aria-invalid={!!fieldErrors.id_document}
+                  required
                   className="sr-only"
                 />
 
@@ -297,8 +308,8 @@ export function PayoutRequestModal({
                     <Upload className="w-4 h-4 text-primary shrink-0" />
                     <span>
                       {isRtl
-                        ? 'إرفاق صورة الهوية (اختياري)'
-                        : 'Upload ID Picture (Optional)'}
+                        ? 'إرفاق صورة الهوية الشخصية (إلزامي)'
+                        : 'Upload ID Picture (Required)'}
                     </span>
                   </button>
                 )}

@@ -130,8 +130,8 @@ export function MobileMoreDrawer({
       iconColorClass: 'text-primary',
       badgeText:
         isAuthenticated && unreadCount > 0
-          ? unreadCount > 99
-            ? '99+'
+          ? unreadCount > 9
+            ? '9+'
             : unreadCount
           : null,
       badgeColorClass: 'text-primary',

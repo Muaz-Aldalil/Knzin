@@ -22,7 +22,7 @@ export interface PayoutRequestPayload {
     notes?: string;
     [key: string]: any;
   };
-  id_document?: File | null;
+  id_document: File;
 }
 
 export interface PayoutResponseData {
@@ -70,22 +70,17 @@ export function useAffiliatePayouts() {
 
   const requestPayoutMutation = useMutation<PayoutResponseData, ApiError, PayoutRequestPayload>({
     mutationFn: (payload: PayoutRequestPayload) => {
+      const formData = new FormData();
+      formData.append('amount_cents', String(payload.amount_cents));
+      formData.append('payout_method', payload.payout_method);
+      formData.append('recipient_details', JSON.stringify(payload.recipient_details));
+      formData.append('require_id_document', '1');
       if (payload.id_document) {
-        const formData = new FormData();
-        formData.append('amount_cents', String(payload.amount_cents));
-        formData.append('payout_method', payload.payout_method);
-        formData.append('recipient_details', JSON.stringify(payload.recipient_details));
         formData.append('id_document', payload.id_document);
-        return apiClient<PayoutResponseData>('/affiliate/payouts/request', {
-          method: 'POST',
-          body: formData,
-        });
       }
-
-      const { id_document: _unused, ...jsonPayload } = payload;
       return apiClient<PayoutResponseData>('/affiliate/payouts/request', {
         method: 'POST',
-        body: JSON.stringify(jsonPayload),
+        body: formData,
       });
     },
     onSuccess: () => {

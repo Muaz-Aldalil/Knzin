@@ -282,6 +282,7 @@ export interface AdminCourse {
   description_en: string;
   cover_image_url?: string;
   bundle_price_cents: number;
+  original_bundle_price_cents?: number;
   bundle_promotional_tickets: number;
   display_price_label?: string;
   is_active: boolean;

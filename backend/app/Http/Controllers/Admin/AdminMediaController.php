@@ -297,4 +297,149 @@ class AdminMediaController extends ApiController
             'size_bytes' => $file->getSize(),
         ]);
     }
+
+    /**
+     * Upload a Video lesson file from local device, verify binary magic bytes / MIME security, and return its protected/storage URL.
+     */
+    public function uploadVideo(Request $request): JsonResponse
+    {
+        $request->validate([
+            'video' => [
+                'required',
+                'file',
+                'max:65536', // 64MB
+            ],
+        ]);
+
+        $file = $request->file('video');
+        $realPath = $file ? $file->getRealPath() : false;
+        if (!$file || !$realPath || !is_file($realPath)) {
+            return $this->failResponse(
+                'ERR_INVALID_VIDEO',
+                'Invalid video upload payload.',
+                ['video' => ['The uploaded video file could not be read.']],
+                422
+            );
+        }
+
+        // Layer 1: Inspect raw binary header to block disguised executables, archives, PDFs, or scripts
+        $handle = @fopen($realPath, 'rb');
+        $headBytes = $handle ? (string) @fread($handle, 4096) : '';
+        if ($handle) {
+            @fclose($handle);
+        }
+
+        if ($headBytes === '') {
+            return $this->failResponse(
+                'ERR_EMPTY_FILE',
+                'The uploaded video file is empty.',
+                ['video' => ['الملف المرفوع فارغ.']],
+                422
+            );
+        }
+
+        $forbiddenSignatures = [
+            "MZ",           // Windows PE / EXE / DLL
+            "\x7FELF",      // Linux ELF binary
+            "%PDF-",        // PDF document
+            "PK\x03\x04",   // ZIP / Office DOCX / XLSX / JAR / APK
+            "Rar!\x1A\x07", // RAR archive
+            "#!/",          // Shell script
+            "\x89PNG\r\n\x1a\n", // PNG image
+            "\xFF\xD8\xFF", // JPEG image
+            "GIF87a",       // GIF image
+            "GIF89a",       // GIF image
+        ];
+
+        foreach ($forbiddenSignatures as $sig) {
+            if (str_starts_with($headBytes, $sig)) {
+                return $this->failResponse(
+                    'ERR_DISGUISED_FILE',
+                    'Security check failed: Non-video file disguised as a video.',
+                    ['video' => ['لا يُسمح برفع ملفات غير الفيديو (تم اكتشاف ملف غير صالح).']],
+                    422
+                );
+            }
+        }
+
+        if (preg_match('/<\?php|<\?=|<!doctype\s+html|<html\b|<script\b|<svg\b/i', $headBytes)) {
+            return $this->failResponse(
+                'ERR_DISGUISED_SCRIPT',
+                'Security check failed: Executable script or markup detected inside uploaded file.',
+                ['video' => ['تم رفض الملف لأسباب أمنية: الملف يحتوي على شيفرة برمجية وليس ملف فيديو.']],
+                422
+            );
+        }
+
+        // Layer 2: Real binary MIME detection + extension mapping across all video formats
+        $detectedMime = strtolower((string) $file->getMimeType());
+        $clientExt = strtolower((string) $file->getClientOriginalExtension());
+
+        $videoMimeMap = [
+            'video/mp4' => 'mp4',
+            'video/x-m4v' => 'm4v',
+            'video/webm' => 'webm',
+            'video/quicktime' => 'mov',
+            'video/x-matroska' => 'mkv',
+            'video/x-msvideo' => 'avi',
+            'video/avi' => 'avi',
+            'video/msvideo' => 'avi',
+            'video/x-ms-wmv' => 'wmv',
+            'video/x-flv' => 'flv',
+            'video/ogg' => 'ogv',
+            'video/3gpp' => '3gp',
+            'video/3gpp2' => '3g2',
+            'video/mpeg' => 'mpeg',
+            'video/mp2t' => 'ts',
+        ];
+
+        $allowedVideoExtensions = [
+            'mp4', 'm4v', 'webm', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'ogv', 'ogg', '3gp', '3g2', 'mpeg', 'mpg', 'ts',
+        ];
+
+        // Check binary container headers (ftyp for MP4/MOV/M4V/3GP, EBML \x1A\x45\xDF\xA3 for WebM/MKV, RIFF...AVI, OggS, FLV)
+        $isIsoBmffVideo = strlen($headBytes) >= 8 && substr($headBytes, 4, 4) === 'ftyp';
+        $isEbmlVideo = str_starts_with($headBytes, "\x1A\x45\xDF\xA3");
+        $isAviVideo = strlen($headBytes) >= 12 && str_starts_with($headBytes, 'RIFF') && substr($headBytes, 8, 4) === 'AVI ';
+        $isOggVideo = str_starts_with($headBytes, 'OggS');
+        $isFlvVideo = str_starts_with($headBytes, 'FLV');
+
+        $extension = $videoMimeMap[$detectedMime] ?? null;
+
+        if ($extension === null && str_starts_with($detectedMime, 'video/')) {
+            $extension = in_array($clientExt, $allowedVideoExtensions, true) ? $clientExt : 'mp4';
+        }
+
+        if ($extension === null && in_array($clientExt, $allowedVideoExtensions, true)) {
+            if ($isIsoBmffVideo || $isEbmlVideo || $isAviVideo || $isOggVideo || $isFlvVideo || $detectedMime === 'application/octet-stream') {
+                $extension = $clientExt;
+            }
+        }
+
+        if ($extension === null) {
+            return $this->failResponse(
+                'ERR_INVALID_VIDEO_TYPE',
+                'The uploaded file is not a valid supported video format.',
+                ['video' => ['الملف المرفوع ليس ملف فيديو صالحاً. يرجى اختيار ملف فيديو فقط.']],
+                422
+            );
+        }
+
+        $folder = 'course-videos';
+        $filename = Str::uuid()->toString() . '.' . $extension;
+        $path = "{$folder}/{$filename}";
+
+        Storage::disk('public')->putFileAs($folder, $file, $filename);
+
+        $relativeUrl = "/storage/{$path}";
+
+        return $this->successResponse([
+            'url' => $relativeUrl,
+            'relative_url' => $relativeUrl,
+            'full_url' => url("storage/{$path}"),
+            'filename' => $filename,
+            'original_name' => $file->getClientOriginalName(),
+            'size_bytes' => $file->getSize(),
+        ]);
+    }
 }

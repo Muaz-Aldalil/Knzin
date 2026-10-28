@@ -165,8 +165,11 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
     );
     assert.ok(
       payoutModal.includes('data-testid="payout-full-name-input"') &&
-        payoutModal.includes('data-testid="payout-id-document-input"'),
-      'PayoutRequestModal must ask for Full Name and optional ID Picture upload'
+        payoutModal.includes('data-testid="payout-id-document-input"') &&
+        payoutModal.includes('if (!idDocumentFile)') &&
+        !payoutModal.includes('اختياري') &&
+        !payoutModal.includes('Optional'),
+      'PayoutRequestModal must require both Full Name and mandatory ID Picture upload'
     );
   });
 });

@@ -246,6 +246,25 @@ Route::prefix('v1')->group(function () {
 
         $relPath = $extractStorageRelPath($part?->video_url);
         if ($relPath && Storage::disk('public')->exists($relPath)) {
+            $ext = strtolower(pathinfo($relPath, PATHINFO_EXTENSION));
+            $videoMimes = [
+                'mp4' => 'video/mp4',
+                'm4v' => 'video/mp4',
+                'webm' => 'video/webm',
+                'mov' => 'video/quicktime',
+                'mkv' => 'video/x-matroska',
+                'avi' => 'video/x-msvideo',
+                'wmv' => 'video/x-ms-wmv',
+                'flv' => 'video/x-flv',
+                'ogv' => 'video/ogg',
+                'ogg' => 'video/ogg',
+                '3gp' => 'video/3gpp',
+                '3g2' => 'video/3gpp2',
+                'mpeg' => 'video/mpeg',
+                'mpg' => 'video/mpeg',
+                'ts' => 'video/mp2t',
+            ];
+            $headers['Content-Type'] = $videoMimes[$ext] ?? 'video/mp4';
             return Storage::disk('public')->response($relPath, null, $headers);
         }
 
@@ -497,6 +516,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/media/upload-image', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadImage']);
             Route::post('/media/upload-pdf', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadPdf']);
             Route::post('/media/upload-audio', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadAudio']);
+            Route::post('/media/upload-video', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadVideo']);
         });
 
         // Users & Capabilities, and Centralized Audit Logs (manage_admin_capabilities)

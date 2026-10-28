@@ -19,6 +19,7 @@ import { useLessonPlayback } from '@/hooks/useLessonPlayback';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
+import { fetchCourseProgress } from '@/lib/progress';
 
 interface LessonPlayerClientViewProps {
   slug: string;
@@ -67,6 +68,28 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
     slug,
     initialCourse || undefined
   );
+
+  // Fetch server-persisted progress for all parts of this course to support seamless cross-device resume
+  const [coursePartsProgress, setCoursePartsProgress] = useState<
+    Record<number, { percent_complete: number; is_completed: boolean; watch_seconds: number }>
+  >({});
+
+  React.useEffect(() => {
+    let active = true;
+    if (slug && token) {
+      fetchCourseProgress(slug).then((map) => {
+        if (active && map) {
+          setCoursePartsProgress(map);
+        }
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [slug, token]);
+
+  const serverSavedSeconds = coursePartsProgress[partNumber]?.watch_seconds || 0;
+  const effectiveStartSeconds = startSeconds > 0 ? startSeconds : serverSavedSeconds;
 
   // Restore pending checkout after returning from login
   React.useEffect(() => {
@@ -265,7 +288,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
       title: locale === 'ar' ? p.title_ar : p.title_en,
       promotional_tickets: p.part_promotional_tickets,
       isUnlocked: isThisPartUnlocked,
-      isCompleted: p.part_number < partNumber,
+      isCompleted: Boolean(coursePartsProgress[p.part_number]?.is_completed) || p.part_number < partNumber,
     };
   });
 
@@ -390,7 +413,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
                   courseTitle={courseTitle}
                   courseSlug={slug}
                   isUnlocked={true}
-                  startSeconds={startSeconds}
+                  startSeconds={effectiveStartSeconds}
                   watermarkData={watermark}
                   pricing={pricing}
                   nextPart={nextPart}

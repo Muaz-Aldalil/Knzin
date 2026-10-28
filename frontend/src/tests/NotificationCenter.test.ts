@@ -40,8 +40,8 @@ describe('NotificationCenter Invariants (Feature 009 - US2, FR-013, FR-014, FR-0
       'NotificationBell must wrap badge text in semantic <bdi> to prevent RTL inversion'
     );
     assert.ok(
-      content.includes("unreadCount > 99 ? '99+' : unreadCount.toString()"),
-      'NotificationBell must cap display count at 99+'
+      content.includes("unreadCount > 9 ? '9+' : unreadCount.toString()"),
+      'NotificationBell must cap display count at 9+'
     );
   });
 

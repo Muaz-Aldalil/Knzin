@@ -5,6 +5,20 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { AdminCapability } from '@/types/admin';
 
 export const PROTECTED_OWNER_EMAIL = 'muazaldalil@gmail.com';
+export const EXCLUDED_MOCK_USER_EMAILS = ['admin@knzin.com', 'reserve-pool@knzin.com'] as const;
+export const EXCLUDED_MOCK_LEARNER_CODES = ['LRN-ADMPOOL', 'LRN-5QQD1G'] as const;
+
+export function isExcludedMockUser(
+  user?: Pick<UserItem, 'email' | 'learner_code'> | null
+): boolean {
+  if (!user) return false;
+  const email = (user.email || '').trim().toLowerCase();
+  const code = (user.learner_code || '').trim().toUpperCase();
+  return (
+    (EXCLUDED_MOCK_USER_EMAILS as readonly string[]).includes(email) ||
+    (EXCLUDED_MOCK_LEARNER_CODES as readonly string[]).includes(code)
+  );
+}
 
 export interface UserItem {
   id: string | number;
@@ -57,11 +71,23 @@ export function useAdminUsers(page = 1, search = '') {
         params.append('search', search.trim());
       }
       const res = await apiClient<UsersResponse>(`/admin/users?${params.toString()}`);
-      const normalizedItems = (res.items || []).map((u: any) => ({
+      const rawItems = Array.isArray(res.items) ? res.items : [];
+      const filteredItems = rawItems.filter((u: any) => !isExcludedMockUser(u));
+      const removedCount = rawItems.length - filteredItems.length;
+      const normalizedItems = filteredItems.map((u: any) => ({
         ...u,
         capabilities: u.capabilities ?? u.active_capabilities ?? [],
       }));
-      return { ...res, items: normalizedItems };
+      return {
+        ...res,
+        items: normalizedItems,
+        meta: res.meta
+          ? {
+              ...res.meta,
+              total: Math.max(0, (res.meta.total ?? normalizedItems.length) - removedCount),
+            }
+          : res.meta,
+      };
     },
     staleTime: 15 * 1000,
   });

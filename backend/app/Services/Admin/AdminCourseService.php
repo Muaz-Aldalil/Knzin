@@ -61,6 +61,7 @@ class AdminCourseService
                 'cover_image_url' => $data['cover_image_url'] ?? '',
                 'bundle_price_cents' => $bundlePriceCents,
                 'bundle_promotional_tickets' => (int) ($data['bundle_promotional_tickets'] ?? 15),
+                'compare_at_price_cents' => max(0, (int) ($data['compare_at_price_cents'] ?? 0)),
                 'display_price_label' => $data['display_price_label'] ?? $this->formatIqdPrice($bundlePriceCents),
                 'sort_order' => isset($data['sort_order']) ? max(0, (int) $data['sort_order']) : $defaultSortOrder,
                 'is_active' => $data['is_active'] ?? true,
@@ -142,6 +143,11 @@ class AdminCourseService
 
             if (isset($data['display_price_label'])) {
                 $updateFields['display_price_label'] = $data['display_price_label'];
+            }
+
+            // Optional struck-through "original price": absent key = unchanged, null/0 = cleared (no strike-through).
+            if (array_key_exists('compare_at_price_cents', $data)) {
+                $updateFields['compare_at_price_cents'] = max(0, (int) ($data['compare_at_price_cents'] ?? 0));
             }
 
             $course->update($updateFields);

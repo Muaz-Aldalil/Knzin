@@ -27,7 +27,10 @@ class AdminAffiliateController extends ApiController
         $search = $request->query('search');
         $userId = $request->query('user_id');
 
-        $query = User::query()->where('status', 'active');
+        $query = User::query()
+            ->where('status', 'active')
+            ->whereNotIn('email', ['admin@knzin.com', 'reserve-pool@knzin.com'])
+            ->whereNotIn('learner_code', ['LRN-ADMPOOL', 'LRN-5QQD1G']);
 
         if ($userId) {
             $query->where('id', $userId);

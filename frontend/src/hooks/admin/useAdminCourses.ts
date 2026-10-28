@@ -32,6 +32,7 @@ export interface CreateCoursePayload {
   bundle_price_cents: number;
   bundle_promotional_tickets?: number;
   display_price_label?: string;
+  compare_at_price_cents?: number;
   is_active?: boolean;
   curriculum_summary_ar?: string;
   curriculum_summary_en?: string;
@@ -51,6 +52,7 @@ export interface UpdateCoursePayload {
   bundle_price_cents?: number;
   bundle_promotional_tickets?: number;
   display_price_label?: string;
+  compare_at_price_cents?: number;
   is_active?: boolean;
   curriculum_summary_ar?: string;
   curriculum_summary_en?: string;

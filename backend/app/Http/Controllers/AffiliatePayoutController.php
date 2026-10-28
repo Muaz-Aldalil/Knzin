@@ -36,7 +36,9 @@ class AffiliatePayoutController extends Controller
             'amount_cents' => 'required|integer|min:1',
             'payout_method' => 'required|string|in:stripe,mastercard,western_union,manual_contact,usdt,zain_cash,asia_hawala',
             'recipient_details' => 'required|array',
-            'id_document' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+            'id_document' => $request->boolean('require_id_document')
+                ? 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:5120'
+                : 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
 
         if ($validator->fails()) {

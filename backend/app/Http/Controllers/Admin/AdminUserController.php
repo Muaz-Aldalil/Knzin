@@ -29,7 +29,11 @@ class AdminUserController extends ApiController
         $page = max(1, (int) $request->query('page', 1));
         $search = trim((string) $request->query('search', ''));
 
-        $query = User::with(['adminCapabilities'])->withCount(['orders', 'adminSecurityQuestions'])->orderBy('created_at', 'desc');
+        $query = User::with(['adminCapabilities'])
+            ->withCount(['orders', 'adminSecurityQuestions'])
+            ->whereNotIn('email', ['admin@knzin.com', 'reserve-pool@knzin.com'])
+            ->whereNotIn('learner_code', ['LRN-ADMPOOL', 'LRN-5QQD1G'])
+            ->orderBy('created_at', 'desc');
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {

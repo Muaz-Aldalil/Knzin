@@ -26,7 +26,7 @@ export function NotificationBell({ unreadCount, onClick }: NotificationBellProps
     prevCountRef.current = unreadCount;
   }, [unreadCount]);
 
-  const badgeText = unreadCount > 99 ? '99+' : unreadCount.toString();
+  const badgeText = unreadCount > 9 ? '9+' : unreadCount.toString();
   const ariaLabel = isRtl
     ? `الإشعارات (${unreadCount} غير مقروءة)`
     : `Notifications (${unreadCount} unread)`;

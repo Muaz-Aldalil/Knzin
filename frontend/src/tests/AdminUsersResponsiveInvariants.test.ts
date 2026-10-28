@@ -92,4 +92,18 @@ describe('Admin Users Table Responsive Invariants', () => {
       'Mobile card must protect ID or codes with <bdi>'
     );
   });
+
+  it('Excludes mockup accounts (admin@knzin.com / LRN-5QQD1G and reserve-pool@knzin.com / LRN-ADMPOOL) from Admin Users list', () => {
+    const hookPath = path.resolve(__dirname, '../hooks/admin/useAdminUsers.ts');
+    const hookContent = fs.readFileSync(hookPath, 'utf8');
+
+    assert.ok(
+      hookContent.includes("'admin@knzin.com'") &&
+        hookContent.includes("'reserve-pool@knzin.com'") &&
+        hookContent.includes("'LRN-ADMPOOL'") &&
+        hookContent.includes("'LRN-5QQD1G'") &&
+        hookContent.includes('isExcludedMockUser'),
+      'useAdminUsers must filter out admin@knzin.com (LRN-5QQD1G) and reserve-pool@knzin.com (LRN-ADMPOOL)'
+    );
+  });
 });

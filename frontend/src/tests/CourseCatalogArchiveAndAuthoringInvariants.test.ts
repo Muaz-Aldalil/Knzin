@@ -205,7 +205,7 @@ describe('Admin Authoring Forms & Guide Invariants', () => {
 
     const content = fs.readFileSync(guidePath, 'utf8');
     // Check coverage of all 10 topics
-    assert.ok(content.includes('Course Creation, Unique Slugs'), 'Must cover Topic 1: Slugs & Creation');
+    assert.ok(content.includes('Course Creation and Bilingual Identity'), 'Must cover Topic 1: Creation & Bilingual Identity (slug removed from admin UI)');
     assert.ok(content.includes('Selecting and Configuring Course Cover Media'), 'Must cover Topic 2: Cover Media');
     assert.ok(content.includes('Vocational Competencies and Learning Outcomes'), 'Must cover Topic 3: Outcomes');
     assert.ok(content.includes('Modular Curriculum Parts'), 'Must cover Topic 4: Modular Parts');

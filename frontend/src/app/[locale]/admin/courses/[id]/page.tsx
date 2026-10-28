@@ -48,7 +48,13 @@ import {
 } from 'lucide-react';
 import CourseCard from '@/components/catalog/CourseCard';
 import { normalizeImageUrl } from '@/lib/image';
-import { uploadAdminAudio, uploadAdminImage, uploadAdminPdf } from '@/lib/api/media';
+import {
+  uploadAdminAudio,
+  uploadAdminImage,
+  uploadAdminPdf,
+  uploadAdminVideo,
+  validateLocalVideoFile,
+} from '@/lib/api/media';
 import { isSafeMediaUrl, sanitizeMediaUrl, validateMediaUrlInput } from '@/lib/safe-url';
 import { ContextualTip } from '@/components/tour/ContextualTip';
 
@@ -91,14 +97,14 @@ export default function CourseDetailPage() {
   const [selectedCategories, setSelectedCategories] = useState<CourseCategoryEntry[]>([]);
   const [categoryAr, setCategoryAr] = useState('');
   const [categoryEn, setCategoryEn] = useState('');
-  const [slug, setSlug] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [coverImageError, setCoverImageError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
   const [isCardPreviewOpen, setIsCardPreviewOpen] = useState(false);
   const [priceDollars, setPriceDollars] = useState('10.00');
   const [promotionalTickets, setPromotionalTickets] = useState('15');
-  const [displayPriceLabel, setDisplayPriceLabel] = useState('');
+  const [originalPriceDollars, setOriginalPriceDollars] = useState('');
+  const [originalPriceError, setOriginalPriceError] = useState<string | null>(null);
 
   // Local image upload state
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -171,8 +177,10 @@ export default function CourseDetailPage() {
   const [partVideoEnabled, setPartVideoEnabled] = useState(true);
   const [partAudioEnabled, setPartAudioEnabled] = useState(true);
   const [partPdfEnabled, setPartPdfEnabled] = useState(true);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [isUploadingAudio, setIsUploadingAudio] = useState(false);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+  const videoFileInputRef = useRef<HTMLInputElement>(null);
   const audioFileInputRef = useRef<HTMLInputElement>(null);
   const pdfFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -209,12 +217,16 @@ export default function CourseDetailPage() {
       } else {
         setSelectedCategories([]);
       }
-      setSlug(course.slug || '');
       setCoverImageUrl(course.cover_image_url || '');
       setCoverImageError(null);
       setPriceDollars(((course.bundle_price_cents || 0) / 100).toFixed(2));
       setPromotionalTickets(String(course.bundle_promotional_tickets || 15));
-      setDisplayPriceLabel(course.display_price_label || '');
+      setOriginalPriceDollars(
+        (course.original_bundle_price_cents || 0) > 0
+          ? ((course.original_bundle_price_cents || 0) / 100).toFixed(2)
+          : ''
+      );
+      setOriginalPriceError(null);
 
       setDescAr(course.description_ar || '');
       setDescEn(course.description_en || '');
@@ -238,11 +250,23 @@ export default function CourseDetailPage() {
 
   const handlePriceChange = (val: string) => {
     setPriceDollars(val);
-    const parsed = parseFloat(val);
-    if (!isNaN(parsed) && parsed >= 0) {
-      const iqd = Math.round(parsed * 1300);
-      setDisplayPriceLabel(`${iqd.toLocaleString('en-US')} د.ع`);
+    setOriginalPriceError(null);
+  };
+
+  const resolveOriginalPriceCents = (): { cents: number; error: string | null } => {
+    const raw = originalPriceDollars.trim();
+    if (!raw) return { cents: 0, error: null };
+    const parsedOriginal = parseFloat(raw);
+    const parsedPrice = parseFloat(priceDollars || '0');
+    if (isNaN(parsedOriginal) || parsedOriginal <= parsedPrice) {
+      return {
+        cents: 0,
+        error: isAr
+          ? 'السعر الأصلي يجب أن يكون أكبر من سعر الاشتراك الحالي، أو اتركه فارغاً.'
+          : 'Original price must be higher than the current bundle price, or leave it empty.',
+      };
     }
+    return { cents: Math.round(parsedOriginal * 100), error: null };
   };
 
   const handleSaveGeneral = async (e: React.FormEvent) => {
@@ -255,6 +279,13 @@ export default function CourseDetailPage() {
         showError(valRes.error || (isAr ? 'رابط صورة الغلاف غير آمن أو غير صالح.' : 'Cover image URL is unsafe or invalid.'));
         return;
       }
+    }
+
+    const originalPrice = resolveOriginalPriceCents();
+    if (originalPrice.error) {
+      setOriginalPriceError(originalPrice.error);
+      showError(originalPrice.error);
+      return;
     }
 
     try {
@@ -270,11 +301,10 @@ export default function CourseDetailPage() {
         category_ar: finalCategories[0]?.name_ar || null,
         category_en: finalCategories[0]?.name_en || null,
         categories: finalCategories,
-        slug: slug.trim() || undefined,
         cover_image_url: coverImageUrl.trim() || undefined,
         bundle_price_cents: priceCents,
         bundle_promotional_tickets: parseInt(promotionalTickets, 10) || 15,
-        display_price_label: displayPriceLabel.trim() || undefined,
+        compare_at_price_cents: originalPrice.cents,
       });
       showSuccess(isAr ? 'تم حفظ المعلومات الأساسية والتسعير بنجاح.' : 'General info & pricing saved successfully.');
     } catch (err: any) {
@@ -334,6 +364,52 @@ export default function CourseDetailPage() {
       copy[idx] = { ...copy[idx], [field]: val };
       return copy;
     });
+  };
+
+  const handleVideoFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateLocalVideoFile(file, isAr);
+    if (!validation.valid) {
+      showWarning(
+        validation.error ||
+          (isAr ? 'يرجى اختيار ملف فيديو صالح فقط.' : 'Please select a valid video file only.')
+      );
+      if (videoFileInputRef.current) {
+        videoFileInputRef.current.value = '';
+      }
+      return;
+    }
+
+    setIsUploadingVideo(true);
+    try {
+      const data = await uploadAdminVideo(file);
+      const uploadedPath = data?.relative_url || data?.url;
+      if (uploadedPath) {
+        setPartVideoUrl(uploadedPath);
+        setPartVideoEnabled(true);
+        setPartVideoUrlError(null);
+        showSuccess(isAr ? 'تم رفع الفيديو بنجاح.' : 'Video uploaded successfully.');
+      }
+    } catch (err: any) {
+      console.error(err);
+      showError(err?.message || (isAr ? 'فشل رفع الفيديو.' : 'Failed to upload video.'));
+    } finally {
+      setIsUploadingVideo(false);
+      if (videoFileInputRef.current) {
+        videoFileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleRemoveVideo = () => {
+    setPartVideoUrl('');
+    setPartVideoUrlError(null);
+    if (videoFileInputRef.current) {
+      videoFileInputRef.current.value = '';
+    }
+    showSuccess(isAr ? 'تم إزالة الفيديو المرفق.' : 'Video detached.');
   };
 
   const handleAudioFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -476,6 +552,7 @@ export default function CourseDetailPage() {
     setPartVideoUrlError(null);
     setPartAudioUrlError(null);
     setPartPdfUrlError(null);
+    setIsUploadingVideo(false);
     setIsUploadingAudio(false);
     setIsUploadingPdf(false);
     setIsPartModalOpen(true);
@@ -504,6 +581,7 @@ export default function CourseDetailPage() {
     setPartVideoUrlError(null);
     setPartAudioUrlError(null);
     setPartPdfUrlError(null);
+    setIsUploadingVideo(false);
     setIsUploadingAudio(false);
     setIsUploadingPdf(false);
     setIsPartModalOpen(true);
@@ -694,7 +772,7 @@ export default function CourseDetailPage() {
       <div className="space-y-6 max-w-5xl mx-auto pb-16" data-testid="admin-course-editor-page">
         {/* Top Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-3 min-w-0">
             <Link
               href={`/${locale}/admin/courses`}
               className="p-2 mt-1 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-content-secondary hover:text-content-primary transition-colors"
@@ -703,9 +781,9 @@ export default function CourseDetailPage() {
               <BackIcon className="w-5 h-5" />
             </Link>
 
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-bold text-content-primary">
+                <h1 className="text-xl sm:text-2xl font-bold text-content-primary min-w-0 break-words">
                   {isAr ? course.title_ar : course.title_en}
                 </h1>
 
@@ -721,9 +799,7 @@ export default function CourseDetailPage() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-3 text-xs text-content-muted mt-1">
-                <span className="font-mono">{course.slug}</span>
-                <span>•</span>
+              <div className="flex items-center gap-3 flex-wrap text-xs text-content-muted mt-1">
                 <Link
                   href={`/${locale}/courses/${course.slug}`}
                   target="_blank"
@@ -737,11 +813,11 @@ export default function CourseDetailPage() {
           </div>
 
           {/* Quick Header Actions */}
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" data-testid="admin-course-header-actions">
             <button
               onClick={handleToggleCourseStatus}
               disabled={isTogglingStatus}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors flex items-center gap-1.5 ${
+              className={`min-w-0 justify-center text-center px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors flex items-center gap-1.5 ${
                 course.is_active
                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
                   : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
@@ -755,7 +831,7 @@ export default function CourseDetailPage() {
 
             <button
               onClick={() => setIsDeleteCourseOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              className="min-w-0 justify-center text-center px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
               title={isAr ? 'أرشفة أو حذف الدورة كاملة' : 'Archive or Delete Entire Course'}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -766,7 +842,7 @@ export default function CourseDetailPage() {
               type="button"
               onClick={() => setIsCardPreviewOpen((prev) => !prev)}
               data-testid="toggle-course-card-preview-btn"
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+              className={`min-w-0 justify-center text-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
                 isCardPreviewOpen
                   ? 'bg-primary text-white border-primary'
                   : 'bg-surface-elevated border-border-subtle text-content-primary hover:border-primary/40'
@@ -778,7 +854,7 @@ export default function CourseDetailPage() {
 
             <Link
               href={`/${locale}/admin/courses/guide`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary hover:text-primary-hover transition-colors shadow-2xs"
+              className="min-w-0 justify-center text-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary hover:text-primary-hover transition-colors shadow-2xs"
               data-testid="admin-authoring-guide-link"
             >
               <HelpCircle className="w-3.5 h-3.5 text-primary" />
@@ -799,15 +875,16 @@ export default function CourseDetailPage() {
               <CourseCard
                 course={{
                   id: course.id,
-                  slug: slug.trim() || course.slug,
+                  slug: course.slug,
                   title_ar: titleAr.trim() || course.title_ar,
                   title_en: titleEn.trim() || course.title_en,
                   description_ar: descAr.trim() || course.description_ar,
                   description_en: descEn.trim() || course.description_en,
                   cover_image_url: coverImageUrl.trim() || course.cover_image_url || '',
                   bundle_price_cents: Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)),
+                  original_bundle_price_cents: Math.round((parseFloat(originalPriceDollars) || 0) * 100),
                   bundle_promotional_tickets: Math.max(1, parseInt(promotionalTickets, 10) || 12),
-                  display_price_label: displayPriceLabel.trim() || '$10.00',
+                  display_price_label: `$${(Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)) / 100).toFixed(2)}`,
                   parts_count: course.parts?.length || 6,
                   categories: selectedCategories,
                 }}
@@ -897,19 +974,7 @@ export default function CourseDetailPage() {
                 onChangeNewFilterEn={setCategoryEn}
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-content-secondary mb-1">
-                    {isAr ? 'المعرف الفريد (Slug)' : 'Course Slug'}
-                  </label>
-                  <input
-                    type="text"
-                    value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-surface-elevated border border-border-subtle rounded-xl text-sm font-mono text-content-primary focus:outline-hidden focus:border-primary transition-colors"
-                  />
-                </div>
-
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-content-secondary">
@@ -923,7 +988,8 @@ export default function CourseDetailPage() {
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
                       <input
-                        type="url"
+                        type="text"
+                        inputMode="url"
                         value={coverImageUrl}
                         onChange={(e) => {
                           const normalized = normalizeImageUrl(e.target.value);
@@ -1052,14 +1118,35 @@ export default function CourseDetailPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-content-secondary mb-1">
-                    {isAr ? 'الملصق المعروض بالدينار' : 'IQD Display Label'}
+                    {isAr ? 'السعر الأصلي المشطوب ($) - اختياري' : 'Original Price (USD $) - Optional'}
                   </label>
-                  <input
-                    type="text"
-                    value={displayPriceLabel}
-                    onChange={(e) => setDisplayPriceLabel(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-surface-elevated border border-border-subtle rounded-xl text-sm font-bold text-content-primary focus:outline-hidden focus:border-primary"
-                  />
+                  <div className="relative">
+                    <span className="absolute start-3 top-1/2 -translate-y-1/2 text-content-muted font-bold">$</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      data-testid="course-original-price-input"
+                      value={originalPriceDollars}
+                      onChange={(e) => {
+                        setOriginalPriceDollars(e.target.value);
+                        setOriginalPriceError(null);
+                      }}
+                      placeholder={isAr ? 'مثال: 12.00' : 'e.g. 12.00'}
+                      aria-invalid={!!originalPriceError}
+                      className={`w-full ps-9 pe-3.5 py-2.5 bg-surface-elevated border rounded-xl text-sm font-bold text-content-primary focus:outline-hidden focus:border-primary ${
+                        originalPriceError ? 'border-rose-500' : 'border-border-subtle'
+                      }`}
+                    />
+                  </div>
+                  <span className="text-[11px] text-content-muted mt-1 block">
+                    {isAr
+                      ? 'يظهر بخط مشطوب بجانب السعر الحالي. اتركه فارغاً لإخفائه.'
+                      : 'Shown struck-through next to the current price. Leave empty to hide.'}
+                  </span>
+                  {originalPriceError && (
+                    <span className="text-[11px] text-rose-400 mt-1 block">{originalPriceError}</span>
+                  )}
                 </div>
 
                 <div>
@@ -1743,35 +1830,68 @@ export default function CourseDetailPage() {
                   descEn="You can independently enable or disable Video, Audio, or PDF for each part while keeping all saved media URLs safely preserved in the database."
                 />
 
-                {/* Video Resource & Toggle */}
+                {/* Video Resource, Independent Toggle & Local Upload */}
                 <div className="p-4 bg-surface-elevated/30 border border-border-subtle rounded-xl space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-content-primary">
                       <Video className="w-4 h-4 text-primary" />
                       <span>{isAr ? 'إدارة الفيديو والتشغيل المحمي' : 'Video Resource Management'}</span>
                     </div>
 
-                    {/* Per-Lesson Video Enable/Disable Toggle */}
-                    <div className="flex items-center gap-2">
-                      <label className="relative inline-flex items-center cursor-pointer">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      {/* Per-Lesson Video Enable/Disable Toggle */}
+                      <div className="flex items-center gap-2">
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            data-testid="part-video-toggle"
+                            checked={partVideoEnabled}
+                            onChange={(e) => setPartVideoEnabled(e.target.checked)}
+                            className="sr-only peer"
+                          />
+                          <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
+                        </label>
+                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                          partVideoEnabled
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                        }`}>
+                          {partVideoEnabled
+                            ? isAr ? 'الفيديو مفعّل' : 'Video Enabled'
+                            : isAr ? 'الفيديو معطّل' : 'Video Disabled'}
+                        </span>
+                      </div>
+
+                      {/* Local Video Upload Trigger */}
+                      <div>
                         <input
-                          type="checkbox"
-                          data-testid="part-video-toggle"
-                          checked={partVideoEnabled}
-                          onChange={(e) => setPartVideoEnabled(e.target.checked)}
-                          className="sr-only peer"
+                          ref={videoFileInputRef}
+                          type="file"
+                          accept="video/*,.mp4,.m4v,.webm,.mov,.mkv,.avi,.wmv,.flv,.ogv,.ogg,.3gp,.3g2,.mpeg,.mpg,.ts"
+                          onChange={handleVideoFileSelect}
+                          data-testid="part-video-file-input"
+                          className="hidden"
                         />
-                        <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
-                      </label>
-                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                        partVideoEnabled
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                      }`}>
-                        {partVideoEnabled
-                          ? isAr ? 'الفيديو مفعّل' : 'Video Enabled'
-                          : isAr ? 'الفيديو معطّل' : 'Video Disabled'}
-                      </span>
+                        <button
+                          type="button"
+                          onClick={() => videoFileInputRef.current?.click()}
+                          disabled={isUploadingVideo}
+                          data-testid="part-video-upload-btn"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary transition-colors disabled:opacity-50 cursor-pointer"
+                        >
+                          {isUploadingVideo ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>{isAr ? 'جاري الرفع...' : 'Uploading...'}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{isAr ? 'رفع فيديو' : 'Upload video'}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1785,9 +1905,27 @@ export default function CourseDetailPage() {
                         : 'Video playback is hidden for this lesson while keeping the saved video URL intact.'}
                   </p>
 
+                  {partVideoUrl && (
+                    <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-lg flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Video className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span className="text-xs font-bold text-emerald-300 truncate" dir="ltr">
+                          {partVideoUrl}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveVideo}
+                        className="text-xs text-rose-400 hover:text-rose-300 font-bold shrink-0 px-2 py-0.5 rounded hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      >
+                        {isAr ? 'إزالة' : 'Remove'}
+                      </button>
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-[11px] font-semibold text-content-muted mb-1">
-                      {isAr ? 'رابط الفيديو المخصص (Video URL / HLS / MP4)' : 'Custom Video URL'}
+                      {isAr ? 'رابط الفيديو (تلقائي عند الرفع أو رابط خارجي)' : 'Custom Video URL'}
                     </label>
                     <input
                       type="text"
@@ -1824,9 +1962,9 @@ export default function CourseDetailPage() {
                       <span>{isAr ? 'الملف الصوتي والشرح المسموع' : 'Audio Lesson & Commentary'}</span>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 flex-wrap">
                       <div className="flex items-center gap-2">
-                        <label className="relative inline-flex items-center cursor-pointer">
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
                           <input
                             type="checkbox"
                             data-testid="part-audio-toggle"
@@ -1834,7 +1972,7 @@ export default function CourseDetailPage() {
                             onChange={(e) => setPartAudioEnabled(e.target.checked)}
                             className="sr-only peer"
                           />
-                          <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
+                          <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
                         </label>
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                           partAudioEnabled
@@ -1956,9 +2094,9 @@ export default function CourseDetailPage() {
                       <span>{isAr ? 'ملف الـ PDF المرفق للدرس' : 'PDF Study Guide / Syllabus'}</span>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 flex-wrap">
                       <div className="flex items-center gap-2">
-                        <label className="relative inline-flex items-center cursor-pointer">
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
                           <input
                             type="checkbox"
                             data-testid="part-pdf-toggle"
@@ -1966,7 +2104,7 @@ export default function CourseDetailPage() {
                             onChange={(e) => setPartPdfEnabled(e.target.checked)}
                             className="sr-only peer"
                           />
-                          <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
+                          <div className="w-9 h-5 bg-surface-elevated peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 border border-border-subtle"></div>
                         </label>
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                           partPdfEnabled

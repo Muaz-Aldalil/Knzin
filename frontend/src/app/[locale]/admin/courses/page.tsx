@@ -227,9 +227,6 @@ export default function AdminCoursesPage() {
             </Link>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-content-muted flex-wrap">
-            <span className="font-mono text-[11px] bg-surface-elevated px-2 py-0.5 rounded-md inline-block max-w-[220px] truncate">
-              {item.slug}
-            </span>
             {getCourseFilterLabels(item).map((label) => (
               <span
                 key={`${item.id}-${label}`}
@@ -257,9 +254,13 @@ export default function AdminCoursesPage() {
               <DollarSign className="w-3 h-3 text-emerald-400 shrink-0" />
               <span>{(item.bundle_price_cents / 100).toFixed(2)}</span>
             </span>
-            {item.display_price_label && (
-              <span className="text-[11px] font-medium text-content-muted whitespace-nowrap" dir={isAr ? 'rtl' : 'ltr'}>
-                <bdi>({item.display_price_label})</bdi>
+            {(item.original_bundle_price_cents ?? 0) > item.bundle_price_cents && (
+              <span
+                className="text-[11px] font-medium text-content-muted line-through whitespace-nowrap font-mono"
+                dir="ltr"
+                data-testid={`course-original-price-${item.id}`}
+              >
+                ${((item.original_bundle_price_cents ?? 0) / 100).toFixed(2)}
               </span>
             )}
           </div>
@@ -382,9 +383,6 @@ export default function AdminCoursesPage() {
               </Link>
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-              <span className="font-mono text-xs text-content-muted bg-surface-elevated px-2 py-0.5 rounded inline-block">
-                {item.slug}
-              </span>
               {getCourseFilterLabels(item).map((label) => (
                 <span
                   key={`${item.id}-mobile-${label}`}
@@ -436,9 +434,12 @@ export default function AdminCoursesPage() {
                   <DollarSign className="w-3 h-3 text-emerald-400 shrink-0" />
                   <span>{(item.bundle_price_cents / 100).toFixed(2)}</span>
                 </span>
-                {item.display_price_label && (
-                  <span className="text-[10px] font-medium text-content-muted whitespace-nowrap" dir={isAr ? 'rtl' : 'ltr'}>
-                    <bdi>({item.display_price_label})</bdi>
+                {(item.original_bundle_price_cents ?? 0) > item.bundle_price_cents && (
+                  <span
+                    className="text-[10px] font-medium text-content-muted line-through whitespace-nowrap font-mono"
+                    dir="ltr"
+                  >
+                    ${((item.original_bundle_price_cents ?? 0) / 100).toFixed(2)}
                   </span>
                 )}
               </div>
@@ -567,29 +568,32 @@ export default function AdminCoursesPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div
+            className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-3 sm:flex-wrap"
+            data-testid="admin-courses-header-actions"
+          >
             <button
               type="button"
               onClick={() => setIsManageFiltersOpen(true)}
               data-testid="manage-course-filters-btn"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-content-primary font-bold text-sm transition-colors shadow-xs cursor-pointer"
+              className="min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-content-primary font-bold text-xs sm:text-sm transition-colors shadow-xs cursor-pointer"
             >
-              <Filter className="w-4 h-4 text-primary" />
-              <span>{isAr ? 'إدارة تبويبات الفلترة' : 'Manage Filter Tabs'}</span>
+              <Filter className="w-4 h-4 text-primary shrink-0" />
+              <span className="truncate">{isAr ? 'إدارة تبويبات الفلترة' : 'Manage Filter Tabs'}</span>
             </button>
 
             <Link
               href={`/${locale}/admin/courses/guide`}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-content-primary font-bold text-sm transition-colors shadow-xs"
+              className="min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 rounded-xl bg-surface-card hover:bg-surface-elevated border border-border-subtle text-content-primary font-bold text-xs sm:text-sm transition-colors shadow-xs"
               data-testid="course-guide-button"
             >
-              <BookMarked className="w-4 h-4 text-primary" />
-              <span>{isAr ? 'دليل إعداد المناهج' : 'Authoring Guide'}</span>
+              <BookMarked className="w-4 h-4 text-primary shrink-0" />
+              <span className="truncate">{isAr ? 'دليل إعداد المناهج' : 'Authoring Guide'}</span>
             </Link>
 
             <Link
               href={`/${locale}/admin/courses/new`}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary-hover transition-colors shadow-xs"
+              className="col-span-2 w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary-hover transition-colors shadow-xs"
               data-testid="create-course-button"
             >
               <Plus className="w-4 h-4" />
@@ -642,7 +646,7 @@ export default function AdminCoursesPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={isAr ? 'ابحث عن دورة أو مسار...' : 'Search courses or slug...'}
+                placeholder={isAr ? 'ابحث عن دورة أو مسار...' : 'Search courses...'}
                 className="w-full ps-10 pe-4 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-sm text-content-primary placeholder:text-content-muted focus:outline-hidden focus:border-primary transition-colors"
               />
             </form>

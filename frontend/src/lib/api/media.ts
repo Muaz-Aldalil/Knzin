@@ -198,3 +198,109 @@ export async function uploadAdminAudio(file: File): Promise<UploadAudioResponse>
     size_bytes: resolved.size_bytes || file.size,
   };
 }
+
+export interface UploadVideoResponse {
+  url: string;
+  relative_url: string;
+  filename: string;
+  original_name: string;
+  size_bytes: number;
+}
+
+const ALLOWED_VIDEO_EXTENSIONS = new Set([
+  'mp4',
+  'm4v',
+  'webm',
+  'mov',
+  'mkv',
+  'avi',
+  'wmv',
+  'flv',
+  'ogv',
+  'ogg',
+  '3gp',
+  '3g2',
+  'mpeg',
+  'mpg',
+  'ts',
+]);
+
+/**
+ * Validates that a local file selected by the admin is a genuine video file
+ * (any valid video extension/MIME, up to 64MB) and not an image, document, audio, or script.
+ */
+export function validateLocalVideoFile(
+  file: File,
+  isAr: boolean = true
+): { valid: boolean; error?: string } {
+  const name = (file.name || '').toLowerCase();
+  const ext = name.includes('.') ? name.split('.').pop() || '' : '';
+  const mime = (file.type || '').toLowerCase();
+
+  if (
+    FORBIDDEN_FILE_EXTENSIONS.has(ext) ||
+    ALLOWED_IMAGE_EXTENSIONS.has(ext) ||
+    (mime && !mime.startsWith('video/') && mime !== 'application/octet-stream')
+  ) {
+    return {
+      valid: false,
+      error: isAr
+        ? 'تم رفض الملف: يرجى اختيار ملف فيديو حقيقي فقط (لا يُسمح برفع الصور أو المستندات أو الملفات الصوتية).'
+        : 'File rejected: Please select a valid video file only (non-video files are blocked).',
+    };
+  }
+
+  if (!mime.startsWith('video/') && !ALLOWED_VIDEO_EXTENSIONS.has(ext)) {
+    return {
+      valid: false,
+      error: isAr
+        ? 'صيغة الملف غير مدعومة كفيديو. يرجى اختيار ملف فيديو صالح.'
+        : 'Unsupported file format. Please select a valid video file.',
+    };
+  }
+
+  if (file.size <= 0) {
+    return {
+      valid: false,
+      error: isAr ? 'الملف المرفوع فارغ.' : 'The selected file is empty.',
+    };
+  }
+
+  if (file.size > 64 * 1024 * 1024) {
+    return {
+      valid: false,
+      error: isAr
+        ? 'حجم الفيديو كبير جداً. الحد الأقصى المسموح به هو 64 ميغابايت.'
+        : 'Video file is too large. Maximum allowed size is 64MB.',
+    };
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Uploads a Video lesson file from the admin device to backend storage.
+ */
+export async function uploadAdminVideo(file: File): Promise<UploadVideoResponse> {
+  const formData = new FormData();
+  formData.append('video', file);
+
+  const res = await apiClient<any>('/admin/media/upload-video', {
+    method: 'POST',
+    body: formData,
+  });
+
+  const resolved = res?.data?.url ? res.data : (res?.url ? res : res?.data);
+
+  if (!resolved || !resolved.url) {
+    throw new Error('Video uploaded successfully but server returned an invalid URL format.');
+  }
+
+  return {
+    url: resolved.url,
+    relative_url: resolved.relative_url || resolved.url,
+    filename: resolved.filename || '',
+    original_name: resolved.original_name || file.name,
+    size_bytes: resolved.size_bytes || file.size,
+  };
+}

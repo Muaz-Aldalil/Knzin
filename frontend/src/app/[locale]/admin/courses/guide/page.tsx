@@ -60,7 +60,6 @@ export default function AdminCourseGuidePage() {
   });
 
   const [checklistState, setChecklistState] = useState<Record<string, boolean>>({
-    slugUnique: false,
     bilingualTitles: false,
     coverValid: false,
     outcomesMeaningful: false,
@@ -82,26 +81,15 @@ export default function AdminCourseGuidePage() {
       id: 'slug',
       number: 1,
       icon: BookOpen,
-      titleAr: '1. إنشاء الدورة والمعرّف الدائم (Slug) والبيانات الثنائية',
-      titleEn: '1. Course Creation, Unique Slugs, and Bilingual Identity',
-      summaryAr: 'كيفية اختيار معرّف رابط نظيف ودائم، وإدخال العناوين والأوصاف باللغتين العربية والإنجليزية.',
-      summaryEn: 'Guidelines for persistent URL slugs, titles, and descriptions in both Arabic and English.',
+      titleAr: '1. إنشاء الدورة والبيانات الثنائية',
+      titleEn: '1. Course Creation and Bilingual Identity',
+      summaryAr: 'كيفية إدخال العناوين والأوصاف باللغتين العربية والإنجليزية.',
+      summaryEn: 'Guidelines for titles and descriptions in both Arabic and English.',
       contentAr: (
         <div className="space-y-4 text-xs text-content-secondary leading-relaxed">
           <p>
             تعتمد منصة <strong className="text-content-primary">كنزين (KNZiN)</strong> مبدأ الهوية الثنائية المتكافئة. لا تعتبر اللغة الإنجليزية ترجمة ثانوية، بل لغة مستقلة ومكتملة تظهر في الروابط ونتائج البحث للمتعلمين في مختلف الدول.
           </p>
-          <div className="p-3 bg-surface-elevated/80 border border-border-subtle rounded-xl space-y-2">
-            <h4 className="font-bold text-content-primary flex items-center gap-1.5 text-xs">
-              <Info className="w-4 h-4 text-primary" />
-              <span>قواعد معرّف الرابط (Course Slug):</span>
-            </h4>
-            <ul className="list-disc list-inside space-y-1 text-content-muted">
-              <li>يجب أن يتكون المعرّف من أحرف إنجليزية صغيرة وأرقام وعلامات ربط (-) فقط (مثال: <code className="bg-surface-card px-1.5 py-0.5 rounded text-primary font-mono">industrial-plc-automation</code>).</li>
-              <li>يمثل المعرّف الرابط الدائم للدورة على الموقع العام: <code className="bg-surface-card px-1.5 py-0.5 rounded text-content-primary font-mono">/courses/[slug]</code>.</li>
-              <li>لا تقم بتغيير المعرّف بعد نشر الدورة للجمهور لأن ذلك يؤدي إلى كسر الروابط الخارجية ومفضلات الطلاب المسجلين.</li>
-            </ul>
-          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div className="p-3 bg-surface-card border border-border-subtle rounded-xl space-y-1">
               <span className="font-bold text-content-primary block">العنوان والوصف العربي</span>
@@ -119,17 +107,6 @@ export default function AdminCourseGuidePage() {
           <p>
             <strong className="text-content-primary">KNZiN</strong> enforces first-class bilingual parity. English content is not an optional fallback; it is fully rendered across public catalog routes, SEO metadata, and international learner dashboards.
           </p>
-          <div className="p-3 bg-surface-elevated/80 border border-border-subtle rounded-xl space-y-2">
-            <h4 className="font-bold text-content-primary flex items-center gap-1.5 text-xs">
-              <Info className="w-4 h-4 text-primary" />
-              <span>Slug Constraints and Permanent URL Rules:</span>
-            </h4>
-            <ul className="list-disc list-inside space-y-1 text-content-muted">
-              <li>Use lowercase alphanumeric characters separated by hyphens (e.g., <code className="bg-surface-card px-1.5 py-0.5 rounded text-primary font-mono">industrial-plc-automation</code>).</li>
-              <li>This slug forms the canonical public URL: <code className="bg-surface-card px-1.5 py-0.5 rounded text-content-primary font-mono">/courses/[slug]</code>.</li>
-              <li>Avoid modifying the slug once published to prevent breaking bookmarks and external indexing for enrolled students.</li>
-            </ul>
-          </div>
         </div>
       ),
     },
@@ -412,7 +389,7 @@ export default function AdminCourseGuidePage() {
             <span className="font-bold text-content-primary text-xs block">ملاحظات هامة حول حفظ الأسعار:</span>
             <ul className="list-disc list-inside space-y-1 text-content-muted text-[11px]">
               <li>يتم إدخال السعر بالدولار الأمريكي (USD) في الاستمارة، ويقوم النظام بتخزينه كسنتات صحيحة (<code className="font-mono text-primary">bundle_price_cents</code>) لمنع أخطاء التقريب المالي.</li>
-              <li>حقل التسمية المعروضة (<code className="font-mono text-content-primary">display_price_label</code>) هو تسمية اختيارية توضيحية للمتعلم (مثال: "10,000 د.ع" أو "$10 USD").</li>
+              <li>حقل السعر الأصلي (<code className="font-mono text-content-primary">compare_at_price_cents</code>) اختياري: عند إدخاله وكان أكبر من سعر الحزمة يظهر مشطوباً بجانب السعر الحالي (مثال: <span className="line-through">$12.00</span> $10.00)، وإذا تُرك فارغاً فلا يظهر أي سعر مشطوب.</li>
             </ul>
           </div>
         </div>
@@ -454,7 +431,6 @@ export default function AdminCourseGuidePage() {
           </p>
           <div className="space-y-2">
             {[
-              { key: 'slugUnique', label: 'المعرّف الدائم (Slug) فريد ومكتوب بأحرف إنجليزية صغيرة دون مسافات.' },
               { key: 'bilingualTitles', label: 'العناوين والأوصاف مكتملة باللغتين العربية والإنجليزية دون حقول فارغة.' },
               { key: 'coverValid', label: 'صورة الغلاف متناسقة بنسبة 16:9 وتفتح برابط HTTPS سليم دون أخطاء.' },
               { key: 'outcomesMeaningful', label: 'مخرجات التعلم مكتوبة وتوضح المهارات المهنية المكتسبة بدقة.' },
@@ -489,7 +465,6 @@ export default function AdminCourseGuidePage() {
           </p>
           <div className="space-y-2">
             {[
-              { key: 'slugUnique', label: 'Permanent URL slug is unique, lowercase, and strictly hyphen-separated.' },
               { key: 'bilingualTitles', label: 'Titles and descriptions completed across both Arabic and English.' },
               { key: 'coverValid', label: 'Cover image tested with valid HTTPS protocol and 16:9 aspect ratio.' },
               { key: 'outcomesMeaningful', label: 'Vocational outcomes clearly explain actionable post-completion skills.' },
@@ -724,8 +699,8 @@ export default function AdminCourseGuidePage() {
             </h1>
             <p className="text-xs text-content-secondary max-w-2xl">
               {isAr
-                ? 'الدليل المهني الإرشادي الشامل لمدير المنصة: خطوات إنشاء المنهاج، إعداد المعرّفات، هيكلة الأجزاء، قواعد التسعير والتذاكر، وضمانات أرشفة البيانات.'
-                : 'Comprehensive operational manual for platform administrators: curriculum design, slug configuration, modular parts, pricing economics, and archival invariants.'}
+                ? 'الدليل المهني الإرشادي الشامل لمدير المنصة: خطوات إنشاء المنهاج، هيكلة الأجزاء، قواعد التسعير والتذاكر، وضمانات أرشفة البيانات.'
+                : 'Comprehensive operational manual for platform administrators: curriculum design, modular parts, pricing economics, and archival invariants.'}
             </p>
           </div>
 
