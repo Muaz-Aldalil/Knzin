@@ -25,19 +25,22 @@ services:
         value: /api/v1
       - key: BACKEND_API_URL
         value: http://127.0.0.1:8000
-      # Embedded MySQL/MariaDB inside the same container (or override with external DB_HOST)
+      # External persistent MySQL (Aiven). Values are set ONLY in the Render dashboard
+      # (sync: false) so Blueprint syncs never overwrite them back to an ephemeral 127.0.0.1 DB.
       - key: DB_CONNECTION
         value: mysql
       - key: DB_HOST
-        value: 127.0.0.1
+        sync: false
       - key: DB_PORT
-        value: "3306"
+        sync: false
       - key: DB_DATABASE
-        value: knzin
+        sync: false
       - key: DB_USERNAME
-        value: knzin
+        sync: false
       - key: DB_PASSWORD
-        generateValue: true
+        sync: false
+      - key: MYSQL_SSL_CA_CONTENT
+        sync: false
       - key: SEED_TEST_DATA
         value: "true"
       - key: KNZIN_ALLOW_DEMO_ADMIN

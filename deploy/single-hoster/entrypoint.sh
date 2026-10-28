@@ -186,7 +186,7 @@ php artisan storage:link --force || true
 # 8. Verify database connectivity, then run migrations once cleanly
 echo "[entrypoint] Verifying database connection..."
 attempt=0
-until php -r "new PDO('mysql:host=' . getenv('DB_HOST') . ';port=' . getenv('DB_PORT') . ';dbname=' . getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));" >/dev/null 2>&1; do
+until php -r "\$o = getenv('MYSQL_ATTR_SSL_CA') ? [PDO::MYSQL_ATTR_SSL_CA => getenv('MYSQL_ATTR_SSL_CA')] : []; new PDO('mysql:host=' . getenv('DB_HOST') . ';port=' . getenv('DB_PORT') . ';dbname=' . getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'), \$o);" >/dev/null 2>&1; do
     attempt=$((attempt + 1))
     if [ "$attempt" -ge 15 ]; then
         echo "[entrypoint] ERROR: Could not connect to MySQL after ${attempt} attempts." >&2
