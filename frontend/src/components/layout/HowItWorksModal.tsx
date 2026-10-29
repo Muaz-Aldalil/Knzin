@@ -233,6 +233,17 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (open && typeof window !== 'undefined') {
+      steps.forEach((item) => {
+        if (item.image) {
+          const img = new Image();
+          img.src = item.image;
+        }
+      });
+    }
+  }, [open, steps]);
+
   return (
     <ResponsiveModal forceDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveModalContent
@@ -256,7 +267,9 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
               className="flex flex-col"
             >
               {/* Top Visual Artwork Stage with Smooth 3D Carousel Slide + Scale + Blur Crossfade */}
-              <div className="relative aspect-[16/11] w-full bg-[#131722] overflow-hidden select-none">
+              <div className="relative aspect-[16/11] w-full bg-surface-elevated overflow-hidden select-none">
+                {/* Background Skeleton Shimmer while loading */}
+                <div className="absolute inset-0 bg-gradient-to-br from-surface-elevated via-surface to-surface-card animate-pulse" aria-hidden="true" />
                 {steps.map((item, idx) => {
                   const isCurrent = idx === activeStep;
                   const offsetClass = isCurrent
@@ -270,6 +283,8 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
                       key={item.step}
                       src={item.image}
                       alt={item.title}
+                      loading="eager"
+                      decoding="async"
                       aria-hidden={!isCurrent}
                       data-testid={
                         isCurrent ? `how-it-works-step-image-${item.step}` : undefined

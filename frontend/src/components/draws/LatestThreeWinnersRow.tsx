@@ -114,11 +114,20 @@ export function LatestThreeWinnersRow() {
   if (isLoading && latestThree.length === 0) {
     return (
       <section data-testid="latest-three-winners-row" className="space-y-2.5">
-        <div className="flex items-stretch gap-2.5 overflow-hidden">
+        {/* Skeleton mirrors the responsive split below so the layout never jumps on load */}
+        <div className="flex items-stretch gap-2.5 overflow-hidden md:hidden">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
               className="h-16 flex-1 min-w-[180px] rounded-2xl bg-surface border border-border-subtle animate-pulse p-3"
+            />
+          ))}
+        </div>
+        <div className="hidden md:flex flex-col gap-2.5">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-16 rounded-2xl bg-surface border border-border-subtle animate-pulse p-3"
             />
           ))}
         </div>
@@ -165,10 +174,11 @@ export function LatestThreeWinnersRow() {
         </Link>
       </div>
 
-      {/* Infinite Looping Marquee Belt (Twin w-max sub-tracks for zero-gap loop, just like ActivityTicker) */}
+      {/* Mobile: Infinite Looping Marquee Belt (Twin w-max sub-tracks for zero-gap loop, just like ActivityTicker).
+          Desktop swaps to a static stacked list below — same cards, same tokens, no motion. */}
       <div
         data-testid="latest-winners-compact-grid"
-        className="w-full overflow-hidden relative ticker-viewport group select-none"
+        className="w-full overflow-hidden relative ticker-viewport group select-none md:hidden"
       >
         <div
           tabIndex={0}
@@ -205,6 +215,22 @@ export function LatestThreeWinnersRow() {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Desktop: static stacked list — first winner on top, then second, then third. No motion.
+          Same WinnerSmallPillCard and tokens as the belt; full-width pills via flex-column stretch. */}
+      <div
+        data-testid="latest-winners-desktop-stack"
+        className="hidden md:flex flex-col gap-2.5"
+      >
+        {latestThree.map((item, idx) => (
+          <WinnerSmallPillCard
+            key={`stack-${item.id}-${idx}`}
+            item={item}
+            index={idx}
+            isAr={isAr}
+          />
+        ))}
       </div>
     </section>
   );

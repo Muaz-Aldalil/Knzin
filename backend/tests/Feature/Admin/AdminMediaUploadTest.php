@@ -21,7 +21,8 @@ class AdminMediaUploadTest extends TestCase
         $admin->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'bootstrap');
         $token = $admin->createToken('admin_token')->plainTextToken;
 
-        $file = UploadedFile::fake()->create('course_cover.jpg', 100, 'image/jpeg');
+        $jpegBytes = base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=');
+        $file = UploadedFile::fake()->createWithContent('course_cover.jpg', $jpegBytes);
 
         $response = $this->withHeaders(['Authorization' => "Bearer {$token}"])
             ->post('/api/v1/admin/media/upload-image', [

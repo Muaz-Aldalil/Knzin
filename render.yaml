@@ -79,7 +79,7 @@ services:
       - key: MAIL_USERNAME
         value: muazaldalil@gmail.com
       - key: MAIL_PASSWORD
-        value: ymyhkmufgcnaxwhq
+        sync: false
       - key: MAIL_ENCRYPTION
         value: tls
       - key: MAIL_FROM_ADDRESS

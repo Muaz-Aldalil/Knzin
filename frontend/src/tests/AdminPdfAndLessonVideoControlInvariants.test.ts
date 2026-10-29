@@ -86,9 +86,9 @@ describe('Backend PDF & Audio Upload & Media State Invariants', () => {
     assert.ok(content.includes("$hasVideo = in_array('video', $types, true);"), 'Must derive hasVideo strictly from resource_types');
     assert.ok(content.includes("$hasAudio = in_array('audio', $types, true);"), 'Must derive hasAudio strictly from resource_types');
     assert.ok(content.includes("$hasPdf = in_array('pdf', $types, true);"), 'Must derive hasPdf strictly from resource_types');
-    assert.ok(content.includes("'video_url' => $isAdmin ? $this->video_url : null"), 'Must strip raw video_url for non-admin requests');
-    assert.ok(content.includes("'audio_url' => $isAdmin ? $this->audio_url : null"), 'Must strip raw audio_url for non-admin requests');
-    assert.ok(content.includes("'pdf_url' => $isAdmin ? $this->pdf_url : null"), 'Must strip raw pdf_url for non-admin requests');
+    assert.ok(content.includes("'video_url' => $isUnlocked ? $this->video_url : null"), 'Must strip raw video_url for locked/unentitled requests');
+    assert.ok(content.includes("'audio_url' => $isUnlocked ? $this->audio_url : null"), 'Must strip raw audio_url for locked/unentitled requests');
+    assert.ok(content.includes("'pdf_url' => $isUnlocked ? $this->pdf_url : null"), 'Must strip raw pdf_url for locked/unentitled requests');
   });
 
   it('MediaProtectionService respects disabled modalities and suppresses stream/audio/pdf URL generation when disabled', () => {

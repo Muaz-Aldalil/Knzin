@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Ping Backend Health Endpoint
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://knzin-backend.onrender.com/api/v1/health)
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://knzin-test.onrender.com/api/v1/health)
           echo "Render Health Endpoint HTTP Status: $STATUS"
           if [ "$STATUS" -ne 200 ]; then
             echo "Warning: Backend responded with non-200 status $STATUS"
