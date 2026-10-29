@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>رمز التحقق | كَنزين</title>
+    <title>رمز التحقق | كنزين</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; direction: rtl;">
     <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 40px 16px;">
@@ -21,7 +21,7 @@
                                 </tr>
                             </table>
                             <h1 style="margin: 16px 0 4px 0; font-size: 22px; font-weight: 800; color: #0f172a; text-align: center; letter-spacing: -0.5px;">
-                                كَنزين | KNZiN
+                                كنزين | KNZiN
                             </h1>
                             <p style="margin: 0; font-size: 13px; color: #64748b; text-align: center;">
                                 منصة الدورات المهنية والجوائز الترويجية
@@ -36,7 +36,7 @@
                                 رمز التحقق لتسجيل الدخول
                             </h2>
                             <p style="margin: 0 0 28px 0; font-size: 14px; line-height: 1.6; color: #475569; text-align: center;">
-                                استخدم الرمز المكون من 6 أرقام أدناه لتأكيد دخولك السريع إلى حسابك في كَنزين.
+                                استخدم الرمز المكون من 6 أرقام أدناه لتأكيد دخولك السريع إلى حسابك في كنزين.
                             </p>
 
                             <!-- Code Box -->
@@ -52,7 +52,7 @@
                             <!-- Security Notice -->
                             <div style="background-color: #fef2f2; border: 1px solid #fee2e2; border-radius: 12px; padding: 14px 16px; margin: 0 0 24px 0;">
                                 <p style="margin: 0; font-size: 12px; color: #b91c1c; line-height: 1.5; text-align: start;">
-                                    ⚠️ <strong>تنبيه أمان:</strong> لا تشارك هذا الرمز مع أي شخص. فريق كَنزين لن يطلب منك هذا الرمز أبداً. إذا لم تقم بطلب هذا الرمز، يمكنك تجاهل هذه الرسالة بأمان.
+                                    ⚠️ <strong>تنبيه أمان:</strong> لا تشارك هذا الرمز مع أي شخص. فريق كنزين لن يطلب منك هذا الرمز أبداً. إذا لم تقم بطلب هذا الرمز، يمكنك تجاهل هذه الرسالة بأمان.
                                 </p>
                             </div>
 
@@ -69,7 +69,7 @@
                     <tr>
                         <td style="padding: 24px 32px; background-color: #f8fafc; border-top: 1px solid #f1f5f9; text-align: center;">
                             <p style="margin: 0 0 8px 0; font-size: 12px; color: #94a3b8;">
-                                © {{ date('Y') }} منصة كَنزين (KNZiN). جميع الحقوق محفوظة.
+                                © {{ date('Y') }} منصة كنزين (KNZiN). جميع الحقوق محفوظة.
                             </p>
                             <p style="margin: 0; font-size: 11px; color: #cbd5e1;">
                                 تطوير وتشغيل ديجتال أيج للحلول التقنية (DigAge)

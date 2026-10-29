@@ -8,7 +8,7 @@
 | `/sw.js` | Service Worker (`public/sw.js` $\rightarrow$ `/sw.js`) | Public | Manages `knzin-shell-v1`, enforces `NetworkOnly` on `/api/*`, `/storage/*`, and `/media/*`, serves `/offline.html` on navigation failure |
 | `/offline.html` | Static Fallback (`public/offline.html`) | Public | Self-contained bilingual (AR/EN) AMOLED/Light offline recovery page with 1-tap retry |
 | `/icons/*.png` | Static Assets (`public/icons/`) | Public | `icon-192x192.png`, `icon-512x512.png`, `icon-maskable-512x512.png`, and `apple-touch-icon.png` (`180x180`) |
-| `/[locale]/profile` | App Route (`src/app/[locale]/profile/page.tsx`) | Public / Auth | Displays persistent **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** card when `!isStandalone` |
+| `/[locale]/profile` | App Route (`src/app/[locale]/profile/page.tsx`) | Public / Auth | Displays persistent **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** card when `!isStandalone` |
 | `/[locale]/courses/[slug]/learn` | App Route (`src/app/[locale]/courses/[slug]/learn/page.tsx`) | Public / Auth | Hosts `LessonPlayerClientView.tsx`, `LessonAudioPdfStage.tsx`, and `LessonPdfStage.tsx` (`?part=1..6`) with embedded no-download audio/PDF playback and in-lesson `40%` referral share bar |
 | `/[locale]/dashboard` (`كورساتي`) | App Route (`EnrolledCourseCard.tsx`) | Auth | Displays enrolled courses with direct **"متابعة التعلم"** and **"شارك واكسب 40%"** pre-written referral share trigger |
 | `/[locale]/affiliate` | App Route (`ReferralLinkCard.tsx`) | Public / Auth | Displays the pre-written persuasive referral share message preview box + 1-tap Copy Ready Message / WhatsApp / Telegram / Native Share |
@@ -26,7 +26,7 @@ flowchart TD
     C -- "No (Running in Browser Tab)" --> E{"Detect Install Capability"}
     E -- "Chromium / Android (beforeinstallprompt)" --> F["Capture DeferredPrompt & Enable 1-Tap Install Trigger"]
     E -- "iOS Safari (iPhone / iPad)" --> G["Enable iOS Guided Vaul Drawer Trigger"]
-    F --> H["User Taps 'تثبيت تطبيق كَنزين'"]
+    F --> H["User Taps 'تثبيت تطبيق كنزين'"]
     H --> I["Invoke deferredPrompt.prompt()"]
     G --> J["Open ResponsiveModal Bottom Sheet with 2-Step iOS Share -> Add to Home Screen Guide"]
     D --> K["Learner Opens Unlocked Course Part in LessonPlayerClientView"]
@@ -45,7 +45,7 @@ flowchart TD
 |---|---|
 | **Idle** | **Install Prompt**: When `!isStandalone`, the install card is visible in `/[locale]/profile` and `MobileNavSheet.tsx` (plus a non-blocking mobile bottom banner if not dismissed within the last 7 days).<br>**Embedded Player & Referral Share**: Unlocked lessons (`isUnlocked === true`) render the in-page MP3 player (`controlsList="nodownload"`), embedded PDF viewer (`#toolbar=0`), and **"شارك واكسب 40%"** button; `/affiliate` renders the pre-written referral message preview card. |
 | **Loading / Pending** | **Install Prompt**: Tapping **"تثبيت الآن" (`Install Now`)** disables the button and shows a spinning indicator while awaiting `deferredPrompt.userChoice`.<br>**Playback Auth**: `useLessonPlayback` shows a skeleton loader while verifying entitlement and fetching `audio_url` / `pdf_url` for paid parts (`part >= 2`). |
-| **Success** | **Install Prompt**: On `appinstalled` or when launched in `standalone` mode, a top-drop `Sonner` toast confirms **"تم تثبيت تطبيق كَنزين بنجاح!"** and all install UI hides.<br>**Pre-Written Referral Share**: Tapping **"نسخ الرسالة الجاهزة مع الرابط"** copies the complete persuasive message + URL to the clipboard and fires a `Sonner` confirmation toast (**"تم نسخ رسالة المشاركة الجاهزة مع رابط الإحالة الخاص بك!"**). |
+| **Success** | **Install Prompt**: On `appinstalled` or when launched in `standalone` mode, a top-drop `Sonner` toast confirms **"تم تثبيت تطبيق كنزين بنجاح!"** and all install UI hides.<br>**Pre-Written Referral Share**: Tapping **"نسخ الرسالة الجاهزة مع الرابط"** copies the complete persuasive message + URL to the clipboard and fires a `Sonner` confirmation toast (**"تم نسخ رسالة المشاركة الجاهزة مع رابط الإحالة الخاص بك!"**). |
 | **Error / Offline Fallback** | **Network Drop**: Switching offline triggers a top-drop `Sonner` warning (**"أنت الآن في وضع عدم الاتصال"**), and uncached route navigations render `/offline.html` with a **"إعادة المحاولة" (`Try Again`)** button.<br>**Embedded PDF Fallback**: If an older mobile WebView cannot render an inline PDF iframe, it displays an in-page retry message without exposing a raw file download button. |
 | **Empty / Hidden** | When `isStandalone === true` (already running inside the installed app), all install prompts render `null` so zero screen real estate is wasted. On locked course parts (`!isUnlocked`), neither `audio_url` nor `pdf_url` is rendered. |
 

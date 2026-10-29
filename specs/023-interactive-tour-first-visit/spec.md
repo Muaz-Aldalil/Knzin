@@ -27,7 +27,7 @@ A first-time visitor arriving on `/[locale]` with no `knzin_public_tour_v1` key 
 
 ### User Story 2 - Remove "Start Interactive Tour" Button from How KNZiN Works Pop-Up (Priority: P1)
 
-When any visitor or user opens the **How KNZiN Works** (`كيف يعمل كَنزين؟`) pop-up (`HowItWorksModal.tsx`), the **Start Interactive Tour** button (`data-testid="how-it-works-start-tour"`) is absent, the existing **Close** (`إغلاق` / `Close`) button remains functional, and all 4 explanatory steps and styling are preserved.
+When any visitor or user opens the **How KNZiN Works** (`كيف يعمل كنزين؟`) pop-up (`HowItWorksModal.tsx`), the **Start Interactive Tour** button (`data-testid="how-it-works-start-tour"`) is absent, the existing **Close** (`إغلاق` / `Close`) button remains functional, and all 4 explanatory steps and styling are preserved.
 
 **Why this priority**: Satisfies the explicit requirement to remove manual tour restarting from the **How KNZiN Works** pop-up while keeping the informational modal intact.
 

@@ -33,7 +33,7 @@ class AdminAuthService
 
     public const DEFAULT_DEMO_QUESTIONS = [
         1 => [
-            'question_text' => 'ما هو الاسم الرمزي لمشروع كَنزين؟ (What is the KNZiN project codename?)',
+            'question_text' => 'ما هو الاسم الرمزي لمشروع كنزين؟ (What is the KNZiN project codename?)',
             'answer' => 'knzin-vault',
         ],
         2 => [

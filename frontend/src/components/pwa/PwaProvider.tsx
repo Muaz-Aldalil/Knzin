@@ -185,7 +185,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       }
       toast.success(
         isRtl
-          ? 'تم تثبيت تطبيق كَنزين على جهازك بنجاح!'
+          ? 'تم تثبيت تطبيق كنزين على جهازك بنجاح!'
           : 'KNZiN app has been installed on your device!'
       );
     };

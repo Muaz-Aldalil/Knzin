@@ -1,7 +1,7 @@
 # 01 — Product Requirements Document (PRD): Polymarket-Inspired Interactive Draw Carousel, Last 3 Winners Row, Search Dropdown & Onboarding Refinement (`025-polymarket-interactive-draws-and-ux`)
 
 ## 1. Executive Summary & Core Value Proposition
-KNZiN (`كَنزين`) is upgrading four high-visibility storefront interaction surfaces to match the tactile, high-clarity UX patterns demonstrated in Polymarket while preserving 100% of KNZiN's bilingual (`AR` / `EN`) vocational training and promotional draw domain rules:
+KNZiN (`كنزين`) is upgrading four high-visibility storefront interaction surfaces to match the tactile, high-clarity UX patterns demonstrated in Polymarket while preserving 100% of KNZiN's bilingual (`AR` / `EN`) vocational training and promotional draw domain rules:
 
 1. **Requirement 1 — Polymarket-Style Split Showcase: Draw Card on Left & Last 3 Winners on Right (`Desktop`), Winners First then Draw Card (`Resized`) (`LatestThreeWinnersRow.tsx`, `HeroGrandPrizeCountdown.tsx`, & `CatalogClientView.tsx`)**:
    - Directly **after the Hero section** (`data-testid="hero-section"`), render a unified showcase grid (`data-testid="draws-and-winners-showcase"`):

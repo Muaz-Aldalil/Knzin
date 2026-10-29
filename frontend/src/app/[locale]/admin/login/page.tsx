@@ -161,7 +161,7 @@ function AdminLoginContent() {
           parsedQuestions.length === 3
             ? parsedQuestions
             : [
-                { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كَنزين؟' },
+                { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كنزين؟' },
                 { index: 2, question_text: 'ما هي مدينة التأسيس الإدارية؟' },
                 { index: 3, question_text: 'ما هو رقم المفتاح الأمني للمشرف؟' },
               ]
@@ -221,7 +221,7 @@ function AdminLoginContent() {
         challenge.default_questions && challenge.default_questions.length === 3
           ? challenge.default_questions
           : [
-              { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كَنزين؟' },
+              { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كنزين؟' },
               { index: 2, question_text: 'ما هي مدينة التأسيس الإدارية؟' },
               { index: 3, question_text: 'ما هو رقم المفتاح الأمني للمشرف؟' },
             ]
@@ -341,7 +341,7 @@ function AdminLoginContent() {
       if (res.step === 'setup_security_questions') {
         setQuestions(
           res.default_questions ?? [
-            { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كَنزين؟' },
+            { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كنزين؟' },
             { index: 2, question_text: 'ما هي مدينة التأسيس الإدارية؟' },
             { index: 3, question_text: 'ما هو رقم المفتاح الأمني للمشرف؟' },
           ]

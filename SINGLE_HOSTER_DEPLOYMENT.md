@@ -67,7 +67,7 @@ On first boot, [`deploy/single-hoster/entrypoint.sh`](file:///d:/Work%20Projects
 - **Admin Email**: `admin@knzin.com`
 - **Admin Password**: `Admin@123456`
 - **Admin Security Questions**:
-  1. Codename (`ما هو الاسم الرمزي لمشروع كَنزين؟`): `knzin-vault`
+  1. Codename (`ما هو الاسم الرمزي لمشروع كنزين؟`): `knzin-vault`
   2. Founding City (`ما هي مدينة التأسيس الإدارية؟`): `baghdad`
   3. Security PIN (`ما هو رقم المفتاح الأمني للمشرف؟`): `778899`
 

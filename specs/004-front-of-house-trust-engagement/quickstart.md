@@ -61,12 +61,12 @@ npm test
 ### Scenario 1: Onboarding "How It Works" 1-to-2 Click Verification
 1. Navigate to `http://localhost:3000/ar`.
 2. **Desktop (&ge;1024px)**:
-   - Click the prominent button `«كيف تعمل كَنزين؟»` in the Header HUD navbar (1 click).
+   - Click the prominent button `«كيف تعمل كنزين؟»` in the Header HUD navbar (1 click).
    - Verify modal opens instantly, focus is trapped inside the dialog, and all 3 sequential steps render cleanly with icons.
    - Press `Escape` &rarr; verify dialog dismisses and focus restores to the trigger button.
 3. **Mobile (<1024px)**:
    - Click the `?` (HelpCircle) shortcut icon in the mobile top HUD (1 click) &rarr; verify dialog opens.
-   - Close dialog, open mobile drawer (hamburger menu) &rarr; click `«كيف تعمل كَنزين؟»` (2 clicks) &rarr; verify dialog opens.
+   - Close dialog, open mobile drawer (hamburger menu) &rarr; click `«كيف تعمل كنزين؟»` (2 clicks) &rarr; verify dialog opens.
 
 ### Scenario 2: The Hook Narrative & Anchor Clearance Verification
 1. Navigate to `http://localhost:3000/ar`.

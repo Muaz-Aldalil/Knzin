@@ -68,7 +68,7 @@ Read and verify the exact implementation of these files before making any edits:
 - Keep all desktop (`>= 1024px`, `lg:flex` / `xl:flex`) elements and behavior 100% unchanged.
 - Preserve the exact source ordering of `toggleTheme`, `toggleLanguage`, and `setIsHowItWorksOpen(true)` inside `HeaderHUD.tsx` (`headerHud.indexOf('toggleTheme') < headerHud.indexOf('toggleLanguage') < headerHud.indexOf('setIsHowItWorksOpen(true)')`, required by `NavbarDropdownInvariants.test.ts`), and never introduce the substring `localStorage` into `HeaderHUD.tsx` (forbidden by `RoleAwareNavigation.test.ts`).
 - On Mobile & Tablet (`< 1024px`, `lg:hidden`):
-  - **Logical Start**: Keep the Brand Logo (`كَنزين` / `KNZIN`, lines `193–207`).
+  - **Logical Start**: Keep the Brand Logo (`كنزين` / `KNZIN`, lines `193–207`).
   - **Logical End**:
     - Keep the Mobile Search icon trigger button (`lg:hidden`, lines `301–309`, `onClick={() => setIsSearchOpen(true)}`).
     - Insert a Mobile Wallet Balance pill right after line `309` (`<Link href="/affiliate" className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-secondary hover:text-content-primary text-xs font-medium transition-colors shrink-0" title={isRtl ? 'رصيد المحفظة والأرباح' : 'Wallet & Earnings'} aria-label={isRtl ? 'رصيد المحفظة والأرباح' : 'Wallet & Earnings'}>`) containing `<Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />` and `<span><bdi dir="ltr">0</bdi> {tCommon('currencyIqd')}</span>`.
@@ -146,7 +146,7 @@ Read and verify the exact implementation of these files before making any edits:
   - Add `overflow-y-auto` to `SheetContent` so short mobile screens scroll smoothly without clipping the footer toggles.
   - Pass `totalTickets?: number` and `onOpenTickets?: () => void` from `HeaderHUD.tsx` into `MobileNavSheet` so the Tickets card inside the sheet displays `<bdi dir="ltr">{totalTickets}</bdi>` (instead of hardcoded `0`) and opens `TicketLedgerDrawer` on click, and make the adjacent Wallet card a `<Link href="/affiliate" onClick={close}>`.
   - Add an Interactive Tour replay button (`useTour().startTour('public')`) inside `MobileNavSheet` right below the `How It Works` button so mobile users can replay the onboarding tour from their Profile sheet.
-  - Strictly preserve `data-testid="mobile-sheet-theme-toggle"` above `data-testid="mobile-sheet-language-toggle"` and `{isRtl ? 'ك' : 'K'}` / `{isRtl ? 'كَنزين' : 'KNZIN'}`.
+  - Strictly preserve `data-testid="mobile-sheet-theme-toggle"` above `data-testid="mobile-sheet-language-toggle"` and `{isRtl ? 'ك' : 'K'}` / `{isRtl ? 'كنزين' : 'KNZIN'}`.
 - In `frontend/src/components/tour/TourProvider.tsx` (`lines 57–89`):
   - Update DOM target lookup (`updateTargetRect` and the scroll `useEffect`) to pick the first **visible** matching element (`const nodes = Array.from(document.querySelectorAll(currentStep.targetSelector)); const el = nodes.find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || null;`) so `data-tour="header-tickets"` and `data-tour="header-menu"` automatically spotlight the desktop header buttons on `>= 1024px` and the mobile bottom bar tabs on `< 1024px`.
 - In `frontend/src/components/tour/TourSpotlightOverlay.tsx` (`lines 87–132`):

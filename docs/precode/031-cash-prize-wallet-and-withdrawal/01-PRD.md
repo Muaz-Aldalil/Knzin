@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Value Proposition
 
-KNZiN (`كَنزين`) is a bilingual (Arabic/English) EdTech, Promotional Prize Draw, and 40% Instant Affiliate Commission platform where learners purchase educational courses, receive complimentary draw tickets, and earn cash rewards and promotional awards.
+KNZiN (`كنزين`) is a bilingual (Arabic/English) EdTech, Promotional Prize Draw, and 40% Instant Affiliate Commission platform where learners purchase educational courses, receive complimentary draw tickets, and earn cash rewards and promotional awards.
 
 Previously, when an Administrator granted a promotional cash award (`PromotionalAward` with `valuation_usd_cents > 0`, such as a `$10.00 USD` prize titled `"you won"`) to a learner, `PromotionalAwardService::grant()` only inserted a row into `promotional_awards` and dispatched `PromotionalAwardGrantedNotification` pointing to `/tickets` with the label `"عرض تذاكر السحب"` (`"View My Tickets"`). It **never credited** the user's withdrawable financial wallet ledger (`affiliate_ledger_entries`), and `/[locale]/tickets` (`TicketsPageView.tsx`) only displayed raffle ticket serials—leaving the user with a `$0.00` wallet and a `"No Draw Tickets Yet"` empty state despite winning a `$10.00` cash prize.
 

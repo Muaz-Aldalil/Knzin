@@ -254,7 +254,7 @@ export function LessonPdfStage({
                   </h4>
                   <p className="text-xs text-slate-400 max-w-sm">
                     {isAr
-                      ? 'المستند متاح للقراءة المباشرة داخل تطبيق كَنزين فقط دون تحميل خارجي.'
+                      ? 'المستند متاح للقراءة المباشرة داخل تطبيق كنزين فقط دون تحميل خارجي.'
                       : 'This document is protected for inline reading inside KNZiN only.'}
                   </p>
                 </div>

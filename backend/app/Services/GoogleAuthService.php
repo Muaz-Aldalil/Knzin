@@ -53,7 +53,7 @@ class GoogleAuthService
     {
         if ($this->isMockMode()) {
             $email = $mockEmail ?: 'mock_student_' . Str::random(5) . '@example.com';
-            $name = 'طالب كَنزين';
+            $name = 'طالب كنزين';
             if ($mockEmail) {
                 $existingUser = User::where('email', $email)->first();
                 if ($existingUser && !empty($existingUser->display_name) && $existingUser->display_name !== 'مشرف المنصة') {
@@ -92,7 +92,7 @@ class GoogleAuthService
     {
         if ($this->isMockMode()) {
             $email = strtolower(trim((string) $request->input('mock_email', 'mock_student@example.com')));
-            $name = (string) $request->input('mock_name', 'طالب كَنزين');
+            $name = (string) $request->input('mock_name', 'طالب كنزين');
             $providerId = (string) $request->input('mock_sub', 'mock_sub_' . md5($email));
             $avatarUrl = 'https://ui-avatars.com/api/?name=' . urlencode($name);
         } else {
@@ -129,7 +129,7 @@ class GoogleAuthService
             ];
 
             $isPlaceholderName = empty($googleUser->display_name)
-                || in_array($googleUser->display_name, ['ضيف', 'طالب كَنزين', 'مشرف المنصة'], true);
+                || in_array($googleUser->display_name, ['ضيف', 'طالب كنزين', 'مشرف المنصة'], true);
 
             if (!empty($name) && $isPlaceholderName) {
                 $updateData['display_name'] = $name;
@@ -197,7 +197,7 @@ class GoogleAuthService
             if (!str_contains($email, '@')) {
                 $email = 'mock_student_' . Str::random(5) . '@example.com';
             }
-            $name = 'طالب كَنزين';
+            $name = 'طالب كنزين';
             $providerId = 'mock_sub_' . md5($email);
             $avatarUrl = 'https://ui-avatars.com/api/?name=' . urlencode($name);
         } else {
@@ -239,7 +239,7 @@ class GoogleAuthService
             }
 
             $email = strtolower(trim((string) $payload['email']));
-            $name = (string) ($payload['name'] ?? $payload['given_name'] ?? 'طالب كَنزين');
+            $name = (string) ($payload['name'] ?? $payload['given_name'] ?? 'طالب كنزين');
             $providerId = (string) $payload['sub'];
             $avatarUrl = $payload['picture'] ?? null;
         }
@@ -275,7 +275,7 @@ class GoogleAuthService
             }
 
             $isPlaceholderName = empty($user->display_name)
-                || in_array($user->display_name, ['ضيف', 'طالب كَنزين', 'مشرف المنصة'], true);
+                || in_array($user->display_name, ['ضيف', 'طالب كنزين', 'مشرف المنصة'], true);
 
             if (!empty($name) && $isPlaceholderName) {
                 $updateData['display_name'] = $name;

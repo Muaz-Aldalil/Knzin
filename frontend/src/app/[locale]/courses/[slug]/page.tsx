@@ -17,20 +17,20 @@ export async function generateMetadata({
     return buildLocalizedMetadata({
       locale,
       pathname: `/courses/${slug}`,
-      titleAr: 'الدورة التدريبية | كَنزين',
+      titleAr: 'الدورة التدريبية | كنزين',
       titleEn: 'Vocational Course | KNZiN',
-      descriptionAr: 'تصفح الدورات المهنية التطبيقية على منصة كَنزين.',
+      descriptionAr: 'تصفح الدورات المهنية التطبيقية على منصة كنزين.',
       descriptionEn: 'Explore practical vocational courses on KNZiN.',
       noIndex: true,
     });
   }
 
-  const titleAr = `${course.title_ar || course.title_en} | كَنزين`;
+  const titleAr = `${course.title_ar || course.title_en} | كنزين`;
   const titleEn = `${course.title_en || course.title_ar} | KNZiN`;
   const descriptionAr =
     course.description_ar ||
     course.description_en ||
-    'دورة تدريبية مهنية تطبيقية على منصة كَنزين مع تذاكر سحب ترويجية مجانية مرفقة.';
+    'دورة تدريبية مهنية تطبيقية على منصة كنزين مع تذاكر سحب ترويجية مجانية مرفقة.';
   const descriptionEn =
     course.description_en ||
     course.description_ar ||

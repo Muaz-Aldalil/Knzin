@@ -1,7 +1,7 @@
 # 01 — Product Requirements Document (PRD): Installable PWA, Embedded Anti-Piracy Player & Pre-Written Referral Share (`020-installable-pwa`)
 
 ## 1. Executive Summary & Value Proposition
-KNZiN (`كَنزين`) serves a predominantly mobile learner and affiliate audience in Iraq and across the Arab world who discover vocational micro-courses (`$2.00` per modular part, `$10.00` per full 6-part bundle) through TikTok, Instagram, Facebook, and WhatsApp links. To maximize learner retention, protect intellectual property, and drive daily `40%` affiliate viral loops, KNZiN requires three tightly coupled capabilities in `020-installable-pwa`:
+KNZiN (`كنزين`) serves a predominantly mobile learner and affiliate audience in Iraq and across the Arab world who discover vocational micro-courses (`$2.00` per modular part, `$10.00` per full 6-part bundle) through TikTok, Instagram, Facebook, and WhatsApp links. To maximize learner retention, protect intellectual property, and drive daily `40%` affiliate viral loops, KNZiN requires three tightly coupled capabilities in `020-installable-pwa`:
 
 1. **Installable Standalone Mobile App (`display: "standalone"`)**:
    - Eliminates browser address bars and bottom navigation toolbars that compete with KNZiN's sticky `HeaderHUD` and bottom navigation bar.
@@ -25,7 +25,7 @@ KNZiN (`كَنزين`) serves a predominantly mobile learner and affiliate audie
 ### 2.1 Primary Personas
 1. **Iraqi & Arab Mobile Learner (`المتدرب عبر الهاتف`)**:
    - **Goals**: Install KNZiN in one tap to the phone Home Screen, launch it full-screen like a native app, study unlocked course PDF guides and MP3 audio summaries inside the embedded in-app viewer (`LessonAudioPdfStage.tsx` & `LessonPdfStage.tsx`), and share a ready-made persuasive referral message from `كورساتي` to earn `40%` USD commissions (`$0.80` per part / `$4.00` per bundle).
-   - **Journey**: Visits KNZiN on Android Chrome or iOS Safari $\rightarrow$ Taps **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** $\rightarrow$ Launches KNZiN from Home Screen in `display: "standalone"` mode $\rightarrow$ Opens an unlocked lesson part (`part=1..6`) to listen to the embedded audio and read the embedded PDF (with zero download buttons) $\rightarrow$ Taps **"شارك الكورس واكسب 40%"** to share the pre-written message with friends on WhatsApp/Telegram.
+   - **Journey**: Visits KNZiN on Android Chrome or iOS Safari $\rightarrow$ Taps **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** $\rightarrow$ Launches KNZiN from Home Screen in `display: "standalone"` mode $\rightarrow$ Opens an unlocked lesson part (`part=1..6`) to listen to the embedded audio and read the embedded PDF (with zero download buttons) $\rightarrow$ Taps **"شارك الكورس واكسب 40%"** to share the pre-written message with friends on WhatsApp/Telegram.
 2. **Affiliate Partner (`شريك الـ 40%`) & Platform Admin (`مدير المنصة`)**:
    - **Goals**: Promoters copy or share the pre-written promotional message with their unique `?ref=` link in 1 tap; Platform Admins customize the Arabic and English referral share template anytime from `/admin/landing/affiliate-portal` using the `[رابط_الإحالة_هنا]` placeholder.
 
@@ -35,11 +35,11 @@ KNZiN (`كَنزين`) serves a predominantly mobile learner and affiliate audie
 
 ### P0 (Must Have)
 - **FR-001 (W3C Web App Manifest — `src/app/manifest.ts`)**:
-  - Serve `/manifest.webmanifest` via Next.js Metadata API with `name: "كَنزين | KNZiN"`, `short_name: "كَنزين"`, `id: "/ar"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `display: "standalone"`, `dir: "rtl"`, `lang: "ar"`, `orientation: "portrait"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and multi-resolution icons (`192x192`, `512x512`, and `maskable` `512x512`).
+  - Serve `/manifest.webmanifest` via Next.js Metadata API with `name: "كنزين | KNZiN"`, `short_name: "كنزين"`, `id: "/ar"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `display: "standalone"`, `dir: "rtl"`, `lang: "ar"`, `orientation: "portrait"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and multi-resolution icons (`192x192`, `512x512`, and `maskable` `512x512`).
 - **FR-002 (Apple iOS WebKit Standalone Configuration)**:
-  - Export `Viewport` (`themeColor`, `viewportFit: "cover"`) and `Metadata` (`manifest: "/manifest.webmanifest"`, `appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "كَنزين" }`, and Apple Touch Icon `/icons/apple-touch-icon.png`) in `src/app/[locale]/layout.tsx`.
+  - Export `Viewport` (`themeColor`, `viewportFit: "cover"`) and `Metadata` (`manifest: "/manifest.webmanifest"`, `appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "كنزين" }`, and Apple Touch Icon `/icons/apple-touch-icon.png`) in `src/app/[locale]/layout.tsx`.
 - **FR-003 (Platform-Aware Install Prompt & iOS Guided Drawer — `PwaProvider.tsx` & `InstallPwaModal.tsx`)**:
-  - **Android / Chromium (`beforeinstallprompt`)**: Intercept and store the deferred `BeforeInstallPromptEvent`, exposing a 1-tap native install trigger (`تثبيت تطبيق كَنزين` / `Install KNZiN App`).
+  - **Android / Chromium (`beforeinstallprompt`)**: Intercept and store the deferred `BeforeInstallPromptEvent`, exposing a 1-tap native install trigger (`تثبيت تطبيق كنزين` / `Install KNZiN App`).
   - **iOS Safari (`iPhone|iPad|iPod` when `!navigator.standalone`)**: Open a swipeable Vaul bottom-sheet drawer (`ResponsiveModal`) presenting the 2-step visual guide: **1. Tap Share (`مشاركة`) $\rightarrow$ 2. Tap "Add to Home Screen" (`إضافة إلى الشاشة الرئيسية`)**.
   - **Standalone Suppression**: Automatically hide all install banners, menu items, and profile install cards when `window.matchMedia('(display-mode: standalone)').matches` or `(window.navigator as any).standalone === true`.
 - **FR-004 (Service Worker & Strict `NetworkOnly` API/Media Guard — `public/sw.js`)**:
@@ -66,12 +66,12 @@ KNZiN (`كَنزين`) serves a predominantly mobile learner and affiliate audie
 
 ### User Story 1 — Android / Chromium 1-Tap Home Screen Installation (Priority: P0)
 - **Given** a learner visiting KNZiN on Android Chrome in standard browser mode (`display-mode: browser`),
-- **When** the browser fires `beforeinstallprompt` and the learner taps **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)**,
-- **Then** the native Android OS installation dialog opens, installs KNZiN to the device Home Screen with the `كَنزين` icon, and launching that icon opens KNZiN in full-screen `display: "standalone"` mode with zero browser URL bar.
+- **When** the browser fires `beforeinstallprompt` and the learner taps **"تثبيت تطبيق كنزين" (`Install KNZiN App`)**,
+- **Then** the native Android OS installation dialog opens, installs KNZiN to the device Home Screen with the `كنزين` icon, and launching that icon opens KNZiN in full-screen `display: "standalone"` mode with zero browser URL bar.
 
 ### User Story 2 — iOS Safari Add-to-Home-Screen Guided Drawer (Priority: P0)
 - **Given** a learner visiting KNZiN on iPhone Safari where `navigator.standalone` is `false`,
-- **When** the learner taps **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** from the mobile banner, navigation sheet, or `/profile`,
+- **When** the learner taps **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** from the mobile banner, navigation sheet, or `/profile`,
 - **Then** a swipeable bottom-sheet drawer (`ResponsiveModal`) opens with clear bilingual instructions (`1. اضغط على زر المشاركة -> 2. اضغط على إضافة إلى الشاشة الرئيسية`), and once added and launched from the iOS Home Screen, KNZiN runs full-screen with all install prompts hidden.
 
 ### User Story 3 — In-Platform Embedded Audio/PDF Player (Zero Download) & Admin-Editable `40%` Referral Share Template (Priority: P0)

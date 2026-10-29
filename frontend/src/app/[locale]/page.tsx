@@ -15,7 +15,7 @@ export async function generateMetadata({
   return buildLocalizedMetadata({
     locale,
     pathname: '',
-    titleAr: 'كَنزين | منصة الدورات المهنية والجوائز الترويجية في العراق',
+    titleAr: 'كنزين | منصة الدورات المهنية والجوائز الترويجية في العراق',
     titleEn: 'KNZiN | Practical Vocational Courses & Promotional Prizes in Iraq & MENA',
     descriptionAr:
       'تعلم مهناً عملية مطلوبة في السوق العراقي والعربي عبر دورات تطبيقية مركزة (2$ للجزء أو 10$ للباقة الكاملة) واحصل تلقائياً على تذاكر سحب ترويجية مجانية وعمولة شراكة 40%.',

@@ -100,30 +100,30 @@ class SiteWideCmsTest extends TestCase
         $shellPayload = [
             'ticker_enabled' => false,
             'whatsapp_url' => 'https://wa.me/9647701234567',
-            'footer_copyright_ar' => 'حقوق مخصصة كَنزين 2026',
+            'footer_copyright_ar' => 'حقوق مخصصة كنزين 2026',
         ];
 
         $shellResponse = $this->withHeaders($headers)->putJson('/api/v1/admin/cms/landing/site_shell', $shellPayload);
         $shellResponse->assertStatus(200);
         $this->assertFalse($shellResponse->json('data.content.ticker_enabled'));
         $this->assertEquals('https://wa.me/9647701234567', $shellResponse->json('data.content.whatsapp_url'));
-        $this->assertEquals('حقوق مخصصة كَنزين 2026', $shellResponse->json('data.content.footer_copyright_ar'));
+        $this->assertEquals('حقوق مخصصة كنزين 2026', $shellResponse->json('data.content.footer_copyright_ar'));
 
         // 2. Update checkout_cart
         $cartPayload = [
-            'trust_headline_ar' => 'ضمان كَنزين الذهبي للدفع الآمن',
+            'trust_headline_ar' => 'ضمان كنزين الذهبي للدفع الآمن',
             'trust_headline_en' => 'KNZiN Golden Checkout Guarantee',
         ];
 
         $cartResponse = $this->withHeaders($headers)->putJson('/api/v1/admin/cms/landing/checkout_cart', $cartPayload);
         $cartResponse->assertStatus(200);
-        $this->assertEquals('ضمان كَنزين الذهبي للدفع الآمن', $cartResponse->json('data.content.trust_headline_ar'));
+        $this->assertEquals('ضمان كنزين الذهبي للدفع الآمن', $cartResponse->json('data.content.trust_headline_ar'));
 
         // 3. Confirm persistence via public endpoint
         $publicResponse = $this->getJson('/api/v1/content/site-wide');
         $publicResponse->assertStatus(200);
         $this->assertFalse($publicResponse->json('data.sections.site_shell.ticker_enabled'));
-        $this->assertEquals('ضمان كَنزين الذهبي للدفع الآمن', $publicResponse->json('data.sections.checkout_cart.trust_headline_ar'));
+        $this->assertEquals('ضمان كنزين الذهبي للدفع الآمن', $publicResponse->json('data.sections.checkout_cart.trust_headline_ar'));
 
         // 4. Verify audit log entry
         $this->assertDatabaseHas('admin_activity_logs', [
@@ -139,7 +139,7 @@ class SiteWideCmsTest extends TestCase
 
         $payload = [
             'hero_title_en' => 'Promotional Raffles <script>alert("hacked")</script>',
-            'hero_title_ar' => 'سحوبات كَنزين الترويجية <img src="x" onerror="alert(1)">',
+            'hero_title_ar' => 'سحوبات كنزين الترويجية <img src="x" onerror="alert(1)">',
         ];
 
         $response = $this->withHeaders($headers)->putJson('/api/v1/admin/cms/landing/raffle_arena', $payload);
@@ -147,7 +147,7 @@ class SiteWideCmsTest extends TestCase
 
         // Scripts/tags stripped
         $this->assertEquals('Promotional Raffles alert("hacked")', $response->json('data.content.hero_title_en'));
-        $this->assertEquals('سحوبات كَنزين الترويجية', $response->json('data.content.hero_title_ar'));
+        $this->assertEquals('سحوبات كنزين الترويجية', $response->json('data.content.hero_title_ar'));
     }
 
     public function test_unauthenticated_and_unauthorized_admin_access_are_rejected(): void

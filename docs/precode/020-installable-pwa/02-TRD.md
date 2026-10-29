@@ -6,7 +6,7 @@ KNZiN runs on **Next.js 16 (App Router)** with `next-intl` localized routing (`/
 1. **Server-Generated W3C Manifest (`frontend/src/app/manifest.ts`)**:
    - Uses Next.js native `MetadataRoute.Manifest` to serve `/manifest.webmanifest` at the root scope (`scope: "/"`), ensuring both `/ar/*` and `/en/*` routes stay inside the standalone application window (`display: "standalone"`, `start_url: "/ar?source=pwa"`).
 2. **Root Viewport & iOS WebKit Standalone Metadata (`frontend/src/app/[locale]/layout.tsx`)**:
-   - Exports `viewport: Viewport` with `viewportFit: "cover"` and dual theme colors (`#f8fafc` light / `#000000` dark) alongside `metadata.appleWebApp` (`capable: true`, `statusBarStyle: "black-translucent"`, `title: "كَنزين"`).
+   - Exports `viewport: Viewport` with `viewportFit: "cover"` and dual theme colors (`#f8fafc` light / `#000000` dark) alongside `metadata.appleWebApp` (`capable: true`, `statusBarStyle: "black-translucent"`, `title: "كنزين"`).
 3. **Client PWA Context & Install Controller (`frontend/src/components/pwa/PwaProvider.tsx` & `InstallPwaModal.tsx`)**:
    - Registers `/sw.js` with `scope: "/"` after hydration.
    - Detects standalone execution via `window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true`.

@@ -5,7 +5,7 @@
 
 ## Summary
 
-Deliver an installable Progressive Web Application (PWA) and Standalone Mobile App mode (`display: "standalone"`) for KNZiN (`كَنزين`) on Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + `shadcn/ui` (`new-york`, `rtl: true`, `vaul` `Drawer` / `ResponsiveModal`, `Sonner`), combined with:
+Deliver an installable Progressive Web Application (PWA) and Standalone Mobile App mode (`display: "standalone"`) for KNZiN (`كنزين`) on Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + `shadcn/ui` (`new-york`, `rtl: true`, `vaul` `Drawer` / `ResponsiveModal`, `Sonner`), combined with:
 1. **In-Platform Embedded Audio & PDF Viewer Only (Zero Download)**: Removes all `<a download>` buttons from `LessonAudioPdfStage.tsx` and `LessonPdfStage.tsx`, renders PDFs inline inside an embedded `#toolbar=0&navpanes=0` iframe (`Content-Disposition: inline`), enforces `<audio controlsList="nodownload noplaybackrate" onContextMenu={preventDefault}>`, and fixes paid-part (`part_number >= 2`) `audio_url` / `pdf_url` resolution via `useLessonPlayback.ts` and `LessonPlayerClientView.tsx`.
 2. **Admin-Adjustable Pre-Written `40%` Referral Share Template**: Adds `share_message_template_ar` and `share_message_template_en` to `LandingCmsService.php`, `types/cms.ts`, and `/admin/landing/affiliate-portal/page.tsx`, and wires `buildReferralShareMessage()` (`frontend/src/lib/referral-share.ts`) across `ReferralLinkCard.tsx`, `EnrolledCourseCard.tsx` (`كورساتي`), `CourseDetailClientView.tsx`, and `LessonAudioPdfStage.tsx` so learners and promoters always share a ready-made persuasive pitch with `[رابط_الإحالة_هنا]` replaced by their live referral link.
 

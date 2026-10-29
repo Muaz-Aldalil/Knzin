@@ -35,7 +35,7 @@
 
 ### 2.2 `HowItWorksModal.tsx`
 - **Trigger Points**:
-  1. Desktop: Header HUD button `«كيف تعمل كَنزين؟»` / `«How It Works»` (1 click).
+  1. Desktop: Header HUD button `«كيف تعمل كنزين؟»` / `«How It Works»` (1 click).
   2. Mobile Header HUD: Compact shortcut button (`HelpCircle` icon, 1 click).
   3. Mobile Sheet Drawer: Dedicated item inside `MobileNavSheet.tsx` (2 clicks).
 - **Dialog Composition**:

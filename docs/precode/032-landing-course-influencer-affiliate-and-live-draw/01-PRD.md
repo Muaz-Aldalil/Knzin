@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Value Proposition
 
-KNZiN (`كَنزين`) is a bilingual (Arabic/English) EdTech, Promotional Prize Draw, and 40% Instant Affiliate Commission platform where learners purchase educational courses (either individual parts or the full course bundle), receive complimentary raffle tickets, and earn cash commissions and draw prizes.
+KNZiN (`كنزين`) is a bilingual (Arabic/English) EdTech, Promotional Prize Draw, and 40% Instant Affiliate Commission platform where learners purchase educational courses (either individual parts or the full course bundle), receive complimentary raffle tickets, and earn cash commissions and draw prizes.
 
 Based on direct stakeholder/client direction and full-stack audit across 15 product requirements, this feature (**`032-landing-course-influencer-affiliate-and-live-draw`**) delivers a comprehensive, cohesive set of UI, Backend, and Database adjustments that reuse existing infrastructure wherever possible:
 

@@ -16,11 +16,11 @@ A learner or `40%` affiliate partner visiting KNZiN on an Android phone or Chrom
 
 **Why this priority**: Over 75% of KNZiN's regional audience accesses the platform on Android devices via social links (TikTok, Instagram, WhatsApp). One-tap Home Screen installation eliminates browser tab loss and provides an instant native-app launch experience without an 80MB store download.
 
-**Independent Test**: Can be fully tested by opening KNZiN in a Chromium browser (`display-mode: browser`), triggering the **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** action from the banner, mobile navigation sheet, or profile page, accepting the OS install prompt, and verifying that KNZiN launches in `display-mode: standalone` with all install prompts automatically hidden.
+**Independent Test**: Can be fully tested by opening KNZiN in a Chromium browser (`display-mode: browser`), triggering the **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** action from the banner, mobile navigation sheet, or profile page, accepting the OS install prompt, and verifying that KNZiN launches in `display-mode: standalone` with all install prompts automatically hidden.
 
 **Acceptance Scenarios**:
 
-1. **Given** a visitor browsing KNZiN in standard browser mode where installation is supported, **When** the user taps **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)**, **Then** the native operating system installation dialog appears with the official `كَنزين` name and icon.
+1. **Given** a visitor browsing KNZiN in standard browser mode where installation is supported, **When** the user taps **"تثبيت تطبيق كنزين" (`Install KNZiN App`)**, **Then** the native operating system installation dialog appears with the official `كنزين` name and icon.
 2. **Given** a user who has installed KNZiN to their Home Screen, **When** they launch KNZiN from the Home Screen icon, **Then** the application opens in a full-screen standalone window without browser URL bars, and all install banners, menu items, and profile install cards are hidden.
 3. **Given** a user who dismisses the mobile install prompt, **When** they continue browsing within the next 7 days, **Then** the automatic prompt remains suppressed for 7 days while the manual install card stays available inside the Profile page and Mobile Navigation Sheet.
 
@@ -28,7 +28,7 @@ A learner or `40%` affiliate partner visiting KNZiN on an Android phone or Chrom
 
 ### User Story 2 - iOS Safari Guided Home-Screen Installation & Safe-Area Framing (Priority: P2)
 
-An iPhone or iPad learner visiting KNZiN in Safari can tap **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** to open a swipeable bottom-sheet guide showing the 2-step iOS installation flow (**1. Tap Share (`مشاركة`) $\rightarrow$ 2. Tap "Add to Home Screen" (`إضافة إلى الشاشة الرئيسية`)**), and when launched from the iOS Home Screen, KNZiN frames its top header and bottom navigation cleanly around the iOS notch/Dynamic Island and home indicator.
+An iPhone or iPad learner visiting KNZiN in Safari can tap **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** to open a swipeable bottom-sheet guide showing the 2-step iOS installation flow (**1. Tap Share (`مشاركة`) $\rightarrow$ 2. Tap "Add to Home Screen" (`إضافة إلى الشاشة الرئيسية`)**), and when launched from the iOS Home Screen, KNZiN frames its top header and bottom navigation cleanly around the iOS notch/Dynamic Island and home indicator.
 
 **Why this priority**: Apple WebKit does not support automated install prompts (`beforeinstallprompt`). Without a guided bottom sheet and iOS standalone metadata, iPhone users cannot discover how to install KNZiN as a full-screen app.
 
@@ -36,8 +36,8 @@ An iPhone or iPad learner visiting KNZiN in Safari can tap **"تثبيت تطب�
 
 **Acceptance Scenarios**:
 
-1. **Given** a learner visiting KNZiN on iOS Safari outside standalone mode, **When** they tap **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)**, **Then** a swipeable bottom-sheet drawer opens displaying the 2-step bilingual visual guide (`1. مشاركة -> 2. إضافة إلى الشاشة الرئيسية`).
-2. **Given** a learner who has added KNZiN to their iOS Home Screen, **When** they launch the `كَنزين` icon, **Then** KNZiN opens full-screen without Safari toolbars, respects top and bottom safe-area insets, and hides all install prompts.
+1. **Given** a learner visiting KNZiN on iOS Safari outside standalone mode, **When** they tap **"تثبيت تطبيق كنزين" (`Install KNZiN App`)**, **Then** a swipeable bottom-sheet drawer opens displaying the 2-step bilingual visual guide (`1. مشاركة -> 2. إضافة إلى الشاشة الرئيسية`).
+2. **Given** a learner who has added KNZiN to their iOS Home Screen, **When** they launch the `كنزين` icon, **Then** KNZiN opens full-screen without Safari toolbars, respects top and bottom safe-area insets, and hides all install prompts.
 
 ---
 
@@ -85,7 +85,7 @@ When a user's mobile connection drops, KNZiN immediately notifies them via a non
 
 ### Functional Requirements
 
-- **FR-001**: System MUST provide a standards-compliant WebApplication Manifest (`display: "standalone"`, Arabic RTL default direction, `#000000` background, `#1877f2` theme color, `/ar?source=pwa` start URL, root `/` scope) and multi-resolution branded `كَنزين` icons (`192x192`, `512x512`, `maskable`, and `180x180` Apple touch icon).
+- **FR-001**: System MUST provide a standards-compliant WebApplication Manifest (`display: "standalone"`, Arabic RTL default direction, `#000000` background, `#1877f2` theme color, `/ar?source=pwa` start URL, root `/` scope) and multi-resolution branded `كنزين` icons (`192x192`, `512x512`, `maskable`, and `180x180` Apple touch icon).
 - **FR-002**: System MUST configure Apple iOS standalone web-app capability (`black-translucent` status bar, `viewport-fit=cover` safe-area framing) so iPhones and iPads launch KNZiN full-screen from the Home Screen.
 - **FR-003**: System MUST detect installation capability across platforms—triggering native 1-tap OS installation on Chromium/Android (`beforeinstallprompt`) and opening a swipeable 2-step guided bottom-sheet drawer on iOS Safari—while hiding all install prompts whenever running inside standalone mode.
 - **FR-004**: System MUST persist a 7-day cooldown when a user dismisses the mobile install banner while keeping manual installation accessible inside the Profile page and Mobile Navigation Sheet whenever not in standalone mode.
@@ -96,7 +96,7 @@ When a user's mobile connection drops, KNZiN immediately notifies them via a non
 
 ### Key Entities
 
-- **Web App Manifest Descriptor**: Defines application identity (`كَنزين | KNZiN`), display mode (`standalone`), start URL (`/ar?source=pwa`), navigation scope (`/`), theme/background colors, and icon matrix.
+- **Web App Manifest Descriptor**: Defines application identity (`كنزين | KNZiN`), display mode (`standalone`), start URL (`/ar?source=pwa`), navigation scope (`/`), theme/background colors, and icon matrix.
 - **PWA Installation State**: Tracks whether the session is running in standalone mode (`isStandalone`), whether native 1-tap install is ready (`canInstall`), whether the device is iOS Safari (`isIosSafari`), online status (`isOnline`), and the 7-day banner dismissal timestamp.
 - **Embedded Lesson Playback Payload**: Server-authorized lesson media descriptor (`audio_url`, `pdf_url`, `has_audio`, `has_pdf`, `stream_url`, `watermark`) returned by `POST /api/v1/lessons/{courseSlug}/parts/{partNumber}/playback-auth` for in-platform embedded viewing only.
 - **Admin Referral Share Template (`affiliate_portal` CMS)**: Bilingual persuasive share template (`share_message_template_ar`, `share_message_template_en`) stored in `platform_settings` (`key = 'landing.affiliate_portal'`) containing the `[رابط_الإحالة_هنا]` placeholder token.

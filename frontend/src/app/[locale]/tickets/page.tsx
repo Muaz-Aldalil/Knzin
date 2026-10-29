@@ -11,9 +11,9 @@ export async function generateMetadata({ params }: TicketsPageProps): Promise<Me
   const isRtl = locale === 'ar';
 
   return {
-    title: isRtl ? 'دفتر تذاكر السحب الترويجية | كَنزين' : 'Promotional Tickets Ledger | KNZiN',
+    title: isRtl ? 'دفتر تذاكر السحب الترويجية | كنزين' : 'Promotional Tickets Ledger | KNZiN',
     description: isRtl
-      ? 'دفتر تذاكر السحب الترويجية المجانية المكتسبة من دورات كَنزين المهنية، حالة الأهلية للسحب الساعي واليومي والشهري، والعد التنازلي المباشر.'
+      ? 'دفتر تذاكر السحب الترويجية المجانية المكتسبة من دورات كنزين المهنية، حالة الأهلية للسحب الساعي واليومي والشهري، والعد التنازلي المباشر.'
       : 'Promotional sweepstakes tickets ledger: view your complimentary tickets, draw eligibility, and live countdowns.',
   };
 }

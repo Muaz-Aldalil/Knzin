@@ -117,12 +117,12 @@ describe('Dynamic Locale-Aware Logo Invariants', () => {
 
   it('HeaderHUD renders KnzinTreasureIcon and switches primary label between Arabic and English dynamically', () => {
     assert.ok(headerHud.includes('<KnzinTreasureIcon'), 'HeaderHUD must render the KnzinTreasureIcon brand mark');
-    assert.ok(headerHud.includes("{isRtl ? 'كَنزين' : 'KNZIN'}"), 'HeaderHUD must toggle primary logo brand text based on locale');
+    assert.ok(headerHud.includes("{isRtl ? 'كنزين' : 'KNZIN'}"), 'HeaderHUD must toggle primary logo brand text based on locale');
   });
 
   it('MobileNavSheet renders KnzinTreasureIcon and switches primary label between Arabic and English dynamically', () => {
     assert.ok(mobileSheet.includes('<KnzinTreasureIcon'), 'MobileNavSheet must render the KnzinTreasureIcon brand mark');
-    assert.ok(mobileSheet.includes("{isRtl ? 'كَنزين' : 'KNZIN'}"), 'MobileNavSheet must toggle primary logo brand text based on locale');
+    assert.ok(mobileSheet.includes("{isRtl ? 'كنزين' : 'KNZIN'}"), 'MobileNavSheet must toggle primary logo brand text based on locale');
   });
 });
 

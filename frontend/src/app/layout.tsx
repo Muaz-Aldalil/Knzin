@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
-  title: 'كَنزين | منصة الدورات المهنية والجوائز الترويجية',
+  title: 'كنزين | منصة الدورات المهنية والجوائز الترويجية',
   description: 'تعلم مهناً عملية واكتسب مهارات حقيقية في السوق العراقي واحصل على تذاكر سحب ترويجية مجانية مع كل دورة.',
 };
 

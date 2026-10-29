@@ -30,7 +30,7 @@ export const REALISTIC_TICKER_ANNOUNCEMENTS: TickerAnnouncementItem[] = [
     country_code: 'QA',
     highlight_label_ar: 'انضمام جديد',
     highlight_label_en: 'New Member',
-    text_ar: 'انضمام عبد الله ق. إلى مجتمع متدربي كَنزين وبدء الجزء المجاني الأول',
+    text_ar: 'انضمام عبد الله ق. إلى مجتمع متدربي كنزين وبدء الجزء المجاني الأول',
     text_en: 'Abdullah Q. joined the KNZiN learner community and started Free Part 1',
   },
   {
@@ -120,7 +120,7 @@ export const REALISTIC_TICKER_ANNOUNCEMENTS: TickerAnnouncementItem[] = [
     country_code: 'KW',
     highlight_label_ar: 'انضمام جديد',
     highlight_label_en: 'New Members',
-    text_ar: 'انضمام ليلى ع. و 18 متدرباً جديداً إلى منصة كَنزين خلال الساعة الماضية',
+    text_ar: 'انضمام ليلى ع. و 18 متدرباً جديداً إلى منصة كنزين خلال الساعة الماضية',
     text_en: 'Layla A. and 18 new learners joined KNZiN in the past hour',
   },
   {

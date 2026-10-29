@@ -143,7 +143,7 @@ export function AdminShell({ children }: AdminShellProps) {
             <KnzinTreasureIcon className="w-8 h-8 shrink-0" />
             <div>
               <span className="font-bold text-lg text-content-primary block leading-tight">
-                {isAr ? 'كَنزين الإدارة' : 'KNZiN Admin'}
+                {isAr ? 'كنزين الإدارة' : 'KNZiN Admin'}
               </span>
               <span className="text-xs text-primary font-medium">
                 {isAr ? 'لوحة العمليات والرقابة' : 'Back-Office Portal'}

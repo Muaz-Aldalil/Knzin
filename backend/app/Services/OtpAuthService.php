@@ -96,7 +96,7 @@ class OtpAuthService
                 'email' => $email,
                 'password' => Hash::make(self::DEMO_STUDENT_PASSWORD),
                 'password_set_at' => now(),
-                'display_name' => 'طالب كَنزين',
+                'display_name' => 'طالب كنزين',
                 'auth_provider' => 'google',
                 'provider_id' => 'email_otp_' . md5($email),
                 'status' => 'active',
@@ -682,7 +682,7 @@ class OtpAuthService
                 ? $pendingDisplayName
                 : ($guestUser?->display_name && $guestUser->display_name !== 'ضيف'
                     ? $guestUser->display_name
-                    : ($normalizedEmail === self::DEMO_STUDENT_EMAIL ? 'طالب كَنزين' : explode('@', $normalizedEmail)[0]));
+                    : ($normalizedEmail === self::DEMO_STUDENT_EMAIL ? 'طالب كنزين' : explode('@', $normalizedEmail)[0]));
 
             $guestHasPaidOrder = $guestUser
                 ? Order::where('user_id', $guestUser->id)->whereIn('status', ['completed', 'paid'])->exists()

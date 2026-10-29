@@ -22,8 +22,8 @@ describe('Feature 020: Installable PWA, In-App Media Protection & 40% Referral S
     const data = manifest();
 
     assert.equal(data.id, '/ar');
-    assert.equal(data.name, 'كَنزين | KNZiN');
-    assert.equal(data.short_name, 'كَنزين');
+    assert.equal(data.name, 'كنزين | KNZiN');
+    assert.equal(data.short_name, 'كنزين');
     assert.equal(data.start_url, '/ar?source=pwa');
     assert.equal(data.scope, '/');
     assert.equal(data.display, 'standalone');
@@ -169,11 +169,11 @@ describe('Feature 020: Installable PWA, In-App Media Protection & 40% Referral S
     const noPlaceholderMsg = buildReferralShareMessage(
       testUrl,
       'ar',
-      'سجل معي في كَنزين واكسب عمولة 40% فورية!'
+      'سجل معي في كنزين واكسب عمولة 40% فورية!'
     );
     assert.equal(
       noPlaceholderMsg,
-      `سجل معي في كَنزين واكسب عمولة 40% فورية!\n${testUrl}`
+      `سجل معي في كنزين واكسب عمولة 40% فورية!\n${testUrl}`
     );
 
     // Strip HTML tags safety

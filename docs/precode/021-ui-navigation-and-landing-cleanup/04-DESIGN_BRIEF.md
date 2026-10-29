@@ -16,7 +16,7 @@ Feature `021-ui-navigation-and-landing-cleanup` enforces KNZiN's ratified **AMOL
   - **Stage 3 (Courses Catalog)**: Immediately follows the main draw card, starting with `<ResumeHeroCard />` for signed-in learners who have in-progress lessons, followed by the course catalog grid and `<FaqAccordion />`.
 - **Streamlined 4-Part Footer (Req 6)**:
   - Vertical stack ordered strictly as:
-    1. **KNZiN Section**: Brand identity (`كَنزين` / `KNZiN`) + navigation & legal links (`border-0 bg-transparent`).
+    1. **KNZiN Section**: Brand identity (`كنزين` / `KNZiN`) + navigation & legal links (`border-0 bg-transparent`).
     2. **Social Media Links**: Tactile `min-h-10 min-w-10 rounded-xl` social icons.
     3. **Copyright Notice**: Muted secondary typography (`text-xs text-content-secondary`).
     4. **Company Attribution**: **DigAge Solutions / ديجتال أيج** (`"Dig"` in `#00bcd4` + `"Age"` in `#e91e63`, linking to `https://digagesolutions.com/`).

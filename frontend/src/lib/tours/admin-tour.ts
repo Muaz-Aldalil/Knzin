@@ -10,7 +10,7 @@ export const ADMIN_TOUR_STEPS: TourStep[] = [
     titleAr: 'لوحة العمليات والرقابة المشفرة',
     titleEn: 'Operations & Monitored Governance',
     descAr:
-      'أهلاً بك في بيئة إدارة كَنزين. تمنحك هذه الواجهة مراقبة حية لجميع مؤشرات المنصة، السحوبات النشطة، طلبات السحب المعلقة، وحالة الجلسة المشفرة والتدقيق الرقابي.',
+      'أهلاً بك في بيئة إدارة كنزين. تمنحك هذه الواجهة مراقبة حية لجميع مؤشرات المنصة، السحوبات النشطة، طلبات السحب المعلقة، وحالة الجلسة المشفرة والتدقيق الرقابي.',
     descEn:
       'Welcome to the KNZiN administration workspace. Monitor live platform metrics, active draws, pending affiliate payouts, and cryptographically audited session logs.',
     placement: 'bottom',

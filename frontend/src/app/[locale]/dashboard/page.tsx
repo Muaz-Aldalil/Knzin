@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: DashboardPageProps): Promise<
   const isRtl = locale === 'ar';
 
   return {
-    title: isRtl ? 'لوحة تدريبي ودوراتي | كَنزين' : 'My Learning Hub | KNZiN',
+    title: isRtl ? 'لوحة تدريبي ودوراتي | كنزين' : 'My Learning Hub | KNZiN',
     description: isRtl
       ? 'لوحة التدريب المهني الشخصية: متابعة إنجاز الدورات المهنية، استئناف المشاهدة، وتذاكر السحب الترويجية النشطة.'
       : 'Personal vocational learning hub: track course progress, resume watching, and manage active promotional tickets.',

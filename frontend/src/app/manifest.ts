@@ -3,9 +3,9 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/ar',
-    name: 'كَنزين | KNZiN',
-    short_name: 'كَنزين',
-    description: 'منصة كَنزين للتدريب المهني التطبيقي والجوائز الموثقة',
+    name: 'كنزين | KNZiN',
+    short_name: 'كنزين',
+    description: 'منصة كنزين للتدريب المهني التطبيقي والجوائز الموثقة',
     start_url: '/ar?source=pwa',
     scope: '/',
     display: 'standalone',

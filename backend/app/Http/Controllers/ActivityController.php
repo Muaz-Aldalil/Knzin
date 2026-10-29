@@ -139,7 +139,7 @@ class ActivityController extends ApiController
                 'id' => 'evt_blt_' . substr(hash('sha256', 'bulletin_member_joined_qa'), 0, 12),
                 'type' => 'bulletin',
                 'country_code' => 'QA',
-                'text_ar' => 'انضمام عبد الله ق. إلى مجتمع متدربي كَنزين وبدء الجزء المجاني الأول',
+                'text_ar' => 'انضمام عبد الله ق. إلى مجتمع متدربي كنزين وبدء الجزء المجاني الأول',
                 'text_en' => 'Abdullah Q. joined the KNZiN learner community and started Free Part 1',
                 'highlight_label_ar' => 'انضمام جديد',
                 'highlight_label_en' => 'New Member',

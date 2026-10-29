@@ -13,9 +13,9 @@ Served at `/manifest.webmanifest` via `frontend/src/app/manifest.ts`.
 | Field | Type | Value | Invariant / Validation Rule |
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | `"/ar"` | Stable canonical application identity across updates |
-| `name` | `string` | `"كَنزين \| KNZiN"` | Official bilingual brand title |
-| `short_name` | `string` | `"كَنزين"` | Fits below Android/iOS Home Screen icons without truncation |
-| `description` | `string` | `"منصة كَنزين للتدريب المهني التطبيقي والجوائز الموثقة"` | Arabic primary platform summary |
+| `name` | `string` | `"كنزين \| KNZiN"` | Official bilingual brand title |
+| `short_name` | `string` | `"كنزين"` | Fits below Android/iOS Home Screen icons without truncation |
+| `description` | `string` | `"منصة كنزين للتدريب المهني التطبيقي والجوائز الموثقة"` | Arabic primary platform summary |
 | `start_url` | `string` | `"/ar?source=pwa"` | Launches into Arabic storefront while preserving `knzin_ref` cookies |
 | `scope` | `string` | `"/"` | Covers both `/ar/*` and `/en/*` localized routes |
 | `display` | `'standalone'` | `"standalone"` | Full-screen OS window without browser URL bar or bottom toolbar |

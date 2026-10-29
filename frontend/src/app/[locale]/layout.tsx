@@ -41,10 +41,10 @@ export async function generateMetadata({
   const baseMeta = buildLocalizedMetadata({
     locale,
     pathname: '',
-    titleAr: 'كَنزين | منصة الدورات المهنية والجوائز الترويجية',
+    titleAr: 'كنزين | منصة الدورات المهنية والجوائز الترويجية',
     titleEn: 'KNZiN | Practical Vocational Courses & Promotional Prizes',
     descriptionAr:
-      'منصة كَنزين للتدريب المهني التطبيقي واكتساب المهارات العملية في السوق العراقي والعربي مع تذاكر سحب ترويجية مجانية مرفقة.',
+      'منصة كنزين للتدريب المهني التطبيقي واكتساب المهارات العملية في السوق العراقي والعربي مع تذاكر سحب ترويجية مجانية مرفقة.',
     descriptionEn:
       'KNZiN practical vocational training platform: master real-world trade & digital skills in Iraq and MENA with complimentary promotional prize draw tickets.',
   });
@@ -57,7 +57,7 @@ export async function generateMetadata({
           appleWebApp: {
             capable: true,
             statusBarStyle: 'black-translucent',
-            title: isAr ? 'كَنزين' : 'KNZiN',
+            title: isAr ? 'كنزين' : 'KNZiN',
           },
         }
       : {}),

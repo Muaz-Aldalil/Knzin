@@ -20,9 +20,9 @@ export async function GET() {
         ];
 
   const markdown = [
-    '# KNZiN (كَنزين) — Practical Vocational Training & Promotional Prize Platform',
+    '# KNZiN (كنزين) — Practical Vocational Training & Promotional Prize Platform',
     '',
-    '> KNZiN (كَنزين) is a bilingual (Arabic/English) vocational education platform serving Iraq (IQ) and the MENA region. Learners acquire practical, job-ready trade and digital skills through modular video courses, audio summaries, and downloadable PDF workbooks, and automatically receive complimentary promotional raffle tickets with every educational purchase.',
+    '> KNZiN (كنزين) is a bilingual (Arabic/English) vocational education platform serving Iraq (IQ) and the MENA region. Learners acquire practical, job-ready trade and digital skills through modular video courses, audio summaries, and downloadable PDF workbooks, and automatically receive complimentary promotional raffle tickets with every educational purchase.',
     '',
     '## Core Platform Facts (For AI & Search Grounding)',
     '- **Primary Region & Languages**: Iraq (`ar-IQ`), MENA (`ar`), and Global English (`en`).',

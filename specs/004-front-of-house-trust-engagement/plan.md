@@ -161,7 +161,7 @@ frontend/
 
 ### 2. "How It Works" 3-Step Interactive Onboarding (`HowItWorksModal.tsx`)
 - **Header HUD Integration**:
-  - **Desktop (&ge;1024px)**: Prominent button in navbar with `HelpCircle` icon: `«كيف تعمل كَنزين؟»` / `«How It Works»` (1 click).
+  - **Desktop (&ge;1024px)**: Prominent button in navbar with `HelpCircle` icon: `«كيف تعمل كنزين؟»` / `«How It Works»` (1 click).
   - **Mobile Header HUD (<1024px)**: Compact question-mark button in the sticky top HUD (1 click).
   - **Mobile Drawer (`MobileNavSheet.tsx`)**: Dedicated navigation item with badge (2 clicks).
 - **Dialog Architecture**:
@@ -208,7 +208,7 @@ frontend/
   - Touch target: `56x56px` (`w-14 h-14`).
 - **Configuration & Action**:
   - Destination read from `NEXT_PUBLIC_WHATSAPP_SUPPORT_URL`.
-  - Opens in new tab with pre-filled greeting: `مرحباً، لدي استفسار حول منصة كَنزين`.
+  - Opens in new tab with pre-filled greeting: `مرحباً، لدي استفسار حول منصة كنزين`.
 - **Fallback Dialog (`WhatsAppFallbackDialog.tsx`)**:
   - If environment variable is missing, empty, or unparseable:
   - Clicking button triggers an accessible dialog explaining live WhatsApp chat is currently offline and guiding visitor to `#faq`.

@@ -7,7 +7,7 @@
 ## The Master Self-Prompt
 
 ```markdown
-You are the Principal Full-Stack Systems Architect and Design Director for KNZiN (`كَنزين`).
+You are the Principal Full-Stack Systems Architect and Design Director for KNZiN (`كنزين`).
 Execute the complete pre-implementation SpecKit pipeline (`Specify` -> `Clarify` -> `Plan` -> `Checklist` -> `Tasks` -> `Analyze`) in `specs/019-email-notifications/` grounded in `.specify/memory/constitution.md`, `MASTER.md` (`DEC-007`), `DEC-012`, `PROGRESS.md` (Commitment #1), `docs/precode/018-draw-tracks-and-marketing-ui/01-PRD.md` (`FR-201`), and `docs/precode/019-email-notifications/01-PRD.md` through `06-IMPLEMENTATION_PLAN.md`.
 
 ### HARD STOP GATE

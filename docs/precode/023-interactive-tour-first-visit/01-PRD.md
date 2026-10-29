@@ -1,7 +1,7 @@
 # 01 — Product Requirements Document (PRD): Make the Interactive Tour First-Visit Only (`023-interactive-tour-first-visit`)
 
 ## 1. Executive Summary & Core Value Proposition
-KNZiN (`كَنزين`) offers an interactive guided tour (`TourProvider.tsx` & `TourSpotlightOverlay.tsx`) that introduces first-time visitors to the platform's two core pillars ("Treasure of Knowledge" vocational micro-courses and "Treasure of the Prize" SHA-256 verified draws). Per **Requirement 12 (Option A)** of the approved Ambiguity & Edge-Case Audit:
+KNZiN (`كنزين`) offers an interactive guided tour (`TourProvider.tsx` & `TourSpotlightOverlay.tsx`) that introduces first-time visitors to the platform's two core pillars ("Treasure of Knowledge" vocational micro-courses and "Treasure of the Prize" SHA-256 verified draws). Per **Requirement 12 (Option A)** of the approved Ambiguity & Edge-Case Audit:
 
 1. **First-Time Visitors**: Automatically offer and start the interactive tour on a visitor's first visit following the existing `TourProvider.tsx` trigger and `localStorage` persistence rules (`PUBLIC_TOUR_STORAGE_KEY = 'knzin_public_tour_v1'`, `ADMIN_TOUR_STORAGE_KEY = 'knzin_admin_tour_v1'`).
 2. **How KNZiN Works Pop-Up (`HowItWorksModal.tsx`)**: Remove the manual **Start Interactive Tour** button (`data-testid="how-it-works-start-tour"`, `بدء الجولة التفاعلية على الموقع` / `Start Interactive Tour on Site`) from the footer of `HowItWorksModal.tsx`, while keeping the existing **Close** button (`إغلاق` / `Close`) and preserving all 4 explanatory steps, styling, and responsiveness.
@@ -15,7 +15,7 @@ KNZiN (`كَنزين`) offers an interactive guided tour (`TourProvider.tsx` & `
 1. **First-Time Visitor (`زائر لأول مرة`)**:
    - **Goals**: Automatically experience the interactive spotlight tour on their initial visit to `/[locale]` without manual setup, and have their completion (`'completed'`) or dismissal (`'dismissed'`) persisted so the tour never nags them on subsequent visits.
 2. **Returning Visitor or Learner (`زائر عائد أو متدرب`)**:
-   - **Goals**: Open the **How KNZiN Works** (`كيف يعمل كَنزين؟`) modal from the navbar or mobile menu to read the 4-step summary at any time, and close the modal cleanly without a redundant "Start Interactive Tour" restart button.
+   - **Goals**: Open the **How KNZiN Works** (`كيف يعمل كنزين؟`) modal from the navbar or mobile menu to read the 4-step summary at any time, and close the modal cleanly without a redundant "Start Interactive Tour" restart button.
 
 ---
 
@@ -41,7 +41,7 @@ KNZiN (`كَنزين`) offers an interactive guided tour (`TourProvider.tsx` & `
 - **Then** the interactive tour automatically starts (`startTour('public')`) and guides the visitor through the platform steps, and completing or dismissing the tour sets `knzin_public_tour_v1` to `'completed'` or `'dismissed'` so it does not replay on subsequent visits.
 
 ### User Story 2 — How KNZiN Works Modal Without Restart Tour Button (Priority: P0)
-- **Given** any visitor or signed-in user who opens the **How KNZiN Works** (`كيف يعمل كَنزين؟`) pop-up (`HowItWorksModal.tsx`),
+- **Given** any visitor or signed-in user who opens the **How KNZiN Works** (`كيف يعمل كنزين؟`) pop-up (`HowItWorksModal.tsx`),
 - **When** the modal renders on mobile or desktop,
 - **Then** the 4 explanatory steps and the **Close** (`إغلاق` / `Close`) button are displayed and functional, and the **Start Interactive Tour** button (`data-testid="how-it-works-start-tour"`) is completely absent.
 

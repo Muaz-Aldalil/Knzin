@@ -30,12 +30,12 @@ npm --prefix frontend test
 
 1. **Manifest & Branded Icons (`DevTools -> Application -> Manifest`)**:
    - Open `http://localhost:3000/ar` and inspect `Application -> Manifest`.
-   - Confirm `name: "كَنزين | KNZiN"`, `short_name: "كَنزين"`, `display: "standalone"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and all icons (`192x192`, `512x512`, `maskable 512x512`) load with zero warnings.
+   - Confirm `name: "كنزين | KNZiN"`, `short_name: "كنزين"`, `display: "standalone"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and all icons (`192x192`, `512x512`, `maskable 512x512`) load with zero warnings.
 2. **Android / Chromium 1-Tap Install & 7-Day Dismissal Cooldown**:
-   - Tap **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** and verify `BeforeInstallPromptEvent.prompt()` opens the OS install dialog.
+   - Tap **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** and verify `BeforeInstallPromptEvent.prompt()` opens the OS install dialog.
    - Dismiss the mobile install banner and reload `/ar` — verify `knzin_pwa_prompt_dismissed_v1` suppresses the automatic banner for 7 days while the manual install card remains available in `/ar/profile` and `MobileNavSheet`.
 3. **iOS Safari Guided Bottom-Sheet Drawer (`ResponsiveModal`)**:
-   - Emulate iPhone Safari (`navigator.standalone === false`) and tap **"تثبيت تطبيق كَنزين"**.
+   - Emulate iPhone Safari (`navigator.standalone === false`) and tap **"تثبيت تطبيق كنزين"**.
    - Verify the swipeable Vaul `Drawer` opens with the 2-step bilingual visual guide (**1. مشاركة $\rightarrow$ 2. إضافة إلى الشاشة الرئيسية**).
 4. **In-Platform Embedded Audio/PDF Viewer Only (Zero Download) & Pre-Written `40%` Referral Share Template**:
    - Open an unlocked course part on `/ar/courses/[slug]/learn?part=1` (and an unlocked paid part `part=2`) and verify:

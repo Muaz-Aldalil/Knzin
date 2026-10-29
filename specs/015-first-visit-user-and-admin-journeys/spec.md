@@ -47,7 +47,7 @@ Feature 015 establishes a unified, accessible, lightweight, and bidirectional **
 | **2. Active Step (Spotlighted)** | Semi-transparent backdrop (`rgba(0,0,0,0.65)`) with an SVG cutout spotlight highlighting the real interface control, and an anchored popover card with title, description, step count, and actions. | Target element remains visually focused. Popover supports "Next", "Previous", "Skip", and "Close". Keyboard `Escape` dismisses. |
 | **3. Target Missing / Fallback** | If a target element is not found on the current screen (e.g. responsive mobile menu collapsed or subroute not visited), the tour gracefully skips to the next valid step or centers a fallback modal. | Prevents orphaned overlays, visual glitches, or frozen viewports. |
 | **4. Completed / Dismissed** | Spotlight smoothly fades out; `localStorage` records completion; focus returns gracefully to the trigger element. | The tour will not automatically re-appear on subsequent visits, page refreshes, or route changes. |
-| **5. Manual Replay** | User clicks "دليل كَنزين التفاعلي" / "Interactive Tour" in the Header HUD or Admin sidebar. | The tour restarts from Step 1, ignoring previous completion state without clearing other preferences. |
+| **5. Manual Replay** | User clicks "دليل كنزين التفاعلي" / "Interactive Tour" in the Header HUD or Admin sidebar. | The tour restarts from Step 1, ignoring previous completion state without clearing other preferences. |
 
 ---
 

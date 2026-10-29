@@ -1,7 +1,7 @@
 # 01 — Product Requirements Document (PRD): 400-Day Referral Cookie Persistence, Individual Course-Part Purchases & Checkout Dialog Redesign (`022-referral-cookie-and-part-checkout`)
 
 ## 1. Executive Summary & Core Value Proposition
-KNZiN (`كَنزين`) requires three tightly coupled revenue, conversion, and affiliate attribution improvements (covering **Requirements 8, 10, and 11** of the approved Ambiguity & Edge-Case Audit):
+KNZiN (`كنزين`) requires three tightly coupled revenue, conversion, and affiliate attribution improvements (covering **Requirements 8, 10, and 11** of the approved Ambiguity & Edge-Case Audit):
 
 1. **Requirement 8 — 400-Day Referral Cookie Persistence & Middleware Alignment (Option A)**:
    - Aligns the client-side referral helper (`frontend/src/lib/referral-cookie.ts`, previously 90 days) and the Next.js edge middleware (`frontend/src/middleware.ts`, previously 30 days) to the maximum browser-supported persistent cookie lifetime (**400 days** = `34,560,000` seconds, RFC 6265bis / Chromium / WebKit cap) with rolling renewal and `knzin_ref_backup` `localStorage` fallback.

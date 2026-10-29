@@ -99,7 +99,7 @@ return [
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS') ?: env('MAIL_USERNAME') ?: 'noreply@knzin.com',
-        'name' => env('MAIL_FROM_NAME') ?: 'كَنزين | KNZiN',
+        'name' => env('MAIL_FROM_NAME') ?: 'كنزين | KNZiN',
     ],
 
 ];

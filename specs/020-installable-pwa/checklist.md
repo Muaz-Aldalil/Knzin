@@ -13,7 +13,7 @@
 
 ## Manifest, Install Lifecycle & Standalone Mode (`US1` & `US2`)
 
-- [x] CHK005 Does `/manifest.webmanifest` (`frontend/src/app/manifest.ts`) define `id: "/ar"`, `name: "كَنزين | KNZiN"`, `short_name: "كَنزين"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `display: "standalone"`, `dir: "rtl"`, `lang: "ar"`, `orientation: "portrait"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and all required icons (`192x192`, `512x512`, `maskable 512x512`, plus `180x180` Apple touch icon)? [Spec FR-001, Contracts §1]
+- [x] CHK005 Does `/manifest.webmanifest` (`frontend/src/app/manifest.ts`) define `id: "/ar"`, `name: "كنزين | KNZiN"`, `short_name: "كنزين"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `display: "standalone"`, `dir: "rtl"`, `lang: "ar"`, `orientation: "portrait"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and all required icons (`192x192`, `512x512`, `maskable 512x512`, plus `180x180` Apple touch icon)? [Spec FR-001, Contracts §1]
 - [x] CHK006 Are both installation paths specified—native 1-tap `BeforeInstallPromptEvent` on Chromium/Android (`US1`) and the swipeable 2-step guided Vaul bottom-sheet drawer (`1. مشاركة -> 2. إضافة إلى الشاشة الرئيسية`) via `InstallPwaModal.tsx` (`ResponsiveModal`) on iOS Safari (`US2`)? [Spec FR-003, US1, US2]
 - [x] CHK007 Is the 7-day dismissal cooldown (`knzin_pwa_prompt_dismissed_v1`) paired with persistent manual install triggers in `/[locale]/profile` and `MobileNavSheet.tsx` whenever `isStandalone === false`? [Spec FR-004, Data Model §5]
 

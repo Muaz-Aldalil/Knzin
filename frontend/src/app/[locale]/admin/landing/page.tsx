@@ -175,7 +175,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     titleAr: 'الهيكل العام: شريط الأخبار العاجلة، نافذة كيف تعمل، والتذييل',
     titleEn: 'Global Site Shell: Live News Belt, How-It-Works & Footer',
     descAr:
-      'التحكم في شريط الأخبار المتحرك (Ticker)، نافذة "كيف تعمل كَنزين"، روابط الفوتر، وحقوق الملكية في جميع الصفحات.',
+      'التحكم في شريط الأخبار المتحرك (Ticker)، نافذة "كيف تعمل كنزين"، روابط الفوتر، وحقوق الملكية في جميع الصفحات.',
     descEn:
       'Configure the live news ticker, How-It-Works modal steps, footer description, and copyright across all pages.',
     icon: Globe,

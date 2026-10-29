@@ -68,7 +68,7 @@ describe('Feature 021 — UI Navigation, Interactive Hit-Testing & Landing Page 
     const footer = readSrc('components/layout/Footer.tsx');
 
     assert.ok(!footer.includes("t('colStartNow')"), 'Footer must not render the colStartNow (ابدأ الآن) column');
-    assert.ok(!footer.includes("t('colAbout')"), 'Footer must not render the colAbout (نبذة عن كَنزين) heading');
+    assert.ok(!footer.includes("t('colAbout')"), 'Footer must not render the colAbout (نبذة عن كنزين) heading');
     assert.ok(!footer.includes("t('linkAboutUs')") && !footer.includes("t('linkVision')"), 'Footer must not render the two navigation/legal link columns');
     assert.ok(!footer.includes('منصة تعليمية مهنية مرخصة في العراق تجمع'), 'Footer must not render the brief KNZiN description paragraph');
 

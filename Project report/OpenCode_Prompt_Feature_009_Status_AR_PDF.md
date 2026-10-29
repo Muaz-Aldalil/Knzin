@@ -30,7 +30,7 @@ Every single metric, capability, and verification result must be rendered with 1
 <page_budget>
 - Maximum page count: strictly 2 pages (no third page overflow).
 - Page 1:
-  - Header: Brand title (منصة كَنزين · KNZiN Platform), metadata (الميزة 009, التاريخ: 2026-10-05, الفرع 009-notifications, المهام: 60/60).
+  - Header: Brand title (منصة كنزين · KNZiN Platform), metadata (الميزة 009, التاريخ: 2026-10-05, الفرع 009-notifications, المهام: 60/60).
   - Status Badges:
     - حالة التنفيذ والجاهزية: مكتمل ومتحقق ومستعد للدمج في main (READY FOR ACCEPTANCE) - Emerald badge (#ecfdf5, #047857)
     - حالة الفحص الآلي: اجتياز تام لكافة اختبارات الخادم والواجهة (AUTOMATED VERIFICATION: 100% PASSED) - Amber/Gold badge (#fffbeb, #b45309)

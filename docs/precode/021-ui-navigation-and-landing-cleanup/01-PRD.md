@@ -1,7 +1,7 @@
 # 01 — Product Requirements Document (PRD): UI Cleanup, Navigation Fixes, Homepage Reorganization & Footer Redesign (`021-ui-navigation-and-landing-cleanup`)
 
 ## 1. Executive Summary & Core Value Proposition
-KNZiN (`كَنزين`) requires a targeted, evidence-driven cleanup of its storefront navigation, homepage hierarchy, mobile bottom navigation bar, course detail layout, and global footer (covering **Requirements 1, 2, 3, 4, 5, 6, 7, and 9** of the approved Ambiguity & Edge-Case Audit):
+KNZiN (`كنزين`) requires a targeted, evidence-driven cleanup of its storefront navigation, homepage hierarchy, mobile bottom navigation bar, course detail layout, and global footer (covering **Requirements 1, 2, 3, 4, 5, 6, 7, and 9** of the approved Ambiguity & Edge-Case Audit):
 
 1. **Requirement 1 — Visitor Account Dropdown Removal (Option A)**: Unauthenticated visitors see a clear Sign-In CTA (`/auth/login`) and a compact Preferences/Settings trigger (`SlidersHorizontal` / `Settings2`) containing **Theme**, **Language**, and **How It Works**. The misleading `زائر` (`Guest`) profile badge and guest login block inside the dropdown are removed, while authenticated learners and administrators retain their full role-aware account dropdown.
 2. **Requirement 2 — Nonfunctional Navbar Dropdown & Closed Radix Trigger Fix**: Resolves the global CSS rule `[data-state="closed"] { pointer-events: none; }` in `frontend/src/app/globals.css` that disabled clicks on closed Radix triggers (`DropdownMenuTrigger`, `AccordionItem`, `AccordionTrigger`, `DialogTrigger`, `SheetTrigger`, `DrawerTrigger`) while preserving closing overlay/content exit smoothness.

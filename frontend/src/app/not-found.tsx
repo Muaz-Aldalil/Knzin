@@ -19,7 +19,7 @@ export default function GlobalNotFound() {
               href="/ar"
               className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors shadow-lg"
             >
-              الذهاب إلى منصة كَنزين الرئيسية
+              الذهاب إلى منصة كنزين الرئيسية
             </Link>
           </div>
         </div>

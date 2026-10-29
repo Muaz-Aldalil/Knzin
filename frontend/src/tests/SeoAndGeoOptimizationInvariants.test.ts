@@ -55,7 +55,7 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
     const arMeta = buildLocalizedMetadata({
       locale: 'ar',
       pathname: '/courses/solar-pv',
-      titleAr: 'دورة الطاقة الشمسية | كَنزين',
+      titleAr: 'دورة الطاقة الشمسية | كنزين',
       titleEn: 'Solar PV Course | KNZiN',
       descriptionAr: 'وصف الدورة بالعربية',
       descriptionEn: 'Course description in English',
@@ -63,7 +63,7 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
       ogType: 'article',
     });
 
-    assert.equal(arMeta.title, 'دورة الطاقة الشمسية | كَنزين');
+    assert.equal(arMeta.title, 'دورة الطاقة الشمسية | كنزين');
     assert.equal(arMeta.description, 'وصف الدورة بالعربية');
     assert.equal(arMeta.alternates?.canonical, 'https://knzin.com/ar/courses/solar-pv');
     const langs = arMeta.alternates?.languages as Record<string, string>;
@@ -236,7 +236,7 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
     assert.ok(!sitemapSrc.includes("pathname: '/draws'"));
 
     const llmsTxtSrc = readRepoFile('frontend/src/app/llms.txt/route.ts');
-    assert.ok(llmsTxtSrc.includes('KNZiN (كَنزين)'));
+    assert.ok(llmsTxtSrc.includes('KNZiN (كنزين)'));
     assert.ok(llmsTxtSrc.includes('40%'));
     assert.ok(llmsTxtSrc.includes('/llms-full.txt'));
 

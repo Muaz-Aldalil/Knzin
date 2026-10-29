@@ -15,10 +15,10 @@ export async function generateMetadata({
     locale,
     pathname: '/raffle',
     canonicalPathname: '/raffle',
-    titleAr: 'ساحة السحوبات والجوائز الترويجية المباشرة | كَنزين',
+    titleAr: 'ساحة السحوبات والجوائز الترويجية المباشرة | كنزين',
     titleEn: 'Live Promotional Draws & Prizes Arena | KNZiN',
     descriptionAr:
-      'تابع السحوبات الترويجية المباشرة (الساعية، اليومية، الأسبوعية، والجائزة الشهرية الكبرى) وسجل الفائزين الموثقين في منصة كَنزين.',
+      'تابع السحوبات الترويجية المباشرة (الساعية، اليومية، الأسبوعية، والجائزة الشهرية الكبرى) وسجل الفائزين الموثقين في منصة كنزين.',
     descriptionEn:
       'Track live promotional prize draws (Hourly, Daily, Weekly, and Monthly Grand Prizes) and verified winners on KNZiN.',
   });

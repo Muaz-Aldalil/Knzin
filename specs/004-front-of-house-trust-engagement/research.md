@@ -57,7 +57,7 @@ During new environment initialization, local development, staging tests, or low-
 ### Decision
 The backend service automatically supplements the activity feed with verified upcoming draw countdown alerts (from Feature 003) and curated static educational bulletins:
 1. Bulletin 1 (Bilingual):
-   - AR: *«أكثر من 1,200 ساعة تدريبية مهنية مكتملة هذا الأسبوع في كَنزين!»*
+   - AR: *«أكثر من 1,200 ساعة تدريبية مهنية مكتملة هذا الأسبوع في كنزين!»*
    - EN: *«Over 1,200 vocational training hours completed this week on KNZiN!»*
    - Label: AR `«إعلان تعليمي»` / EN `«Platform Bulletin»`
 2. Bulletin 2 (Bilingual):
@@ -95,7 +95,7 @@ Reuse the existing accessible dialog primitive (`frontend/src/components/ui/dial
 
 Trigger Integration:
 1. **Desktop Header HUD (&ge;1024px)**: Prominent button in the main navbar:
-   - Text: `«كيف تعمل كَنزين؟»` (AR) / `«How It Works»` (EN) with `HelpCircle` icon (1 click).
+   - Text: `«كيف تعمل كنزين؟»` (AR) / `«How It Works»` (EN) with `HelpCircle` icon (1 click).
 2. **Mobile Header HUD (<1024px)**: Compact question-mark button (`HelpCircle`) next to the search icon in the sticky top bar (1 click).
 3. **Mobile Navigation Drawer (`MobileNavSheet.tsx`)**: Dedicated navigation item with badge and descriptive subtext (2 clicks).
 
@@ -155,7 +155,7 @@ Create `FloatingWhatsAppButton.tsx` mounted inside `layout.tsx`.
 2. **URL & Greeting**:
    Reads `process.env.NEXT_PUBLIC_WHATSAPP_SUPPORT_URL`.
    If set: Opens in a new tab (`target="_blank"` with `rel="noopener noreferrer"`) with the pre-filled URL-encoded greeting:
-   - AR: `مرحباً، لدي استفسار حول منصة كَنزين`
+   - AR: `مرحباً، لدي استفسار حول منصة كنزين`
    - EN: `Hello, I have an inquiry about KNZiN`
 3. **Unconfigured Fallback**:
    If the environment variable is missing, empty, or unparseable:

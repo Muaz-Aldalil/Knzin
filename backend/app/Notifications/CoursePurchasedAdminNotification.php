@@ -54,7 +54,7 @@ class CoursePurchasedAdminNotification extends Notification implements ShouldQue
         return (new MailMessage)
             ->subject("🛒 عملية شراء جديدة | New Course Sale #{$orderNumber}")
             ->greeting("مرحباً {$notifiable->display_name}")
-            ->line("تم تسجيل عملية شراء دورة جديدة بنجاح في منصة كَنزين:")
+            ->line("تم تسجيل عملية شراء دورة جديدة بنجاح في منصة كنزين:")
             ->line("اسم الدورة: {$courseTitle}")
             ->line("المتدرب: {$buyerName}")
             ->line("قيمة الطلب: {$price}")

@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Core Value Proposition
 
-KNZiN (`كَنزين`) is delivering five cohesive storefront, onboarding, and full-stack synchronization upgrades across its bilingual (`AR` / `EN`) applied vocational learning and promotional cash-draw platform:
+KNZiN (`كنزين`) is delivering five cohesive storefront, onboarding, and full-stack synchronization upgrades across its bilingual (`AR` / `EN`) applied vocational learning and promotional cash-draw platform:
 
 1. **Volumetric 3D Architectural Hero Stage & Non-Repetitive Vision Copy (`CatalogClientView.tsx`)**:
    - Elevate the flat, empty-canvas Hero section (`data-testid="hero-section"`) into a full-viewport (`min-h-[100vh] min-h-[100dvh]`) architectural keynote stage backed by `/images/hero/hero-direction-1-architectural-stage.jpg` (resolved dynamically from `heroCms?.hero_image_url` with local asset fallback).
@@ -10,7 +10,7 @@ KNZiN (`كَنزين`) is delivering five cohesive storefront, onboarding, and f
 2. **Arabic-Localized `"How KNZiN Works"` Visual Onboarding Stepper (`HowItWorksModal.tsx`)**:
    - Serve the 4 bespoke, reference-matched Arabic illustrations (`step-1-course-ar.jpg`, `step-2-tickets-ar.jpg`, `step-3-draws-ar.jpg`, `step-4-partner-ar.jpg`) to Arabic (`locale === 'ar'`) visitors while preserving the 4 English illustrations (`step-1-course.jpg` .. `step-4-partner.jpg`) for English (`locale === 'en'`) visitors.
 3. **Permanently Centered & Undismissable `"How KNZiN Works?"` Bottom Trigger Bar (`HowItWorksBottomBar.tsx`)**:
-   - Center the `"كيف يعمل كَنزين؟ / How KNZiN Works?"` trigger button horizontally (`justify-center`) inside the persistent bottom bar across all viewports (`375px` mobile through `1440px+` widescreen).
+   - Center the `"كيف يعمل كنزين؟ / How KNZiN Works?"` trigger button horizontally (`justify-center`) inside the persistent bottom bar across all viewports (`375px` mobile through `1440px+` widescreen).
    - Make the bar permanently mounted (`always there`) and undismissable by removing the close `<X />` button, `isDismissed` state, `useAnimatedPresence` exit hiding, and `sessionStorage` dismissal persistence.
 4. **High-Contrast In-Image Draw Countdown Timer (`Day / Hour / Minute / Second`) (`CountdownClock.tsx` & `HeroGrandPrizeCountdown.tsx`)**:
    - Eliminate low-contrast legibility issues where the banknote prize photography behind `data-testid="hero-in-image-timer"` overpowers the countdown timer digits (`DD:HH:MM:SS`), colons (`:`), and unit labels (`يوم / ساعة / دقيقة / ثانية` | `Days / Hours / Minutes / Seconds`) in both Dark and Light site themes.
@@ -24,8 +24,8 @@ KNZiN (`كَنزين`) is delivering five cohesive storefront, onboarding, and f
 ## 2. Target Personas & User Journeys
 
 - **US-01 (First-Time Storefront Visitor — Volumetric Hero Stage & Focused Vision)**: As a first-time visitor landing on `/ar` or `/en`, I want to experience an atmospheric 3D architectural Hero stage that communicates KNZiN's core mission (*"Skill & Capital Together"*) with high-contrast typography and a single clear CTA, so that I immediately grasp the platform's vision without seeing duplicate pricing or draw cards that belong in lower sections.
-- **US-02 (Arabic Learner — Native Arabic Onboarding Artwork)**: As an Arabic-speaking learner opening `"كيف يعمل كَنزين؟"`, I want all 4 step illustrations inside the onboarding modal to display native Arabic typography and UI labels matching the exact visual style of the English cards, so that I can understand the 4-step journey in my own language.
-- **US-03 (Storefront Explorer — Permanently Centered & Undismissable Bottom Trigger)**: As a user browsing courses or draws on any viewport, I want the `"كيف يعمل كَنزين؟ / How KNZiN Works?"` trigger bar to remain permanently centered at the bottom of the screen and never disappear via accidental dismissal, so that I can open the 4-step guide at any point during my session.
+- **US-02 (Arabic Learner — Native Arabic Onboarding Artwork)**: As an Arabic-speaking learner opening `"كيف يعمل كنزين؟"`, I want all 4 step illustrations inside the onboarding modal to display native Arabic typography and UI labels matching the exact visual style of the English cards, so that I can understand the 4-step journey in my own language.
+- **US-03 (Storefront Explorer — Permanently Centered & Undismissable Bottom Trigger)**: As a user browsing courses or draws on any viewport, I want the `"كيف يعمل كنزين؟ / How KNZiN Works?"` trigger bar to remain permanently centered at the bottom of the screen and never disappear via accidental dismissal, so that I can open the 4-step guide at any point during my session.
 - **US-04 (Draw Participant — High-Contrast In-Image Countdown Telemetry)**: As a visitor inspecting the active promotional draw card in Dark or Light mode, I want the countdown timer digits (`DD:HH:MM:SS`), colons (`:`), and unit labels (`Day / Hour / Minute / Second` | `يوم / ساعة / دقيقة / ثانية`) inside the prize image card to have crisp, high-contrast separation from the background banknote photo, so that I can read the exact remaining time at a glance.
 - **US-05 (Platform Administrator — Full-Stack CMS & Weekly Draw Management)**: As a platform administrator with `manage_platform_settings`, I want the Backend CMS (`landing.hero` and `landing.site_shell`) to store the canonical Hero stage image URL and all 4 onboarding steps, and I want to create or update `weekly` tier draws from the Admin Draw form without hitting a `422` validation rejection.
 

@@ -41,14 +41,14 @@ export async function GET() {
     .join('\n\n');
 
   const content = [
-    '# KNZiN (كَنزين) — Comprehensive AI & Generative Engine Knowledge Base (llms-full.txt)',
+    '# KNZiN (كنزين) — Comprehensive AI & Generative Engine Knowledge Base (llms-full.txt)',
     '',
     `Canonical Origin: ${siteUrl}`,
     `Default Language: Arabic (ar-IQ / ar) | Secondary Language: English (en)`,
     '',
     '## 1. Executive Summary (ملخص المنصة)',
-    'KNZiN (كَنزين) is a vocational e-learning and promotional rewards platform tailored for learners and professionals in Iraq and the wider Middle East & North Africa (MENA) region.',
-    'منصة كَنزين هي منصة تعليمية مهنية تطبيقية في العراق والشرق الأوسط تتيح للمشتركين تعلم مهن حقيقية مطلوبة في سوق العمل عبر أجزاء تدريبية مركزة (فيديو، ملخصات صوتية، وملفات PDF تطبيقية) مع الحصول تلقائياً على تذاكر سحب ترويجية مجانية مرفقة مع كل عملية شراء.',
+    'KNZiN (كنزين) is a vocational e-learning and promotional rewards platform tailored for learners and professionals in Iraq and the wider Middle East & North Africa (MENA) region.',
+    'منصة كنزين هي منصة تعليمية مهنية تطبيقية في العراق والشرق الأوسط تتيح للمشتركين تعلم مهن حقيقية مطلوبة في سوق العمل عبر أجزاء تدريبية مركزة (فيديو، ملخصات صوتية، وملفات PDF تطبيقية) مع الحصول تلقائياً على تذاكر سحب ترويجية مجانية مرفقة مع كل عملية شراء.',
     '',
     '## 2. Pricing, Entitlements & Promotional Tickets',
     '- **Currency**: United States Dollar (`USD`).',

@@ -658,7 +658,7 @@ export default function ProfilePage() {
             {isRtl ? 'إدارة الحساب الشخصي' : 'Personal Account Management'}
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-content-primary tracking-tight">
-            {isRtl ? 'حسابي في كَنزين' : 'My KNZiN Profile'}
+            {isRtl ? 'حسابي في كنزين' : 'My KNZiN Profile'}
           </h1>
           <p className="text-xs sm:text-sm text-content-secondary">
             {isRtl

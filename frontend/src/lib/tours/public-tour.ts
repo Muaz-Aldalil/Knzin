@@ -9,7 +9,7 @@ export const PUBLIC_TOUR: TourDefinition = {
     {
       id: 'public-hero',
       targetSelector: '[data-tour="public-hero"]',
-      titleAr: 'مرحباً بك في كَنزين (KNZiN)',
+      titleAr: 'مرحباً بك في كنزين (KNZiN)',
       titleEn: 'Welcome to KNZiN',
       descAr:
         'المنصة الرائدة للتدريب المهني العملي. نعلّمك مهارات العمل الحر المطلوبة في السوق، وتحصل مع كل اشتراك على تذاكر سحب ترويجية مجانية لفرصة ربح تمويل مشروعك.',

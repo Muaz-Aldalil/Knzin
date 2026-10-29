@@ -16,22 +16,22 @@ flowchart LR
 
 ### Phase 1: Setup (Shadcn MCP, `@acme` Registry & Branded PWA Icon Assets)
 - [ ] **T001**: Configure the Antigravity Shadcn MCP server in `frontend/.agy/mcp.json` (`pnpm dlx shadcn@latest mcp init --client agy`) and ensure `"registries"` in `frontend/components.json` includes `"@acme": "https://acme.com/r/{name}.json"` alongside `@shadcnstudio` and `@shadcnspace`.
-- [ ] **T002**: Generate branded KNZiN (`كَنزين`) PNG icons in `frontend/public/icons/`:
+- [ ] **T002**: Generate branded KNZiN (`كنزين`) PNG icons in `frontend/public/icons/`:
   - `icon-192x192.png` (`192x192`, `purpose: "any"`)
   - `icon-512x512.png` (`512x512`, `purpose: "any"`)
   - `icon-maskable-512x512.png` (`512x512`, `purpose: "maskable"` with safe-zone padding)
   - `apple-touch-icon.png` (`180x180` for iOS Safari Home Screen)
 
 ### Phase 2: Foundational (W3C Web App Manifest, Service Worker Core & Bilingual Dictionary Keys)
-- [ ] **T003**: Create `frontend/src/app/manifest.ts` using Next.js `MetadataRoute.Manifest` returning `id: "/ar"`, `name: "كَنزين | KNZiN"`, `short_name: "كَنزين"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `display: "standalone"`, `dir: "rtl"`, `lang: "ar"`, `orientation: "portrait"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and the icon descriptors.
+- [ ] **T003**: Create `frontend/src/app/manifest.ts` using Next.js `MetadataRoute.Manifest` returning `id: "/ar"`, `name: "كنزين | KNZiN"`, `short_name: "كنزين"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `display: "standalone"`, `dir: "rtl"`, `lang: "ar"`, `orientation: "portrait"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and the icon descriptors.
 - [ ] **T004**: Add the `Pwa` translation namespace and embedded player / pre-written referral share keys to `frontend/src/messages/ar.json` and `frontend/src/messages/en.json` with zero cross-locale leakage.
 - [ ] **T005**: Create `frontend/public/sw.js` implementing `knzin-shell-v1` pre-caching (`/offline.html`, `/manifest.webmanifest`, `/icons/*`), `StaleWhileRevalidate` for `/_next/static/*`, `NetworkFirst` with `/offline.html` fallback for HTML navigation requests, and a strict **`NetworkOnly`** bypass for all non-`GET` methods and any URL matching `/api/`, `/sanctum/`, `/auth/`, `/admin/`, `/checkout/`, `/storage/`, or `/media/`.
 - [ ] **T006**: Create `frontend/src/components/pwa/PwaProvider.tsx` providing `usePwa()` context (`isStandalone`, `canInstall`, `isIosSafari`, `isOnline`, `triggerInstall()`, `openInstallModal()`), registering `/sw.js`, managing the 7-day dismissal cooldown (`knzin_pwa_prompt_dismissed_v1`), and firing top-drop `Sonner` toasts on `offline`/`online` transitions.
 
 ### Phase 3: User Story 1 — Android & Chromium 1-Tap Standalone Installation
 - [ ] **T007**: Write behavioral unit tests in `frontend/src/tests/InstallablePwaInvariants.test.ts` verifying `manifest.ts` schema, `BeforeInstallPromptEvent` capture, 7-day dismissal cooldown, and standalone UI suppression.
-- [ ] **T008**: Add the persistent **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** action card to `frontend/src/app/[locale]/profile/page.tsx` whenever `!isStandalone`.
-- [ ] **T009**: Add the **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** quick action row to `frontend/src/components/layout/MobileNavSheet.tsx` whenever `!isStandalone`.
+- [ ] **T008**: Add the persistent **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** action card to `frontend/src/app/[locale]/profile/page.tsx` whenever `!isStandalone`.
+- [ ] **T009**: Add the **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** quick action row to `frontend/src/components/layout/MobileNavSheet.tsx` whenever `!isStandalone`.
 
 ### Phase 4: User Story 2 — iOS Safari Guided Home-Screen Installation & Safe-Area Framing
 - [ ] **T010**: Add invariant tests in `frontend/src/tests/InstallablePwaInvariants.test.ts` verifying `InstallPwaModal.tsx` uses `ResponsiveModal` (`Drawer` on mobile `< 768px`, `Dialog` on desktop `>= 768px`) and `layout.tsx` exports `viewportFit: "cover"` and `appleWebApp.capable: true`.

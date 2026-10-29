@@ -11,10 +11,10 @@ export async function generateMetadata({
   return buildLocalizedMetadata({
     locale,
     pathname: '/search',
-    titleAr: 'البحث المهني الذكي في الدروس والفيديوهات | كَنزين',
+    titleAr: 'البحث المهني الذكي في الدروس والفيديوهات | كنزين',
     titleEn: 'Intelligent Vocational Video & Lesson Search | KNZiN',
     descriptionAr:
-      'ابحث باللغة الطبيعية عن أي مهارة مهنية أو أداة للوصول مباشرة إلى الدقيقة المحددة في دروس كَنزين التطبيقية.',
+      'ابحث باللغة الطبيعية عن أي مهارة مهنية أو أداة للوصول مباشرة إلى الدقيقة المحددة في دروس كنزين التطبيقية.',
     descriptionEn:
       'Search in natural language for any vocational skill, tool, or technique to deep-link directly to exact video timestamps on KNZiN.',
   });

@@ -532,7 +532,7 @@ export function LessonAudioPdfStage({
                   </h4>
                   <p className="text-xs text-content-secondary leading-relaxed">
                     {isAr
-                      ? 'المحتوى محمي للعرض المباشر داخل تطبيق كَنزين فقط دون تحميل خارجي. اضغط لإعادة تنشيط العارض المدمج.'
+                      ? 'المحتوى محمي للعرض المباشر داخل تطبيق كنزين فقط دون تحميل خارجي. اضغط لإعادة تنشيط العارض المدمج.'
                       : 'This document is protected for direct viewing inside KNZiN without external download. Tap to reload the embedded viewer.'}
                   </p>
                 </div>

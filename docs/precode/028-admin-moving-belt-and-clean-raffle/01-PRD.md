@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Core Value Proposition
 
-KNZiN (`كَنزين`) is redesigning the Raffle Arena (`/[locale]/raffle` — `/ar/raffle` and `/en/raffle`) to achieve two critical product objectives:
+KNZiN (`كنزين`) is redesigning the Raffle Arena (`/[locale]/raffle` — `/ar/raffle` and `/en/raffle`) to achieve two critical product objectives:
 
 1. **Clean, High-Impact Public Raffle Experience (For Learners & Guests)**:
    - Strip away all page clutter from `/[locale]/raffle` (removing the old static 3-track grid, `RaffleArenaCmsContent`, `LegalShieldCmsSection`, `WinnerKycCard`, and the duplicate `ConcludedDrawsList` photo cards).

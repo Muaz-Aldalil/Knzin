@@ -117,7 +117,7 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
     if (statusType === 'contacted') {
       setResponseMessage(
         isAr
-          ? 'مرحباً بك ومبارك فوزك في سحب كَنزين! تمت مراجعة طلبك من قبل قسم تسليم الجوائز، وسيتواصل معك موظفنا المختص عبر رقم هاتفك المسجل أو البريد الإلكتروني خلال الساعات القادمة لتنسيق استلام جائزتك.'
+          ? 'مرحباً بك ومبارك فوزك في سحب كنزين! تمت مراجعة طلبك من قبل قسم تسليم الجوائز، وسيتواصل معك موظفنا المختص عبر رقم هاتفك المسجل أو البريد الإلكتروني خلال الساعات القادمة لتنسيق استلام جائزتك.'
           : 'Congratulations on winning the KNZiN draw! Our prize fulfillment team has reviewed your request and will contact you via phone or email shortly to coordinate prize delivery.'
       );
     } else if (statusType === 'approved') {
@@ -129,7 +129,7 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
     } else if (statusType === 'delivered') {
       setResponseMessage(
         isAr
-          ? 'مبارك لك! تم تسليم وتحويل قيمة جائزتك النقدية رسمياً بنجاح. يمكنك مراجعة رقم الحوالة المرفق أدناه. نتمنى لك دوام التوفيق والنجاح مع كَنزين!'
+          ? 'مبارك لك! تم تسليم وتحويل قيمة جائزتك النقدية رسمياً بنجاح. يمكنك مراجعة رقم الحوالة المرفق أدناه. نتمنى لك دوام التوفيق والنجاح مع كنزين!'
           : 'Congratulations! Your cash prize has been officially transferred and delivered. Please find the transfer reference attached below.'
       );
     } else if (statusType === 'rejected') {

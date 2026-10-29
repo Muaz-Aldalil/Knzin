@@ -91,7 +91,7 @@ class AffiliatePayoutStatusNotification extends Notification implements ShouldQu
                 ->line("سبب الرفض: {$reason}")
                 ->line("تمت إعادة المبلغ بالكامل ({$amountFormatted}) إلى رصيدك المتاح في محفظة المسوقين.")
                 ->action('مراجعة محفظة الشركاء / View Partner Wallet', $affiliateUrl)
-                ->line("شكراً لكونك شريك نجاح في منصة كَنزين.")
+                ->line("شكراً لكونك شريك نجاح في منصة كنزين.")
                 ->view('emails.layout', [
                     'badgeLabel' => 'PAYOUT RETURNED',
                     'calloutLabel' => 'المبلغ المسترد إلى رصيدك المتاح',

@@ -32,7 +32,7 @@
 - **Q: When a user navigates to a section anchor (such as "/#faq" or "/#vision") from a subpage, how should the transition and scroll position be coordinated? (FR-019)**  
   → **A:** Cross-route section navigation transitions to the homepage route, awaits component hydration/mounting, and smoothly scrolls to the target container with an explicit minimum 80px top clearance offset to clear the sticky Header HUD.
 
-- **Q: Where should the "How It Works" (كيف تعمل كَنزين؟) trigger be placed on mobile viewports (<1024px)? (FR-003, FR-025)**  
+- **Q: Where should the "How It Works" (كيف تعمل كنزين؟) trigger be placed on mobile viewports (<1024px)? (FR-003, FR-025)**  
   → **A:** Dual-surface mounting: a dedicated prominent button inside the mobile navigation drawer AND a compact question-mark shortcut icon in the sticky mobile header HUD, guaranteeing 1-to-2 click access from any public screen.
 
 - **Q: How should the public FAQ accordion items be displayed when first loaded? (FR-016, FR-017)**  
@@ -58,10 +58,10 @@ So that I instantly understand that I am buying educational vocational training 
 
 **Why this priority**: Eliminates initial visitor confusion and addresses skepticism within the first 5 seconds of browsing. It establishes the non-gambling educational nature of the platform immediately.
 
-**Independent Test**: Can be tested independently on any viewport by clicking the "كيف تعمل كَنزين؟" / "How It Works" button in the Header HUD, verifying the 3-step modal dialog opens with focus trapped, displays all 3 steps with clear iconography, and closes via Escape key, close button, or backdrop click.
+**Independent Test**: Can be tested independently on any viewport by clicking the "كيف تعمل كنزين؟" / "How It Works" button in the Header HUD, verifying the 3-step modal dialog opens with focus trapped, displays all 3 steps with clear iconography, and closes via Escape key, close button, or backdrop click.
 
 **Acceptance Scenarios**:
-1. **Given** a visitor is on any public page (desktop or mobile), **When** they click or activate the *"كيف تعمل كَنزين؟"* (or *"How It Works"*) button in the header, **Then** an accessible dialog modal opens instantly without changing routes.
+1. **Given** a visitor is on any public page (desktop or mobile), **When** they click or activate the *"كيف تعمل كنزين؟"* (or *"How It Works"*) button in the header, **Then** an accessible dialog modal opens instantly without changing routes.
 2. **Given** the modal is open, **When** the visitor views the content, **Then** it clearly renders the 3 sequential steps:
    - Step 1: **اختر الكورس والمهارة** (Choose your vocational course part for $2 or bundle for $10).
    - Step 2: **استلم تذكرتك المجانية** (Instantly receive complimentary zero-cost promotional draw tickets).
@@ -188,7 +188,7 @@ So that I know upfront what identity documents are required to claim a prize and
 
 - **FR-001**: System MUST display The Hook Vision Narrative on the homepage positioned between the Hero Grand Prize Countdown and the Course Showcase.
 - **FR-002**: The Hook Vision Narrative MUST display the canonical Arabic text: *«نحن نؤمن بأن الشباب يحتاجون إلى المهارة ورأس المال معاً. لذلك، نحن نعلمك مهارات العمل الحر، ونمنحك فرصة لربح تمويل مشروعك في نفس الوقت.»* with corresponding high-fidelity English localization on `/en`.
-- **FR-003**: System MUST provide an accessible *"كيف تعمل كَنزين؟"* (How It Works) trigger button in the persistent Header HUD navigation on desktop, mirrored on mobile (<1024px) as both a dedicated button inside the mobile navigation drawer AND a compact question-mark shortcut icon in the sticky mobile header.
+- **FR-003**: System MUST provide an accessible *"كيف تعمل كنزين؟"* (How It Works) trigger button in the persistent Header HUD navigation on desktop, mirrored on mobile (<1024px) as both a dedicated button inside the mobile navigation drawer AND a compact question-mark shortcut icon in the sticky mobile header.
 - **FR-004**: Clicking the "How It Works" trigger MUST open a modal dialog presenting the 3 canonical steps: `(1. اختر الكورس ➔ 2. استلم تذكرتك المجانية ➔ 3. تابع السحب المباشر)` with illustrative icons and brief explanatory copy.
 - **FR-005**: The "How It Works" modal MUST implement full keyboard accessibility: trapping focus inside the dialog, closing upon `Escape` keypress, and returning focus to the trigger upon dismissal.
 - **FR-006**: System MUST render an Activity Ticker streaming recent educational purchases, promotional ticket issuances, and upcoming draw countdown alarms, backed by a lightweight public read-only endpoint (`GET /api/v1/activity/recent`) polled by the client every 30–60s that queries completed `orders` and active `draws` tables, automatically falling back to static educational bulletins and countdown alerts when completed order volume is zero.
@@ -199,7 +199,7 @@ So that I know upfront what identity documents are required to claim a prize and
 - **FR-011**: Activity Ticker customer purchase notifications MUST represent strictly verified platform orders from the database (no fabricated/simulated customer names); falling back to static educational bulletins and live countdown alarms during quiet periods.
 - **FR-012**: System MUST render a persistent floating WhatsApp customer care button visible across all public routes (`/ar`, `/en`, `/courses/*`, `/raffle`).
 - **FR-013**: Floating WhatsApp button MUST be positioned at the inline-end of the viewport using CSS logical properties (`bottom-6 end-6`), mirroring automatically between Arabic (bottom-left) and English (bottom-right).
-- **FR-014**: Floating WhatsApp button MUST read its destination endpoint from configuration (`NEXT_PUBLIC_WHATSAPP_SUPPORT_URL`), opening directly in a new tab with `rel="noopener noreferrer"` and pre-filling the greeting: *"مرحباً، لدي استفسار حول منصة كَنزين"* (English: *"Hello, I have an inquiry about KNZiN"*).
+- **FR-014**: Floating WhatsApp button MUST read its destination endpoint from configuration (`NEXT_PUBLIC_WHATSAPP_SUPPORT_URL`), opening directly in a new tab with `rel="noopener noreferrer"` and pre-filling the greeting: *"مرحباً، لدي استفسار حول منصة كنزين"* (English: *"Hello, I have an inquiry about KNZiN"*).
 - **FR-015**: If the WhatsApp support URL configuration is missing or invalid in the environment, clicking the button MUST open an accessible in-app fallback dialog explaining that live WhatsApp chat is currently offline and guiding the visitor to the FAQ section (`#faq`), without displaying any fabricated email addresses or phone numbers.
 - **FR-016**: System MUST provide an accessible FAQ Accordion section on the homepage and/or dedicated view answering core objection-handling topics from the master brief, with the first question in each category expanded by default and remaining questions collapsed.
 - **FR-017**: FAQ Accordion MUST follow standard WAI-ARIA accordion keyboard accessibility (`Tab` to focus header, `Enter` or `Space` to toggle, `ArrowUp`/`ArrowDown` for header navigation).

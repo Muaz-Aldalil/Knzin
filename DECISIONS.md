@@ -263,7 +263,7 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
 1. **Unified Gold Moving-Belt Ticket Icons (`AdminMovingBeltStudio.tsx`)**:
    - Removed the 5-color `CARD_ICON_PALETTE` cycle (`blue`, `purple`, `emerald`, `crimson`, `gold`) across the 84 moving-belt cards so that all tickets on the belt share one consistent **Gold** color (`text-amber-500 dark:text-amber-400` inside `bg-amber-500/10 border-amber-500/25`). This prevents visual confusion with the 4 draw-tier colors (`Hourly`, `Daily`, `Weekly`, `Monthly`) and reflects that all `#KNZ` tickets enter the draw with equal status.
 2. **Raffle Heading Normalization (`LandingCmsService.php` & `DrawsArena.tsx`)**:
-   - Removed the em dash (`—`) from `raffle_arena.hero_title_ar` (`مسارات السحب البرمجي المباشر كَنزين`) in both backend defaults/merge logic and frontend render sanitization.
+   - Removed the em dash (`—`) from `raffle_arena.hero_title_ar` (`مسارات السحب البرمجي المباشر كنزين`) in both backend defaults/merge logic and frontend render sanitization.
 3. **De-Nested Card Hierarchy & Mobile Hall of Fame (`DrawsArena.tsx`, `/admin/analytics`)**:
    - Eliminated outer "card-inside-a-card" containers on `/raffle` (`#hall-of-fame`) and `/admin/analytics`.
    - Rendered flat divided rows (`md:hidden divide-y`) on mobile `< 768px` and a non-wrapping table (`hidden md:block`) on desktop `>= 768px` for the Last 10 Cash Draw Winners.

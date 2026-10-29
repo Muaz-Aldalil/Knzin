@@ -15,7 +15,7 @@ In `backend/.env`:
 # Mail Configuration (logs locally, uses SMTP in staging/production)
 MAIL_MAILER=log
 MAIL_FROM_ADDRESS="notifications@knzin.com"
-MAIL_FROM_NAME="KNZiN كَنزين"
+MAIL_FROM_NAME="KNZiN كنزين"
 
 # Queue Configuration (database locally, redis in production)
 QUEUE_CONNECTION=database

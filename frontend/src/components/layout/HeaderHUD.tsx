@@ -364,7 +364,7 @@ export default function HeaderHUD() {
             <KnzinTreasureIcon className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
             <div className="flex items-baseline gap-1.5">
               <span className="font-bold text-base sm:text-lg tracking-tight text-content-primary group-hover:text-primary transition-colors">
-                {isRtl ? 'كَنزين' : 'KNZIN'}
+                {isRtl ? 'كنزين' : 'KNZIN'}
               </span>
             </div>
           </Link>

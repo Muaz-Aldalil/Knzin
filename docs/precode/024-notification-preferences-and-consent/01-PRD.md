@@ -1,7 +1,7 @@
 # 01 — Product Requirements Document (PRD): Fix Notification Preference Persistence & Enforce User Consent (`024-notification-preferences-and-consent`)
 
 ## 1. Executive Summary & Core Value Proposition
-KNZiN (`كَنزين`) allows authenticated users to manage their notification preferences across 3 promotional/announcement categories (`course_announcements`, `prize_draw_promotions`, and `admin_broadcasts`). However, two critical functional and data-consistency defects currently exist:
+KNZiN (`كنزين`) allows authenticated users to manage their notification preferences across 3 promotional/announcement categories (`course_announcements`, `prize_draw_promotions`, and `admin_broadcasts`). However, two critical functional and data-consistency defects currently exist:
 
 1. **Frontend Persistence Bug (JSend Double-Unwrapping Defect)**:
    - When a user disables a notification category in `NotificationPreferencesModal.tsx`, clicks Save, and reopens or refreshes the settings, the preference appears enabled (`true`) again.

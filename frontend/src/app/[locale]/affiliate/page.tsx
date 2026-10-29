@@ -13,10 +13,10 @@ export async function generateMetadata({ params }: AffiliatePageProps): Promise<
   return buildLocalizedMetadata({
     locale,
     pathname: '/affiliate',
-    titleAr: 'بوابة الشركاء والمسوّقين | كَنزين',
+    titleAr: 'بوابة الشركاء والمسوّقين | كنزين',
     titleEn: 'Affiliate & Partner Portal | KNZiN',
     descriptionAr:
-      'بوابة شركاء كَنزين: شارك رابط إحالتك واكسب عمولة مبيعات مباشرة بالإضافة إلى 40% من قيمة الجائزة الكبرى عند فوز المشترك المدعو.',
+      'بوابة شركاء كنزين: شارك رابط إحالتك واكسب عمولة مبيعات مباشرة بالإضافة إلى 40% من قيمة الجائزة الكبرى عند فوز المشترك المدعو.',
     descriptionEn:
       'KNZiN Affiliate Portal: Share your referral link to earn direct sales commission and a 40% co-share of the grand prize when your referred student wins.',
   });

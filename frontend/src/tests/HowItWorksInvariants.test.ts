@@ -27,7 +27,7 @@ describe('User Story 1: How It Works Invariants', () => {
       const ar = (arMessages as any).howItWorks;
       const en = (enMessages as any).howItWorks;
 
-      assert.equal(ar.trigger, 'كيف تعمل كَنزين؟');
+      assert.equal(ar.trigger, 'كيف تعمل كنزين؟');
       assert.equal(en.trigger, 'How It Works');
       assert.ok(ar.title);
       assert.ok(en.title);

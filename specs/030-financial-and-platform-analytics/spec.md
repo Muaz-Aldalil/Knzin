@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary
 
-KNZiN (`كَنزين`) is a bilingual (Arabic/English) EdTech, Promotional Prize Draw, and 40% Instant Affiliate Commission platform where learners purchase educational courses (`$10` Full Bundle = `12` promotional draw tickets, `$2` Single Part = `1` promotional draw ticket), enter 4 programmatic cash draw tracks (`Monthly $100,000`, `Weekly $30,000`, `Daily $6,000`, `Hourly $100`), and earn `40%` instant commissions plus `40%` co-prizes when their referred learners win.
+KNZiN (`كنزين`) is a bilingual (Arabic/English) EdTech, Promotional Prize Draw, and 40% Instant Affiliate Commission platform where learners purchase educational courses (`$10` Full Bundle = `12` promotional draw tickets, `$2` Single Part = `1` promotional draw ticket), enter 4 programmatic cash draw tracks (`Monthly $100,000`, `Weekly $30,000`, `Daily $6,000`, `Hourly $100`), and earn `40%` instant commissions plus `40%` co-prizes when their referred learners win.
 
 This feature separates the **Financial & Ticket Revenue Command Center** out of the main Admin Overview dashboard (`/[locale]/admin/page.tsx`) into its own dedicated Admin Sidebar Tab (`/[locale]/admin/analytics` — `التحليلات المالية والإحصائيات` / `Financial & Platform Analytics` with the `BarChart3` icon), while expanding it into a complete **Financial, Commercial & Website Analytics Suite** adapted from the Hadonco `website-analytics` specification to suit KNZiN's domain:
 

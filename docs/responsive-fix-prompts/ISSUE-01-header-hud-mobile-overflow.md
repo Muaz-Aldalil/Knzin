@@ -48,7 +48,7 @@ Adapt [HeaderHUD.tsx](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/co
 ## Tasks
 1. In [HeaderHUD.tsx](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/layout/HeaderHUD.tsx):
    * Apply semantic theme classes: header background `bg-secondary`, ticket badge `bg-accent/10 text-accent border border-accent/20`, login button `bg-primary hover:bg-primary-hover`.
-   * On mobile (`< sm`), make the brand logo compact: keep the "K" logo and "كَنزين" title, but hide the secondary `"KNZiN"` badge on screens `< sm` (`hidden sm:inline`).
+   * On mobile (`< sm`), make the brand logo compact: keep the "K" logo and "كنزين" title, but hide the secondary `"KNZiN"` badge on screens `< sm` (`hidden sm:inline`).
    * On mobile, make the ticket counter compact: show icon + count (`Ticket` icon + number) and hide the label `"تذكرة"` on screens `< sm` (`hidden sm:inline`).
    * Reduce gap in the HUD controls container on mobile: `gap-1.5 sm:gap-3`.
 2. In [LanguageToggle.tsx](file:///d:/Work%20Projects/Knzin%20Project/frontend/src/components/layout/LanguageToggle.tsx):

@@ -40,7 +40,7 @@ export function HowItWorksBottomBar() {
     <>
       <div
         role="region"
-        aria-label={isAr ? 'شريط كيف يعمل كَنزين' : 'How KNZiN Works Bar'}
+        aria-label={isAr ? 'شريط كيف يعمل كنزين' : 'How KNZiN Works Bar'}
         data-testid="how-it-works-bottom-bar"
         className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-0 z-40 bg-surface border-t border-border-subtle shadow-lg"
       >
@@ -52,7 +52,7 @@ export function HowItWorksBottomBar() {
             className="shrink-0 inline-flex items-center justify-center gap-2 min-h-10 px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/25 transition-all cursor-pointer"
           >
             <HelpCircle className="w-4 h-4 shrink-0" />
-            <span>{isAr ? 'كيف يعمل كَنزين؟' : 'How KNZiN Works?'}</span>
+            <span>{isAr ? 'كيف يعمل كنزين؟' : 'How KNZiN Works?'}</span>
           </button>
 
           <button

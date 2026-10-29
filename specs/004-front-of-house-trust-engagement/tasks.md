@@ -45,7 +45,7 @@ This task list decomposes the implementation of **Feature 004: Front-of-House Tr
 
 **Goal**: Deliver a 1-to-2 click accessible onboarding dialog modal explaining the 3-step vocational educational purchase model ($2 part / $10 bundle) with complimentary promotional tickets and YouTube Live draw transparency.
 
-**Independent Test**: Click "كيف تعمل كَنزين؟" in desktop Header HUD, mobile shortcut icon (`?`), or mobile drawer item; verify modal opens, focus is trapped, 3 sequential steps render cleanly with icons, and `Escape` key dismisses modal restoring focus to trigger.
+**Independent Test**: Click "كيف تعمل كنزين؟" in desktop Header HUD, mobile shortcut icon (`?`), or mobile drawer item; verify modal opens, focus is trapped, 3 sequential steps render cleanly with icons, and `Escape` key dismisses modal restoring focus to trigger.
 
 ### Tests for User Story 1
 
@@ -54,7 +54,7 @@ This task list decomposes the implementation of **Feature 004: Front-of-House Tr
 ### Implementation for User Story 1
 
 - [X] T008 [US1] Implement `frontend/src/components/layout/HowItWorksModal.tsx` reusing `@/components/ui/dialog` with WAI-ARIA focus trap, `Escape` key dismissal, focus restoration, and responsive RTL/LTR step flow
-- [X] T009 [US1] Integrate desktop 1-click trigger button (`«كيف تعمل كَنزين؟»` / `«How It Works»`) and mobile 1-click shortcut icon (`HelpCircle`) into `frontend/src/components/layout/HeaderHUD.tsx`
+- [X] T009 [US1] Integrate desktop 1-click trigger button (`«كيف تعمل كنزين؟»` / `«How It Works»`) and mobile 1-click shortcut icon (`HelpCircle`) into `frontend/src/components/layout/HeaderHUD.tsx`
 - [X] T010 [US1] Integrate mobile 2-click drawer navigation item into `frontend/src/components/layout/MobileNavSheet.tsx` with descriptive subtitle and step badge
 
 **Checkpoint**: User Story 1 functional and independently testable on desktop and mobile viewports.
@@ -135,7 +135,7 @@ This task list decomposes the implementation of **Feature 004: Front-of-House Tr
 ### Implementation for User Story 5
 
 - [X] T025 [US5] Implement `frontend/src/components/layout/WhatsAppFallbackDialog.tsx` explaining WhatsApp chat is offline and providing button scrolling to `/#faq` with zero invented contacts
-- [X] T026 [US5] Implement `frontend/src/components/layout/FloatingWhatsAppButton.tsx` with logical positioning `fixed bottom-6 end-6 z-40`, touch target `w-14 h-14` (56x56px), pre-filled greeting (`«مرحباً، لدي استفسار حول منصة كَنزين»`), and fallback dialog trigger
+- [X] T026 [US5] Implement `frontend/src/components/layout/FloatingWhatsAppButton.tsx` with logical positioning `fixed bottom-6 end-6 z-40`, touch target `w-14 h-14` (56x56px), pre-filled greeting (`«مرحباً، لدي استفسار حول منصة كنزين»`), and fallback dialog trigger
 - [X] T027 [US5] Mount `FloatingWhatsAppButton.tsx` in `frontend/src/app/[locale]/layout.tsx` (integration depends on T020)
 
 **Checkpoint**: User Stories 1 through 5 functional across all public storefront routes.

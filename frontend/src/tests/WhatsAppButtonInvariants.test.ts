@@ -9,7 +9,7 @@ export function buildWhatsAppUrl(baseUrl: string, locale: string, customGreeting
   const greeting =
     customGreeting ??
     (locale === 'ar'
-      ? 'مرحباً، لدي استفسار حول منصة كَنزين'
+      ? 'مرحباً، لدي استفسار حول منصة كنزين'
       : 'Hello, I have an inquiry about KNZiN');
   const separator = baseUrl.includes('?') ? '&' : '?';
   return `${baseUrl.trim()}${separator}text=${encodeURIComponent(greeting)}`;
@@ -33,7 +33,7 @@ describe('User Story 5: WhatsApp Button Invariants', () => {
   });
 
   it('asserts verbatim pre-filled greetings match specifications', () => {
-    assert.equal(arDict.whatsapp.prefilledGreeting, 'مرحباً، لدي استفسار حول منصة كَنزين');
+    assert.equal(arDict.whatsapp.prefilledGreeting, 'مرحباً، لدي استفسار حول منصة كنزين');
     assert.equal(enDict.whatsapp.prefilledGreeting, 'Hello, I have an inquiry about KNZiN');
   });
 
@@ -42,7 +42,7 @@ describe('User Story 5: WhatsApp Button Invariants', () => {
     const result = buildWhatsAppUrl(baseUrl, 'ar');
     assert.ok(result.startsWith('https://wa.me/971500000000?text='));
     const url = new URL(result);
-    assert.equal(url.searchParams.get('text'), 'مرحباً، لدي استفسار حول منصة كَنزين');
+    assert.equal(url.searchParams.get('text'), 'مرحباً، لدي استفسار حول منصة كنزين');
   });
 
   it('correctly constructs encoded WhatsApp URL with English prefilled greeting', () => {

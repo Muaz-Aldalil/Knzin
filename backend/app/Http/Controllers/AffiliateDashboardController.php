@@ -123,7 +123,7 @@ class AffiliateDashboardController extends Controller
                 'course_title_ar' => $course?->title_ar ?? 'دورة مهنية',
                 'course_title_en' => $course?->title_en ?? 'Vocational Course',
                 'purchase_type' => $firstItem?->item_type ?? 'bundle',
-                'buyer_name' => $order?->user?->display_name ?? 'طالب كَنزين',
+                'buyer_name' => $order?->user?->display_name ?? 'طالب كنزين',
                 'order_total_formatted' => sprintf('$%.2f', ($order?->total_amount_cents ?? 0) / 100),
                 'commission_cents' => $commissionCents,
                 'commission_formatted' => sprintf('$%.2f', $commissionCents / 100),

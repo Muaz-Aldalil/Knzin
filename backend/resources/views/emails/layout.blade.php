@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
     <meta name="supported-color-schemes" content="light dark">
-    <title>{{ $subject ?? 'كَنزين | KNZiN' }}</title>
+    <title>{{ $subject ?? 'كنزين | KNZiN' }}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: 'Tajawal', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0F172A; direction: rtl; text-align: right; -webkit-font-smoothing: antialiased;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F8FAFC; padding: 32px 16px;">
@@ -19,7 +19,7 @@
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
                                     <td style="text-align: right;">
-                                        <span style="display: inline-block; font-size: 22px; font-weight: 800; color: #f5b301; letter-spacing: 0.02em;">كَنزين | KNZiN</span>
+                                        <span style="display: inline-block; font-size: 22px; font-weight: 800; color: #f5b301; letter-spacing: 0.02em;">كنزين | KNZiN</span>
                                         <div style="font-size: 12px; color: #94A3B8; margin-top: 4px; font-weight: 500;">
                                             {{ $headerSubtitle ?? 'حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي' }}
                                         </div>
@@ -114,7 +114,7 @@
                     <tr>
                         <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 20px 32px; text-align: right; font-size: 12px; color: #64748B;">
                             <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">
-                                منصة كَنزين التعليمية | KNZiN Platform
+                                منصة كنزين التعليمية | KNZiN Platform
                             </div>
                             <div style="margin-bottom: 8px;">
                                 المهارة ورأس المال معاً — جميع التعاملات والجوائز معتمدة بالدولار الأمريكي (<span dir="ltr" style="font-family: 'JetBrains Mono', monospace;">$ USD</span>).

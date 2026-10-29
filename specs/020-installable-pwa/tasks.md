@@ -17,10 +17,10 @@
 
 ## Phase 1: Setup (Shadcn MCP, `@acme` Registry & Branded PWA Icon Assets)
 
-**Purpose**: Lock in the Antigravity Shadcn MCP server, register the `@acme` registry in `components.json`, and generate the multi-resolution KNZiN (`كَنزين`) PNG icon suite.
+**Purpose**: Lock in the Antigravity Shadcn MCP server, register the `@acme` registry in `components.json`, and generate the multi-resolution KNZiN (`كنزين`) PNG icon suite.
 
 - [X] T001 [P] Configure the Antigravity Shadcn MCP server in `frontend/.agy/mcp.json` (`pnpm dlx shadcn@latest mcp init --client agy`) and ensure `"registries"` in `frontend/components.json` includes `"@acme": "https://acme.com/r/{name}.json"` alongside `@shadcnstudio` and `@shadcnspace` (`/shadcn-ui`)
-- [X] T002 [P] Generate branded KNZiN (`كَنزين`) PNG icons at exact pixel dimensions in `frontend/public/icons/icon-192x192.png` (`192x192`, `purpose: "any"`), `frontend/public/icons/icon-512x512.png` (`512x512`, `purpose: "any"`), `frontend/public/icons/icon-maskable-512x512.png` (`512x512`, `purpose: "maskable"` with safe-zone padding), and `frontend/public/icons/apple-touch-icon.png` (`180x180` for iOS Safari Home Screen) (`/impeccable`, `/taste-design`, `/muaz-skill`)
+- [X] T002 [P] Generate branded KNZiN (`كنزين`) PNG icons at exact pixel dimensions in `frontend/public/icons/icon-192x192.png` (`192x192`, `purpose: "any"`), `frontend/public/icons/icon-512x512.png` (`512x512`, `purpose: "any"`), `frontend/public/icons/icon-maskable-512x512.png` (`512x512`, `purpose: "maskable"` with safe-zone padding), and `frontend/public/icons/apple-touch-icon.png` (`180x180` for iOS Safari Home Screen) (`/impeccable`, `/taste-design`, `/muaz-skill`)
 
 ---
 
@@ -30,7 +30,7 @@
 
 **⚠️ CRITICAL**: No user story work can be completed until this phase is complete.
 
-- [X] T003 [P] Create `frontend/src/app/manifest.ts` using Next.js `MetadataRoute.Manifest` returning `id: "/ar"`, `name: "كَنزين | KNZiN"`, `short_name: "كَنزين"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `display: "standalone"`, `dir: "rtl"`, `lang: "ar"`, `orientation: "portrait"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and the icon descriptors (`/nextjs-fullstack`, `/impeccable`)
+- [X] T003 [P] Create `frontend/src/app/manifest.ts` using Next.js `MetadataRoute.Manifest` returning `id: "/ar"`, `name: "كنزين | KNZiN"`, `short_name: "كنزين"`, `start_url: "/ar?source=pwa"`, `scope: "/"`, `display: "standalone"`, `dir: "rtl"`, `lang: "ar"`, `orientation: "portrait"`, `background_color: "#000000"`, `theme_color: "#1877f2"`, and the icon descriptors (`/nextjs-fullstack`, `/impeccable`)
 - [X] T004 [P] Add the `Pwa` translation namespace and embedded viewer / pre-written referral share keys to `frontend/src/messages/ar.json` and `frontend/src/messages/en.json` covering install prompts, 2-step iOS Safari `Share -> Add to Home Screen` instructions, offline/online `Sonner` toast alerts, in-platform embedded PDF/audio notices, and pre-written `40%` referral share labels with zero cross-locale leakage (`/rtl-logical-guard`, `/impeccable`)
 - [X] T005 [P] Implement the zero-dependency Service Worker in `frontend/public/sw.js` managing `knzin-shell-v1` (pre-caching `/offline.html`, `/manifest.webmanifest`, `/icons/*` and `StaleWhileRevalidate` for `/_next/static/*`), `NetworkFirst` with `/offline.html` fallback for HTML navigation requests, and a strict **`NetworkOnly`** bypass for all non-`GET` methods and any URL matching `/api/`, `/sanctum/`, `/auth/`, `/admin/`, `/checkout/`, `/storage/`, or `/media/` (`/next-server-action-guard`, `/backend-ops`, `/clean-code-guard`)
 - [X] T006 Implement `PwaProvider` and `usePwa()` context in `frontend/src/components/pwa/PwaProvider.tsx` registering `/sw.js`, detecting `isStandalone` (`display-mode: standalone` or `navigator.standalone === true`), capturing `BeforeInstallPromptEvent`, detecting iOS Safari (`iPhone|iPad|iPod`), enforcing the 7-day dismissal cooldown (`knzin_pwa_prompt_dismissed_v1`), and firing top-drop `Sonner` toasts on `offline` / `online` transitions (`/shadcn-ui`, `/impeccable`, `/muaz-skill`)
@@ -43,7 +43,7 @@
 
 **Goal**: Enable 1-tap native Home Screen installation on Android/Chromium browsers (`beforeinstallprompt`) with a 7-day banner dismissal cooldown, automatic standalone suppression, and persistent manual install triggers in `/[locale]/profile` and `MobileNavSheet.tsx`.
 
-**Independent Test**: Load `/ar` in Chromium (`display-mode: browser`), trigger **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** from the banner, Profile card, or Mobile Navigation Sheet, verify `BeforeInstallPromptEvent.prompt()` opens the OS install dialog, verify 7-day dismissal cooldown in `knzin_pwa_prompt_dismissed_v1`, and confirm all install UI hides when `isStandalone === true`.
+**Independent Test**: Load `/ar` in Chromium (`display-mode: browser`), trigger **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** from the banner, Profile card, or Mobile Navigation Sheet, verify `BeforeInstallPromptEvent.prompt()` opens the OS install dialog, verify 7-day dismissal cooldown in `knzin_pwa_prompt_dismissed_v1`, and confirm all install UI hides when `isStandalone === true`.
 
 ### Tests for User Story 1
 
@@ -51,8 +51,8 @@
 
 ### Implementation for User Story 1
 
-- [X] T008 [US1] Add the persistent **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** action card to `frontend/src/app/[locale]/profile/page.tsx` (visible when `!isStandalone`) (`/shadcn-ui`, `/impeccable`, `/muaz-skill`, `/rtl-logical-guard`)
-- [X] T009 [P] [US1] Add the **"تثبيت تطبيق كَنزين" (`Install KNZiN App`)** quick action row to `frontend/src/components/layout/MobileNavSheet.tsx` whenever `!isStandalone` (`/shadcn-ui`, `/impeccable`, `/muaz-skill`, `/rtl-logical-guard`)
+- [X] T008 [US1] Add the persistent **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** action card to `frontend/src/app/[locale]/profile/page.tsx` (visible when `!isStandalone`) (`/shadcn-ui`, `/impeccable`, `/muaz-skill`, `/rtl-logical-guard`)
+- [X] T009 [P] [US1] Add the **"تثبيت تطبيق كنزين" (`Install KNZiN App`)** quick action row to `frontend/src/components/layout/MobileNavSheet.tsx` whenever `!isStandalone` (`/shadcn-ui`, `/impeccable`, `/muaz-skill`, `/rtl-logical-guard`)
 
 **Checkpoint**: User Story 1 is independently functional and tested.
 
@@ -60,9 +60,9 @@
 
 ## Phase 4: User Story 2 - iOS Safari Guided Home-Screen Installation & Safe-Area Framing (Priority: P2)
 
-**Goal**: Present a swipeable 2-step bilingual Vaul bottom-sheet drawer (`ResponsiveModal`) when iOS/iPadOS Safari users tap **"تثبيت تطبيق كَنزين"**, and configure Apple WebKit standalone metadata (`black-translucent`, `viewportFit: "cover"`) so iPhones and iPads frame KNZiN full-screen around the notch and home indicator.
+**Goal**: Present a swipeable 2-step bilingual Vaul bottom-sheet drawer (`ResponsiveModal`) when iOS/iPadOS Safari users tap **"تثبيت تطبيق كنزين"**, and configure Apple WebKit standalone metadata (`black-translucent`, `viewportFit: "cover"`) so iPhones and iPads frame KNZiN full-screen around the notch and home indicator.
 
-**Independent Test**: On iOS Safari (`navigator.standalone === false`), tap **"تثبيت تطبيق كَنزين"** to verify the swipeable `InstallPwaModal` bottom sheet opens with the 2-step guide (`1. مشاركة -> 2. إضافة إلى الشاشة الرئيسية`), and verify `viewportFit: "cover"` + `appleWebApp` metadata in `frontend/src/app/[locale]/layout.tsx`.
+**Independent Test**: On iOS Safari (`navigator.standalone === false`), tap **"تثبيت تطبيق كنزين"** to verify the swipeable `InstallPwaModal` bottom sheet opens with the 2-step guide (`1. مشاركة -> 2. إضافة إلى الشاشة الرئيسية`), and verify `viewportFit: "cover"` + `appleWebApp` metadata in `frontend/src/app/[locale]/layout.tsx`.
 
 ### Tests for User Story 2
 
@@ -71,7 +71,7 @@
 ### Implementation for User Story 2
 
 - [X] T011 [P] [US2] Create `frontend/src/components/pwa/InstallPwaModal.tsx` built on `frontend/src/components/ui/responsive-modal.tsx` (`ResponsiveModal`) presenting the 2-step iOS Safari visual guide (`1. مشاركة -> 2. إضافة إلى الشاشة الرئيسية`) and 1-tap Android install fallback in strict accordance with `MASTER.md` Laws 1 & 2 (`NO-TEXT-BADGES`, `NO-BADGE-ICONS`, `NO-MONOCHROME-TINT-SOUP`) and CSS Logical Properties (`/shadcn-ui`, `/impeccable`, `/muaz-skill`, `/taste-design`, `/rtl-logical-guard`)
-- [X] T012 [US2] Export `viewport: Viewport` (`themeColor`, `viewportFit: "cover"`) and enrich `generateMetadata` (`manifest: "/manifest.webmanifest"`, `appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "كَنزين" }`, `icons.apple: "/icons/apple-touch-icon.png"`) in `frontend/src/app/[locale]/layout.tsx`, mounting `<PwaProvider>` and `<InstallPwaModal>` (`/nextjs-fullstack`, `/impeccable`, `/muaz-skill`)
+- [X] T012 [US2] Export `viewport: Viewport` (`themeColor`, `viewportFit: "cover"`) and enrich `generateMetadata` (`manifest: "/manifest.webmanifest"`, `appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "كنزين" }`, `icons.apple: "/icons/apple-touch-icon.png"`) in `frontend/src/app/[locale]/layout.tsx`, mounting `<PwaProvider>` and `<InstallPwaModal>` (`/nextjs-fullstack`, `/impeccable`, `/muaz-skill`)
 
 **Checkpoint**: User Stories 1 and 2 work seamlessly across Android, iOS Safari, and Desktop.
 

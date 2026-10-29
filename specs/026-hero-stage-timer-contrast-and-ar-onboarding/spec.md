@@ -28,22 +28,22 @@ A visitor landing on `/ar` or `/en` sees a full-viewport (`100dvh`) volumetric 3
 
 ### User Story 2 - Arabic Visual Illustrations in the 4-Step "How KNZiN Works" Modal (Priority: P1)
 
-An Arabic-speaking visitor opening `"كيف يعمل كَنزين؟"` on `/ar` sees 4 step illustrations featuring native Arabic typography and UI labels that match the exact visual pattern, perspective, and card layout of the English illustrations shown on `/en`.
+An Arabic-speaking visitor opening `"كيف يعمل كنزين؟"` on `/ar` sees 4 step illustrations featuring native Arabic typography and UI labels that match the exact visual pattern, perspective, and card layout of the English illustrations shown on `/en`.
 
 **Why this priority**: Ensures Arabic users experience a 100% localized visual onboarding journey rather than English-text illustrations on an Arabic page.
 
-**Independent Test**: Open `"كيف يعمل كَنزين؟"` on `/ar` and step through Steps 1–4 to verify each card loads its corresponding `-ar.jpg` illustration, then switch to `/en` and verify each card loads the English `.jpg` illustration.
+**Independent Test**: Open `"كيف يعمل كنزين؟"` on `/ar` and step through Steps 1–4 to verify each card loads its corresponding `-ar.jpg` illustration, then switch to `/en` and verify each card loads the English `.jpg` illustration.
 
 **Acceptance Scenarios**:
 
-1. **Given** a visitor on `/ar` opening the `"كيف يعمل كَنزين؟"` modal, **When** stepping from Step 1 through Step 4, **Then** each step displays the localized Arabic artwork (`step-1-course-ar.jpg`, `step-2-tickets-ar.jpg`, `step-3-draws-ar.jpg`, `step-4-partner-ar.jpg`).
+1. **Given** a visitor on `/ar` opening the `"كيف يعمل كنزين؟"` modal, **When** stepping from Step 1 through Step 4, **Then** each step displays the localized Arabic artwork (`step-1-course-ar.jpg`, `step-2-tickets-ar.jpg`, `step-3-draws-ar.jpg`, `step-4-partner-ar.jpg`).
 2. **Given** a visitor on `/en` opening the `"How KNZiN Works?"` modal, **When** stepping from Step 1 through Step 4, **Then** each step displays the English artwork (`step-1-course.jpg`, `step-2-tickets.jpg`, `step-3-draws.jpg`, `step-4-partner.jpg`).
 
 ---
 
 ### User Story 3 - Permanently Centered & Undismissable "How KNZiN Works?" Bottom Trigger Bar (Priority: P1)
 
-A visitor browsing any public page sees the `"كيف يعمل كَنزين؟ / How KNZiN Works?"` trigger centered horizontally in the persistent bottom bar, and the bar remains permanently present without any close or dismiss button.
+A visitor browsing any public page sees the `"كيف يعمل كنزين؟ / How KNZiN Works?"` trigger centered horizontally in the persistent bottom bar, and the bar remains permanently present without any close or dismiss button.
 
 **Why this priority**: Guarantees that first-time and returning learners can always access the 4-step platform guide from the center of the page without losing the bar to accidental dismissal.
 
@@ -51,7 +51,7 @@ A visitor browsing any public page sees the `"كيف يعمل كَنزين؟ / H
 
 **Acceptance Scenarios**:
 
-1. **Given** a visitor on `/ar` or `/en`, **When** the bottom bar renders, **Then** the `"كيف يعمل كَنزين؟ / How KNZiN Works?"` button is horizontally centered in the bar and no dismiss/close button is rendered.
+1. **Given** a visitor on `/ar` or `/en`, **When** the bottom bar renders, **Then** the `"كيف يعمل كنزين؟ / How KNZiN Works?"` button is horizontally centered in the bar and no dismiss/close button is rendered.
 2. **Given** a visitor who opens and closes the `"How KNZiN Works"` modal or refreshes the page, **When** viewing the bottom of the viewport, **Then** the centered bottom trigger bar remains permanently visible.
 
 ---

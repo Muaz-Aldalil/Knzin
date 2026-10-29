@@ -113,7 +113,7 @@ These features are specified in [تفاصيل مشروع KNZiN 💰.md](file:///
    *Status:* **0% Built** (only described in text inside `/raffle`).
 3. **Hall of Fame (لوحة الفائزين):** Dynamic showcase displaying past winners, photos/avatars, prizes, and verifiable draw hashes.  
    *Status:* **0% Built.**
-4. **"How It Works" 3-Step Header Modal (نافذة كيف تعمل كَنزين؟):** Direct header pop-up illustrating: `(اختر الكورس ➔ استلم تذكرتك المجانية ➔ تابع السحب)`.  
+4. **"How It Works" 3-Step Header Modal (نافذة كيف تعمل كنزين؟):** Direct header pop-up illustrating: `(اختر الكورس ➔ استلم تذكرتك المجانية ➔ تابع السحب)`.  
    *Status:* **0% Built.**
 5. **The Hook Vision Narrative (قصة المنصة):** High-trust homepage section explaining the "skill + capital" philosophy.  
    *Status:* **0% Built.**

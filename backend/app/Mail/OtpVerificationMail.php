@@ -21,7 +21,7 @@ class OtpVerificationMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'رمز التحقق لمنصة كَنزين | KNZiN Verification Code',
+            subject: 'رمز التحقق لمنصة كنزين | KNZiN Verification Code',
         );
     }
 

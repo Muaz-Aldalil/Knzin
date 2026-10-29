@@ -126,7 +126,7 @@ export default function AdminSiteShellCmsPage() {
         country_code: 'QA',
         highlight_label_ar: 'انضمام جديد',
         highlight_label_en: 'New Member',
-        text_ar: 'انضمام راشد ك. إلى مجتمع متدربي كَنزين وبدء الجزء المجاني الأول',
+        text_ar: 'انضمام راشد ك. إلى مجتمع متدربي كنزين وبدء الجزء المجاني الأول',
         text_en: 'Rashed K. joined the KNZiN learner community and started Free Part 1',
       },
       bulletin: {
@@ -210,7 +210,7 @@ export default function AdminSiteShellCmsPage() {
         title={isAr ? 'الهيكل العام للمنصة (Site Shell & Global)' : 'Site Shell & Global Elements'}
         description={
           isAr
-            ? 'التحكم المركزي في الشريط العلوي، شريط الأخبار، ونافذة كيف يعمل كَنزين.'
+            ? 'التحكم المركزي في الشريط العلوي، شريط الأخبار، ونافذة كيف يعمل كنزين.'
             : 'Central control for the global header, news belt ticker, and How It Works guide.'
         }
         icon={Globe}
@@ -715,13 +715,13 @@ export default function AdminSiteShellCmsPage() {
               <BookOpen className="w-5 h-5 text-primary" />
               <span>
                 {isAr
-                  ? 'نافذة كيف تعمل منصة كَنزين؟ (How It Works 4-Step Modal)'
+                  ? 'نافذة كيف تعمل منصة كنزين؟ (How It Works 4-Step Modal)'
                   : 'How It Works 4-Step Guide Modal'}
               </span>
             </h2>
             <p className="text-xs text-content-secondary mt-0.5">
               {isAr
-                ? 'تعديل عنوان ووصف وخطوات نافذة "كيف يعمل كَنزين؟" التي تفتح من البانر الرئيسي أو التذييل.'
+                ? 'تعديل عنوان ووصف وخطوات نافذة "كيف يعمل كنزين؟" التي تفتح من البانر الرئيسي أو التذييل.'
                 : 'Edit the title, subtitle, and 4 steps of the How It Works guide modal opened from the Hero secondary CTA or Footer.'}
             </p>
           </div>

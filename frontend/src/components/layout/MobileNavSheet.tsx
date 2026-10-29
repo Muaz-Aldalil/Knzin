@@ -124,7 +124,7 @@ export default function MobileNavSheet({
               <KnzinTreasureIcon className="w-7 h-7 shrink-0" />
               <div className="flex items-baseline gap-1.5">
                 <span className="font-bold text-base text-content-primary">
-                  {isRtl ? 'كَنزين' : 'KNZIN'}
+                  {isRtl ? 'كنزين' : 'KNZIN'}
                 </span>
               </div>
             </SheetTitle>

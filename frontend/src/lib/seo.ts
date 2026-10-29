@@ -61,22 +61,22 @@ export function normalizeRoutePath(pathname?: string): string {
  */
 export function formatSeoTitle(rawTitle: string, locale: string, maxTotalChars = 65): string {
   const isAr = locale !== 'en';
-  const brandSuffix = isAr ? ' | كَنزين' : ' | KNZiN';
+  const brandSuffix = isAr ? ' | كنزين' : ' | KNZiN';
   const cleaned = rawTitle.replace(/\s+/g, ' ').trim();
 
   if (!cleaned) {
     return isAr
-      ? 'كَنزين | دورات مهنية تطبيقية وجوائز ترويجية في العراق'
+      ? 'كنزين | دورات مهنية تطبيقية وجوائز ترويجية في العراق'
       : 'KNZiN | Practical Vocational Courses & Prizes in Iraq';
   }
 
   // If the caller already included the brand suffix
-  if (cleaned.endsWith('| كَنزين') || cleaned.endsWith('| KNZiN')) {
+  if (cleaned.endsWith('| كنزين') || cleaned.endsWith('| KNZiN')) {
     if (cleaned.length <= maxTotalChars) {
       return cleaned;
     }
     const basePart = cleaned
-      .replace(/\s*\|\s*(كَنزين|KNZiN)\s*$/, '')
+      .replace(/\s*\|\s*(كنزين|KNZiN)\s*$/, '')
       .trim();
     const budget = Math.max(25, maxTotalChars - brandSuffix.length - 1);
     const truncated = basePart.slice(0, budget).replace(/\s+\S*$/, '').trim();
@@ -151,7 +151,7 @@ export interface LocalizedMetadataInput {
  */
 export const DEFAULT_KEYWORDS_AR = [
   'كنزين',
-  'كَنزين',
+  'كنزين',
   'منصة كنزين',
   'دورات مهنية في العراق',
   'تدريب مهني عملي',
@@ -201,7 +201,7 @@ export function buildCourseKeywords(course: DetailedCourse | CourseData): {
 } {
   const arSet = new Set<string>([
     course.title_ar,
-    'كَنزين',
+    'كنزين',
     'كنزين',
     'دورة مهنية عملية',
     'تدريب مهني العراق',
@@ -269,7 +269,7 @@ export function buildLocalizedMetadata(input: LocalizedMetadataInput): Metadata 
     ? input.keywordsAr ?? DEFAULT_KEYWORDS_AR
     : input.keywordsEn ?? DEFAULT_KEYWORDS_EN;
   const ogImageUrl = toAbsoluteSiteUrl(input.ogImage);
-  const siteName = isAr ? 'كَنزين | KNZiN' : 'KNZiN | كَنزين';
+  const siteName = isAr ? 'كنزين | KNZiN' : 'KNZiN | كنزين';
 
   return {
     metadataBase: new URL(getSiteUrl()),
@@ -370,8 +370,8 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
   const organizationNode = {
     '@type': 'EducationalOrganization',
     '@id': `${siteUrl}/#organization`,
-    name: isAr ? 'كَنزين (KNZiN)' : 'KNZiN (كَنزين)',
-    alternateName: ['KNZiN', 'كَنزين', 'كنزين'],
+    name: isAr ? 'كنزين (KNZiN)' : 'KNZiN (كنزين)',
+    alternateName: ['KNZiN', 'كنزين', 'كنزين'],
     url: siteUrl,
     sameAs: [`${siteUrl}/ar`, `${siteUrl}/en`],
     logo: {
@@ -381,7 +381,7 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
       height: 512,
     },
     description: isAr
-      ? 'منصة كَنزين للتدريب المهني التطبيقي واكتساب المهارات العملية في السوق العراقي والعربي مع تذاكر سحب ترويجية مجانية مرفقة ونظام شراكة بعمولة 40%.'
+      ? 'منصة كنزين للتدريب المهني التطبيقي واكتساب المهارات العملية في السوق العراقي والعربي مع تذاكر سحب ترويجية مجانية مرفقة ونظام شراكة بعمولة 40%.'
       : 'KNZiN is a practical vocational training platform for Iraq and MENA offering hands-on trade courses in USD with complimentary promotional draw tickets and a 40% affiliate partner program.',
     areaServed: [
       {
@@ -401,7 +401,7 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
     '@type': 'WebSite',
     '@id': `${siteUrl}/#website`,
     url: localeHomeUrl,
-    name: isAr ? 'كَنزين | منصة الدورات المهنية والجوائز الترويجية' : 'KNZiN | Vocational Courses & Promotional Prizes',
+    name: isAr ? 'كنزين | منصة الدورات المهنية والجوائز الترويجية' : 'KNZiN | Vocational Courses & Promotional Prizes',
     inLanguage: isAr ? 'ar-IQ' : 'en-US',
     publisher: {
       '@id': `${siteUrl}/#organization`,
@@ -419,7 +419,7 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
   const itemListNode = {
     '@type': 'ItemList',
     '@id': `${localeHomeUrl}#course-catalog`,
-    name: isAr ? 'دليل الدورات المهنية التطبيقية في كَنزين' : 'KNZiN Practical Vocational Course Catalog',
+    name: isAr ? 'دليل الدورات المهنية التطبيقية في كنزين' : 'KNZiN Practical Vocational Course Catalog',
     numberOfItems: courses.length,
     itemListElement: courses.map((course, idx) => {
       const courseTitle = (isAr ? course.title_ar : course.title_en) || course.title_ar || course.title_en;
@@ -446,7 +446,7 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
           provider: {
             '@type': 'EducationalOrganization',
             '@id': `${siteUrl}/#organization`,
-            name: isAr ? 'كَنزين (KNZiN)' : 'KNZiN (كَنزين)',
+            name: isAr ? 'كنزين (KNZiN)' : 'KNZiN (كنزين)',
             sameAs: siteUrl,
           },
           hasCourseInstance: {
@@ -517,7 +517,7 @@ export function buildCourseJsonLd(locale: string, course: DetailedCourse) {
     provider: {
       '@type': 'EducationalOrganization',
       '@id': `${siteUrl}/#organization`,
-      name: isAr ? 'كَنزين (KNZiN)' : 'KNZiN (كَنزين)',
+      name: isAr ? 'كنزين (KNZiN)' : 'KNZiN (كنزين)',
       url: siteUrl,
       sameAs: siteUrl,
     },
@@ -605,9 +605,9 @@ export function buildDrawsArenaJsonLd(locale: string) {
         '@type': 'WebPage',
         '@id': `${raffleUrl}#webpage`,
         url: raffleUrl,
-        name: isAr ? 'ساحة السحوبات والجوائز الترويجية | كَنزين' : 'Promotional Draws & Prizes Arena | KNZiN',
+        name: isAr ? 'ساحة السحوبات والجوائز الترويجية | كنزين' : 'Promotional Draws & Prizes Arena | KNZiN',
         description: isAr
-          ? 'تابع السحوبات الترويجية المباشرة (الساعية، اليومية، الأسبوعية، والجائزة الشهرية الكبرى) وسجل الفائزين الموثقين في منصة كَنزين.'
+          ? 'تابع السحوبات الترويجية المباشرة (الساعية، اليومية، الأسبوعية، والجائزة الشهرية الكبرى) وسجل الفائزين الموثقين في منصة كنزين.'
           : 'Follow live promotional prize draws (Hourly, Daily, Weekly, and Monthly Grand Prizes) and verified winners on KNZiN.',
         inLanguage: isAr ? 'ar-IQ' : 'en-US',
         isPartOf: {

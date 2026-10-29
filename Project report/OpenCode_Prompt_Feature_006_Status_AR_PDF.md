@@ -17,7 +17,7 @@ Every single number, metric, commit hash (`c0042c5`), branch (`006-affiliate-eng
 <page_budget>
 - Maximum page count: strictly 2 pages (no third page overflow).
 - Page 1:
-  - Header: Brand title (منصة كَنزين · KNZiN), metadata (Branch, Commit, Date, Author).
+  - Header: Brand title (منصة كنزين · KNZiN), metadata (Branch, Commit, Date, Author).
   - Dual Status Badges:
     - حالة التنفيذ البرمجي: جاهز للتطبيق ومكتمل ومجمد (IMPLEMENTATION: READY & FROZEN) - Green badge (#ecfdf5, #047857)
     - حالة الإنتاج: بانتظار تكامل الدفع والسحوبات (DEPENDS ON 007 & 008) - Amber badge (#fffbeb, #b45309)

@@ -59,7 +59,7 @@ MAIL_USERNAME=your.email@gmail.com
 MAIL_PASSWORD=your_16_char_google_app_password
 MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS=your.email@gmail.com
-MAIL_FROM_NAME="كَنزين | KNZiN"
+MAIL_FROM_NAME="كنزين | KNZiN"
 
 # --- Stripe Payments ---
 PAYMENT_DEFAULT_GATEWAY=stripe

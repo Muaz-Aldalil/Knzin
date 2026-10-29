@@ -110,7 +110,7 @@ function LoginContent() {
   const [code, setCode] = useState('');
   const [adminChallengeToken, setAdminChallengeToken] = useState('');
   const [adminQuestions, setAdminQuestions] = useState<AdminChallengeQuestion[]>([
-    { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كَنزين؟ (What is the KNZiN project codename?)' },
+    { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كنزين؟ (What is the KNZiN project codename?)' },
     { index: 2, question_text: 'ما هي مدينة التأسيس الإدارية؟ (What is the administrative founding city?)' },
     { index: 3, question_text: 'ما هو رقم المفتاح الأمني للمشرف؟ (What is the admin security pin?)' },
   ]);
@@ -165,7 +165,7 @@ function LoginContent() {
           challenge.default_questions && challenge.default_questions.length === 3
             ? challenge.default_questions
             : [
-                { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كَنزين؟ (What is the KNZiN project codename?)' },
+                { index: 1, question_text: 'ما هو الاسم الرمزي لمشروع كنزين؟ (What is the KNZiN project codename?)' },
                 { index: 2, question_text: 'ما هي مدينة التأسيس الإدارية؟ (What is the administrative founding city?)' },
                 { index: 3, question_text: 'ما هو رقم المفتاح الأمني للمشرف؟ (What is the admin security pin?)' },
               ];

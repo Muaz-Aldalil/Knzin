@@ -318,7 +318,7 @@ export default function WinnerKycPage() {
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-600 dark:text-amber-400">
               <Trophy className="w-4 h-4 shrink-0" />
               <span>
-                {isRtl ? 'فائز رسمي موثق في سحب كَنزين' : 'Official KNZiN Draw Winner'}
+                {isRtl ? 'فائز رسمي موثق في سحب كنزين' : 'Official KNZiN Draw Winner'}
               </span>
             </span>
 

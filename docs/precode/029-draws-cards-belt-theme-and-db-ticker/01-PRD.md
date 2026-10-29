@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Core Value Proposition
 
-KNZiN (`كَنزين`) is upgrading its Public & Admin Draws Arena (`/[locale]/draws` and `/[locale]/raffle`), Global Top News Belt (`ActivityTicker`), and Admin Draw Management Workspace (`/[locale]/admin/draws/[id]`) across five unified full-stack workstreams:
+KNZiN (`كنزين`) is upgrading its Public & Admin Draws Arena (`/[locale]/draws` and `/[locale]/raffle`), Global Top News Belt (`ActivityTicker`), and Admin Draw Management Workspace (`/[locale]/admin/draws/[id]`) across five unified full-stack workstreams:
 
 1. **Real Database-Driven News Belt (`ActivityTicker` + `GET /api/v1/activity/recent`)**:
    - The top marquee news belt (`ActivityTicker.tsx`) must pull real, live records directly from MySQL (`orders`, `draw_winners`, `draws`, `courses`) instead of getting stuck behind hardcoded CMS announcements (`ticker-1`, `ticker-2`, `ticker-3`) or a 2-minute client-side `FALLBACK_FEED_DATA` cache lock.

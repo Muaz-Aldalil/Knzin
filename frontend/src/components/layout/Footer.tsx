@@ -66,7 +66,7 @@ export default function Footer() {
               <KnzinTreasureIcon variant="dark-surface" className="w-9 h-9 shrink-0" />
               <div className="flex items-baseline gap-2">
                 <span className="font-extrabold text-xl tracking-tight text-white group-hover:text-primary transition-colors">
-                  {isAr ? 'كَنزين' : 'KNZIN'}
+                  {isAr ? 'كنزين' : 'KNZIN'}
                 </span>
               </div>
             </Link>
