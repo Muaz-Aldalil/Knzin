@@ -11,10 +11,16 @@
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
-# Reverse proxy API requests to live Render backend
+# Reverse proxy API and storage requests to live Render backend
 [[redirects]]
   from = "/api/v1/*"
   to = "https://knzin-backend.onrender.com/api/v1/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/storage/*"
+  to = "https://knzin-backend.onrender.com/storage/:splat"
   status = 200
   force = true
 

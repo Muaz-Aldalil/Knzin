@@ -331,53 +331,101 @@ export function InAppPdfReader({
     setIsLoadingCanvas(true);
     setCanvasLoadError(false);
 
+    const buildCandidateUrls = (primaryUrl: string): string[] => {
+      const candidates = [primaryUrl];
+      if (typeof window !== 'undefined' && !primaryUrl.startsWith('blob:')) {
+        try {
+          const parsed = new URL(primaryUrl, window.location.origin);
+          if (
+            parsed.pathname.startsWith('/storage/') ||
+            parsed.pathname.startsWith('/api/v1/media/')
+          ) {
+            const configuredApi = (process.env.NEXT_PUBLIC_API_URL || '').trim();
+            if (configuredApi.startsWith('http://') || configuredApi.startsWith('https://')) {
+              const apiOrigin = configuredApi.replace(/\/api\/v1\/?$/, '');
+              const directBackendUrl = `${apiOrigin}${parsed.pathname}${parsed.search}`;
+              if (!candidates.includes(directBackendUrl)) {
+                candidates.push(directBackendUrl);
+              }
+            }
+          }
+        } catch {}
+      }
+      return candidates;
+    };
+
+    const isPdfHeader = (bytes: Uint8Array): boolean =>
+      bytes.length >= 5 &&
+      bytes[0] === 0x25 && // %
+      bytes[1] === 0x50 && // P
+      bytes[2] === 0x44 && // D
+      bytes[3] === 0x46 && // F
+      bytes[4] === 0x2d; // -
+
     const fetchPdfBytes = async (): Promise<Uint8Array> => {
       if (cleanFetchUrl.startsWith('blob:')) {
         const blobRes = await fetch(cleanFetchUrl);
         if (!blobRes.ok) throw new Error(`Blob HTTP ${blobRes.status}`);
-        return new Uint8Array(await blobRes.arrayBuffer());
+        const bytes = new Uint8Array(await blobRes.arrayBuffer());
+        if (!isPdfHeader(bytes)) throw new Error('Invalid PDF blob header');
+        return bytes;
       }
 
       const token =
         typeof window !== 'undefined' ? localStorage.getItem('knzin_auth_token') : null;
-      const isPublicStorageFile = cleanFetchUrl.includes('/storage/');
+      const candidates = buildCandidateUrls(cleanFetchUrl);
 
-      // For public /storage/ PDFs, perform a simple GET first to avoid unnecessary CORS preflight
-      if (isPublicStorageFile) {
+      for (const candidateUrl of candidates) {
+        const isPublicStorageFile = candidateUrl.includes('/storage/');
+
+        // 1. Try simple GET first for /storage/ paths to avoid CORS preflight
+        if (isPublicStorageFile) {
+          try {
+            const simpleRes = await fetch(candidateUrl, { method: 'GET' });
+            if (simpleRes.ok) {
+              const bytes = new Uint8Array(await simpleRes.arrayBuffer());
+              if (isPdfHeader(bytes)) {
+                return bytes;
+              }
+            }
+          } catch {}
+        }
+
+        // 2. Try authenticated GET
         try {
-          const simpleRes = await fetch(cleanFetchUrl, { method: 'GET' });
-          if (simpleRes.ok) {
-            return new Uint8Array(await simpleRes.arrayBuffer());
+          const headers: Record<string, string> = {};
+          if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+          }
+          const res = await fetch(candidateUrl, {
+            method: 'GET',
+            headers,
+            credentials: 'include',
+          });
+          if (res.ok) {
+            const bytes = new Uint8Array(await res.arrayBuffer());
+            if (isPdfHeader(bytes)) {
+              return bytes;
+            }
           }
         } catch {}
       }
 
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-      const res = await fetch(cleanFetchUrl, {
-        method: 'GET',
-        headers,
-        credentials: 'include',
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      return new Uint8Array(await res.arrayBuffer());
+      throw new Error('Unable to fetch valid PDF bytes from any candidate URL');
     };
 
     Promise.all([loadSelfHostedPdfJs(), fetchPdfBytes()])
       .then(async ([pdfjsLib, pdfBytes]) => {
         if (isCancelled) return null;
+        // Use disableWorker: true on mobile/touch viewports for 100% deterministic main-thread rendering
+        // without Web Worker CSP, MIME, or cross-origin worker restrictions.
         try {
-          return await pdfjsLib.getDocument({ data: pdfBytes }).promise;
-        } catch {
-          // Fallback to main-thread parsing if web worker is restricted by mobile browser
           return await pdfjsLib.getDocument({
             data: pdfBytes,
             disableWorker: true,
           }).promise;
+        } catch {
+          return await pdfjsLib.getDocument({ data: pdfBytes }).promise;
         }
       })
       .then((doc) => {
