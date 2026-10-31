@@ -12,7 +12,7 @@ import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { DrawTermsAccordion } from './DrawTermsAccordion';
-import { ShieldCheck, Sparkles, Gift, CheckCircle2 } from 'lucide-react';
+import { Gift, CheckCircle2 } from 'lucide-react';
 
 interface DrawCardProps {
   draw: DrawItem;
@@ -35,9 +35,14 @@ export function DrawCard({
   const queryClient = useQueryClient();
   const { data: cmsData } = usePublicLandingCms();
   const raffleCms = cmsData?.sections?.raffle_arena;
+  const [imageError, setImageError] = useState(false);
   const [isLocallyLocked, setIsLocallyLocked] = useState(draw.status === 'locked');
   const isConcluded = draw.status === 'completed' || Boolean(draw.concluded_at);
   const isLocked = !isConcluded && (isLocallyLocked || draw.status === 'locked');
+
+  useEffect(() => {
+    setImageError(false);
+  }, [draw.prize?.image_url]);
 
   useEffect(() => {
     const endsAtMs = new Date(draw.ends_at).getTime();
@@ -68,16 +73,6 @@ export function DrawCard({
     };
   }, [isLocked, isConcluded, draw.id, draw.execution_type, queryClient]);
 
-  // Tier color styling
-  const tierColorBadge =
-    draw.tier === 'monthly'
-      ? 'text-amber-400'
-      : draw.tier === 'weekly'
-        ? 'text-emerald-400'
-        : draw.tier === 'daily'
-          ? 'text-primary'
-          : 'text-violet-400';
-
   const cmsTierBadge =
     draw.tier === 'monthly'
       ? isAr
@@ -92,6 +87,7 @@ export function DrawCard({
             ? raffleCms?.daily_badge_ar
             : raffleCms?.daily_badge_en
           : undefined;
+  void cmsTierBadge;
 
   const cmsTierDescription =
     draw.tier === 'monthly'
@@ -107,16 +103,6 @@ export function DrawCard({
             ? raffleCms?.daily_description_ar
             : raffleCms?.daily_description_en
           : undefined;
-
-  const tierName =
-    cmsTierBadge ||
-    (draw.tier === 'monthly'
-      ? t('tierMonthly')
-      : draw.tier === 'weekly'
-        ? t('tierWeekly')
-        : draw.tier === 'daily'
-          ? t('tierDaily')
-          : t('tierHourly'));
 
   const ctaLabel =
     (isAr ? raffleCms?.cta_label_ar : raffleCms?.cta_label_en) || t('browseCoursesToEnter');
@@ -140,12 +126,13 @@ export function DrawCard({
       <div>
         {/* 16:10 Hero Prize Image Header */}
         <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface-secondary">
-          {draw.prize?.image_url ? (
+          {draw.prize?.image_url && !imageError ? (
             <Image
               src={draw.prize.image_url}
-              alt={draw.prize.title || draw.title}
+              alt=""
               fill
               unoptimized
+              onError={() => setImageError(true)}
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
@@ -157,23 +144,6 @@ export function DrawCard({
 
           {/* Dark Gradient Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-
-          {/* Tier & High-Trust Inline Labels (Borderless over image backdrop) */}
-          <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-bold drop-shadow-sm ${tierColorBadge}`}
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>{tierName}</span>
-            </span>
-
-            {draw.badge_label && (
-              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-[11px] font-semibold text-white/95 drop-shadow-sm">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                <span>{draw.badge_label}</span>
-              </span>
-            )}
-          </div>
 
           {/* USD-Only Valuation Floating Banner */}
           <div className="absolute bottom-2.5 inset-x-3 flex items-end justify-between">
