@@ -21,6 +21,7 @@ import { EnrolledCourseCard } from './EnrolledCourseCard';
 import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
 import { FirstPurchaseInterestModal } from '@/components/checkout/FirstPurchaseInterestModal';
 import { TicketLedgerDrawer } from '@/components/layout/TicketLedgerDrawer';
+import { formatUsd } from '@/lib/admin/format';
 
 export function LearnerDashboardView() {
   const locale = useLocale();
@@ -53,13 +54,15 @@ export function LearnerDashboardView() {
   const { savedItems, removeSavedCourse } = useSavedCourses();
 
   const handleUpgradeClick = (course: EnrolledCourseItem) => {
+    const bundleCents = course.bundle_price_cents ?? 0;
+    const bundleTickets = course.bundle_promotional_tickets ?? 0;
     setCheckoutItem({
       courseId: course.course_id,
       courseTitle: isRtl ? course.title_ar : course.title_en,
       itemType: 'bundle',
-      priceCents: 1000,
-      promotionalTickets: 6,
-      displayPriceLabel: '$10.00',
+      priceCents: bundleCents,
+      promotionalTickets: bundleTickets,
+      displayPriceLabel: formatUsd(bundleCents),
     });
     setIsCheckoutOpen(true);
   };
@@ -354,8 +357,8 @@ export function LearnerDashboardView() {
               <p className="mt-1 text-xs text-content-secondary">
                 {(isAr ? learnerCms?.empty_desc_ar : learnerCms?.empty_desc_en) ||
                   (isRtl
-                    ? 'ابدأ باكتساب مهارات عملية من سوق العمل بـ 2$ فقط للجزء أو 10$ للحقيبة كاملة واحصل على تذاكر سحب مجانية.'
-                    : 'Start learning practical trade skills for $2 per part or $10 for a full bundle with free bonus tickets.')}
+                    ? 'ابدأ باكتساب مهارات عملية من سوق العمل عبر شراء أي جزء تدريبي أو الباقة الكاملة واحصل على تذاكر سحب ترويجية مرفقة.'
+                    : 'Start learning practical trade skills by purchasing individual course parts or a complete bundle with included draw tickets.')}
               </p>
             </div>
             <div>

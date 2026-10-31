@@ -18,9 +18,9 @@ export async function generateMetadata({
     titleAr: 'كنزين | منصة الدورات المهنية والجوائز الترويجية في العراق',
     titleEn: 'KNZiN | Practical Vocational Courses & Promotional Prizes in Iraq & MENA',
     descriptionAr:
-      'تعلم مهناً عملية مطلوبة في السوق العراقي والعربي عبر دورات تطبيقية مركزة (2$ للجزء أو 10$ للباقة الكاملة) واحصل تلقائياً على تذاكر سحب ترويجية مجانية وعمولة شراكة 40%.',
+      'تعلم مهناً عملية مطلوبة في السوق العراقي والعربي عبر دورات تطبيقية مركزة (بنظام الأجزاء المستقلة أو الباقة الكاملة) واحصل تلقائياً على تذاكر سحب ترويجية مجانية وعمولة شراكة 40%.',
     descriptionEn:
-      'Learn high-demand practical trades in Iraq and MENA through modular courses ($2 per part or $10 full bundle) with complimentary promotional prize draw tickets and 40% partner commissions.',
+      'Learn high-demand practical trades in Iraq and MENA through modular courses (individual parts or full bundles) with complimentary promotional prize draw tickets and 40% partner commissions.',
   });
 }
 

@@ -141,11 +141,12 @@ class AdminCourseManagementTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.original_bundle_price_cents', 1500);
 
-        // Clearing (0) hides the strike-through
+        // Clearing (0) hides the strike-through: the API contract returns null,
+        // never a fabricated fallback price.
         $this->withHeaders($this->adminHeaders)
             ->patchJson("/api/v1/admin/courses/{$course->id}", ['compare_at_price_cents' => 0])
             ->assertStatus(200)
-            ->assertJsonPath('data.original_bundle_price_cents', 0);
+            ->assertJsonPath('data.original_bundle_price_cents', null);
 
         // Negative values are rejected
         $this->withHeaders($this->adminHeaders)

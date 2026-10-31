@@ -151,6 +151,12 @@ class AdminCourseService
             }
 
             $course->update($updateFields);
+
+            // Bundle price is authoritative: part prices re-derive inside this same transaction.
+            if ($course->wasChanged('bundle_price_cents')) {
+                $this->redistributeCoursePricing($course, $auditContext);
+            }
+
             $fresh = $course->fresh();
 
             $hasLearnerChanges = $course->wasChanged([
@@ -278,7 +284,8 @@ class AdminCourseService
                 ? (int) $data['part_number']
                 : ($maxPart + 1);
 
-            $partPrice = isset($data['part_price_cents']) ? max(0, (int) $data['part_price_cents']) : 200;
+            // Prices are derived state: seed the schema-required defaults, redistribution
+            // overwrites them in the same transaction from the authoritative bundle price.
             $tickets = isset($data['part_promotional_tickets']) ? max(0, (int) $data['part_promotional_tickets']) : 1;
 
             $part = CoursePart::create([
@@ -288,9 +295,9 @@ class AdminCourseService
                 'title_en' => $data['title_en'] ?? $data['title_ar'],
                 'syllabus_ar' => $data['syllabus_ar'] ?? '',
                 'syllabus_en' => $data['syllabus_en'] ?? ($data['syllabus_ar'] ?? ''),
-                'part_price_cents' => $partPrice,
+                'part_price_cents' => 200,
                 'part_promotional_tickets' => $tickets,
-                'display_price_label' => $data['display_price_label'] ?? $this->formatIqdPrice($partPrice),
+                'display_price_label' => $this->formatIqdPrice(200),
                 'resource_types' => $data['resource_types'] ?? ['video', 'pdf'],
                 'is_active' => $data['is_active'] ?? true,
                 'is_free' => (bool) ($data['is_free'] ?? ($partNumber === 1)),
@@ -302,6 +309,10 @@ class AdminCourseService
                 'pdf_title_ar' => $data['pdf_title_ar'] ?? null,
                 'pdf_title_en' => $data['pdf_title_en'] ?? null,
             ]);
+
+            // Part count changed: all prices re-derive from the authoritative bundle price.
+            $this->redistributeCoursePricing($course, $auditContext);
+            $part = $part->fresh();
 
             $this->auditWriter->record(
                 context: $auditContext,
@@ -357,20 +368,9 @@ class AdminCourseService
                 $updateFields['part_number'] = $targetNumber;
             }
 
-            if (isset($data['part_price_cents'])) {
-                $cents = max(0, (int) $data['part_price_cents']);
-                $updateFields['part_price_cents'] = $cents;
-                if (!isset($data['display_price_label'])) {
-                    $updateFields['display_price_label'] = $this->formatIqdPrice($cents);
-                }
-            }
-
+            // part_price_cents is not an accepted field here: prices derive exclusively from the bundle price.
             if (isset($data['part_promotional_tickets'])) {
                 $updateFields['part_promotional_tickets'] = max(0, (int) $data['part_promotional_tickets']);
-            }
-
-            if (isset($data['display_price_label'])) {
-                $updateFields['display_price_label'] = $data['display_price_label'];
             }
 
             $part->update($updateFields);
@@ -454,7 +454,13 @@ class AdminCourseService
             }
 
             $before = $part->toArray();
+            $course = Course::find($courseId);
             $part->delete();
+
+            // Row count changed: remaining part prices re-derive from the authoritative bundle price.
+            if ($course) {
+                $this->redistributeCoursePricing($course, $auditContext);
+            }
 
             $this->auditWriter->record(
                 context: $auditContext,
@@ -625,6 +631,74 @@ class AdminCourseService
 
             return $fresh;
         });
+    }
+
+    /**
+     * Re-derive every part price from the authoritative bundle price.
+     *
+     * All parts participate (active and archived): the purchase path resolves
+     * parts without an is_active guard, so archived rows stay chargeable and
+     * must never hold a stale price. Surplus cents go to the lowest
+     * part_number parts so sum(part_price_cents) === bundle_price_cents.
+     */
+    public function redistributeCoursePricing(Course $course, ?AdminAuditContext $auditContext = null): int
+    {
+        $parts = $course->parts()->orderBy('part_number')->get();
+        if ($parts->isEmpty()) {
+            return 0;
+        }
+
+        $bundleCents = max(0, (int) $course->bundle_price_cents);
+        $baseCents = intdiv($bundleCents, $parts->count());
+        $surplusCents = $bundleCents - ($baseCents * $parts->count());
+
+        $beforePrices = $parts->pluck('part_price_cents', 'id')
+            ->map(fn ($cents) => (int) $cents)
+            ->all();
+
+        $changedCount = 0;
+        foreach ($parts->values() as $index => $part) {
+            $derivedCents = $baseCents + ($index < $surplusCents ? 1 : 0);
+            if ((int) $part->part_price_cents === $derivedCents) {
+                continue;
+            }
+            $part->update([
+                'part_price_cents' => $derivedCents,
+                'display_price_label' => $this->formatIqdPrice($derivedCents),
+            ]);
+            $changedCount++;
+        }
+
+        if ($changedCount > 0 && $auditContext !== null) {
+            $this->recordPricingRedistributionAudit($course, $auditContext, $bundleCents, $beforePrices);
+        }
+
+        return $changedCount;
+    }
+
+    /**
+     * Audit a redistribution so every money-bearing change stays traceable.
+     */
+    private function recordPricingRedistributionAudit(
+        Course $course,
+        AdminAuditContext $auditContext,
+        int $bundleCents,
+        array $beforePrices
+    ): void {
+        $this->auditWriter->record(
+            context: $auditContext,
+            action: 'course_pricing_redistributed',
+            targetType: 'course',
+            targetId: (string) $course->id,
+            beforeState: ['bundle_price_cents' => $bundleCents, 'part_prices' => $beforePrices],
+            afterState: [
+                'bundle_price_cents' => $bundleCents,
+                'part_prices' => $course->parts()->orderBy('part_number')->get()
+                    ->pluck('part_price_cents', 'id')->map(fn ($cents) => (int) $cents)->all(),
+            ],
+            outcome: 'success',
+            reasonCode: 'PRICING_REDISTRIBUTED'
+        );
     }
 
     /**

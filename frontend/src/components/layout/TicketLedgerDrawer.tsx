@@ -229,8 +229,8 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
               </h4>
               <p className="text-xs text-content-muted leading-relaxed max-w-xs mx-auto">
                 {isRtl
-                  ? 'احصل على تذكرة سحب مرفقة عند شراء أي جزء تدريبي ($2) أو 6 تذاكر سحب مرفقة عند شراء الباقة الكاملة ($10). سجّل دخولك لعرض محفظتك وتذاكرك.'
-                  : 'Get 1 included draw ticket with every course part ($2) or 6 included draw tickets with the full bundle ($10). Sign in to see your wallet and tickets.'}
+                  ? 'احصل على تذكرة سحب مرفقة عند شراء أي جزء تدريبي أو حزمة تذاكر سحب مرفقة عند شراء الباقة الكاملة. سجّل دخولك لعرض محفظتك وتذاكرك.'
+                  : 'Get an included draw ticket with every course part or a full set of included draw tickets with the complete bundle. Sign in to see your wallet and tickets.'}
               </p>
             </div>
             <div className="flex flex-col gap-2 pt-2">
@@ -282,8 +282,8 @@ export function TicketLedgerDrawer({ isOpen: controlledIsOpen, onClose }: Ticket
             </h4>
             <p className="text-xs text-content-muted leading-relaxed">
               {isRtl
-                ? 'احصل على تذكرة سحب مرفقة عند شراء أي جزء تدريبي بـ $2، أو 6 تذاكر سحب مرفقة عند شراء الباقة الكاملة بـ $10.'
-                : 'Get 1 included draw ticket with each $2 course part, or 6 tickets with a $10 complete bundle.'}
+                ? 'احصل على تذكرة سحب مرفقة عند شراء أي جزء تدريبي، أو حزمة تذاكر سحب مرفقة عند شراء الباقة الكاملة.'
+                : 'Get an included draw ticket with each course part, or a full set of included draw tickets with a complete bundle.'}
             </p>
             <Link
               href="/"

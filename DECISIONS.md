@@ -373,6 +373,35 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
      - `DrawController::liveBeltState()` returns `imminent_draw` metadata and primes an 84-ticket `live_spin` state when a draw enters its final 60 seconds.
      - `AdminDrawWinnerController::broadcastLiveBelt()` and `executeLive()` dispatch `LiveDrawAlertNotification` (`alertWindow: 'live_spin'`) to active users when a live belt spin is triggered.
 
+---
+
+## [DEC-021] External Aiven MySQL Persistence, Admin Media Security, Playback Resume & Arabic Tashkeel Removal (2026-10-29)
+- **Status**: `IMPLEMENTED` (`Commits bf8399b, 68c4c65, 4af6132, 382c8f9`)
+- **Architectural & Product Decisions**:
+  1. **Arabic Brand Orthography (`كنزين` without Tashkeel)**:
+     - Standardized the Arabic brand name across all 120 frontend, backend, email, SEO, PWA manifest, and specification files to `كنزين` (removing the U+064E fatha diacritic from `كَنزين`).
+  2. **External Managed MySQL Persistence on Render (`render.yaml`, `entrypoint.sh`)**:
+     - Replaced ephemeral in-container MariaDB (`127.0.0.1`) with external managed Aiven MySQL (`SSL REQUIRED`) so user registrations, permissions, courses, and payouts persist across container restarts and deploys.
+     - Removed plaintext `MAIL_PASSWORD` defaults from repository configuration files (`render.yaml`, `deploy/single-hoster/entrypoint.sh`).
+  3. **Mandatory Payout ID Verification & Secure Multi-Format Media Upload**:
+     - Affiliate commission payout requests (`PayoutRequestModal.tsx`, `AffiliatePayoutController.php`) require a verified ID document upload (`id_document_url`).
+     - Admin lesson video upload (`AdminMediaController.php`) validates both MIME type and binary magic-byte signatures for `mp4`, `webm`, `mov`, and `mkv` up to 64MB.
+  4. **Admin Courses UX, Lesson Playback Resume & How-It-Works Preloading**:
+     - Replaced manual IQD display label input in Admin Courses with optional strikethrough original USD price (`compare_at_price_cents`).
+     - Added client-side lesson video/audio playback position persistence (`frontend/src/lib/progress.ts`) and eager slide image preloading in `HowItWorksModal.tsx`.
+
+---
+
+## [DEC-022] Authoritative Bundle-to-Part Price Redistribution & Live Broadcast Draw Badge Nullability (In-Flight Working Tree — 2026-10-29/31)
+- **Status**: `IN_PROGRESS_WORKING_TREE` (Uncommitted — awaiting final test verification & commit)
+- **Architectural & Product Decisions**:
+  1. **Bundle Price as Single Authoritative Pricing Source (`AdminCourseService::redistributeCoursePricing`)**:
+     - `courses.bundle_price_cents` is the single authoritative price input. Editing `bundle_price_cents`, adding a part, or deleting a part transactionally re-derives `part_price_cents` across all parts of that course (assigning remainder cents to the lowest `part_number`s so `sum(part_price_cents) === bundle_price_cents`) and records an admin audit entry (`course_pricing_redistributed`).
+     - When `compare_at_price_cents` is `0` or unset, `CourseResource` returns `original_bundle_price_cents: null` (never fabricating a `$12.00` fallback).
+  2. **Live Broadcast Draw Badge Nullability (`DrawResource.php`, `DrawCard.tsx`)**:
+     - `live_broadcast` draws emit `badge_label: null` and render no text badge on `DrawCard.tsx`, whereas `automated_electronic` draws retain their localized trust badge.
+
+
 
 
 

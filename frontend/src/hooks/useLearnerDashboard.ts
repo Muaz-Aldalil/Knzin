@@ -32,6 +32,8 @@ export interface EnrolledCourseItem {
   title_en: string;
   cover_image_url: string;
   entitlement_type: 'bundle' | 'part';
+  bundle_price_cents?: number;
+  bundle_promotional_tickets?: number;
   owned_parts_count: number;
   owned_part_ids?: string[];
   owned_part_numbers?: number[];

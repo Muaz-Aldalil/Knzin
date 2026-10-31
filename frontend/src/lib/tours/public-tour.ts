@@ -25,12 +25,12 @@ export const PUBLIC_TOUR: TourDefinition = {
       titleAr: 'الدورات المهنية ونظام الأجزاء',
       titleEn: 'Vocational Courses & Modular Units',
       descAr:
-        'اختر المساق الذي يناسب طموحك. يمكنك شراء جزء تدريبي مستقل بـ 2$ مع تذكرة سحب مجانية، أو اقتناء الحقيبة الشاملة بـ 10$ والحصول على 12 تذكرة سحب!',
+        'اختر المساق الذي يناسب طموحك. يمكنك شراء جزء تدريبي مستقل مع تذكرة سحب مجانية، أو اقتناء الحقيبة الشاملة والحصول على كامل تذاكر السحب المرفقة!',
       descEn:
-        'Choose your desired curriculum. Enroll in individual parts for $2 (1 ticket) or unlock the complete comprehensive bundle for $10 with 12 promotional draw tickets!',
+        'Choose your desired curriculum. Enroll in individual parts with an included draw ticket or unlock the complete comprehensive bundle with all its promotional draw tickets!',
       placement: 'top',
-      hintAr: '2$ للجزء الواحد أو 10$ للحقيبة الكاملة',
-      hintEn: '$2 per part or $10 for full bundle',
+      hintAr: 'جزء مستقل أو الحقيبة الكاملة',
+      hintEn: 'Individual part or full bundle',
     },
     {
       id: 'public-tickets',

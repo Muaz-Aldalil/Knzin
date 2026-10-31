@@ -94,8 +94,8 @@ const SEGMENT_DEFINITIONS: Array<{
     key: 'course_buyers',
     labelAr: 'مشترو الدورات',
     labelEn: 'Course Buyers',
-    descAr: 'المشترون لجزء ($2) أو باقة ($10)',
-    descEn: 'Buyers of a $2 part or $10 bundle',
+    descAr: 'المشترون لأي جزء تدريبي أو باقة كاملة',
+    descEn: 'Buyers of any course part or full bundle',
   },
   {
     key: 'ticket_holders',

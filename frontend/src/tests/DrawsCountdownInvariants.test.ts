@@ -48,7 +48,9 @@ describe('Promotional Draws & Countdown Invariants (Feature 003)', () => {
         assert.ok(draw.prize, 'Mock active draw must have a prize configured');
         assert.ok(draw.prize.valuation_usd > 0, 'Prize must have positive USD valuation');
         assert.ok(draw.prize.title.includes('$'), 'Prize title must display USD amount');
-        assert.ok(draw.badge_label.length > 0, 'Draw must have trust label');
+        if (draw.execution_type === 'automated_electronic') {
+          assert.ok(draw.badge_label !== null && draw.badge_label.length > 0, 'Automated electronic draw must have trust label');
+        }
         assert.ok(draw.starts_at, 'Draw must have start timestamp');
         assert.ok(draw.ends_at, 'Draw must have end timestamp');
       }

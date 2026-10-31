@@ -721,7 +721,7 @@ export default function HeaderHUD() {
       className="fixed bottom-[calc(0.65rem+env(safe-area-inset-bottom))] inset-x-3 sm:inset-x-6 z-[45] lg:hidden max-w-md sm:max-w-lg mx-auto rounded-full bg-surface border border-border-subtle shadow-[0_8px_32px_rgba(0,0,0,0.45)] transition-[transform,opacity,background-color,border-color,box-shadow] duration-300"
     >
       <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-2 items-center">
-        {/* Tab 1: Courses (1 word) */}
+        {/* Tab 1: Home (1 word) */}
         <Link
           href="/"
           onClick={() => handleRouteTabClick('/')}
@@ -734,7 +734,7 @@ export default function HeaderHUD() {
         >
           <Home className="w-5 h-5 shrink-0" />
           <span className="text-[10px] leading-tight truncate max-w-full px-1">
-            {isRtl ? 'الدورات' : 'Courses'}
+            {isRtl ? 'الرئيسية' : 'Home'}
           </span>
         </Link>
 

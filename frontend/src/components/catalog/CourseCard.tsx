@@ -7,6 +7,7 @@ import { Ticket, PlayCircle, Bookmark, Share2, Check } from 'lucide-react';
 import { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
 import { EnrolledCourseItem } from '@/hooks/useLearnerDashboard';
 import { useSavedCourses } from '@/hooks/useSavedCourses';
+import { formatUsd } from '@/lib/admin/format';
 import { buildAffiliateShareUrl } from '@/lib/affiliate-share';
 import { toast } from 'sonner';
 
@@ -19,7 +20,8 @@ export interface CourseData {
   description_en: string;
   cover_image_url: string;
   bundle_price_cents: number;
-  original_bundle_price_cents?: number;
+  part_price_cents?: number | null;
+  original_bundle_price_cents?: number | null;
   purchase_count?: number;
   bundle_promotional_tickets: number;
   display_price_label: string;
@@ -46,7 +48,13 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
   const title = isAr ? course.title_ar : course.title_en;
   const description = isAr ? course.description_ar : course.description_en;
   const purchaseCount = course.purchase_count ?? 2397;
-  const originalBundleCents = course.original_bundle_price_cents ?? 1200;
+  const originalBundleCents = course.original_bundle_price_cents ?? null;
+  const partPriceLabel =
+    course.part_price_cents == null
+      ? ''
+      : course.part_price_cents === 0
+        ? isAr ? '(مجاني)' : '(Free)'
+        : `(${formatUsd(course.part_price_cents)})`;
 
   const isBundleOwned = enrolledCourse?.entitlement_type === 'bundle';
   const isPartOwned = enrolledCourse?.entitlement_type === 'part';
@@ -237,13 +245,13 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
               <div className="flex items-baseline justify-between gap-2">
                 <div>
                   <span className="text-[11px] text-content-muted font-medium block">
-                    {t('bundleOffer')}
+                    {t('bundleOffer', { parts: course.parts_count })}
                   </span>
                   <div className="flex items-baseline gap-2 tabular-nums">
                     <bdi dir="ltr" className="text-lg font-extrabold text-content-primary font-mono">
                       ${(course.bundle_price_cents / 100).toFixed(2)}
                     </bdi>
-                    {originalBundleCents > course.bundle_price_cents && (
+                    {originalBundleCents != null && originalBundleCents > course.bundle_price_cents && (
                       <bdi dir="ltr" className="text-xs text-content-muted line-through font-mono">
                         ${(originalBundleCents / 100).toFixed(2)}
                       </bdi>
@@ -252,7 +260,7 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
                 </div>
 
                 <div className="text-start sm:text-end text-[11px] font-semibold text-emerald-400">
-                  {t('bundleValueNote')}
+                  {t('bundleValueNote', { tickets: course.bundle_promotional_tickets })}
                 </div>
               </div>
 
@@ -275,7 +283,7 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
                     href={`/courses/${course.slug}`}
                     className="w-full py-2 px-3 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-content-primary text-xs font-semibold text-center transition-colors tabular-nums"
                   >
-                    {isAr ? 'الجزء ($2.00)' : 'Part ($2.00)'}
+                    {isAr ? `الجزء ${partPriceLabel}` : `Part ${partPriceLabel}`}
                   </Link>
                 )}
 
@@ -283,7 +291,7 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
                   onClick={handleBundleClick}
                   className="w-full py-2 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  {t('buyBundle')}
+                  {t('buyBundle', { price: formatUsd(course.bundle_price_cents) })}
                 </button>
               </div>
             </>

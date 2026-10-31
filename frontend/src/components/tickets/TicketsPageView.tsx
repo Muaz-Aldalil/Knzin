@@ -536,8 +536,8 @@ export function TicketsPageView() {
               </h3>
               <p className="text-sm text-content-secondary max-w-md mx-auto leading-relaxed">
                 {isRtl
-                  ? 'تحصل على تذكرة سحب مرفقة مع كل جزء تدريبي تشتريه ($2.00)، أو 6 تذاكر مرفقة عند شراء الباقة الكاملة ($10.00 بدلاً من $12.00)، أو تذكرة مكافأة دعوة عن كل 5 أصدقاء مسجلين.'
-                  : 'Receive 1 included draw ticket per $2.00 part, 6 included tickets per $10.00 bundle, or 1 invite bonus ticket per 5 verified friend signups.'}
+                  ? 'تحصل على تذكرة سحب مرفقة مع كل جزء تدريبي تشتريه، أو مجموعة تذاكر السحب المرفقة عند شراء الباقة الكاملة، أو تذكرة مكافأة دعوة عن كل 3 أصدقاء مسجلين.'
+                  : 'Receive included draw tickets with every course part or full bundle purchase, or 1 invite bonus ticket per 3 verified friend signups.'}
               </p>
               <Link
                 href="/"

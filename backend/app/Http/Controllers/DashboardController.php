@@ -140,6 +140,8 @@ class DashboardController extends ApiController
                 'title_ar' => $course->title_ar,
                 'title_en' => $course->title_en,
                 'cover_image_url' => $course->cover_image_url,
+                'bundle_price_cents' => (int) $course->bundle_price_cents,
+                'bundle_promotional_tickets' => (int) $course->bundle_promotional_tickets,
                 'entitlement_type' => $entitlementType,
                 'owned_parts_count' => $ownedPartsCount,
                 'owned_part_ids' => $ownedPartIds,

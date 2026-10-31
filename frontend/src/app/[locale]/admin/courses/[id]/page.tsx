@@ -547,7 +547,9 @@ export default function CourseDetailPage() {
     setPartPdfUrl('');
     setPartPdfTitleAr('');
     setPartPdfTitleEn('');
-    setPartPriceDollars('2.00');
+    const nextPartsCount = (course?.parts?.length || 0) + 1;
+    const derivedPartCents = Math.floor((course?.bundle_price_cents ?? 0) / nextPartsCount);
+    setPartPriceDollars((derivedPartCents / 100).toFixed(2));
     setPartTickets('1');
     setPartVideoUrlError(null);
     setPartAudioUrlError(null);
@@ -576,7 +578,7 @@ export default function CourseDetailPage() {
     setPartPdfUrl(part.pdf_url || '');
     setPartPdfTitleAr(part.pdf_title_ar || '');
     setPartPdfTitleEn(part.pdf_title_en || '');
-    setPartPriceDollars(((part.part_price_cents || 200) / 100).toFixed(2));
+    setPartPriceDollars(((part.part_price_cents ?? 0) / 100).toFixed(2));
     setPartTickets(String(part.part_promotional_tickets || 1));
     setPartVideoUrlError(null);
     setPartAudioUrlError(null);
@@ -646,7 +648,6 @@ export default function CourseDetailPage() {
       pdf_url: partPdfUrl.trim() || null,
       pdf_title_ar: partPdfTitleAr.trim() || null,
       pdf_title_en: partPdfTitleEn.trim() || null,
-      part_price_cents: Math.round(parseFloat(partPriceDollars || '2') * 100),
       part_promotional_tickets: parseInt(partTickets, 10) || 1,
     };
 
@@ -881,11 +882,24 @@ export default function CourseDetailPage() {
                   description_ar: descAr.trim() || course.description_ar,
                   description_en: descEn.trim() || course.description_en,
                   cover_image_url: coverImageUrl.trim() || course.cover_image_url || '',
-                  bundle_price_cents: Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)),
-                  original_bundle_price_cents: Math.round((parseFloat(originalPriceDollars) || 0) * 100),
-                  bundle_promotional_tickets: Math.max(1, parseInt(promotionalTickets, 10) || 12),
-                  display_price_label: `$${(Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)) / 100).toFixed(2)}`,
-                  parts_count: course.parts?.length || 6,
+                  bundle_price_cents: Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)),
+                  part_price_cents:
+                    (course.parts?.length || 0) > 0
+                      ? Math.floor(
+                          Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)) /
+                            (course.parts?.length || 1)
+                        )
+                      : null,
+                  original_bundle_price_cents:
+                    parseFloat(originalPriceDollars) > 0
+                      ? Math.round(parseFloat(originalPriceDollars) * 100)
+                      : null,
+                  bundle_promotional_tickets: Math.max(
+                    0,
+                    parseInt(promotionalTickets, 10) || course.bundle_promotional_tickets || 0
+                  ),
+                  display_price_label: `$${(Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)) / 100).toFixed(2)}`,
+                  parts_count: course.parts?.length || 0,
                   categories: selectedCategories,
                 }}
                 onQuickCheckout={() => {}}
@@ -1795,16 +1809,21 @@ export default function CourseDetailPage() {
                   <div className="p-3 bg-surface-elevated/40 border border-border-subtle rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-content-muted mb-1">
-                        {isAr ? 'سعر شراء هذا الجزء منفرداً ($)' : 'Single Part Price ($)'}
+                        {isAr ? 'سعر شراء هذا الجزء منفرداً ($) — تلقائي' : 'Single Part Price ($) — Auto-derived'}
                       </label>
                       <input
                         type="number"
                         step="0.01"
                         min="0"
+                        readOnly
                         value={partPriceDollars}
-                        onChange={(e) => setPartPriceDollars(e.target.value)}
-                        className="w-full px-3 py-1.5 bg-surface-card border border-border-subtle rounded-lg text-xs font-bold text-content-primary"
+                        className="w-full px-3 py-1.5 bg-surface-elevated border border-border-subtle rounded-lg text-xs font-bold text-content-secondary cursor-not-allowed"
                       />
+                      <span className="text-[10px] text-content-muted mt-1 block">
+                        {isAr
+                          ? 'يُحتسب تلقائياً بالتساوي من سعر الاشتراك الكامل للدورة (بالدولار والسنتات).'
+                          : 'Distributed automatically and evenly from the Full Bundle Price.'}
+                      </span>
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-content-muted mb-1">

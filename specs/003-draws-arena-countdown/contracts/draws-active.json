@@ -40,7 +40,7 @@
               "status": { "type": "string", "enum": ["upcoming", "active", "locked"] },
               "starts_at": { "type": "string", "format": "date-time" },
               "ends_at": { "type": "string", "format": "date-time" },
-              "badge_label": { "type": "string", "example": "سحب مضمون ومجدول رسمياً" },
+              "badge_label": { "type": ["string", "null"], "description": "Trust label for automated electronic draws; null for live_broadcast draws (no text badge rendered)", "example": "سحب مضمون ومجدول رسمياً" },
               "broadcast_url": { "type": ["string", "null"] },
               "total_eligible_tickets": { "type": "integer" },
               "prize": {

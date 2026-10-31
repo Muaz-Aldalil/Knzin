@@ -161,7 +161,7 @@ export default function CoursePartList({
         <div>
           <h3 className="text-lg font-black text-content-primary flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-primary" />
-            <span>{t('partsTitle')}</span>
+            <span>{t('partsTitle', { parts: parts.length })}</span>
           </h3>
           <p className="text-xs text-content-secondary mt-0.5">
             {isRtl

@@ -25,6 +25,8 @@ import {
   copyTextToClipboard,
   shareOrCopyReferralMessage,
 } from '@/lib/referral-share';
+import { formatUsd } from '@/lib/admin/format';
+import { PaywallPricing } from '@/hooks/useLessonPlayback';
 
 interface LessonAudioPdfStageProps {
   hasAudio?: boolean;
@@ -40,6 +42,11 @@ interface LessonAudioPdfStageProps {
   courseTitle: string;
   courseSlug?: string;
   isUnlocked: boolean;
+  pricing?: PaywallPricing | null;
+  partPriceCents?: number;
+  partTickets?: number;
+  bundlePriceCents?: number;
+  bundleTickets?: number;
   onBuyPart: () => void;
   onBuyBundle: () => void;
 }
@@ -60,6 +67,11 @@ export function LessonAudioPdfStage({
   courseTitle,
   courseSlug,
   isUnlocked,
+  pricing,
+  partPriceCents,
+  partTickets,
+  bundlePriceCents,
+  bundleTickets,
   onBuyPart,
   onBuyBundle,
 }: LessonAudioPdfStageProps) {
@@ -246,6 +258,13 @@ export function LessonAudioPdfStage({
   };
 
   if (!isUnlocked) {
+    const resolvedPartCents = partPriceCents ?? pricing?.part_price_cents ?? null;
+    const resolvedPartTickets = partTickets ?? pricing?.part_promotional_tickets ?? 1;
+    const resolvedBundleCents = bundlePriceCents ?? pricing?.bundle_price_cents ?? null;
+    const resolvedBundleTickets = bundleTickets ?? pricing?.bundle_promotional_tickets ?? null;
+    const partPriceFormatted = resolvedPartCents != null ? formatUsd(resolvedPartCents) : null;
+    const bundlePriceFormatted = resolvedBundleCents != null ? formatUsd(resolvedBundleCents) : null;
+
     return (
       <div
         onContextMenu={(e) => e.preventDefault()}
@@ -266,8 +285,8 @@ export function LessonAudioPdfStage({
           </h3>
           <p className="text-xs sm:text-sm text-content-secondary leading-relaxed">
             {isAr
-              ? 'افتح هذا الجزء بـ $2.00 فقط (مع تذكرة سحب مرفقة)، أو اشترك في الباقة الكاملة ($10.00 بدلاً من $12.00) للحصول على الأجزاء الـ 6 كاملة و12 تذكرة سحب مرفقة.'
-              : 'Get access to this part for $2.00 (includes 1 draw ticket), or get the full 6-part bundle ($10.00 instead of $12.00) with 12 included draw tickets.'}
+              ? `افتح هذا الجزء منفرداً${partPriceFormatted ? ` بـ ${partPriceFormatted}` : ''} (مع ${resolvedPartTickets} تذكرة سحب مرفقة)، أو اشترك في الباقة الكاملة${bundlePriceFormatted ? ` (${bundlePriceFormatted})` : ''} للحصول على جميع أجزاء الدورة${resolvedBundleTickets != null ? ` و${resolvedBundleTickets} تذكرة سحب مرفقة` : ''}.`
+              : `Get access to this part${partPriceFormatted ? ` for ${partPriceFormatted}` : ''} (includes ${resolvedPartTickets} draw ticket${resolvedPartTickets === 1 ? '' : 's'}), or unlock the full bundle${bundlePriceFormatted ? ` (${bundlePriceFormatted})` : ''} with all course parts${resolvedBundleTickets != null ? ` and ${resolvedBundleTickets} included draw tickets` : ''}.`}
           </p>
         </div>
 
@@ -277,7 +296,9 @@ export function LessonAudioPdfStage({
             onClick={onBuyPart}
             className="w-full sm:w-auto px-5 py-3 rounded-xl bg-surface-secondary hover:border-border border border-border-subtle text-content-primary text-xs sm:text-sm font-bold transition-colors cursor-pointer font-mono tabular-nums"
           >
-            {isAr ? 'فتح هذا الجزء ($2.00 + تذكرة)' : 'Buy Part ($2.00 + 1 Ticket)'}
+            {isAr
+              ? `فتح هذا الجزء (${partPriceFormatted ? `${partPriceFormatted} + ` : ''}${resolvedPartTickets} تذكرة)`
+              : `Buy Part (${partPriceFormatted ? `${partPriceFormatted} + ` : ''}${resolvedPartTickets} Ticket${resolvedPartTickets === 1 ? '' : 's'})`}
           </button>
 
           <button
@@ -286,7 +307,11 @@ export function LessonAudioPdfStage({
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-extrabold transition-colors cursor-pointer font-mono tabular-nums"
           >
             <Ticket className="w-4 h-4" />
-            <span>{isAr ? 'شراء الباقة الكاملة ($10.00 + 12 تذكرة)' : 'Buy Full Bundle ($10.00 + 12 Tickets)'}</span>
+            <span>
+              {isAr
+                ? `شراء الباقة الكاملة (${bundlePriceFormatted ? `${bundlePriceFormatted}` : ''}${resolvedBundleTickets != null ? ` + ${resolvedBundleTickets} تذكرة` : ''})`
+                : `Buy Full Bundle (${bundlePriceFormatted ? `${bundlePriceFormatted}` : ''}${resolvedBundleTickets != null ? ` + ${resolvedBundleTickets} Tickets` : ''})`}
+            </span>
           </button>
         </div>
       </div>

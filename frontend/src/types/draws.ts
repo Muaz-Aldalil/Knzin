@@ -41,7 +41,7 @@ export interface DrawItem {
     winning_ticket_serial: string;
     masked_name: string;
   } | null;
-  badge_label: string;
+  badge_label: string | null;
   broadcast_url?: string | null;
   total_eligible_tickets?: number;
   track_config?: DrawTrackConfig;

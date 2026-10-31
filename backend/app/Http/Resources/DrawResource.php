@@ -19,12 +19,11 @@ class DrawResource extends JsonResource
 
         $effectiveStatus = $this->computeEffectiveStatus();
 
-        // High-trust badge label
-        if ($this->execution_type === 'live_broadcast') {
-            $badgeLabel = $isEn ? 'Official YouTube Live Broadcast' : 'بث مباشر رسمي على يوتيوب';
-        } else {
-            $badgeLabel = $isEn ? 'Officially Scheduled & Guaranteed' : 'سحب مضمون ومجدول رسمياً';
-        }
+        // High-trust badge label — live_broadcast draws render no text badge (product decision 2026-10-29);
+        // do not substitute another claim, so the resource keeps the key present with a null value.
+        $badgeLabel = $this->execution_type === 'live_broadcast'
+            ? null
+            : ($isEn ? 'Officially Scheduled & Guaranteed' : 'سحب مضمون ومجدول رسمياً');
 
         $prize = $this->prize;
         $valuationUsd = (float) ($prize?->valuation_usd ?? 0);

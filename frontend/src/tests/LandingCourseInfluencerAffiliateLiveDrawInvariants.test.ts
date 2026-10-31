@@ -91,8 +91,8 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
 
     const courseCard = readSrc('components/catalog/CourseCard.tsx');
     assert.ok(
-      courseCard.includes("isAr ? 'الجزء ($2.00)' : 'Part ($2.00)'") && !courseCard.includes("Parts ($2.00)"),
-      'CourseCard secondary button must use singular Part ($2.00) / الجزء ($2.00)'
+      courseCard.includes('isAr ? `الجزء ${partPriceLabel}` : `Part ${partPriceLabel}`') && !courseCard.includes('Parts '),
+      'CourseCard secondary button must use singular Part / الجزء with dynamic partPriceLabel'
     );
 
     assert.ok(!partList.includes('duration_minutes'), 'CoursePartList must not display duration_minutes timer');

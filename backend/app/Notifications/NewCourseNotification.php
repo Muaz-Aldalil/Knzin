@@ -83,7 +83,7 @@ class NewCourseNotification extends Notification implements ShouldQueue
             'user' => $notifiable->id,
             'category' => 'course_announcements',
         ]);
-        $priceUsd = '$' . number_format(((int) ($this->course->bundle_price_cents ?: 1000)) / 100, 2) . ' USD';
+        $priceUsd = '$' . number_format(((int) $this->course->bundle_price_cents) / 100, 2) . ' USD';
 
         return (new MailMessage)
             ->subject("دورة تدريبية جديدة متاحة الآن: {$courseTitle} | New Vocational Course")

@@ -27,6 +27,7 @@ import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
 import { useSavedCourses } from '@/hooks/useSavedCourses';
+import { formatUsd } from '@/lib/admin/format';
 import {
   buildReferralShareMessage,
   shareOrCopyReferralMessage,
@@ -194,7 +195,8 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const title = locale === 'ar' ? course.title_ar : course.title_en;
   const description = locale === 'ar' ? course.description_ar : course.description_en;
   const purchaseCount = course.purchase_count ?? 2397;
-  const originalBundleCents = course.original_bundle_price_cents ?? 1200;
+  const originalBundleCents = course.original_bundle_price_cents ?? null;
+  const effectivePartsCount = course.parts?.length || course.parts_count || 0;
   const courseSaved = isSaved(course.slug);
 
   const handleToggleSaveCourse = () => {
@@ -411,7 +413,7 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
           <div className="lg:col-span-4 p-5 rounded-2xl bg-surface border border-border-subtle text-content-primary space-y-4">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
-                {(isAr ? courseDetail?.bundle_promo_badge_ar : courseDetail?.bundle_promo_badge_en) || t('bundleOffer')}
+                {(isAr ? courseDetail?.bundle_promo_badge_ar : courseDetail?.bundle_promo_badge_en) || t('bundleOffer', { parts: effectivePartsCount })}
               </span>
               <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold text-xs font-bold tabular-nums">
                 {course.bundle_promotional_tickets} {tCommon('ticket')}
@@ -423,14 +425,19 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
                 <bdi dir="ltr" className="text-2xl sm:text-3xl font-extrabold text-content-primary font-mono">
                   ${(course.bundle_price_cents / 100).toFixed(2)}
                 </bdi>
-                {originalBundleCents > course.bundle_price_cents && (
+                {originalBundleCents != null && originalBundleCents > course.bundle_price_cents && (
                   <bdi dir="ltr" className="text-sm text-content-muted line-through font-mono">
                     ${(originalBundleCents / 100).toFixed(2)}
                   </bdi>
                 )}
               </div>
               <p className="mt-1 text-xs text-emerald-400 font-medium">
-                {t('bundleSavings')}
+                {originalBundleCents != null && originalBundleCents > course.bundle_price_cents
+                  ? t('bundleSavings', {
+                      savings: formatUsd(originalBundleCents - course.bundle_price_cents),
+                      tickets: course.bundle_promotional_tickets,
+                    })
+                  : t('bundleTicketsNote', { tickets: course.bundle_promotional_tickets })}
               </p>
             </div>
 
@@ -470,14 +477,14 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
                 data-testid="course-top-buy-bundle-btn"
                 className="w-full min-h-11 py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold flex items-center justify-center transition-colors cursor-pointer tabular-nums"
               >
-                <span>{t('buyBundle')}</span>
+                <span>{t('buyBundle', { price: formatUsd(course.bundle_price_cents) })}</span>
               </button>
             </div>
 
             <p className="text-[11px] text-content-muted text-center leading-relaxed">
               {locale === 'ar'
-                ? `يشمل جميع الأجزاء الـ ${course.parts?.length || course.parts_count || 6} كاملة + ${course.bundle_promotional_tickets} تذاكر سحب مرفقة في السحوبات الكبرى.`
-                : `Includes all ${course.parts?.length || course.parts_count || 6} parts + ${course.bundle_promotional_tickets} included draw tickets.`}
+                ? `يشمل جميع الأجزاء الـ ${effectivePartsCount} كاملة + ${course.bundle_promotional_tickets} تذاكر سحب مرفقة في السحوبات الكبرى.`
+                : `Includes all ${effectivePartsCount} parts + ${course.bundle_promotional_tickets} included draw tickets.`}
             </p>
           </div>
         )}

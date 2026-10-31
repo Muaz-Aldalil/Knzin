@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\CourseResource;
 use App\Models\Course;
+use App\Models\CoursePart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,7 +27,7 @@ class CatalogController extends ApiController
             ? "catalog_courses_index_{$sort}_{$limitCacheKey}_" . md5(mb_strtolower($category))
             : "catalog_courses_index_{$sort}_{$limitCacheKey}";
 
-        $courses = Cache::remember($cacheKey, 300, function () use ($sort, $limit, $category) {
+        $courses = Cache::remember($cacheKey, 60, function () use ($sort, $limit, $category) {
             $query = Course::where('is_active', true)
                 ->withCount('parts')
                 ->orderByRaw('CASE WHEN bundle_price_cents = 0 THEN 0 ELSE 1 END ASC')
@@ -39,6 +40,14 @@ class CatalogController extends ApiController
             }
 
             $allActive = $query->get();
+
+            $partPrices = CoursePart::whereIn('course_id', $allActive->modelKeys())
+                ->selectRaw('course_id, MIN(part_price_cents) as min_price')
+                ->groupBy('course_id')
+                ->pluck('min_price', 'course_id');
+            foreach ($allActive as $course) {
+                $course->part_price_cents = $partPrices[$course->id] ?? null;
+            }
 
             if ($category !== '' && strtolower($category) !== 'all') {
                 $needle = mb_strtolower($category);
@@ -61,7 +70,7 @@ class CatalogController extends ApiController
         return $this->successResponse(
             CourseResource::collection($courses),
             Response::HTTP_OK,
-            ['Cache-Control' => 'public, max-age=60, s-maxage=300, stale-while-revalidate=600']
+            ['Cache-Control' => 'public, max-age=60, s-maxage=60, stale-while-revalidate=120']
         );
     }
 
@@ -86,10 +95,12 @@ class CatalogController extends ApiController
             );
         }
 
+        $course->part_price_cents = $course->parts->min('part_price_cents');
+
         $authUser = $request->user('sanctum') ?? auth('sanctum')->user();
         $cacheControl = ($authUser && $authUser->isAdmin())
             ? 'private, no-store, max-age=0'
-            : 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
+            : 'public, max-age=60, s-maxage=60, stale-while-revalidate=120';
 
         return $this->successResponse(
             new CourseResource($course),

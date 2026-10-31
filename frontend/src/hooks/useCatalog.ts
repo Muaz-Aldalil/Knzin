@@ -28,7 +28,7 @@ export function useCatalog(initialCourses?: CourseData[]) {
       return [];
     },
     initialData: initialCourses,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
   });
 
   return {
@@ -57,6 +57,6 @@ export function useCourseDetail(slug: string, initialCourse?: DetailedCourse | n
     },
     enabled: !!slug,
     initialData: initialCourse || undefined,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
   });
 }

@@ -167,10 +167,12 @@ export function DrawCard({
               <span>{tierName}</span>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-[11px] font-semibold text-white/95 drop-shadow-sm">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-              <span>{draw.badge_label}</span>
-            </span>
+            {draw.badge_label && (
+              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-[11px] font-semibold text-white/95 drop-shadow-sm">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                <span>{draw.badge_label}</span>
+              </span>
+            )}
           </div>
 
           {/* USD-Only Valuation Floating Banner */}

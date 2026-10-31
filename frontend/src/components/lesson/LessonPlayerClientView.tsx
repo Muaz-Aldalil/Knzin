@@ -15,7 +15,8 @@ import { LessonFooterNav } from '@/components/lesson/LessonFooterNav';
 import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { Link } from '@/i18n/routing';
-import { useLessonPlayback } from '@/hooks/useLessonPlayback';
+import { useLessonPlayback, PaywallPricing } from '@/hooks/useLessonPlayback';
+import { formatUsd } from '@/lib/admin/format';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
@@ -243,6 +244,15 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
     isCurrentPartOwned ||
     (!isLocked && !isPlaybackLoading && (!!authData || !!streamUrl));
 
+  const effectivePricing: PaywallPricing = {
+    part_price_cents: pricing?.part_price_cents ?? currentPartData?.part_price_cents ?? 0,
+    part_promotional_tickets:
+      pricing?.part_promotional_tickets ?? currentPartData?.part_promotional_tickets ?? 1,
+    bundle_price_cents: pricing?.bundle_price_cents ?? course.bundle_price_cents,
+    bundle_promotional_tickets:
+      pricing?.bundle_promotional_tickets ?? course.bundle_promotional_tickets,
+  };
+
   // Checkout Handlers
   const handleBuyPart = () => {
     if (!currentPartData) return;
@@ -350,7 +360,9 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
               data-testid="locked-lesson-buy-part-cta"
               className="px-3.5 py-2 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-xs font-bold transition-colors font-mono tabular-nums"
             >
-              {isAr ? 'شراء هذا الجزء فقط ($2)' : 'Buy This Part Only ($2)'}
+              {isAr
+                ? `شراء هذا الجزء فقط (${formatUsd(effectivePricing.part_price_cents)})`
+                : `Buy This Part Only (${formatUsd(effectivePricing.part_price_cents)})`}
             </Link>
           </div>
         </div>
@@ -372,7 +384,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
                 isUnlocked={false}
                 startSeconds={startSeconds}
                 watermarkData={watermark}
-                pricing={pricing}
+                pricing={effectivePricing}
                 nextPart={nextPart}
                 onBuyPart={handleBuyPart}
                 onBuyBundle={handleBuyBundle}
@@ -389,6 +401,11 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
                 courseTitle={courseTitle}
                 courseSlug={slug}
                 isUnlocked={false}
+                pricing={effectivePricing}
+                partPriceCents={effectivePricing.part_price_cents}
+                partTickets={effectivePricing.part_promotional_tickets}
+                bundlePriceCents={effectivePricing.bundle_price_cents}
+                bundleTickets={effectivePricing.bundle_promotional_tickets}
                 onBuyPart={handleBuyPart}
                 onBuyBundle={handleBuyBundle}
               />
@@ -415,7 +432,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
                   isUnlocked={true}
                   startSeconds={effectiveStartSeconds}
                   watermarkData={watermark}
-                  pricing={pricing}
+                  pricing={effectivePricing}
                   nextPart={nextPart}
                   onBuyPart={handleBuyPart}
                   onBuyBundle={handleBuyBundle}
@@ -434,6 +451,11 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
                   courseTitle={courseTitle}
                   courseSlug={slug}
                   isUnlocked={true}
+                  pricing={effectivePricing}
+                  partPriceCents={effectivePricing.part_price_cents}
+                  partTickets={effectivePricing.part_promotional_tickets}
+                  bundlePriceCents={effectivePricing.bundle_price_cents}
+                  bundleTickets={effectivePricing.bundle_promotional_tickets}
                   onBuyPart={handleBuyPart}
                   onBuyBundle={handleBuyBundle}
                 />

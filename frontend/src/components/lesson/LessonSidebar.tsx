@@ -207,8 +207,8 @@ export function LessonSidebar({
             <Sparkles className="w-3.5 h-3.5 text-accent" />
             <span>
               {locale === 'ar'
-                ? `شراء الباقة بـ $${(bundlePriceCents / 100).toFixed(0)}`
-                : `Get Bundle for $${(bundlePriceCents / 100).toFixed(0)}`}
+                ? `شراء الباقة بـ $${(bundlePriceCents / 100).toFixed(2)}`
+                : `Get Bundle for $${(bundlePriceCents / 100).toFixed(2)}`}
             </span>
           </button>
         </div>

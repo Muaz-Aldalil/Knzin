@@ -25,7 +25,7 @@ export const MOCK_ACTIVE_DRAWS: DrawItem[] = [
     status: 'active',
     starts_at: getPastDate(15 * 24 * 60),
     ends_at: getFutureDate(14 * 24 * 60 + 6 * 60),
-    badge_label: 'بث مباشر رسمي على يوتيوب',
+    badge_label: null,
     broadcast_url: 'https://youtube.com/live/knzin-grand-draw',
     total_eligible_tickets: 120000,
     track_config: {
