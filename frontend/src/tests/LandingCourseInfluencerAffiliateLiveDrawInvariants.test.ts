@@ -90,9 +90,19 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
     );
 
     const courseCard = readSrc('components/catalog/CourseCard.tsx');
+    const adminEditCourse = readSrc('app/[locale]/admin/courses/[id]/page.tsx');
+    const adminNewCourse = readSrc('app/[locale]/admin/courses/new/page.tsx');
     assert.ok(
       courseCard.includes('isAr ? `الجزء ${partPriceLabel}` : `Part ${partPriceLabel}`') && !courseCard.includes('Parts '),
       'CourseCard secondary button must use singular Part / الجزء with dynamic partPriceLabel'
+    );
+    assert.ok(
+      courseCard.includes("t('bundleValueWithOriginal'") && courseCard.includes("t('bundleValueNote'"),
+      'CourseCard must dynamically display bundleValueWithOriginal when originalBundleCents > bundle_price_cents, else bundleValueNote'
+    );
+    assert.ok(
+      adminEditCourse.includes('Math.ceil(') && adminNewCourse.includes('Math.ceil('),
+      'Both Admin Edit Course and New Course card previews must derive part_price_cents using Math.ceil(bundleCents / partsCount)'
     );
 
     assert.ok(!partList.includes('duration_minutes'), 'CoursePartList must not display duration_minutes timer');

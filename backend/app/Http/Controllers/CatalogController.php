@@ -42,9 +42,9 @@ class CatalogController extends ApiController
             $allActive = $query->get();
 
             $partPrices = CoursePart::whereIn('course_id', $allActive->modelKeys())
-                ->selectRaw('course_id, MIN(part_price_cents) as min_price')
+                ->selectRaw('course_id, MAX(part_price_cents) as max_price')
                 ->groupBy('course_id')
-                ->pluck('min_price', 'course_id');
+                ->pluck('max_price', 'course_id');
             foreach ($allActive as $course) {
                 $course->part_price_cents = $partPrices[$course->id] ?? null;
             }
@@ -95,7 +95,7 @@ class CatalogController extends ApiController
             );
         }
 
-        $course->part_price_cents = $course->parts->min('part_price_cents');
+        $course->part_price_cents = $course->parts->max('part_price_cents');
 
         $authUser = $request->user('sanctum') ?? auth('sanctum')->user();
         $cacheControl = ($authUser && $authUser->isAdmin())

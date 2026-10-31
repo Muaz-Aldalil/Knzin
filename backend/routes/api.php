@@ -21,12 +21,22 @@ use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\TicketController;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 Route::get('/health', function () {
+    $dbAlive = false;
+    try {
+        DB::select('SELECT 1');
+        $dbAlive = true;
+    } catch (\Throwable) {
+        $dbAlive = false;
+    }
+
     return response()->json([
         'status' => 'healthy',
+        'db' => $dbAlive ? 'connected' : 'unreachable',
         'timestamp' => now()->toIso8601String(),
     ], 200, [
         'Cache-Control' => 'no-cache, no-store, must-revalidate',
@@ -38,10 +48,19 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 Route::prefix('v1')->group(function () {
-    // Health / Keep-Alive Endpoint for Render Container & Monitors (Zero Cold Starts)
+    // Health / Keep-Alive Endpoint for Render Container & External Managed MySQL (Zero Cold Starts)
     Route::get('/health', function () {
+        $dbAlive = false;
+        try {
+            DB::select('SELECT 1');
+            $dbAlive = true;
+        } catch (\Throwable) {
+            $dbAlive = false;
+        }
+
         return response()->json([
             'status' => 'healthy',
+            'db' => $dbAlive ? 'connected' : 'unreachable',
             'timestamp' => now()->toIso8601String(),
         ], 200, [
             'Cache-Control' => 'no-cache, no-store, must-revalidate',

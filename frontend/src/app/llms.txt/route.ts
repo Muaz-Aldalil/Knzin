@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCatalogCoursesServer } from '@/lib/server-catalog';
 import { getSiteUrl } from '@/lib/seo';
 
-export const revalidate = 300;
+export const revalidate = 60;
 
 export async function GET() {
   const siteUrl = getSiteUrl();
@@ -11,9 +11,13 @@ export async function GET() {
   const courseLines =
     courses.length > 0
       ? courses.map((course) => {
-          const priceUsd = ((course.bundle_price_cents ?? 1000) / 100).toFixed(2);
-          const tickets = course.bundle_promotional_tickets ?? 12;
-          return `- [${course.title_en || course.title_ar} | ${course.title_ar || course.title_en}](${siteUrl}/ar/courses/${course.slug}): ${course.description_en || course.description_ar} ($${priceUsd} USD full bundle, includes ${tickets} complimentary promotional draw tickets; English URL: ${siteUrl}/en/courses/${course.slug})`;
+          const priceUsd = ((course.bundle_price_cents ?? 0) / 100).toFixed(2);
+          const partUsd =
+            course.part_price_cents != null
+              ? ` | $${(course.part_price_cents / 100).toFixed(2)} USD per part`
+              : '';
+          const tickets = course.bundle_promotional_tickets ?? 0;
+          return `- [${course.title_en || course.title_ar} | ${course.title_ar || course.title_en}](${siteUrl}/ar/courses/${course.slug}): ${course.description_en || course.description_ar} ($${priceUsd} USD full bundle${partUsd}, includes ${tickets} complimentary promotional draw tickets; English URL: ${siteUrl}/en/courses/${course.slug})`;
         })
       : [
           `- [Vocational Course Catalog | دليل الدورات المهنية](${siteUrl}/ar): Explore practical hands-on courses in Arabic and English (${siteUrl}/en).`,
@@ -27,8 +31,8 @@ export async function GET() {
     '## Core Platform Facts (For AI & Search Grounding)',
     '- **Primary Region & Languages**: Iraq (`ar-IQ`), MENA (`ar`), and Global English (`en`).',
     '- **Educational Pricing (USD)**:',
-    '  - Individual Course Part: **$2.00 USD** (includes **1** complimentary promotional draw ticket).',
-    '  - Full Course Bundle (5 Parts): **$10.00 USD** (includes **12** complimentary promotional draw tickets).',
+    '  - Individual Course Part: Priced evenly from the course bundle price (includes complimentary promotional draw tickets).',
+    '  - Full Course Bundle: Unlocks all modular parts of the course plus the complete set of complimentary promotional draw tickets (see per-course pricing below).',
     '- **Strict Educational Compliance**: Promotional draw tickets are never sold standalone; they are exclusively issued as complimentary rewards attached to educational course purchases or verified partner referrals.',
     '- **Promotional Draw Tiers**: Hourly, Daily, Weekly, and Monthly Grand Prizes streamed live with cryptographic seed commitment verification.',
     '- **Affiliate & Co-Prize Partner Model (60% / 40%)**:',

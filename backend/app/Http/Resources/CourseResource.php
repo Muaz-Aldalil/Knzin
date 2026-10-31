@@ -40,7 +40,11 @@ class CourseResource extends JsonResource
             'rating_score' => 4.9,
             'reviews_count' => 184,
             'display_price_label' => $this->display_price_label,
-            'part_price_cents' => is_numeric($this->part_price_cents ?? null) ? (int) $this->part_price_cents : null,
+            'part_price_cents' => is_numeric($this->part_price_cents ?? null)
+                ? (int) $this->part_price_cents
+                : ($this->relationLoaded('parts') && $this->parts->isNotEmpty()
+                    ? (int) $this->parts->max('part_price_cents')
+                    : null),
             'is_active' => (bool) $this->is_active,
             'outcomes' => $this->outcomes,
             'curriculum_summary_ar' => $this->curriculum_summary_ar,

@@ -123,6 +123,37 @@ class AdminCoursePricingRedistributionTest extends TestCase
         $this->assertPartPrices($course, [1 => 334, 2 => 333, 3 => 333]);
     }
 
+    public function test_thirteen_dollar_bundle_across_six_parts_exposes_217_cents_part_price(): void
+    {
+        $course = $this->makeCourse(1000, 'thirteen-dollar-six-part-course');
+        for ($number = 1; $number <= 6; $number++) {
+            $this->addPart($course, $number);
+        }
+
+        $res = $this->patchJson("/api/v1/admin/courses/{$course->id}", [
+            'bundle_price_cents' => 1300,
+            'compare_at_price_cents' => 1700,
+        ])->assertOk();
+
+        $this->assertPartPrices($course, [
+            1 => 217,
+            2 => 217,
+            3 => 217,
+            4 => 217,
+            5 => 216,
+            6 => 216,
+        ]);
+
+        $this->assertSame(1300, $res->json('data.bundle_price_cents'));
+        $this->assertSame(1700, $res->json('data.original_bundle_price_cents'));
+        $this->assertSame(217, $res->json('data.part_price_cents'));
+
+        $catalogDetail = $this->getJson('/api/v1/catalog/courses/thirteen-dollar-six-part-course')->assertOk();
+        $this->assertSame(1300, $catalogDetail->json('data.bundle_price_cents'));
+        $this->assertSame(1700, $catalogDetail->json('data.original_bundle_price_cents'));
+        $this->assertSame(217, $catalogDetail->json('data.part_price_cents'));
+    }
+
     public function test_archived_parts_stay_included_in_derivation(): void
     {
         $course = $this->makeCourse(1000, 'archived-parts-course');

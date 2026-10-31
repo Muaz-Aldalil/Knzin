@@ -765,14 +765,14 @@ class CourseCatalogSeeder extends Seeder
                 ];
             }
 
-            // Universal USD-only pricing, 12 Included Draw Tickets on $10 6-Part Bundle (vs 6 tickets when bought individually)
-            $cData['bundle_price_cents'] = 1000;
+            // Universal USD-only pricing, 12 Included Draw Tickets on $10 6-Part Bundle
+            $cData['bundle_price_cents'] = $cData['bundle_price_cents'] ?? 1000;
             $cData['bundle_promotional_tickets'] = 12;
             $cData['sort_order'] = $cData['sort_order'] ?? ($idx + 1);
             $cData['sales_base_count'] = $cData['sales_base_count'] ?? (2397 + ($idx * 43));
-            $cData['compare_at_price_cents'] = 1200;
+            $cData['compare_at_price_cents'] = 0;
             $cData['compare_at_tickets'] = 6;
-            $cData['display_price_label'] = '$10.00';
+            $cData['display_price_label'] = '$' . number_format($cData['bundle_price_cents'] / 100, 2);
 
             $cData['title_ar'] = str_replace($regionalSearch, $regionalReplace, $cData['title_ar']);
             $cData['title_en'] = str_replace($regionalSearch, $regionalReplace, $cData['title_en']);
@@ -788,8 +788,14 @@ class CourseCatalogSeeder extends Seeder
 
             CoursePart::where('course_id', $course->id)->where('part_number', '>', 6)->delete();
 
+            $partsCount = max(1, count($parts));
+            $bundleCents = max(0, (int) $course->bundle_price_cents);
+            $basePartCents = intdiv($bundleCents, $partsCount);
+            $surplusPartCents = $bundleCents - ($basePartCents * $partsCount);
+
             foreach ($parts as $pIdx => $pData) {
                 $partNum = $pIdx + 1;
+                $derivedPartCents = $basePartCents + ($pIdx < $surplusPartCents ? 1 : 0);
                 $pData['part_number'] = $partNum;
                 if (!isset($pData['is_free'])) {
                     $pData['is_free'] = ($partNum === 1);
@@ -798,9 +804,9 @@ class CourseCatalogSeeder extends Seeder
                 $pData['title_en'] = str_replace($regionalSearch, $regionalReplace, $pData['title_en']);
                 $pData['syllabus_ar'] = str_replace($regionalSearch, $regionalReplace, $pData['syllabus_ar']);
                 $pData['syllabus_en'] = str_replace($regionalSearch, $regionalReplace, $pData['syllabus_en']);
-                $pData['part_price_cents'] = 200;
+                $pData['part_price_cents'] = $derivedPartCents;
                 $pData['part_promotional_tickets'] = 1;
-                $pData['display_price_label'] = '$2.00';
+                $pData['display_price_label'] = '$' . number_format($derivedPartCents / 100, 2);
                 $pData['resource_types'] = ['pdf', 'audio', 'video'];
                 $pData['pdf_url'] = $pData['pdf_url'] ?? "/storage/courses/{$course->slug}/part-{$partNum}-summary.pdf";
                 $pData['pdf_title_ar'] = $pData['pdf_title_ar'] ?? "ملف الكورس التطبيقي (PDF) — الجزء {$partNum}";

@@ -392,8 +392,8 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
 
 ---
 
-## [DEC-022] Authoritative Bundle-to-Part Price Redistribution & Live Broadcast Draw Badge Nullability (In-Flight Working Tree — 2026-10-29/31)
-- **Status**: `IN_PROGRESS_WORKING_TREE` (Uncommitted — awaiting final test verification & commit)
+## [DEC-022] Authoritative Bundle-to-Part Price Redistribution & Live Broadcast Draw Badge Nullability (2026-10-31)
+- **Status**: `IMPLEMENTED` (`Commit 79d8009` + active working tree tail)
 - **Architectural & Product Decisions**:
   1. **Bundle Price as Single Authoritative Pricing Source (`AdminCourseService::redistributeCoursePricing`)**:
      - `courses.bundle_price_cents` is the single authoritative price input. Editing `bundle_price_cents`, adding a part, or deleting a part transactionally re-derives `part_price_cents` across all parts of that course (assigning remainder cents to the lowest `part_number`s so `sum(part_price_cents) === bundle_price_cents`) and records an admin audit entry (`course_pricing_redistributed`).

@@ -49,13 +49,13 @@ describe('User Story 1: How It Works Invariants', () => {
       const ar = (arMessages as any).howItWorks;
       const en = (enMessages as any).howItWorks;
 
-      // Step 1: Pricing ($2 part, $10 bundle)
+      // Step 1: Course & Skill (individual part or full bundle, without hardcoded $2/$10)
       assert.ok(ar.step1_title.includes('1'));
       assert.ok(en.step1_title.includes('1'));
-      assert.ok(ar.step1_desc.includes('2$') || ar.step1_desc.includes('$2'));
-      assert.ok(ar.step1_desc.includes('10$') || ar.step1_desc.includes('$10'));
-      assert.ok(en.step1_desc.includes('$2'));
-      assert.ok(en.step1_desc.includes('$10'));
+      assert.ok(ar.step1_desc.includes('جزء') && ar.step1_desc.includes('الباقة الكاملة'));
+      assert.ok(en.step1_desc.toLowerCase().includes('part') && en.step1_desc.toLowerCase().includes('bundle'));
+      assert.ok(!ar.step1_desc.includes('2$') && !ar.step1_desc.includes('10$'));
+      assert.ok(!en.step1_desc.includes('$2') && !en.step1_desc.includes('$10'));
 
       // Step 2: Tickets
       assert.ok(ar.step2_title.includes('2'));

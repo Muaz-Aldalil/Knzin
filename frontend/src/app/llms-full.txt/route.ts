@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCatalogCoursesServer } from '@/lib/server-catalog';
 import { getAuthoritativeFaqItems, getSiteUrl } from '@/lib/seo';
 
-export const revalidate = 300;
+export const revalidate = 60;
 
 export async function GET() {
   const siteUrl = getSiteUrl();
@@ -14,16 +14,20 @@ export async function GET() {
     courses.length > 0
       ? courses
           .map((course, idx) => {
-            const priceUsd = ((course.bundle_price_cents ?? 1000) / 100).toFixed(2);
-            const tickets = course.bundle_promotional_tickets ?? 12;
-            const partsCount = course.parts_count ?? 5;
+            const priceUsd = ((course.bundle_price_cents ?? 0) / 100).toFixed(2);
+            const tickets = course.bundle_promotional_tickets ?? 0;
+            const partsCount = course.parts_count ?? 0;
+            const partPriceNote =
+              course.part_price_cents != null
+                ? `; or $${(course.part_price_cents / 100).toFixed(2)} USD per part`
+                : '';
             return [
               `### ${idx + 1}. ${course.title_en || course.title_ar} / ${course.title_ar || course.title_en}`,
               `- **Slug**: \`${course.slug}\``,
               `- **Arabic URL**: ${siteUrl}/ar/courses/${course.slug}`,
               `- **English URL**: ${siteUrl}/en/courses/${course.slug}`,
               `- **Category**: ${course.category_en || 'Vocational'} / ${course.category_ar || 'تدريب مهني'}`,
-              `- **Bundle Price**: $${priceUsd} USD (${partsCount} modular parts; or $2.00 USD per part)`,
+              `- **Bundle Price**: $${priceUsd} USD (${partsCount} modular parts${partPriceNote})`,
               `- **Included Promotional Tickets**: ${tickets} complimentary draw tickets with full bundle`,
               `- **Summary (EN)**: ${course.description_en || course.description_ar}`,
               `- **Summary (AR)**: ${course.description_ar || course.description_en}`,
@@ -52,8 +56,8 @@ export async function GET() {
     '',
     '## 2. Pricing, Entitlements & Promotional Tickets',
     '- **Currency**: United States Dollar (`USD`).',
-    '- **Single Course Part**: `$2.00 USD` — grants lifetime digital access to the selected module plus **1 complimentary promotional draw ticket**.',
-    '- **Full Course Bundle**: `$10.00 USD` — grants lifetime digital access to all 5 modular parts of the course (video lessons, audio summaries, downloadable PDF workbooks) plus **12 complimentary promotional draw tickets**.',
+    '- **Single Course Part**: Divided evenly from the course bundle price — grants lifetime digital access to the selected module plus complimentary promotional draw tickets.',
+    '- **Full Course Bundle**: Per-course bundle pricing (see directory below) — grants lifetime digital access to all modular parts of the course (video lessons, audio summaries, downloadable PDF workbooks) plus the full set of complimentary promotional draw tickets.',
     '- **Non-Gambling Legal Guarantee**: Users purchase genuine vocational training content. Draw tickets cannot be purchased standalone without educational content.',
     '',
     '## 3. Promotional Draw Tiers & Provable Fairness',

@@ -2,8 +2,8 @@
 
 ## 1. Executive Status
 - **Current Milestone**: `037-admin-courses-media-persistence-tashkeel-and-pricing-redistribution`
-- **Status**: `COMMITTED_MAIN_AND_IN_FLIGHT_WORKING_TREE_DOCUMENTED`
-- **Last Updated**: 2026-10-31T07:45:00+02:00
+- **Status**: `READY_FOR_ACCEPTANCE`
+- **Last Updated**: 2026-10-31T07:55:00+02:00
 
 ---
 
@@ -51,19 +51,20 @@
 
 ---
 
-## 3. Unfinished / In-Flight Work Currently in the Working Tree (Not Yet Committed)
+## 3. Completed Work in Commit `79d8009` + Active Working Tree Tail (`7` Modified Files)
 
-There are **22 uncommitted files (`2` Untracked/Created, `20` Modified)** currently in the working tree that need verification, completion, and commit:
+Commit `79d8009` (`feat(pricing-draws): derive part prices from bundle price, null live-broadcast draw badge, and update progress docs`, `40` files) plus the remaining `7` modified files in the working tree (`frontend/messages/ar.json`, `frontend/messages/en.json`, `frontend/src/app/llms.txt/route.ts`, `frontend/src/app/llms-full.txt/route.ts`, `frontend/src/components/layout/ActivityTicker.tsx`, `frontend/src/tests/FirstVisitUserAndAdminJourneysInvariants.test.ts`, `frontend/src/tests/HowItWorksInvariants.test.ts`) complete the three slices from `opencode work.json`:
 
 ### 3.1 Authoritative Bundle-to-Part Price Redistribution (`Backend + Frontend`)
-- **What Is Built in Working Tree**:
-  - `backend/database/migrations/2026_10_29_000001_redistribute_course_part_pricing.php` (`UNTRACKED`): One-time migration that derives every `course_parts.part_price_cents` evenly from `courses.bundle_price_cents` (with remainder cents assigned to the lowest `part_number`s so `sum(part_price_cents) === bundle_price_cents`).
-  - `backend/app/Services/Admin/AdminCourseService.php` (`MODIFIED`): Added `redistributeCoursePricing()` and `recordPricingRedistributionAudit()`, automatically triggered whenever `bundle_price_cents` changes, a part is added (`addPart`), or a part is deleted (`deletePart`). Removed direct `part_price_cents` mutation from `updatePart`, `StoreCoursePartRequest.php`, and `UpdateCoursePartRequest.php`.
-  - `backend/tests/Feature/AdminCoursePricingRedistributionTest.php` (`UNTRACKED`) & `backend/tests/Feature/Admin/AdminCourseManagementTest.php` (`MODIFIED`): Feature tests verifying even division, surplus cents distribution, archived parts inclusion, part addition/deletion re-derivation, and `original_bundle_price_cents = null` when cleared (`0`).
-  - `backend/app/Http/Controllers/CatalogController.php`, `DashboardController.php`, `CourseResource.php`, `NewCourseNotification.php`, `frontend/src/components/catalog/CourseCard.tsx`, `frontend/messages/ar.json`, `frontend/messages/en.json`, `frontend/src/hooks/useCatalog.ts` (`MODIFIED`): Dynamic `part_price_cents` and `bundle_price_cents` propagation to `CourseCard.tsx` (removing hardcoded `$2` / `$10` / `$12` fallbacks and reducing catalog cache TTL from `300s` to `60s`).
-- **Status to Verify**: **VERIFIED & PASSING**
-  - [x] Run `php artisan test tests/Feature/AdminCoursePricingRedistributionTest.php tests/Feature/Admin/AdminCourseManagementTest.php` — **30 / 30 passed (146 assertions)**.
-  - [x] Updated `LandingCourseInfluencerAffiliateLiveDrawInvariants.test.ts` to assert singular dynamic `Part ${partPriceLabel}` / `الجزء ${partPriceLabel}` — **8 / 8 passed**.
+- **What Is Built**:
+  - `backend/database/migrations/2026_10_29_000001_redistribute_course_part_pricing.php`: Executed locally (`586.81ms DONE`), deriving every `course_parts.part_price_cents` evenly from `courses.bundle_price_cents` (with remainder cents assigned to the lowest `part_number`s so `sum(part_price_cents) === bundle_price_cents`).
+  - `backend/app/Services/Admin/AdminCourseService.php`: Added `redistributeCoursePricing()` and `recordPricingRedistributionAudit()`, automatically triggered whenever `bundle_price_cents` changes, a part is added (`addPart`), or a part is deleted (`deletePart`). Removed direct `part_price_cents` mutation from `updatePart`, `StoreCoursePartRequest.php`, and `UpdateCoursePartRequest.php`.
+  - `backend/tests/Feature/AdminCoursePricingRedistributionTest.php` & `backend/tests/Feature/Admin/AdminCourseManagementTest.php`: Feature tests verifying even division, surplus cents distribution, archived parts inclusion, part addition/deletion re-derivation, and `original_bundle_price_cents = null` when cleared (`0`).
+  - `backend/app/Http/Controllers/CatalogController.php`, `DashboardController.php`, `CourseResource.php`, `NewCourseNotification.php`, `frontend/src/components/catalog/CourseCard.tsx`, `CourseDetailClientView.tsx`, `CoursePartList.tsx`, `LessonAudioPdfStage.tsx`, `LessonPlayerClientView.tsx`, `LessonSidebar.tsx`, `LearnerDashboardView.tsx`, `useLearnerDashboard.ts`, `server-catalog.ts`, `useCatalog.ts`, `admin/courses/[id]/page.tsx`, `TicketLedgerDrawer.tsx`, `TicketsPageView.tsx`, `public-tour.ts`, `[locale]/page.tsx`, `admin/broadcasts/page.tsx`, `llms.txt/route.ts`, `llms-full.txt/route.ts`, `ActivityTicker.tsx`, `frontend/messages/ar.json`, and `frontend/messages/en.json`: Dynamic `part_price_cents` and `bundle_price_cents` propagation across all catalog, course detail, lesson paywall, learner dashboard, admin editor, SEO/GEO, and i18n surfaces (reducing catalog cache TTL from `300s` to `60s`).
+- **Verification**: **VERIFIED & PASSING**
+  - [x] `php backend/vendor/phpunit/phpunit/phpunit -c backend/phpunit.xml backend/tests/Feature/AdminCoursePricingRedistributionTest.php backend/tests/Feature/Admin/AdminCourseManagementTest.php backend/tests/Feature/DrawApiTest.php` — **34 / 34 passed (418 assertions)**.
+  - [x] `npx --prefix frontend tsc --noEmit -p frontend/tsconfig.json` — **0 TypeScript errors**.
+  - [x] `npx --prefix frontend tsx --tsconfig frontend/tsconfig.json --test frontend/src/tests/SeoAndGeoOptimizationInvariants.test.ts frontend/src/tests/DrawsCountdownInvariants.test.ts frontend/src/tests/UiNavigationAndLandingCleanupInvariants.test.ts frontend/src/tests/LandingCourseInfluencerAffiliateLiveDrawInvariants.test.ts frontend/src/tests/HowItWorksInvariants.test.ts` — **34 / 34 passed (0 failures)**.
 
 ### 3.2 Live Broadcast Draw Badge Nullability (`Backend + Frontend + Spec Contract`)
 - **What Is Built in Working Tree**:

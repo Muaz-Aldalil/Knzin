@@ -86,7 +86,7 @@ export function ActivityTicker({ variant = 'default' }: ActivityTickerProps = {}
     const isLegacyThree =
       rawAnnouncements.length <= 3 &&
       rawAnnouncements[0]?.id === 'ticker-1' &&
-      rawAnnouncements[0]?.text_ar?.includes('مشترك جديد انضم إلى الكورس الكامل ($10)');
+      rawAnnouncements[0]?.text_ar?.includes('مشترك جديد انضم إلى الكورس الكامل');
 
     const effectiveCmsItems = isLegacyThree ? REALISTIC_TICKER_ANNOUNCEMENTS : rawAnnouncements;
 

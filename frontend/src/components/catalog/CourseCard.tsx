@@ -260,7 +260,13 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
                 </div>
 
                 <div className="text-start sm:text-end text-[11px] font-semibold text-emerald-400">
-                  {t('bundleValueNote', { tickets: course.bundle_promotional_tickets })}
+                  {originalBundleCents != null && originalBundleCents > course.bundle_price_cents
+                    ? t('bundleValueWithOriginal', {
+                        price: formatUsd(course.bundle_price_cents),
+                        originalPrice: formatUsd(originalBundleCents),
+                        tickets: course.bundle_promotional_tickets,
+                      })
+                    : t('bundleValueNote', { tickets: course.bundle_promotional_tickets })}
                 </div>
               </div>
 

@@ -279,10 +279,16 @@ export default function CreateCoursePage() {
                   description_ar: descAr.trim() || 'وصف مختصر للدورة التدريبية يظهر هنا فور الكتابة...',
                   description_en: descEn.trim() || 'Short course description appears here as you type...',
                   cover_image_url: coverImageUrl.trim(),
-                  bundle_price_cents: Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)),
-                  original_bundle_price_cents: Math.round((parseFloat(originalPriceDollars) || 0) * 100),
-                  bundle_promotional_tickets: Math.max(1, parseInt(promotionalTickets, 10) || 12),
-                  display_price_label: `$${(Math.max(200, Math.round((parseFloat(priceDollars) || 10) * 100)) / 100).toFixed(2)}`,
+                  bundle_price_cents: Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)),
+                  part_price_cents: Math.ceil(
+                    Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)) / 6
+                  ),
+                  original_bundle_price_cents:
+                    parseFloat(originalPriceDollars) > 0
+                      ? Math.round(parseFloat(originalPriceDollars) * 100)
+                      : null,
+                  bundle_promotional_tickets: Math.max(0, parseInt(promotionalTickets, 10) || 12),
+                  display_price_label: `$${(Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)) / 100).toFixed(2)}`,
                   parts_count: 6,
                   categories: selectedCategories,
                 }}

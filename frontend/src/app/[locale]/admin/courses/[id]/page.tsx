@@ -548,7 +548,7 @@ export default function CourseDetailPage() {
     setPartPdfTitleAr('');
     setPartPdfTitleEn('');
     const nextPartsCount = (course?.parts?.length || 0) + 1;
-    const derivedPartCents = Math.floor((course?.bundle_price_cents ?? 0) / nextPartsCount);
+    const derivedPartCents = Math.ceil((course?.bundle_price_cents ?? 0) / nextPartsCount);
     setPartPriceDollars((derivedPartCents / 100).toFixed(2));
     setPartTickets('1');
     setPartVideoUrlError(null);
@@ -885,7 +885,7 @@ export default function CourseDetailPage() {
                   bundle_price_cents: Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)),
                   part_price_cents:
                     (course.parts?.length || 0) > 0
-                      ? Math.floor(
+                      ? Math.ceil(
                           Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)) /
                             (course.parts?.length || 1)
                         )
@@ -1585,12 +1585,17 @@ export default function CourseDetailPage() {
                               )}
 
                               {!part.is_free && (
-                                <span className="text-[11px] text-amber-400 font-semibold flex items-center gap-1">
-                                  <Ticket className="w-3 h-3" />
-                                  <span>
-                                    {part.part_promotional_tickets} {isAr ? 'تذكرة' : 'ticket'}
+                                <>
+                                  <span className="text-[11px] font-mono font-bold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">
+                                    <bdi dir="ltr">${((part.part_price_cents ?? 0) / 100).toFixed(2)}</bdi>
                                   </span>
-                                </span>
+                                  <span className="text-[11px] text-amber-400 font-semibold flex items-center gap-1">
+                                    <Ticket className="w-3 h-3" />
+                                    <span>
+                                      {part.part_promotional_tickets} {isAr ? 'تذكرة' : 'ticket'}
+                                    </span>
+                                  </span>
+                                </>
                               )}
                             </div>
 

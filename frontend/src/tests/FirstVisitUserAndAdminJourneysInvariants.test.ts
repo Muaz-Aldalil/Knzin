@@ -56,11 +56,11 @@ describe('User Story 1 & 2: Public Tour Specification & Business Invariants', ()
       'Hero step must emphasize vocational learning in English'
     );
 
-    // Pricing: $2 parts and $10 bundle
-    assert.ok(catalogStep.descAr.includes('2$') || catalogStep.descAr.includes('$2'));
-    assert.ok(catalogStep.descAr.includes('10$') || catalogStep.descAr.includes('$10'));
-    assert.ok(catalogStep.descEn.includes('$2'));
-    assert.ok(catalogStep.descEn.includes('$10'));
+    // Modular parts and full bundle (without hardcoded $2/$10)
+    assert.ok(catalogStep.descAr.includes('جزء') && catalogStep.descAr.includes('الحقيبة الشاملة'));
+    assert.ok(catalogStep.descEn.toLowerCase().includes('part') && catalogStep.descEn.toLowerCase().includes('bundle'));
+    assert.ok(!catalogStep.descAr.includes('2$') && !catalogStep.descAr.includes('10$'));
+    assert.ok(!catalogStep.descEn.includes('$2') && !catalogStep.descEn.includes('$10'));
 
     // Tickets must be framed as complimentary / promotional with course purchase
     assert.ok(

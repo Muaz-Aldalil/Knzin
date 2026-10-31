@@ -182,12 +182,12 @@ export function LessonPdfStage({
                       </span>
                       <div className="flex items-baseline gap-1 mt-1 font-mono tabular-nums">
                         <span className="text-lg font-black text-content-primary">
-                          ${((pricing.part_price_cents || 200) / 100).toFixed(2)}
+                          ${((pricing.part_price_cents ?? 0) / 100).toFixed(2)}
                         </span>
                       </div>
                       <div className="flex items-center gap-1 text-[11px] font-bold text-accent mt-0.5 font-mono tabular-nums">
                         <Ticket className="w-3 h-3" />
-                        <span>+{pricing.part_promotional_tickets || 1} {isAr ? 'تذكرة سحب' : 'Ticket'}</span>
+                        <span>+{pricing.part_promotional_tickets ?? 1} {isAr ? 'تذكرة سحب' : 'Ticket'}</span>
                       </div>
                     </div>
                     <Button
@@ -213,12 +213,12 @@ export function LessonPdfStage({
                       </div>
                       <div className="flex items-baseline gap-1 mt-1 font-mono tabular-nums">
                         <span className="text-lg font-black text-content-primary">
-                          ${((pricing.bundle_price_cents || 1000) / 100).toFixed(2)}
+                          ${((pricing.bundle_price_cents ?? 0) / 100).toFixed(2)}
                         </span>
                       </div>
                       <div className="flex items-center gap-1 text-[11px] font-bold text-accent mt-0.5 font-mono tabular-nums">
                         <Ticket className="w-3 h-3" />
-                        <span>+{pricing.bundle_promotional_tickets || 12} {isAr ? 'تذكرة سحب' : 'Tickets'}</span>
+                        <span>+{pricing.bundle_promotional_tickets ?? 12} {isAr ? 'تذكرة سحب' : 'Tickets'}</span>
                       </div>
                     </div>
                     <Button
