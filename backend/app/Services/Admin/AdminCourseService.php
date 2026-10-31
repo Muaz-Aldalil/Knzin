@@ -8,13 +8,20 @@ use App\Models\Course;
 use App\Models\CourseEntitlement;
 use App\Models\CoursePart;
 use App\Models\LessonProgress;
+use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
+use App\Notifications\AdminCourseActivityNotification;
 use App\Notifications\CourseContentUpdatedNotification;
 use App\Notifications\NewCourseNotification;
+use App\Support\AdminCapabilities;
+use Illuminate\Notifications\Notification;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Ramsey\Uuid\Uuid;
 
 class AdminCourseService
 {
@@ -86,6 +93,15 @@ class AdminCourseService
             if ($course->is_active) {
                 $this->dispatchNewCourseNotifications($course);
             }
+
+            $this->notifyAdminsOfCourseActivity(
+                course: $course,
+                eventType: 'course_created',
+                version: max(1, (int) ($course->content_version ?? 1)),
+                actor: $actor,
+                context: ['parts_count' => 0],
+                includeMyActivity: !$course->is_active
+            );
 
             return $course;
         });
@@ -159,10 +175,27 @@ class AdminCourseService
 
             $fresh = $course->fresh();
 
-            $hasLearnerChanges = $course->wasChanged([
-                'title_ar', 'title_en', 'description_ar', 'description_en',
-                'curriculum_summary_ar', 'curriculum_summary_en', 'outcomes', 'cover_image_url'
+            $priceChanged = $course->wasChanged([
+                'bundle_price_cents',
+                'compare_at_price_cents',
+                'bundle_promotional_tickets',
             ]);
+
+            $detailsChanged = $course->wasChanged([
+                'title_ar',
+                'title_en',
+                'description_ar',
+                'description_en',
+                'curriculum_summary_ar',
+                'curriculum_summary_en',
+                'outcomes',
+                'cover_image_url',
+                'category_ar',
+                'category_en',
+                'categories',
+            ]);
+
+            $hasLearnerChanges = $priceChanged || $detailsChanged;
 
             $this->auditWriter->record(
                 context: $auditContext,
@@ -178,7 +211,22 @@ class AdminCourseService
             $this->clearCatalogCache();
 
             if ($hasLearnerChanges) {
-                $this->notifyEntitledLearners($fresh);
+                $changeType = ($priceChanged && $detailsChanged)
+                    ? 'price_and_details_updated'
+                    : ($priceChanged ? 'price_updated' : 'details_updated');
+
+                $this->notifyEntitledLearners(
+                    course: $fresh,
+                    changeType: $changeType,
+                    changeContext: [
+                        'bundle_price_cents' => (int) $fresh->bundle_price_cents,
+                        'compare_at_price_cents' => (int) ($fresh->compare_at_price_cents ?? 0),
+                        'bundle_promotional_tickets' => (int) $fresh->bundle_promotional_tickets,
+                        'parts_count' => $fresh->parts()->count(),
+                    ],
+                    actor: $actor,
+                    notifyAllLearners: true
+                );
             }
 
             return $fresh;
@@ -210,6 +258,22 @@ class AdminCourseService
 
             if ($course->is_active) {
                 $this->dispatchNewCourseNotifications($course);
+                $this->notifyAdminsOfCourseActivity(
+                    course: $course,
+                    eventType: 'status_changed',
+                    version: max(1, (int) ($course->content_version ?? 1)),
+                    actor: $actor,
+                    context: ['is_active' => true],
+                    includeMyActivity: false
+                );
+            } else {
+                $this->notifyEntitledLearners(
+                    course: $course,
+                    changeType: 'status_changed',
+                    changeContext: ['is_active' => false],
+                    actor: $actor,
+                    notifyAllLearners: false
+                );
             }
 
             return $course;
@@ -241,15 +305,26 @@ class AdminCourseService
                 );
 
                 $this->clearCatalogCache();
+                $freshCourse = $course->fresh();
+                if ($freshCourse) {
+                    $this->notifyEntitledLearners(
+                        course: $freshCourse,
+                        changeType: 'status_changed',
+                        changeContext: ['is_active' => false, 'action_taken' => 'archived'],
+                        actor: $actor,
+                        notifyAllLearners: false
+                    );
+                }
 
                 return [
                     'action_taken' => 'archived',
                     'message' => 'Course deactivated and archived to preserve active learner entitlements and purchase history.',
-                    'course' => $course->fresh(),
+                    'course' => $freshCourse,
                 ];
             }
 
             $before = $course->toArray();
+            $courseSnapshot = clone $course;
             $course->parts()->delete();
             $course->delete();
 
@@ -265,6 +340,14 @@ class AdminCourseService
             );
 
             $this->clearCatalogCache();
+            $this->notifyAdminsOfCourseActivity(
+                course: $courseSnapshot,
+                eventType: 'course_deleted',
+                version: max(1, (int) ($before['content_version'] ?? 1)),
+                actor: $actor,
+                context: ['parts_count' => 0],
+                includeMyActivity: false
+            );
 
             return [
                 'action_taken' => 'deleted',
@@ -326,7 +409,18 @@ class AdminCourseService
             );
 
             $this->clearCatalogCache();
-            $this->notifyEntitledLearners($course);
+            $this->notifyEntitledLearners(
+                course: $course->fresh() ?? $course,
+                changeType: 'part_added',
+                changeContext: [
+                    'part_id' => $part->id,
+                    'part_number' => $part->part_number,
+                    'part_title_ar' => $part->title_ar,
+                    'part_title_en' => $part->title_en,
+                ],
+                actor: $actor,
+                notifyAllLearners: true
+            );
 
             return $part;
         });
@@ -381,7 +475,8 @@ class AdminCourseService
                 'preview_summary_ar', 'preview_summary_en',
                 'resource_types', 'is_active', 'is_free',
                 'video_url', 'audio_url', 'audio_title_ar', 'audio_title_en',
-                'pdf_url', 'pdf_title_ar', 'pdf_title_en', 'part_number'
+                'pdf_url', 'pdf_title_ar', 'pdf_title_en', 'part_number',
+                'part_promotional_tickets',
             ]);
 
             $this->auditWriter->record(
@@ -400,7 +495,18 @@ class AdminCourseService
             if ($hasLearnerChanges) {
                 $parentCourse = Course::find($part->course_id);
                 if ($parentCourse) {
-                    $this->notifyEntitledLearners($parentCourse);
+                    $this->notifyEntitledLearners(
+                        course: $parentCourse,
+                        changeType: 'part_updated',
+                        changeContext: [
+                            'part_id' => $fresh->id,
+                            'part_number' => $fresh->part_number,
+                            'part_title_ar' => $fresh->title_ar,
+                            'part_title_en' => $fresh->title_en,
+                        ],
+                        actor: $actor,
+                        notifyAllLearners: true
+                    );
                 }
             }
 
@@ -423,6 +529,8 @@ class AdminCourseService
                 ->exists();
 
             $courseId = $part->course_id;
+            $partTitleAr = $part->title_ar;
+            $partTitleEn = $part->title_en;
 
             // If active learner progress or purchase exists, and part is currently active and not forced, archive it
             if (!$force && $part->is_active && ($hasSpecificOrders || $hasProgress || $hasSpecificEntitlements || $hasBundleEntitlements)) {
@@ -441,7 +549,18 @@ class AdminCourseService
 
                 $parentCourse = Course::find($courseId);
                 if ($parentCourse) {
-                    $this->notifyEntitledLearners($parentCourse);
+                    $this->notifyEntitledLearners(
+                        course: $parentCourse,
+                        changeType: 'part_deleted',
+                        changeContext: [
+                            'part_id' => $part->id,
+                            'part_title_ar' => $partTitleAr,
+                            'part_title_en' => $partTitleEn,
+                            'action_taken' => 'archived',
+                        ],
+                        actor: $actor,
+                        notifyAllLearners: true
+                    );
                 }
 
                 $this->clearCatalogCache();
@@ -460,6 +579,18 @@ class AdminCourseService
             // Row count changed: remaining part prices re-derive from the authoritative bundle price.
             if ($course) {
                 $this->redistributeCoursePricing($course, $auditContext);
+                $this->notifyEntitledLearners(
+                    course: $course->fresh() ?? $course,
+                    changeType: 'part_deleted',
+                    changeContext: [
+                        'part_id' => $before['id'] ?? null,
+                        'part_title_ar' => $partTitleAr,
+                        'part_title_en' => $partTitleEn,
+                        'action_taken' => 'deleted',
+                    ],
+                    actor: $actor,
+                    notifyAllLearners: true
+                );
             }
 
             $this->auditWriter->record(
@@ -505,7 +636,17 @@ class AdminCourseService
 
             $parentCourse = Course::find($part->course_id);
             if ($parentCourse) {
-                $this->notifyEntitledLearners($parentCourse);
+                $this->notifyEntitledLearners(
+                    course: $parentCourse,
+                    changeType: 'part_restored',
+                    changeContext: [
+                        'part_id' => $part->id,
+                        'part_title_ar' => $part->title_ar,
+                        'part_title_en' => $part->title_en,
+                    ],
+                    actor: $actor,
+                    notifyAllLearners: true
+                );
             }
 
             return $part->fresh();
@@ -554,7 +695,13 @@ class AdminCourseService
             $this->clearCatalogCache();
 
             if (!empty($afterState)) {
-                $this->notifyEntitledLearners($course);
+                $this->notifyEntitledLearners(
+                    course: $course,
+                    changeType: 'parts_reordered',
+                    changeContext: ['parts_count' => count($afterState)],
+                    actor: $actor,
+                    notifyAllLearners: true
+                );
             }
 
             return CoursePart::where('course_id', $course->id)->orderBy('part_number', 'asc')->get()->toArray();
@@ -715,7 +862,8 @@ class AdminCourseService
     }
 
     /**
-     * Dispatch NewCourseNotification to opted-in active users with batched UUIDv5 idempotency checking.
+     * Dispatch NewCourseNotification to opted-in active users with batched UUIDv5 idempotency checking
+     * and isolated mail transport error handling.
      */
     protected function dispatchNewCourseNotifications(Course $course): void
     {
@@ -725,8 +873,8 @@ class AdminCourseService
                 ->chunkById(250, function ($users) use ($course) {
                     $expectedIds = [];
                     foreach ($users as $u) {
-                        $expectedIds[$u->id] = \Ramsey\Uuid\Uuid::uuid5(
-                            \Ramsey\Uuid\Uuid::NAMESPACE_OID,
+                        $expectedIds[$u->id] = Uuid::uuid5(
+                            Uuid::NAMESPACE_OID,
                             "course_pub:{$course->id}:{$u->id}"
                         )->toString();
                     }
@@ -741,7 +889,11 @@ class AdminCourseService
                     foreach ($users as $user) {
                         $notifId = $expectedIds[$user->id];
                         if (!isset($existingIds[$notifId]) && $user->allowsNotificationCategory('course_announcements')) {
-                            $user->notify(new NewCourseNotification($course, $user));
+                            $this->deliverNotificationSafely(
+                                recipient: $user,
+                                notification: new NewCourseNotification($course, $user),
+                                expectedNotificationId: $notifId
+                            );
                         }
                     }
                 });
@@ -749,50 +901,275 @@ class AdminCourseService
     }
 
     /**
-     * Increment course content version and notify all actively entitled learners via in-app notification.
+     * Increment course content version and notify:
+     * 1. All involved learners (CourseEntitlement or completed Order) and active platform learners
+     *    via CourseContentUpdatedNotification ('database' My Activity + 'mail' email).
+     * 2. All active Administrators in BOTH panels:
+     *    - My Activity (CourseContentUpdatedNotification, scope=learner, category=course_updates)
+     *    - Admin & Sales (AdminCourseActivityNotification, scope=admin, category=admin_ops) + email.
+     *
+     * @param array<string, mixed> $changeContext
      */
-    protected function notifyEntitledLearners(Course $course): void
-    {
+    protected function notifyEntitledLearners(
+        Course $course,
+        string $changeType = 'content_updated',
+        array $changeContext = [],
+        ?User $actor = null,
+        bool $notifyAllLearners = true
+    ): void {
         $course->increment('content_version');
-        $version = (int) $course->fresh()->content_version;
+        $freshCourse = $course->fresh() ?? $course;
+        $version = (int) $freshCourse->content_version;
+        $partsCount = (int) ($changeContext['parts_count'] ?? $freshCourse->parts()->count());
+        $enrichedContext = array_merge([
+            'parts_count' => $partsCount,
+            'bundle_price_cents' => (int) $freshCourse->bundle_price_cents,
+            'compare_at_price_cents' => (int) ($freshCourse->compare_at_price_cents ?? 0),
+            'bundle_promotional_tickets' => (int) $freshCourse->bundle_promotional_tickets,
+        ], $changeContext);
 
-        DB::afterCommit(function () use ($course, $version) {
-            $userIds = CourseEntitlement::where('course_id', $course->id)
+        DB::afterCommit(function () use ($freshCourse, $version, $changeType, $enrichedContext, $actor, $notifyAllLearners) {
+            // 1. Resolve all learners directly involved in this course (entitled or completed order buyers)
+            $entitledUserIds = CourseEntitlement::where('course_id', $freshCourse->id)
                 ->where('status', 'active')
-                ->pluck('user_id')
-                ->unique();
+                ->pluck('user_id');
 
-            if ($userIds->isEmpty()) {
+            $orderBuyerUserIds = Order::where('status', 'completed')
+                ->whereHas('items', fn ($q) => $q->where('course_id', $freshCourse->id))
+                ->pluck('user_id');
+
+            $adminUsers = $this->getActiveAdminRecipients($actor);
+            $adminUserIds = $adminUsers->pluck('id');
+
+            $involvedIds = $entitledUserIds
+                ->merge($orderBuyerUserIds)
+                ->merge($adminUserIds)
+                ->filter()
+                ->unique()
+                ->values();
+
+            $involvedLookup = array_flip($involvedIds->all());
+            $adminLookup = array_flip($adminUserIds->all());
+
+            $recipientQuery = User::where('status', 'active')->with('notificationPreferences');
+            if (!$notifyAllLearners) {
+                if ($involvedIds->isEmpty()) {
+                    return;
+                }
+                $recipientQuery->whereIn('id', $involvedIds);
+            }
+
+            $recipientQuery->chunkById(250, function ($users) use (
+                $freshCourse,
+                $version,
+                $changeType,
+                $enrichedContext,
+                $involvedLookup,
+                $adminLookup
+            ) {
+                $expectedIds = [];
+                foreach ($users as $u) {
+                    $expectedIds[$u->id] = Uuid::uuid5(
+                        Uuid::NAMESPACE_OID,
+                        "admin_update:course:{$freshCourse->id}:v{$version}:{$u->id}"
+                    )->toString();
+                }
+
+                $existingIds = array_flip(
+                    DB::table('notifications')
+                        ->whereIn('id', array_values($expectedIds))
+                        ->pluck('id')
+                        ->all()
+                );
+
+                foreach ($users as $user) {
+                    $notificationId = $expectedIds[$user->id];
+                    if (isset($existingIds[$notificationId])) {
+                        continue;
+                    }
+
+                    $isAdminRecipient = isset($adminLookup[$user->id]) || $user->isAdmin();
+                    $isInvolvedLearner = isset($involvedLookup[$user->id]);
+
+                    if ($isAdminRecipient || $user->allowsNotificationCategory('course_updates')) {
+                        $userContext = array_merge($enrichedContext, [
+                            'is_enrolled' => $isInvolvedLearner,
+                        ]);
+
+                        $this->deliverNotificationSafely(
+                            recipient: $user,
+                            notification: new CourseContentUpdatedNotification(
+                                course: $freshCourse,
+                                contentVersion: $version,
+                                user: $user,
+                                changeType: $changeType,
+                                changeContext: $userContext
+                            ),
+                            expectedNotificationId: $notificationId
+                        );
+                    }
+                }
+            });
+
+            // 2. Dispatch operational notification to all active Administrators in Admin & Sales (scope=admin, category=admin_ops)
+            $this->dispatchAdminOpsNotifications(
+                course: $freshCourse,
+                eventType: $changeType,
+                version: $version,
+                actor: $actor,
+                context: $enrichedContext,
+                adminUsers: $adminUsers
+            );
+        });
+    }
+
+    /**
+     * Notify active Administrators of course lifecycle activity (create, activate/pause, delete).
+     *
+     * @param array<string, mixed> $context
+     */
+    protected function notifyAdminsOfCourseActivity(
+        Course $course,
+        string $eventType,
+        int $version,
+        ?User $actor = null,
+        array $context = [],
+        bool $includeMyActivity = true
+    ): void {
+        DB::afterCommit(function () use ($course, $eventType, $version, $actor, $context, $includeMyActivity) {
+            $adminUsers = $this->getActiveAdminRecipients($actor);
+            if ($adminUsers->isEmpty()) {
                 return;
             }
 
-            User::whereIn('id', $userIds)
-                ->where('status', 'active')
-                ->with('notificationPreferences')
-                ->chunkById(250, function ($users) use ($course, $version) {
-                    $expectedIds = [];
-                    foreach ($users as $u) {
-                        $expectedIds[$u->id] = \Ramsey\Uuid\Uuid::uuid5(
-                            \Ramsey\Uuid\Uuid::NAMESPACE_OID,
-                            "admin_update:course:{$course->id}:v{$version}:{$u->id}"
-                        )->toString();
-                    }
+            if ($includeMyActivity) {
+                foreach ($adminUsers as $admin) {
+                    $myActivityNotifId = Uuid::uuid5(
+                        Uuid::NAMESPACE_OID,
+                        "admin_update:course:{$course->id}:v{$version}:{$admin->id}"
+                    )->toString();
 
-                    $existingIds = array_flip(
-                        DB::table('notifications')
-                            ->whereIn('id', array_values($expectedIds))
-                            ->pluck('id')
-                            ->all()
-                    );
-
-                    foreach ($users as $user) {
-                        $notificationId = $expectedIds[$user->id];
-                        if (!isset($existingIds[$notificationId]) && $user->allowsNotificationCategory('course_updates')) {
-                            $user->notify(new CourseContentUpdatedNotification($course, $version, $user));
-                        }
+                    if (!DB::table('notifications')->where('id', $myActivityNotifId)->exists()) {
+                        $this->deliverNotificationSafely(
+                            recipient: $admin,
+                            notification: new CourseContentUpdatedNotification(
+                                course: $course,
+                                contentVersion: $version,
+                                user: $admin,
+                                changeType: $eventType === 'course_created' ? 'details_updated' : $eventType,
+                                changeContext: $context
+                            ),
+                            expectedNotificationId: $myActivityNotifId
+                        );
                     }
-                });
+                }
+            }
+
+            $this->dispatchAdminOpsNotifications(
+                course: $course,
+                eventType: $eventType,
+                version: $version,
+                actor: $actor,
+                context: $context,
+                adminUsers: $adminUsers
+            );
         });
+    }
+
+    /**
+     * Send AdminCourseActivityNotification (category=admin_ops) to all active Administrators.
+     *
+     * @param array<string, mixed> $context
+     * @param Collection<int, User>|null $adminUsers
+     */
+    protected function dispatchAdminOpsNotifications(
+        Course $course,
+        string $eventType,
+        int $version,
+        ?User $actor = null,
+        array $context = [],
+        ?Collection $adminUsers = null
+    ): void {
+        $admins = $adminUsers ?? $this->getActiveAdminRecipients($actor);
+        foreach ($admins as $admin) {
+            $adminOpsId = Uuid::uuid5(
+                Uuid::NAMESPACE_OID,
+                "admin_course_ops:{$course->id}:{$eventType}:v{$version}:{$admin->id}"
+            )->toString();
+
+            if (!DB::table('notifications')->where('id', $adminOpsId)->exists()) {
+                $this->deliverNotificationSafely(
+                    recipient: $admin,
+                    notification: new AdminCourseActivityNotification(
+                        course: $course,
+                        eventType: $eventType,
+                        contentVersion: $version,
+                        actor: $actor,
+                        recipient: $admin,
+                        activityContext: $context
+                    ),
+                    expectedNotificationId: $adminOpsId
+                );
+            }
+        }
+    }
+
+    /**
+     * Resolve all active Administrator accounts (Protected Owner + active capability holders + current actor).
+     *
+     * @return Collection<int, User>
+     */
+    protected function getActiveAdminRecipients(?User $actor = null): Collection
+    {
+        $admins = User::query()
+            ->where('status', 'active')
+            ->where(function ($outer) use ($actor) {
+                $outer->where('email', User::PROTECTED_OWNER_EMAIL)
+                    ->orWhereHas('capabilities', function ($query) {
+                        $query->where('status', 'active')
+                            ->whereIn('capability', AdminCapabilities::ALL);
+                    });
+
+                if ($actor?->id) {
+                    $outer->orWhere('id', $actor->id);
+                }
+            })
+            ->with('notificationPreferences')
+            ->get();
+
+        return $admins->unique('id')->values();
+    }
+
+    /**
+     * Deliver a notification across configured channels ('database' + 'mail') while isolating
+     * SMTP/mail transport errors so in-app ('database') persistence never fails.
+     */
+    protected function deliverNotificationSafely(
+        User $recipient,
+        Notification $notification,
+        string $expectedNotificationId
+    ): void {
+        try {
+            $recipient->notify($notification);
+        } catch (\Throwable $e) {
+            Log::warning('Course notification mail transport warning; ensuring in-app persistence', [
+                'recipient_id' => $recipient->id,
+                'notification' => get_class($notification),
+                'error' => $e->getMessage(),
+            ]);
+
+            if (config('queue.default') === 'sync' && config('mail.default') === 'smtp') {
+                config(['mail.default' => 'log']);
+            }
+
+            try {
+                if (!DB::table('notifications')->where('id', $expectedNotificationId)->exists()) {
+                    $recipient->notifyNow($notification, ['database']);
+                }
+            } catch (\Throwable $inner) {
+                // Prevent secondary transport exceptions from aborting the notification batch
+            }
+        }
     }
 
     /**

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAdminCourses, useAdminCourseFilters } from '@/hooks/admin/useAdminCourses';
 import { AdminCourse } from '@/types/admin';
 import { AdminGuard } from '@/components/admin/AdminGuard';
@@ -40,6 +41,7 @@ import {
 export default function AdminCoursesPage() {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const queryClient = useQueryClient();
   const { showError, showSuccess } = useAdminFeedback();
 
   const [search, setSearch] = useState('');
@@ -122,6 +124,7 @@ export default function AdminCoursesPage() {
       setCourseToDelete(null);
       showSuccess(res?.message || (isAr ? 'تمت معالجة حذف أو أرشفة الدورة بنجاح.' : 'Course successfully processed.'));
       refetch();
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch (err: any) {
       console.error(err);
       showError(err?.message || (isAr ? 'حدث خطأ أثناء أرشفة أو حذف الدورة.' : 'An error occurred while deleting/archiving course.'));
@@ -137,6 +140,7 @@ export default function AdminCoursesPage() {
       });
       showSuccess(isAr ? 'تم تغيير حالة تفعيل الدورة بنجاح.' : 'Course activation status updated successfully.');
       refetch();
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch (err: any) {
       console.error(err);
       showError(err?.message || (isAr ? 'فشل تغيير حالة الدورة.' : 'Failed to toggle course status.'));

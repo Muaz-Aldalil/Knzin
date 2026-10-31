@@ -311,6 +311,9 @@ export function NotificationItem({
       return isRtl ? 'عرض رد الإدارة وحالة الجائزة' : 'View Admin Response & Prize Status';
     }
     if (category === 'admin_ops') {
+      if (notification.entity_type === 'course') {
+        return isRtl ? 'مراجعة الدورة في الإدارة' : 'Review Course in Admin';
+      }
       return isRtl ? 'مراجعة الطلب في الإدارة' : 'Review in Admin Portal';
     }
     if (notification.entity_type === 'winner') {

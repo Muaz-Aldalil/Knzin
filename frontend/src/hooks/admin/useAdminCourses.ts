@@ -148,6 +148,7 @@ export function useAdminCourses(
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
       queryClient.invalidateQueries({ queryKey: ['courses'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -204,6 +205,7 @@ export function useAdminCourseDetail(id: string) {
       queryClient.invalidateQueries({ queryKey: ['courses'] });
       queryClient.invalidateQueries({ queryKey: ['course', id] });
       queryClient.invalidateQueries({ queryKey: ['course', data.slug] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -216,6 +218,7 @@ export function useAdminCourseDetail(id: string) {
       queryClient.setQueryData(['admin', 'course', id], data);
       queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
       queryClient.invalidateQueries({ queryKey: ['courses'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -227,6 +230,7 @@ export function useAdminCourseDetail(id: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
       queryClient.invalidateQueries({ queryKey: ['courses'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -240,6 +244,7 @@ export function useAdminCourseDetail(id: string) {
       queryClient.invalidateQueries({ queryKey: ['admin', 'course', id] });
       queryClient.invalidateQueries({ queryKey: ['courses'] });
       queryClient.invalidateQueries({ queryKey: ['course', id] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -257,6 +262,7 @@ export function useAdminCourseDetail(id: string) {
       queryClient.invalidateQueries({ queryKey: ['admin', 'course', id] });
       queryClient.invalidateQueries({ queryKey: ['courses'] });
       queryClient.invalidateQueries({ queryKey: ['course', id] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -279,6 +285,7 @@ export function useAdminCourseDetail(id: string) {
       queryClient.invalidateQueries({ queryKey: ['admin', 'course', id] });
       queryClient.invalidateQueries({ queryKey: ['courses'] });
       queryClient.invalidateQueries({ queryKey: ['course', id] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -291,6 +298,7 @@ export function useAdminCourseDetail(id: string) {
       queryClient.invalidateQueries({ queryKey: ['admin', 'course', id] });
       queryClient.invalidateQueries({ queryKey: ['courses'] });
       queryClient.invalidateQueries({ queryKey: ['course', id] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -304,6 +312,7 @@ export function useAdminCourseDetail(id: string) {
       queryClient.invalidateQueries({ queryKey: ['admin', 'course', id] });
       queryClient.invalidateQueries({ queryKey: ['courses'] });
       queryClient.invalidateQueries({ queryKey: ['course', id] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
