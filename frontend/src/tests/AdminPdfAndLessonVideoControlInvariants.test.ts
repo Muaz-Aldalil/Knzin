@@ -211,6 +211,10 @@ describe('Learner Playback, Multi-Modality Stage, Entitlement UI & Checkout Mute
     assert.ok(pdfReaderSrc.includes('<iframe'), 'InAppPdfReader must preserve desktop iframe viewer');
     assert.ok(pdfReaderSrc.includes('<canvas'), 'InAppPdfReader must render scrollable canvas pages on mobile/tablet');
     assert.ok(pdfReaderSrc.includes("'/vendor/pdfjs/pdf.min.js'"), 'InAppPdfReader must load self-hosted PDF.js so CSP never blocks external CDN scripts');
+    assert.ok(pdfReaderSrc.includes('data-testid="pdf-full-preview-btn"'), 'InAppPdfReader must render a Full Preview control button above the PDF viewport');
+    assert.ok(pdfReaderSrc.includes('data-testid="pdf-full-preview-modal"'), 'InAppPdfReader must render a full-screen 100dvh in-app preview overlay modal');
+    assert.ok(pdfReaderSrc.includes('data-testid="pdf-full-preview-close-btn"'), 'InAppPdfReader full preview modal must render a Close button');
+    assert.ok(pdfReaderSrc.includes('Full Preview') && pdfReaderSrc.includes('معاينة كاملة'), 'InAppPdfReader must provide bilingual EN/AR Full Preview labels');
     assert.ok(
       fs.existsSync(path.resolve(frontendRoot, 'public/vendor/pdfjs/pdf.min.js')) &&
         fs.existsSync(path.resolve(frontendRoot, 'public/vendor/pdfjs/pdf.worker.min.js')),

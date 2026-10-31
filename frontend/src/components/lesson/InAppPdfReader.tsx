@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocale } from 'next-intl';
 import {
   FileText,
@@ -9,6 +10,8 @@ import {
   RotateCcw,
   Loader2,
   RefreshCw,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 
 interface InAppPdfReaderProps {
@@ -272,8 +275,11 @@ export function InAppPdfReader({
   const isAr = locale === 'ar';
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const fullPreviewScrollRef = useRef<HTMLDivElement | null>(null);
   const [isTouchOrSmallViewport, setIsTouchOrSmallViewport] = useState<boolean>(false);
   const [containerWidth, setContainerWidth] = useState<number>(360);
+  const [fullPreviewWidth, setFullPreviewWidth] = useState<number>(360);
+  const [isFullPreviewOpen, setIsFullPreviewOpen] = useState<boolean>(false);
   const [pdfDoc, setPdfDoc] = useState<PdfDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -298,6 +304,9 @@ export function InAppPdfReader({
       if (scrollContainerRef.current) {
         setContainerWidth(scrollContainerRef.current.clientWidth || window.innerWidth - 32);
       }
+      if (fullPreviewScrollRef.current) {
+        setFullPreviewWidth(fullPreviewScrollRef.current.clientWidth || window.innerWidth);
+      }
     };
 
     checkViewportMode();
@@ -318,6 +327,53 @@ export function InAppPdfReader({
     observer.observe(scrollContainerRef.current);
     return () => observer.disconnect();
   }, [isTouchOrSmallViewport]);
+
+  // Manage full-screen preview overlay lifecycle (width observer, Escape key, body scroll lock)
+  useEffect(() => {
+    if (!isFullPreviewOpen || typeof window === 'undefined') return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const updateFullPreviewWidth = () => {
+      const measured = fullPreviewScrollRef.current?.clientWidth || window.innerWidth;
+      if (measured > 0) {
+        setFullPreviewWidth(Math.floor(measured));
+      }
+    };
+
+    updateFullPreviewWidth();
+
+    let observer: ResizeObserver | null = null;
+    if (fullPreviewScrollRef.current && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentRect.width > 0) {
+            setFullPreviewWidth(Math.floor(entry.contentRect.width));
+          }
+        }
+      });
+      observer.observe(fullPreviewScrollRef.current);
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsFullPreviewOpen(false);
+      }
+    };
+
+    window.addEventListener('resize', updateFullPreviewWidth);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('resize', updateFullPreviewWidth);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (observer) {
+        observer.disconnect();
+      }
+    };
+  }, [isFullPreviewOpen]);
 
   // Load PDF into self-hosted PDF.js when on mobile/tablet touch viewport
   useEffect(() => {
@@ -473,14 +529,157 @@ export function InAppPdfReader({
     ? `${cleanFetchUrl}#toolbar=0&navpanes=0&scrollbar=1`
     : src;
 
+  const fullPreviewModal =
+    isFullPreviewOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            data-testid="pdf-full-preview-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            onContextMenu={(e) => e.preventDefault()}
+            className="fixed inset-0 z-[100] w-screen h-dvh bg-slate-950 flex flex-col select-none"
+          >
+            {/* Full-Screen Preview Top Control Bar */}
+            <div className="px-3 sm:px-5 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-white shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-4 h-4 text-brand-gold shrink-0" />
+                <span className="font-bold truncate max-w-[160px] sm:max-w-[320px]">{title}</span>
+                {isTouchOrSmallViewport && numPages > 0 && (
+                  <span className="text-slate-300 font-mono tabular-nums text-[11px] bg-slate-800 px-2 py-0.5 rounded-md shrink-0">
+                    {isAr
+                      ? `صفحة ${currentPage} من ${numPages}`
+                      : `Page ${currentPage} of ${numPages}`}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 ms-auto">
+                {isTouchOrSmallViewport && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleZoomOut}
+                      disabled={zoomScale <= 0.75}
+                      aria-label={isAr ? 'تصغير' : 'Zoom out'}
+                      className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-white disabled:opacity-40 cursor-pointer"
+                    >
+                      <ZoomOut className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleZoomReset}
+                      className="px-2 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono font-bold text-[11px] text-white tabular-nums cursor-pointer"
+                    >
+                      {Math.round(zoomScale * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleZoomIn}
+                      disabled={zoomScale >= 2.5}
+                      aria-label={isAr ? 'تكبير' : 'Zoom in'}
+                      className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-white disabled:opacity-40 cursor-pointer"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setZoomScale(1);
+                        setInternalReloadKey((prev) => prev + 1);
+                      }}
+                      aria-label={isAr ? 'إعادة ضبط العارض' : 'Reset viewer'}
+                      className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsFullPreviewOpen(false)}
+                  data-testid="pdf-full-preview-close-btn"
+                  aria-label={isAr ? 'إغلاق المعاينة الكاملة' : 'Close Full Preview'}
+                  className="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg bg-primary hover:bg-primary-hover text-white font-bold text-[11px] transition-colors cursor-pointer shrink-0 ms-1"
+                >
+                  <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isAr ? 'إغلاق' : 'Close'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Full-Screen Preview Scrollable Document Viewport */}
+            <div
+              ref={fullPreviewScrollRef}
+              data-testid="in-app-pdf-full-preview-scroll-container"
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+              className="flex-1 w-full h-full overflow-y-auto overflow-x-auto overscroll-contain touch-pan-x touch-pan-y [-webkit-overflow-scrolling:touch] p-2 sm:p-4 bg-slate-900"
+            >
+              {isTouchOrSmallViewport ? (
+                isLoadingCanvas ? (
+                  <div className="w-full h-full min-h-[320px] flex flex-col items-center justify-center gap-2 text-slate-300">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    <span className="text-xs font-semibold">
+                      {isAr
+                        ? 'جاري تحميل صفحات الدليل التطبيقي...'
+                        : 'Loading study guide pages...'}
+                    </span>
+                  </div>
+                ) : pdfDoc && numPages > 0 && !canvasLoadError ? (
+                  <div className="flex flex-col items-center">
+                    {Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
+                      <SinglePdfPageCanvas
+                        key={`full-preview-${viewerKey}-${internalReloadKey}-page-${pageNum}`}
+                        pdfDoc={pdfDoc}
+                        pageNumber={pageNum}
+                        containerWidth={fullPreviewWidth}
+                        zoomScale={zoomScale}
+                        onPageVisible={handlePageVisible}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="w-full h-full min-h-[320px] flex flex-col items-center justify-center gap-3 text-center p-4">
+                    <p className="text-xs text-slate-300">
+                      {isAr
+                        ? 'تعذر تحميل صفحات المستند التفاعلي. اضغط لإعادة التنشيط.'
+                        : 'Unable to load interactive document pages. Tap to reload.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setInternalReloadKey((prev) => prev + 1)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'إعادة تحميل الصفحات' : 'Reload Pages'}</span>
+                    </button>
+                  </div>
+                )
+              ) : (
+                <iframe
+                  key={`full-preview-iframe-${viewerKey}-${internalReloadKey}`}
+                  src={iframeSrc}
+                  title={title}
+                  className="w-full h-full border-0 bg-surface rounded-lg"
+                  onError={onError}
+                />
+              )}
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   if (isTouchOrSmallViewport) {
     return (
       <div
         data-testid="in-app-pdf-mobile-reader"
         className="w-full flex flex-col bg-surface-secondary"
       >
-        {/* Mobile & Tablet Touch Toolbar (Page Counter + Zoom Controls) */}
-        <div className="px-3 py-2 bg-surface border-b border-border-subtle flex items-center justify-between gap-2 text-xs">
+        {/* Mobile & Tablet Touch Toolbar (Page Counter + Zoom Controls + Full Preview) */}
+        <div className="px-3 py-2 bg-surface border-b border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1.5 text-content-secondary font-mono tabular-nums">
             <FileText className="w-3.5 h-3.5 text-brand-gold shrink-0" />
             <span>
@@ -494,7 +693,7 @@ export function InAppPdfReader({
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 ms-auto">
             <button
               type="button"
               onClick={handleZoomOut}
@@ -533,6 +732,16 @@ export function InAppPdfReader({
               className="w-7 h-7 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle flex items-center justify-center text-content-secondary hover:text-content-primary ms-0.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsFullPreviewOpen(true)}
+              data-testid="pdf-full-preview-btn"
+              aria-label={isAr ? 'معاينة كاملة' : 'Full Preview'}
+              className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg bg-primary hover:bg-primary-hover text-white font-bold text-[11px] transition-colors cursor-pointer shrink-0 ms-1"
+            >
+              <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'معاينة كاملة' : 'Full Preview'}</span>
             </button>
           </div>
         </div>
@@ -585,17 +794,37 @@ export function InAppPdfReader({
             </div>
           )}
         </div>
+        {fullPreviewModal}
       </div>
     );
   }
 
   return (
-    <iframe
-      key={`${viewerKey}-${internalReloadKey}`}
-      src={iframeSrc}
-      title={title}
-      className={`w-full ${heightClassName} border-0 bg-surface`}
-      onError={onError}
-    />
+    <div className="w-full flex flex-col bg-surface-secondary">
+      <div className="px-3 py-2 bg-surface border-b border-border-subtle flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-1.5 text-content-secondary font-medium truncate">
+          <FileText className="w-3.5 h-3.5 text-brand-gold shrink-0" />
+          <span className="truncate">{title}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsFullPreviewOpen(true)}
+          data-testid="pdf-full-preview-btn"
+          aria-label={isAr ? 'معاينة كاملة' : 'Full Preview'}
+          className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg bg-primary hover:bg-primary-hover text-white font-bold text-[11px] transition-colors cursor-pointer shrink-0 ms-auto"
+        >
+          <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+          <span>{isAr ? 'معاينة كاملة' : 'Full Preview'}</span>
+        </button>
+      </div>
+      <iframe
+        key={`${viewerKey}-${internalReloadKey}`}
+        src={iframeSrc}
+        title={title}
+        className={`w-full ${heightClassName} border-0 bg-surface`}
+        onError={onError}
+      />
+      {fullPreviewModal}
+    </div>
   );
 }
