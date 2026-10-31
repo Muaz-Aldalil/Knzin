@@ -20,6 +20,7 @@ import { LessonResource } from '@/lib/course-content';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { apiClient } from '@/lib/api-client';
+import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
 
 export interface TodoNoteItem {
   id: string;
@@ -543,10 +544,10 @@ export function LessonTabs({
                       {isRtl ? 'إغلاق العارض' : 'Close Viewer'}
                     </button>
                   </div>
-                  <iframe
+                  <InAppPdfReader
                     src={`${embeddedResourceUrl}#toolbar=0&navpanes=0&scrollbar=1`}
                     title={embeddedResourceTitle || 'In-App Resource'}
-                    className="w-full h-[65dvh] sm:h-[680px] border-0 bg-surface"
+                    heightClassName="h-[65dvh] sm:h-[680px]"
                   />
                 </div>
               )}

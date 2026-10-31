@@ -169,6 +169,7 @@ describe('Learner Playback, Multi-Modality Stage, Entitlement UI & Checkout Mute
     assert.ok(videoSrc.includes('data-testid="video-speed-controls"'), 'Must render video playback speed controls');
     assert.ok(videoSrc.includes('controlsList="nodownload"'), 'Must set controlsList="nodownload" on video');
     assert.ok(videoSrc.includes('disablePictureInPicture'), 'Must set disablePictureInPicture on video');
+    assert.ok(videoSrc.includes('hasActivatedVideo'), 'Must separate hasActivatedVideo from isPlaying so pausing/scrubbing on mobile never unmounts the <video> element');
     assert.ok(videoSrc.includes("/courses/${courseSlug || ''}/learn?part=${nextPart.part_number}"), 'Must link Next Lesson to canonical learn route');
   });
 
@@ -201,7 +202,14 @@ describe('Learner Playback, Multi-Modality Stage, Entitlement UI & Checkout Mute
     assert.ok(content.includes('!isUnlocked && ('), 'Must enforce paywall overlay when !isUnlocked');
     assert.ok(content.includes('onBuyPart'), 'Must offer single part purchase option on locked PDF');
     assert.ok(content.includes('onBuyBundle'), 'Must offer course bundle purchase option on locked PDF');
-    assert.ok(content.includes('<iframe'), 'Must render embedded PDF viewer iframe when unlocked');
+    assert.ok(content.includes('<InAppPdfReader'), 'Must render embedded InAppPdfReader when unlocked');
+
+    const pdfReaderPath = path.resolve(frontendRoot, 'src/components/lesson/InAppPdfReader.tsx');
+    assert.ok(fs.existsSync(pdfReaderPath), 'InAppPdfReader.tsx must exist');
+    const pdfReaderSrc = fs.readFileSync(pdfReaderPath, 'utf8');
+    assert.ok(pdfReaderSrc.includes('overscroll-contain'), 'InAppPdfReader must isolate touch scrolling on mobile via overscroll-contain');
+    assert.ok(pdfReaderSrc.includes('<iframe'), 'InAppPdfReader must preserve desktop iframe viewer');
+    assert.ok(pdfReaderSrc.includes('<canvas'), 'InAppPdfReader must render scrollable canvas pages on mobile/tablet');
   });
 
   it('LessonUnavailableStage renders deliberate localized empty state with navigation', () => {

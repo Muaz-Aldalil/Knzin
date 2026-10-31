@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocale } from 'next-intl';
 import { parseVideoUrl, formatTimestamp } from '@/lib/video';
 import { Play, Lock, Sparkles, Ticket, RefreshCw, CheckCircle2, ArrowLeft, ArrowRight } from 'lucide-react';
@@ -64,9 +64,24 @@ export function LessonVideoPlayer({
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [savedResumeSeconds, setSavedResumeSeconds] = useState<number>(0);
   const effectiveStartSeconds = startSeconds > 0 ? startSeconds : savedResumeSeconds;
-  const [isPlaying, setIsPlaying] = useState(startSeconds > 0 && isUnlocked);
+  const [hasActivatedVideo, setHasActivatedVideo] = useState<boolean>(startSeconds > 0 && isUnlocked);
+  const [isPlaying, setIsPlaying] = useState<boolean>(startSeconds > 0 && isUnlocked);
   const [dismissCompletionCard, setDismissCompletionCard] = useState(false);
-  const parsedVideo = parseVideoUrl(videoUrl, effectiveStartSeconds);
+
+  const normalizedVideoUrl = useMemo(() => {
+    const raw = (videoUrl || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) {
+      return raw;
+    }
+    if (typeof window !== 'undefined') {
+      const apiHost = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || window.location.origin;
+      return raw.startsWith('/') ? `${apiHost}${raw}` : `${apiHost}/${raw}`;
+    }
+    return raw;
+  }, [videoUrl]);
+
+  const parsedVideo = parseVideoUrl(normalizedVideoUrl, effectiveStartSeconds);
 
   // Watch depth tracking & MySQL database persistence
   const { depth, isCompleted } = useWatchDepth({
@@ -113,15 +128,24 @@ export function LessonVideoPlayer({
   }, [playbackRate, videoUrl, isPlaying]);
 
   const handleStartPlay = () => {
+    setHasActivatedVideo(true);
     setIsPlaying(true);
     onVideoStart?.(effectiveStartSeconds);
+    if (videoRef.current) {
+      videoRef.current.playbackRate = playbackRate;
+      void videoRef.current.play().catch(() => {});
+    }
   };
 
   // Autoplay if startSeconds was provided, and reset completion card on part switch
   useEffect(() => {
     setDismissCompletionCard(false);
     if (startSeconds > 0 && isUnlocked) {
+      setHasActivatedVideo(true);
       setIsPlaying(true);
+    } else {
+      setHasActivatedVideo(false);
+      setIsPlaying(false);
     }
   }, [partNumber, startSeconds, isUnlocked]);
 
@@ -236,66 +260,69 @@ export function LessonVideoPlayer({
           </div>
         )}
 
-        {isPlaying ? (
-          parsedVideo.provider !== 'direct' && parsedVideo.embedUrl ? (
+        {parsedVideo.provider !== 'direct' && parsedVideo.embedUrl ? (
+          hasActivatedVideo ? (
             <iframe
               src={parsedVideo.embedUrl}
               title={partTitle}
-              className="w-full h-full border-0"
+              className="relative z-10 w-full h-full border-0 touch-manipulation"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
             />
-          ) : (
-            <video
-              ref={videoRef}
-              src={videoUrl}
-              controls
-              controlsList="nodownload"
-              disablePictureInPicture
-              onContextMenu={(e) => e.preventDefault()}
-              autoPlay
-              playsInline
-              onLoadedMetadata={() => {
-                if (videoRef.current) {
-                  videoRef.current.playbackRate = playbackRate;
-                  if (!hasRestoredPositionRef.current && effectiveStartSeconds > 0) {
-                    const maxSeek =
-                      Number.isFinite(videoRef.current.duration) && videoRef.current.duration > 2
-                        ? Math.max(0, videoRef.current.duration - 2)
-                        : effectiveStartSeconds;
-                    videoRef.current.currentTime = Math.min(effectiveStartSeconds, maxSeek);
-                    hasRestoredPositionRef.current = true;
-                  }
-                }
-              }}
-              onTimeUpdate={() => {
-                persistCurrentVideoPosition(videoRef.current, false);
-              }}
-              onPlay={() => {
-                setIsPlaying(true);
-                if (videoRef.current) {
-                  videoRef.current.playbackRate = playbackRate;
-                }
-              }}
-              onPause={() => {
-                persistCurrentVideoPosition(videoRef.current, true);
-                setIsPlaying(false);
-              }}
-              onEnded={() => {
-                if (courseSlug && partNumber) {
-                  saveLocalMediaResume(courseSlug, partNumber, 'video', durationSeconds, durationSeconds);
-                  saveLessonProgress(courseSlug, partNumber, durationSeconds, 100);
-                }
-                setSavedResumeSeconds(0);
-                setIsPlaying(false);
-              }}
-              className="w-full h-full object-contain bg-black"
-            />
-          )
+          ) : null
         ) : (
-          /* Poster Frame Pre-render */
+          <video
+            ref={videoRef}
+            src={normalizedVideoUrl}
+            controls
+            controlsList="nodownload"
+            disablePictureInPicture
+            onContextMenu={(e) => e.preventDefault()}
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={() => {
+              if (videoRef.current) {
+                videoRef.current.playbackRate = playbackRate;
+                if (!hasRestoredPositionRef.current && effectiveStartSeconds > 0) {
+                  const maxSeek =
+                    Number.isFinite(videoRef.current.duration) && videoRef.current.duration > 2
+                      ? Math.max(0, videoRef.current.duration - 2)
+                      : effectiveStartSeconds;
+                  videoRef.current.currentTime = Math.min(effectiveStartSeconds, maxSeek);
+                  hasRestoredPositionRef.current = true;
+                }
+              }
+            }}
+            onTimeUpdate={() => {
+              persistCurrentVideoPosition(videoRef.current, false);
+            }}
+            onPlay={() => {
+              setHasActivatedVideo(true);
+              setIsPlaying(true);
+              if (videoRef.current) {
+                videoRef.current.playbackRate = playbackRate;
+              }
+            }}
+            onPause={() => {
+              persistCurrentVideoPosition(videoRef.current, true);
+              setIsPlaying(false);
+            }}
+            onEnded={() => {
+              if (courseSlug && partNumber) {
+                saveLocalMediaResume(courseSlug, partNumber, 'video', durationSeconds, durationSeconds);
+                saveLessonProgress(courseSlug, partNumber, durationSeconds, 100);
+              }
+              setSavedResumeSeconds(0);
+              setIsPlaying(false);
+            }}
+            className="relative z-10 w-full h-full object-contain bg-black touch-manipulation"
+          />
+        )}
+
+        {!hasActivatedVideo && (
+          /* Poster Frame Overlay (Unmounts cleanly after first tap without unmounting the <video> on pause/scrub) */
           <div
-            className="relative w-full h-full bg-slate-900 flex items-center justify-center cursor-pointer select-none"
+            className="absolute inset-0 z-15 w-full h-full bg-slate-900 flex items-center justify-center cursor-pointer select-none touch-manipulation"
             onClick={handleStartPlay}
           >
             {/* Subtle gradient backdrop simulating real video poster */}

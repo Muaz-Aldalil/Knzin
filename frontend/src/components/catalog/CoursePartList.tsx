@@ -26,6 +26,8 @@ import { Button } from '@/components/ui/button';
 import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { useAuth } from '@/hooks/useAuth';
 import { shareOrCopyAffiliateUrl } from '@/lib/affiliate-share';
+import { parseVideoUrl } from '@/lib/video';
+import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
 import { toast } from 'sonner';
 
 export interface CoursePartData {
@@ -195,6 +197,7 @@ export default function CoursePartList({
             const resolvedPdf = resolveMediaUrl(part.pdf_url);
             const resolvedAudio = resolveMediaUrl(part.audio_url);
             const resolvedVideo = resolveMediaUrl(part.video_url);
+            const parsedInlineVideo = parseVideoUrl(resolvedVideo);
 
             return (
               <AccordionItem
@@ -411,16 +414,26 @@ export default function CoursePartList({
                                   : 'Training Video (In-App View Only - Non-Downloadable)'}
                               </span>
                             </div>
-                            <video
-                              controls
-                              controlsList="nodownload"
-                              disablePictureInPicture
-                              onContextMenu={(e) => e.preventDefault()}
-                              playsInline
-                              preload="metadata"
-                              src={resolvedVideo}
-                              className="w-full aspect-video rounded-lg bg-black object-contain"
-                            />
+                            {parsedInlineVideo.provider !== 'direct' && parsedInlineVideo.embedUrl ? (
+                              <iframe
+                                src={parsedInlineVideo.embedUrl.replace('autoplay=1', 'autoplay=0')}
+                                title={partTitle}
+                                className="w-full aspect-video rounded-lg bg-black border-0 touch-manipulation"
+                                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                allowFullScreen
+                              />
+                            ) : (
+                              <video
+                                controls
+                                controlsList="nodownload"
+                                disablePictureInPicture
+                                onContextMenu={(e) => e.preventDefault()}
+                                playsInline
+                                preload="metadata"
+                                src={resolvedVideo}
+                                className="w-full aspect-video rounded-lg bg-black object-contain touch-manipulation"
+                              />
+                            )}
                           </div>
                         )}
 
@@ -440,10 +453,10 @@ export default function CoursePartList({
                                 </span>
                               </div>
                             </div>
-                            <iframe
+                            <InAppPdfReader
                               src={`${resolvedPdf}#toolbar=0&navpanes=0&scrollbar=1`}
                               title={partTitle}
-                              className="w-full h-[460px] sm:h-[560px] border-0 bg-surface"
+                              heightClassName="h-[460px] sm:h-[560px]"
                             />
                           </div>
                         ) : (

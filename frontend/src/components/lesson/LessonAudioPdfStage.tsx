@@ -27,6 +27,7 @@ import {
 } from '@/lib/referral-share';
 import { formatUsd } from '@/lib/admin/format';
 import { PaywallPricing } from '@/hooks/useLessonPlayback';
+import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
 
 interface LessonAudioPdfStageProps {
   hasAudio?: boolean;
@@ -325,11 +326,11 @@ export function LessonAudioPdfStage({
       onContextMenu={(e) => e.preventDefault()}
       className="space-y-4 select-none"
     >
-      {/* 1. Compact Sticky Audio Bar — Rendered ONLY when Audio modality is enabled & non-empty */}
+      {/* 1. Compact Static Audio Bar — Rendered ONLY when Audio modality is enabled & non-empty */}
       {showAudio && (
         <div
           data-testid="lesson-audio-stage"
-          className="sticky top-16 z-20 rounded-2xl bg-surface border border-border-subtle p-3.5 sm:p-4 shadow-lg space-y-3"
+          className="relative rounded-2xl bg-surface border border-border-subtle p-3.5 sm:p-4 shadow-lg space-y-3"
         >
           <div className="flex items-center justify-between flex-wrap gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -539,11 +540,11 @@ export function LessonAudioPdfStage({
             className="relative w-full min-h-[65dvh] sm:min-h-[680px] bg-surface-secondary flex flex-col"
           >
             {!pdfLoadError ? (
-              <iframe
-                key={pdfViewerKey}
+              <InAppPdfReader
+                viewerKey={pdfViewerKey}
                 src={`${effectivePdfSrc}#toolbar=0&navpanes=0&scrollbar=1`}
                 title={pdfTitle || partTitle}
-                className="w-full h-[65dvh] sm:h-[680px] border-0 bg-surface"
+                heightClassName="h-[65dvh] sm:h-[680px]"
                 onError={() => setPdfLoadError(true)}
               />
             ) : (

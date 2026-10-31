@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PaywallPricing } from '@/hooks/useLessonPlayback';
+import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
 
 interface LessonPdfStageProps {
   pdfUrl: string;
@@ -238,10 +239,10 @@ export function LessonPdfStage({
         {isUnlocked && resolvedPdfUrl ? (
           <div className="w-full min-h-[65dvh] sm:min-h-[680px] relative">
             {!loadError ? (
-              <iframe
-                key={viewerKey}
+              <InAppPdfReader
+                viewerKey={viewerKey}
                 src={`${effectivePdfSrc}#toolbar=0&navpanes=0&scrollbar=1`}
-                className="w-full h-[65dvh] sm:h-[680px] border-0 bg-slate-900"
+                heightClassName="h-[65dvh] sm:h-[680px]"
                 title={pdfTitle}
                 onError={() => setLoadError(true)}
               />

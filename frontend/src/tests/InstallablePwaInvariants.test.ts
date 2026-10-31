@@ -126,7 +126,7 @@ describe('Feature 020: Installable PWA, In-App Media Protection & 40% Referral S
     assert.ok(!audioPdfStageSrc.includes('<a\n              href='));
     assert.ok(!audioPdfStageSrc.includes('target="_blank"'));
     assert.ok(audioPdfStageSrc.includes('controlsList="nodownload noplaybackrate"'));
-    assert.ok(audioPdfStageSrc.includes('sticky top-16 z-20'));
+    assert.ok(!audioPdfStageSrc.includes('sticky top-16'));
     assert.ok(audioPdfStageSrc.includes('#toolbar=0&navpanes=0&scrollbar=1'));
     assert.ok(audioPdfStageSrc.includes('min-h-[65dvh] sm:min-h-[680px]'));
 

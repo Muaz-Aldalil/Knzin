@@ -1,0 +1,469 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useLocale } from 'next-intl';
+import {
+  FileText,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Loader2,
+  RefreshCw,
+} from 'lucide-react';
+
+interface InAppPdfReaderProps {
+  src: string;
+  title?: string;
+  heightClassName?: string;
+  viewerKey?: number;
+  onError?: () => void;
+}
+
+interface PdfPageProxy {
+  getViewport: (params: { scale: number }) => { width: number; height: number };
+  render: (params: {
+    canvasContext: CanvasRenderingContext2D;
+    viewport: { width: number; height: number };
+  }) => { promise: Promise<void>; cancel?: () => void };
+}
+
+interface PdfDocumentProxy {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<PdfPageProxy>;
+  destroy?: () => Promise<void> | void;
+}
+
+interface PdfJsLib {
+  GlobalWorkerOptions: { workerSrc: string };
+  getDocument: (src: { data?: ArrayBuffer; url?: string }) => {
+    promise: Promise<PdfDocumentProxy>;
+    destroy?: () => void;
+  };
+}
+
+const PDFJS_CDN_VERSION = '3.11.174';
+const PDFJS_SCRIPT_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_CDN_VERSION}/pdf.min.js`;
+const PDFJS_WORKER_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_CDN_VERSION}/pdf.worker.min.js`;
+
+let pdfJsLoadPromise: Promise<PdfJsLib> | null = null;
+
+function loadPdfJsFromCdn(): Promise<PdfJsLib> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Window is undefined'));
+  }
+
+  const win = window as unknown as { pdfjsLib?: PdfJsLib };
+  if (win.pdfjsLib) {
+    win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+    return Promise.resolve(win.pdfjsLib);
+  }
+
+  if (pdfJsLoadPromise) {
+    return pdfJsLoadPromise;
+  }
+
+  pdfJsLoadPromise = new Promise<PdfJsLib>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[data-knzin-pdfjs="true"]'
+    );
+    if (existing && win.pdfjsLib) {
+      win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+      resolve(win.pdfjsLib);
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = PDFJS_SCRIPT_URL;
+    script.async = true;
+    script.dataset.knzinPdfjs = 'true';
+    script.onload = () => {
+      if (win.pdfjsLib) {
+        win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+        resolve(win.pdfjsLib);
+      } else {
+        pdfJsLoadPromise = null;
+        reject(new Error('PDF.js loaded without exposing window.pdfjsLib'));
+      }
+    };
+    script.onerror = () => {
+      pdfJsLoadPromise = null;
+      reject(new Error('Failed to load PDF.js script'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return pdfJsLoadPromise;
+}
+
+interface SinglePdfPageCanvasProps {
+  pdfDoc: PdfDocumentProxy;
+  pageNumber: number;
+  containerWidth: number;
+  zoomScale: number;
+  onPageVisible?: (pageNumber: number) => void;
+}
+
+function SinglePdfPageCanvas({
+  pdfDoc,
+  pageNumber,
+  containerWidth,
+  zoomScale,
+  onPageVisible,
+}: SinglePdfPageCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const [isRendered, setIsRendered] = useState(false);
+
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || !onPageVisible || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.35) {
+            onPageVisible(pageNumber);
+          }
+        }
+      },
+      { threshold: [0.35, 0.65] }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [pageNumber, onPageVisible]);
+
+  useEffect(() => {
+    let isCancelled = false;
+    let renderTask: { promise: Promise<void>; cancel?: () => void } | null = null;
+
+    const targetWidth = Math.max(280, containerWidth - 24);
+
+    pdfDoc
+      .getPage(pageNumber)
+      .then((page) => {
+        if (isCancelled || !canvasRef.current) return;
+        const unscaledViewport = page.getViewport({ scale: 1 });
+        const fitScale = targetWidth / Math.max(1, unscaledViewport.width);
+        const logicalScale = fitScale * zoomScale;
+        const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+
+        const displayViewport = page.getViewport({ scale: logicalScale });
+        const renderViewport = page.getViewport({ scale: logicalScale * dpr });
+
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        canvas.width = Math.floor(renderViewport.width);
+        canvas.height = Math.floor(renderViewport.height);
+        canvas.style.width = `${Math.floor(displayViewport.width)}px`;
+        canvas.style.height = `${Math.floor(displayViewport.height)}px`;
+
+        renderTask = page.render({
+          canvasContext: ctx,
+          viewport: renderViewport,
+        });
+
+        return renderTask.promise;
+      })
+      .then(() => {
+        if (!isCancelled) {
+          setIsRendered(true);
+        }
+      })
+      .catch(() => {
+        // Ignore cancelled render tasks during rapid zoom/resize
+      });
+
+    return () => {
+      isCancelled = true;
+      if (renderTask?.cancel) {
+        try {
+          renderTask.cancel();
+        } catch {}
+      }
+    };
+  }, [pdfDoc, pageNumber, containerWidth, zoomScale]);
+
+  return (
+    <div
+      ref={wrapperRef}
+      data-testid={`pdf-canvas-page-${pageNumber}`}
+      className="relative flex flex-col items-center justify-center my-2 first:mt-0 last:mb-0"
+    >
+      {!isRendered && (
+        <div className="w-full min-h-[260px] flex items-center justify-center bg-surface rounded-lg border border-border-subtle">
+          <Loader2 className="w-5 h-5 animate-spin text-primary" />
+        </div>
+      )}
+      <canvas
+        ref={canvasRef}
+        className="block rounded-lg shadow-md bg-white max-w-none"
+      />
+    </div>
+  );
+}
+
+export function InAppPdfReader({
+  src,
+  title = 'Document Reader',
+  heightClassName = 'h-[65dvh] sm:h-[680px]',
+  viewerKey = 0,
+  onError,
+}: InAppPdfReaderProps) {
+  const locale = useLocale();
+  const isAr = locale === 'ar';
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [isTouchOrSmallViewport, setIsTouchOrSmallViewport] = useState<boolean>(false);
+  const [containerWidth, setContainerWidth] = useState<number>(360);
+  const [pdfDoc, setPdfDoc] = useState<PdfDocumentProxy | null>(null);
+  const [numPages, setNumPages] = useState<number>(0);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [zoomScale, setZoomScale] = useState<number>(1);
+  const [isLoadingCanvas, setIsLoadingCanvas] = useState<boolean>(false);
+  const [canvasFallbackToIframe, setCanvasFallbackToIframe] = useState<boolean>(false);
+  const [internalReloadKey, setInternalReloadKey] = useState<number>(0);
+
+  // Detect mobile / tablet / touch devices so they use the isolated touch-scrollable canvas reader
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const checkViewportMode = () => {
+      const coarsePointer =
+        typeof window.matchMedia === 'function' &&
+        (window.matchMedia('(pointer: coarse)').matches ||
+          window.matchMedia('(hover: none)').matches);
+      const smallOrTabletScreen = window.innerWidth < 1024;
+      setIsTouchOrSmallViewport(Boolean(coarsePointer || smallOrTabletScreen));
+      if (scrollContainerRef.current) {
+        setContainerWidth(scrollContainerRef.current.clientWidth || window.innerWidth - 32);
+      }
+    };
+
+    checkViewportMode();
+    window.addEventListener('resize', checkViewportMode);
+    return () => window.removeEventListener('resize', checkViewportMode);
+  }, []);
+
+  // Measure container width on resize
+  useEffect(() => {
+    if (!scrollContainerRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          setContainerWidth(Math.floor(entry.contentRect.width));
+        }
+      }
+    });
+    observer.observe(scrollContainerRef.current);
+    return () => observer.disconnect();
+  }, [isTouchOrSmallViewport]);
+
+  // Load PDF into PDF.js when on mobile/tablet touch viewport
+  useEffect(() => {
+    if (!isTouchOrSmallViewport || !src) {
+      setPdfDoc(null);
+      return;
+    }
+
+    let isCancelled = false;
+    let loadedDoc: PdfDocumentProxy | null = null;
+    setIsLoadingCanvas(true);
+    setCanvasFallbackToIframe(false);
+
+    const fetchPdfBytes = async (): Promise<ArrayBuffer> => {
+      const token =
+        typeof window !== 'undefined' ? localStorage.getItem('knzin_auth_token') : null;
+      const headers: Record<string, string> = {};
+      if (token && !src.startsWith('blob:')) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const res = await fetch(src, {
+        method: 'GET',
+        headers,
+        credentials: src.startsWith('blob:') ? 'same-origin' : 'include',
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return res.arrayBuffer();
+    };
+
+    Promise.all([loadPdfJsFromCdn(), fetchPdfBytes()])
+      .then(([pdfjsLib, arrayBuffer]) => {
+        if (isCancelled) return null;
+        return pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      })
+      .then((doc) => {
+        if (isCancelled || !doc) return;
+        loadedDoc = doc;
+        setPdfDoc(doc);
+        setNumPages(doc.numPages);
+        setCurrentPage(1);
+        setIsLoadingCanvas(false);
+      })
+      .catch(() => {
+        if (!isCancelled) {
+          setIsLoadingCanvas(false);
+          setCanvasFallbackToIframe(true);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+      if (loadedDoc?.destroy) {
+        try {
+          void loadedDoc.destroy();
+        } catch {}
+      }
+    };
+  }, [isTouchOrSmallViewport, src, viewerKey, internalReloadKey]);
+
+  const handlePageVisible = useCallback((page: number) => {
+    setCurrentPage(page);
+  }, []);
+
+  const handleZoomOut = () => {
+    setZoomScale((prev) => Math.max(0.75, Number((prev - 0.25).toFixed(2))));
+  };
+
+  const handleZoomIn = () => {
+    setZoomScale((prev) => Math.min(2.5, Number((prev + 0.25).toFixed(2))));
+  };
+
+  const handleZoomReset = () => {
+    setZoomScale(1);
+  };
+
+  const iframeSrc = src.includes('#')
+    ? src
+    : `${src}#toolbar=0&navpanes=0&scrollbar=1`;
+
+  if (isTouchOrSmallViewport && !canvasFallbackToIframe) {
+    return (
+      <div
+        data-testid="in-app-pdf-mobile-reader"
+        className="w-full flex flex-col bg-surface-secondary"
+      >
+        {/* Mobile & Tablet Touch Toolbar (Page Counter + Zoom Controls) */}
+        <div className="px-3 py-2 bg-surface border-b border-border-subtle flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-1.5 text-content-secondary font-mono tabular-nums">
+            <FileText className="w-3.5 h-3.5 text-brand-gold shrink-0" />
+            <span>
+              {numPages > 0
+                ? isAr
+                  ? `صفحة ${currentPage} من ${numPages}`
+                  : `Page ${currentPage} of ${numPages}`
+                : isAr
+                  ? 'جاري تجهيز الصفحات...'
+                  : 'Preparing pages...'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleZoomOut}
+              disabled={zoomScale <= 0.75}
+              aria-label={isAr ? 'تصغير' : 'Zoom out'}
+              data-testid="pdf-zoom-out-btn"
+              className="w-7 h-7 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle flex items-center justify-center text-content-primary disabled:opacity-40 cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleZoomReset}
+              data-testid="pdf-zoom-reset-btn"
+              className="px-2 h-7 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle font-mono font-bold text-[11px] text-content-primary tabular-nums cursor-pointer"
+            >
+              {Math.round(zoomScale * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={handleZoomIn}
+              disabled={zoomScale >= 2.5}
+              aria-label={isAr ? 'تكبير' : 'Zoom in'}
+              data-testid="pdf-zoom-in-btn"
+              className="w-7 h-7 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle flex items-center justify-center text-content-primary disabled:opacity-40 cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setZoomScale(1);
+                setInternalReloadKey((prev) => prev + 1);
+              }}
+              aria-label={isAr ? 'إعادة ضبط العارض' : 'Reset viewer'}
+              className="w-7 h-7 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle flex items-center justify-center text-content-secondary hover:text-content-primary ms-0.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Dedicated Touch-Isolated Scrollable PDF Viewport */}
+        <div
+          ref={scrollContainerRef}
+          data-testid="in-app-pdf-scroll-container"
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          className={`w-full ${heightClassName} overflow-y-auto overflow-x-auto overscroll-contain touch-pan-x touch-pan-y [-webkit-overflow-scrolling:touch] p-3 bg-slate-900/90`}
+        >
+          {isLoadingCanvas ? (
+            <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-2 text-slate-300">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              <span className="text-xs font-semibold">
+                {isAr
+                  ? 'جاري تحميل صفحات الدليل التطبيقي...'
+                  : 'Loading study guide pages...'}
+              </span>
+            </div>
+          ) : pdfDoc && numPages > 0 ? (
+            <div className="flex flex-col items-center">
+              {Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
+                <SinglePdfPageCanvas
+                  key={`${viewerKey}-${internalReloadKey}-page-${pageNum}`}
+                  pdfDoc={pdfDoc}
+                  pageNumber={pageNum}
+                  containerWidth={containerWidth}
+                  zoomScale={zoomScale}
+                  onPageVisible={handlePageVisible}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-3 text-center p-4">
+              <p className="text-xs text-slate-300">
+                {isAr
+                  ? 'تعذر تجهيز صفحات المستند. اضغط لإعادة المحاولة.'
+                  : 'Unable to render document pages. Tap to retry.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setInternalReloadKey((prev) => prev + 1)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{isAr ? 'إعادة المحاولة' : 'Retry'}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <iframe
+      key={`${viewerKey}-${internalReloadKey}`}
+      src={iframeSrc}
+      title={title}
+      className={`w-full ${heightClassName} border-0 bg-surface`}
+      onError={onError}
+    />
+  );
+}
