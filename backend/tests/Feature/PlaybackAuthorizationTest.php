@@ -291,4 +291,34 @@ class PlaybackAuthorizationTest extends TestCase
         $response2->assertStatus(404);
         $response2->assertJson(['code' => 'ERR_PART_NOT_FOUND']);
     }
+
+    public function test_uploaded_media_asset_persists_in_database_and_restores_automatically_when_container_disk_is_wiped(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $relativePath = 'course-materials/persistent-test-doc.pdf';
+        $pdfContent = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
+
+        $disk->put($relativePath, $pdfContent);
+        $fullPath = $disk->path($relativePath);
+
+        $asset = \App\Models\UploadedMediaAsset::persistFromFile(
+            $relativePath,
+            $fullPath,
+            'application/pdf',
+            'persistent-test-doc.pdf'
+        );
+
+        $this->assertNotNull($asset);
+        $this->assertGreaterThan(0, $asset->chunk_count);
+
+        // Simulate container redeploy wiping local storage/app/public disk
+        $disk->delete($relativePath);
+        $this->assertFalse($disk->exists($relativePath));
+
+        // Requesting /storage/course-materials/persistent-test-doc.pdf must automatically re-hydrate from DB and return exact bytes
+        $response = $this->get('/storage/' . $relativePath);
+        $response->assertStatus(200);
+        $this->assertTrue($disk->exists($relativePath));
+        $this->assertSame($pdfContent, $disk->get($relativePath));
+    }
 }

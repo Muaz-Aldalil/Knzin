@@ -248,7 +248,9 @@ Route::prefix('v1')->group(function () {
             ? (string) parse_url($url, PHP_URL_PATH)
             : $url;
         if (str_starts_with($path, '/storage/')) {
-            return ltrim(substr($path, strlen('/storage/')), '/');
+            $rel = ltrim(substr($path, strlen('/storage/')), '/');
+            \App\Models\UploadedMediaAsset::ensureRestoredOnPublicDisk($rel);
+            return $rel;
         }
         return null;
     };

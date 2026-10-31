@@ -17,6 +17,10 @@ Route::get('/storage/{path}', function (Request $request, string $path) {
 
     $disk = \Illuminate\Support\Facades\Storage::disk('public');
     if (!$disk->exists($cleanPath)) {
+        \App\Models\UploadedMediaAsset::ensureRestoredOnPublicDisk($cleanPath);
+    }
+
+    if (!$disk->exists($cleanPath)) {
         if (str_ends_with(strtolower($cleanPath), '.pdf')) {
             $samplePdf = "%PDF-1.4\n"
                 . "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
@@ -29,6 +33,10 @@ Route::get('/storage/{path}', function (Request $request, string $path) {
                 . "xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n0000000309 00000 n \n"
                 . "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n480\n%%EOF\n";
             $disk->put($cleanPath, $samplePdf);
+        } elseif (preg_match('/\.(?:mp3|wav|ogg|m4a|aac|webm)$/i', $cleanPath)) {
+            // Generate a valid minimal silent MP3 frame when seeded default audio path is requested on a fresh container
+            $silentMp3Frame = "\xFF\xFB\x90\x64" . str_repeat("\x00", 413);
+            $disk->put($cleanPath, str_repeat($silentMp3Frame, 24));
         } else {
             abort(404, 'File not found');
         }

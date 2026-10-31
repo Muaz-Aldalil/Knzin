@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
+use App\Models\UploadedMediaAsset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -175,6 +176,12 @@ class AdminMediaController extends ApiController
         $path = "{$folder}/{$filename}";
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
+        UploadedMediaAsset::persistFromFile(
+            $path,
+            (string) $realPath,
+            $detectedMime ?: 'image/' . $extension,
+            $file->getClientOriginalName()
+        );
 
         $relativeUrl = "/storage/{$path}";
 
@@ -221,6 +228,12 @@ class AdminMediaController extends ApiController
         $path = "{$folder}/{$filename}";
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
+        UploadedMediaAsset::persistFromFile(
+            $path,
+            (string) $file->getRealPath(),
+            'application/pdf',
+            $file->getClientOriginalName()
+        );
 
         $relativeUrl = "/storage/{$path}";
 
@@ -287,6 +300,12 @@ class AdminMediaController extends ApiController
         $path = "{$folder}/{$filename}";
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
+        UploadedMediaAsset::persistFromFile(
+            $path,
+            (string) $realPath,
+            (string) ($file->getMimeType() ?: 'audio/mpeg'),
+            $file->getClientOriginalName()
+        );
 
         $relativeUrl = "/storage/{$path}";
 
@@ -432,6 +451,12 @@ class AdminMediaController extends ApiController
         $path = "{$folder}/{$filename}";
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
+        UploadedMediaAsset::persistFromFile(
+            $path,
+            (string) $realPath,
+            $detectedMime ?: 'video/' . $extension,
+            $file->getClientOriginalName()
+        );
 
         $relativeUrl = "/storage/{$path}";
 

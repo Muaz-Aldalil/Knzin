@@ -40,6 +40,10 @@ describe('Backend PDF & Audio Upload & Media State Invariants', () => {
     assert.ok(content.includes('function uploadAudio'), 'AdminMediaController must define uploadAudio method');
     assert.ok(content.includes('max:51200'), 'uploadAudio must enforce max 50MB (51200 KB)');
     assert.ok(content.includes("'course-audio'"), 'uploadAudio must store files in course-audio folder');
+    assert.ok(
+      content.includes('UploadedMediaAsset::persistFromFile'),
+      'AdminMediaController must persist uploaded PDF, Audio, Image, and Video files into UploadedMediaAsset so they survive container redeploys'
+    );
   });
 
   it('routes/api.php registers /media/upload-pdf and /media/upload-audio under manage_platform_settings capability', () => {
