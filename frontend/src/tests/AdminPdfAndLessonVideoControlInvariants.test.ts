@@ -86,9 +86,9 @@ describe('Backend PDF & Audio Upload & Media State Invariants', () => {
     assert.ok(content.includes("$hasVideo = in_array('video', $types, true);"), 'Must derive hasVideo strictly from resource_types');
     assert.ok(content.includes("$hasAudio = in_array('audio', $types, true);"), 'Must derive hasAudio strictly from resource_types');
     assert.ok(content.includes("$hasPdf = in_array('pdf', $types, true);"), 'Must derive hasPdf strictly from resource_types');
-    assert.ok(content.includes("'video_url' => $isUnlocked ? $this->video_url : null"), 'Must strip raw video_url for locked/unentitled requests');
-    assert.ok(content.includes("'audio_url' => $isUnlocked ? $this->audio_url : null"), 'Must strip raw audio_url for locked/unentitled requests');
-    assert.ok(content.includes("'pdf_url' => $isUnlocked ? $this->pdf_url : null"), 'Must strip raw pdf_url for locked/unentitled requests');
+    assert.ok(content.includes("'video_url' => ($isAdminRoute || ($isUnlocked && $hasVideo)) ? $this->video_url : null"), 'Must strip raw video_url for locked/unentitled or disabled requests');
+    assert.ok(content.includes("'audio_url' => ($isAdminRoute || ($isUnlocked && $hasAudio)) ? $this->audio_url : null"), 'Must strip raw audio_url for locked/unentitled or disabled requests');
+    assert.ok(content.includes("'pdf_url' => ($isAdminRoute || ($isUnlocked && $hasPdf)) ? $this->pdf_url : null"), 'Must strip raw pdf_url for locked/unentitled or disabled requests');
   });
 
   it('MediaProtectionService respects disabled modalities and suppresses stream/audio/pdf URL generation when disabled', () => {
@@ -210,6 +210,12 @@ describe('Learner Playback, Multi-Modality Stage, Entitlement UI & Checkout Mute
     assert.ok(pdfReaderSrc.includes('overscroll-contain'), 'InAppPdfReader must isolate touch scrolling on mobile via overscroll-contain');
     assert.ok(pdfReaderSrc.includes('<iframe'), 'InAppPdfReader must preserve desktop iframe viewer');
     assert.ok(pdfReaderSrc.includes('<canvas'), 'InAppPdfReader must render scrollable canvas pages on mobile/tablet');
+    assert.ok(pdfReaderSrc.includes("'/vendor/pdfjs/pdf.min.js'"), 'InAppPdfReader must load self-hosted PDF.js so CSP never blocks external CDN scripts');
+    assert.ok(
+      fs.existsSync(path.resolve(frontendRoot, 'public/vendor/pdfjs/pdf.min.js')) &&
+        fs.existsSync(path.resolve(frontendRoot, 'public/vendor/pdfjs/pdf.worker.min.js')),
+      'Self-hosted pdf.min.js and pdf.worker.min.js must exist in frontend/public/vendor/pdfjs/'
+    );
   });
 
   it('LessonUnavailableStage renders deliberate localized empty state with navigation', () => {

@@ -796,24 +796,31 @@ class CourseCatalogSeeder extends Seeder
             foreach ($parts as $pIdx => $pData) {
                 $partNum = $pIdx + 1;
                 $derivedPartCents = $basePartCents + ($pIdx < $surplusPartCents ? 1 : 0);
+                $existingPart = CoursePart::where('course_id', $course->id)
+                    ->where('part_number', $partNum)
+                    ->first();
+
                 $pData['part_number'] = $partNum;
                 if (!isset($pData['is_free'])) {
-                    $pData['is_free'] = ($partNum === 1);
+                    $pData['is_free'] = $existingPart ? (bool) $existingPart->is_free : ($partNum === 1);
                 }
                 $pData['title_ar'] = str_replace($regionalSearch, $regionalReplace, $pData['title_ar']);
                 $pData['title_en'] = str_replace($regionalSearch, $regionalReplace, $pData['title_en']);
                 $pData['syllabus_ar'] = str_replace($regionalSearch, $regionalReplace, $pData['syllabus_ar']);
                 $pData['syllabus_en'] = str_replace($regionalSearch, $regionalReplace, $pData['syllabus_en']);
                 $pData['part_price_cents'] = $derivedPartCents;
-                $pData['part_promotional_tickets'] = 1;
+                $pData['part_promotional_tickets'] = $existingPart?->part_promotional_tickets ?? 1;
                 $pData['display_price_label'] = '$' . number_format($derivedPartCents / 100, 2);
-                $pData['resource_types'] = ['pdf', 'audio', 'video'];
-                $pData['pdf_url'] = $pData['pdf_url'] ?? "/storage/courses/{$course->slug}/part-{$partNum}-summary.pdf";
-                $pData['pdf_title_ar'] = $pData['pdf_title_ar'] ?? "ملف الكورس التطبيقي (PDF) — الجزء {$partNum}";
-                $pData['pdf_title_en'] = $pData['pdf_title_en'] ?? "Course Summary Guide (PDF) — Part {$partNum}";
-                $pData['audio_url'] = $pData['audio_url'] ?? "/storage/courses/{$course->slug}/part-{$partNum}-audio.mp3";
-                $pData['audio_title_ar'] = $pData['audio_title_ar'] ?? "الشرح الصوتي المدمج (MP3) — {$pData['title_ar']}";
-                $pData['audio_title_en'] = $pData['audio_title_en'] ?? "Built-In Audio Lesson (MP3) — {$pData['title_en']}";
+                $pData['resource_types'] = ($existingPart && is_array($existingPart->resource_types) && count($existingPart->resource_types) > 0)
+                    ? $existingPart->resource_types
+                    : ['pdf', 'audio', 'video'];
+                $pData['video_url'] = $pData['video_url'] ?? $existingPart?->video_url ?? null;
+                $pData['pdf_url'] = $pData['pdf_url'] ?? $existingPart?->pdf_url ?? "/storage/courses/{$course->slug}/part-{$partNum}-summary.pdf";
+                $pData['pdf_title_ar'] = $pData['pdf_title_ar'] ?? $existingPart?->pdf_title_ar ?? "ملف الكورس التطبيقي (PDF) — الجزء {$partNum}";
+                $pData['pdf_title_en'] = $pData['pdf_title_en'] ?? $existingPart?->pdf_title_en ?? "Course Summary Guide (PDF) — Part {$partNum}";
+                $pData['audio_url'] = $pData['audio_url'] ?? $existingPart?->audio_url ?? "/storage/courses/{$course->slug}/part-{$partNum}-audio.mp3";
+                $pData['audio_title_ar'] = $pData['audio_title_ar'] ?? $existingPart?->audio_title_ar ?? "الشرح الصوتي المدمج (MP3) — {$pData['title_ar']}";
+                $pData['audio_title_en'] = $pData['audio_title_en'] ?? $existingPart?->audio_title_en ?? "Built-In Audio Lesson (MP3) — {$pData['title_en']}";
                 $pData['preview_summary_ar'] = str_replace($regionalSearch, $regionalReplace, $pData['preview_summary_ar'] ?? $pData['syllabus_ar']);
                 $pData['preview_summary_en'] = str_replace($regionalSearch, $regionalReplace, $pData['preview_summary_en'] ?? $pData['syllabus_en']);
                 unset($pData['duration_minutes']);

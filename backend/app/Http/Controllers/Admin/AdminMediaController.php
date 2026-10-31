@@ -222,11 +222,12 @@ class AdminMediaController extends ApiController
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
 
-        $url = url("storage/{$path}");
+        $relativeUrl = "/storage/{$path}";
 
         return $this->successResponse([
-            'url' => $url,
-            'relative_url' => "/storage/{$path}",
+            'url' => $relativeUrl,
+            'relative_url' => $relativeUrl,
+            'full_url' => url("storage/{$path}"),
             'filename' => $filename,
             'original_name' => $file->getClientOriginalName(),
             'size_bytes' => $file->getSize(),
@@ -287,11 +288,12 @@ class AdminMediaController extends ApiController
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
 
-        $url = url("storage/{$path}");
+        $relativeUrl = "/storage/{$path}";
 
         return $this->successResponse([
-            'url' => $url,
-            'relative_url' => "/storage/{$path}",
+            'url' => $relativeUrl,
+            'relative_url' => $relativeUrl,
+            'full_url' => url("storage/{$path}"),
             'filename' => $filename,
             'original_name' => $file->getClientOriginalName(),
             'size_bytes' => $file->getSize(),

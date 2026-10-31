@@ -213,7 +213,8 @@ class PlaybackAuthorizationTest extends TestCase
             'resource_types' => ['pdf'],
         ]);
 
-        // Public catalog response must strip all raw URLs and report has_video=false, has_audio=false, has_pdf=true
+        // Unauthenticated public catalog response must strip all raw URLs and report has_video=false, has_audio=false, has_pdf=true
+        app('auth')->forgetGuards();
         $catalogResp = $this->getJson("/api/v1/catalog/courses/{$this->course->slug}");
         $catalogResp->assertStatus(200);
         $part2Json = collect($catalogResp->json('data.parts'))->firstWhere('part_number', 2);
@@ -225,6 +226,7 @@ class PlaybackAuthorizationTest extends TestCase
         $this->assertNull($part2Json['pdf_url']);
 
         // Playback-auth must return null for disabled video and audio, and signed proxy URL for enabled pdf
+        Sanctum::actingAs($user, ['*']);
         $authResp = $this->postJson("/api/v1/lessons/{$this->course->slug}/parts/2/playback-auth");
         $authResp->assertStatus(200)
             ->assertJsonPath('data.has_video', false)

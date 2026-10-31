@@ -439,8 +439,9 @@ export default function CourseDetailPage() {
     setIsUploadingAudio(true);
     try {
       const data = await uploadAdminAudio(file);
-      if (data?.url) {
-        setPartAudioUrl(data.url);
+      const uploadedPath = data?.relative_url || data?.url;
+      if (uploadedPath) {
+        setPartAudioUrl(uploadedPath);
         setPartAudioEnabled(true);
         setPartAudioUrlError(null);
         const baseName = file.name.replace(/\.[^/.]+$/, '');
@@ -491,8 +492,9 @@ export default function CourseDetailPage() {
     setIsUploadingPdf(true);
     try {
       const data = await uploadAdminPdf(file);
-      if (data?.url) {
-        setPartPdfUrl(data.url);
+      const uploadedPath = data?.relative_url || data?.url;
+      if (uploadedPath) {
+        setPartPdfUrl(uploadedPath);
         setPartPdfEnabled(true);
         setPartPdfUrlError(null);
         // Suggest titles if currently empty

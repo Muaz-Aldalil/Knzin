@@ -35,26 +35,29 @@ interface PdfDocumentProxy {
 
 interface PdfJsLib {
   GlobalWorkerOptions: { workerSrc: string };
-  getDocument: (src: { data?: ArrayBuffer; url?: string }) => {
+  getDocument: (src: {
+    data?: Uint8Array | ArrayBuffer;
+    url?: string;
+    disableWorker?: boolean;
+  }) => {
     promise: Promise<PdfDocumentProxy>;
     destroy?: () => void;
   };
 }
 
-const PDFJS_CDN_VERSION = '3.11.174';
-const PDFJS_SCRIPT_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_CDN_VERSION}/pdf.min.js`;
-const PDFJS_WORKER_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_CDN_VERSION}/pdf.worker.min.js`;
+const PDFJS_LOCAL_SCRIPT_URL = '/vendor/pdfjs/pdf.min.js';
+const PDFJS_LOCAL_WORKER_URL = '/vendor/pdfjs/pdf.worker.min.js';
 
 let pdfJsLoadPromise: Promise<PdfJsLib> | null = null;
 
-function loadPdfJsFromCdn(): Promise<PdfJsLib> {
+function loadSelfHostedPdfJs(): Promise<PdfJsLib> {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('Window is undefined'));
   }
 
   const win = window as unknown as { pdfjsLib?: PdfJsLib };
   if (win.pdfjsLib) {
-    win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+    win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_LOCAL_WORKER_URL;
     return Promise.resolve(win.pdfjsLib);
   }
 
@@ -67,18 +70,18 @@ function loadPdfJsFromCdn(): Promise<PdfJsLib> {
       'script[data-knzin-pdfjs="true"]'
     );
     if (existing && win.pdfjsLib) {
-      win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+      win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_LOCAL_WORKER_URL;
       resolve(win.pdfjsLib);
       return;
     }
 
     const script = document.createElement('script');
-    script.src = PDFJS_SCRIPT_URL;
+    script.src = PDFJS_LOCAL_SCRIPT_URL;
     script.async = true;
     script.dataset.knzinPdfjs = 'true';
     script.onload = () => {
       if (win.pdfjsLib) {
-        win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+        win.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_LOCAL_WORKER_URL;
         resolve(win.pdfjsLib);
       } else {
         pdfJsLoadPromise = null;
@@ -87,12 +90,65 @@ function loadPdfJsFromCdn(): Promise<PdfJsLib> {
     };
     script.onerror = () => {
       pdfJsLoadPromise = null;
-      reject(new Error('Failed to load PDF.js script'));
+      reject(new Error('Failed to load self-hosted PDF.js script'));
     };
     document.head.appendChild(script);
   });
 
   return pdfJsLoadPromise;
+}
+
+function normalizeRuntimePdfUrl(rawSrc: string): string {
+  const withoutHash = (rawSrc || '').split('#')[0].trim();
+  if (!withoutHash) return '';
+  if (withoutHash.startsWith('blob:')) return withoutHash;
+
+  if (typeof window !== 'undefined') {
+    if (
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/(storage|api\/v1\/media)\//i.test(withoutHash)
+    ) {
+      try {
+        const parsed = new URL(withoutHash);
+        return `${window.location.origin}${parsed.pathname}${parsed.search}`;
+      } catch {}
+    }
+
+    if (withoutHash.startsWith('/storage/') || withoutHash.startsWith('/api/v1/media/')) {
+      return `${window.location.origin}${withoutHash}`;
+    }
+
+    const isRemoteBrowser =
+      window.location?.hostname &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1';
+
+    if (
+      isRemoteBrowser &&
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(withoutHash)
+    ) {
+      try {
+        const parsed = new URL(withoutHash);
+        return `${window.location.origin}${parsed.pathname}${parsed.search}`;
+      } catch {}
+    }
+
+    if (withoutHash.startsWith('http://') || withoutHash.startsWith('https://')) {
+      return withoutHash;
+    }
+
+    const configuredApi = process.env.NEXT_PUBLIC_API_URL || '';
+    const useSameOrigin =
+      !configuredApi ||
+      configuredApi.startsWith('/') ||
+      (isRemoteBrowser && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(configuredApi));
+
+    const apiHost = useSameOrigin
+      ? window.location.origin
+      : configuredApi.replace(/\/api\/v1\/?$/, '');
+    return withoutHash.startsWith('/') ? `${apiHost}${withoutHash}` : `${apiHost}/${withoutHash}`;
+  }
+
+  return withoutHash;
 }
 
 interface SinglePdfPageCanvasProps {
@@ -137,7 +193,7 @@ function SinglePdfPageCanvas({
     let isCancelled = false;
     let renderTask: { promise: Promise<void>; cancel?: () => void } | null = null;
 
-    const targetWidth = Math.max(280, containerWidth - 24);
+    const targetWidth = Math.max(260, containerWidth - 24);
 
     pdfDoc
       .getPage(pageNumber)
@@ -223,8 +279,10 @@ export function InAppPdfReader({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [isLoadingCanvas, setIsLoadingCanvas] = useState<boolean>(false);
-  const [canvasFallbackToIframe, setCanvasFallbackToIframe] = useState<boolean>(false);
+  const [canvasLoadError, setCanvasLoadError] = useState<boolean>(false);
   const [internalReloadKey, setInternalReloadKey] = useState<number>(0);
+
+  const cleanFetchUrl = normalizeRuntimePdfUrl(src);
 
   // Detect mobile / tablet / touch devices so they use the isolated touch-scrollable canvas reader
   useEffect(() => {
@@ -261,9 +319,9 @@ export function InAppPdfReader({
     return () => observer.disconnect();
   }, [isTouchOrSmallViewport]);
 
-  // Load PDF into PDF.js when on mobile/tablet touch viewport
+  // Load PDF into self-hosted PDF.js when on mobile/tablet touch viewport
   useEffect(() => {
-    if (!isTouchOrSmallViewport || !src) {
+    if (!isTouchOrSmallViewport || !cleanFetchUrl) {
       setPdfDoc(null);
       return;
     }
@@ -271,30 +329,56 @@ export function InAppPdfReader({
     let isCancelled = false;
     let loadedDoc: PdfDocumentProxy | null = null;
     setIsLoadingCanvas(true);
-    setCanvasFallbackToIframe(false);
+    setCanvasLoadError(false);
 
-    const fetchPdfBytes = async (): Promise<ArrayBuffer> => {
+    const fetchPdfBytes = async (): Promise<Uint8Array> => {
+      if (cleanFetchUrl.startsWith('blob:')) {
+        const blobRes = await fetch(cleanFetchUrl);
+        if (!blobRes.ok) throw new Error(`Blob HTTP ${blobRes.status}`);
+        return new Uint8Array(await blobRes.arrayBuffer());
+      }
+
       const token =
         typeof window !== 'undefined' ? localStorage.getItem('knzin_auth_token') : null;
+      const isPublicStorageFile = cleanFetchUrl.includes('/storage/');
+
+      // For public /storage/ PDFs, perform a simple GET first to avoid unnecessary CORS preflight
+      if (isPublicStorageFile) {
+        try {
+          const simpleRes = await fetch(cleanFetchUrl, { method: 'GET' });
+          if (simpleRes.ok) {
+            return new Uint8Array(await simpleRes.arrayBuffer());
+          }
+        } catch {}
+      }
+
       const headers: Record<string, string> = {};
-      if (token && !src.startsWith('blob:')) {
+      if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
-      const res = await fetch(src, {
+      const res = await fetch(cleanFetchUrl, {
         method: 'GET',
         headers,
-        credentials: src.startsWith('blob:') ? 'same-origin' : 'include',
+        credentials: 'include',
       });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      return res.arrayBuffer();
+      return new Uint8Array(await res.arrayBuffer());
     };
 
-    Promise.all([loadPdfJsFromCdn(), fetchPdfBytes()])
-      .then(([pdfjsLib, arrayBuffer]) => {
+    Promise.all([loadSelfHostedPdfJs(), fetchPdfBytes()])
+      .then(async ([pdfjsLib, pdfBytes]) => {
         if (isCancelled) return null;
-        return pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        try {
+          return await pdfjsLib.getDocument({ data: pdfBytes }).promise;
+        } catch {
+          // Fallback to main-thread parsing if web worker is restricted by mobile browser
+          return await pdfjsLib.getDocument({
+            data: pdfBytes,
+            disableWorker: true,
+          }).promise;
+        }
       })
       .then((doc) => {
         if (isCancelled || !doc) return;
@@ -307,7 +391,7 @@ export function InAppPdfReader({
       .catch(() => {
         if (!isCancelled) {
           setIsLoadingCanvas(false);
-          setCanvasFallbackToIframe(true);
+          setCanvasLoadError(true);
         }
       });
 
@@ -319,7 +403,7 @@ export function InAppPdfReader({
         } catch {}
       }
     };
-  }, [isTouchOrSmallViewport, src, viewerKey, internalReloadKey]);
+  }, [isTouchOrSmallViewport, cleanFetchUrl, viewerKey, internalReloadKey]);
 
   const handlePageVisible = useCallback((page: number) => {
     setCurrentPage(page);
@@ -337,11 +421,11 @@ export function InAppPdfReader({
     setZoomScale(1);
   };
 
-  const iframeSrc = src.includes('#')
-    ? src
-    : `${src}#toolbar=0&navpanes=0&scrollbar=1`;
+  const iframeSrc = cleanFetchUrl
+    ? `${cleanFetchUrl}#toolbar=0&navpanes=0&scrollbar=1`
+    : src;
 
-  if (isTouchOrSmallViewport && !canvasFallbackToIframe) {
+  if (isTouchOrSmallViewport) {
     return (
       <div
         data-testid="in-app-pdf-mobile-reader"
@@ -422,7 +506,7 @@ export function InAppPdfReader({
                   : 'Loading study guide pages...'}
               </span>
             </div>
-          ) : pdfDoc && numPages > 0 ? (
+          ) : pdfDoc && numPages > 0 && !canvasLoadError ? (
             <div className="flex flex-col items-center">
               {Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
                 <SinglePdfPageCanvas
@@ -439,8 +523,8 @@ export function InAppPdfReader({
             <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-3 text-center p-4">
               <p className="text-xs text-slate-300">
                 {isAr
-                  ? 'تعذر تجهيز صفحات المستند. اضغط لإعادة المحاولة.'
-                  : 'Unable to render document pages. Tap to retry.'}
+                  ? 'تعذر تحميل صفحات المستند التفاعلي. اضغط لإعادة التنشيط.'
+                  : 'Unable to load interactive document pages. Tap to reload.'}
               </p>
               <button
                 type="button"
@@ -448,7 +532,7 @@ export function InAppPdfReader({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>{isAr ? 'إعادة المحاولة' : 'Retry'}</span>
+                <span>{isAr ? 'إعادة تحميل الصفحات' : 'Reload Pages'}</span>
               </button>
             </div>
           )}

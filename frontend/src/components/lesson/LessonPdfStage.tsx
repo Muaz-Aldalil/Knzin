@@ -47,11 +47,38 @@ export function LessonPdfStage({
   const resolvedPdfUrl = React.useMemo(() => {
     const raw = (pdfUrl || '').trim();
     if (!raw) return '';
-    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) {
-      return raw;
-    }
+    if (raw.startsWith('blob:')) return raw;
     if (typeof window !== 'undefined') {
-      const apiHost = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || window.location.origin;
+      if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/(storage|api\/v1\/media)\//i.test(raw)) {
+        try {
+          const parsed = new URL(raw);
+          return `${window.location.origin}${parsed.pathname}${parsed.search}`;
+        } catch {}
+      }
+      if (raw.startsWith('/storage/') || raw.startsWith('/api/v1/media/')) {
+        return `${window.location.origin}${raw}`;
+      }
+      const isRemoteBrowser =
+        window.location?.hostname &&
+        window.location.hostname !== 'localhost' &&
+        window.location.hostname !== '127.0.0.1';
+      if (isRemoteBrowser && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(raw)) {
+        try {
+          const parsed = new URL(raw);
+          return `${window.location.origin}${parsed.pathname}${parsed.search}`;
+        } catch {}
+      }
+      if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        return raw;
+      }
+      const configuredApi = process.env.NEXT_PUBLIC_API_URL || '';
+      const useSameOrigin =
+        !configuredApi ||
+        configuredApi.startsWith('/') ||
+        (isRemoteBrowser && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(configuredApi));
+      const apiHost = useSameOrigin
+        ? window.location.origin
+        : configuredApi.replace(/\/api\/v1\/?$/, '');
       return raw.startsWith('/') ? `${apiHost}${raw}` : `${apiHost}/${raw}`;
     }
     return raw;

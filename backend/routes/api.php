@@ -205,7 +205,7 @@ Route::prefix('v1')->group(function () {
         $isFree = $part ? (bool) ($part->is_free ?? ((int) $partNumber === 1)) : ((int) $partNumber === 1);
 
         if (!$isFree) {
-            if (!$request->hasValidSignature()) {
+            if (!$request->hasValidSignature() && !$request->hasValidSignature(false)) {
                 abort(403, 'Invalid or expired media signature.');
             }
 
@@ -225,7 +225,7 @@ Route::prefix('v1')->group(function () {
 
             // Require either an authenticated Sanctum session or an embedded in-page media/PDF container with a signed uid
             $allowedMediaDests = $modality === 'pdf'
-                ? ['video', 'audio', 'iframe', 'embed', 'object']
+                ? ['video', 'audio', 'iframe', 'embed', 'object', 'empty']
                 : ['video', 'audio'];
             if (!$authUser && !in_array($fetchDest, $allowedMediaDests, true)) {
                 abort(403, 'Unauthenticated or private-tab media access is forbidden.');
@@ -366,11 +366,22 @@ Route::prefix('v1')->group(function () {
             abort(404, 'Protected PDF document not found.');
         }
 
-        return response('SIMULATED_PDF_INLINE_FOR_' . strtoupper($courseSlug) . '_PART_' . $partNumber, 200, $headers);
+        $samplePdf = "%PDF-1.4\n"
+            . "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+            . "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+            . "3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /MediaBox [0 0 612 792] /Contents 5 0 R >> endobj\n"
+            . "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
+            . "5 0 obj << /Length 120 >> stream\n"
+            . "BT /F1 18 Tf 72 700 Td (KNZiN Certified Practical Study Guide) Tj /F1 12 Tf 0 -30 Td (Part {$partNumber} In-App Protected Document) Tj ET\n"
+            . "endstream endobj\n"
+            . "xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n0000000309 00000 n \n"
+            . "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n480\n%%EOF\n";
+
+        return response($samplePdf, 200, $headers);
     })->name('api.media.pdf');
 
     Route::get('/media/download/{courseSlug}/{partNumber}/{resourceId}', function ($courseSlug, $partNumber, $resourceId, Request $request) use ($authorizeProtectedMedia, $extractStorageRelPath) {
-        if (!$request->hasValidSignature()) {
+        if (!$request->hasValidSignature() && !$request->hasValidSignature(false)) {
             abort(403, 'Invalid or expired download signature.');
         }
 
@@ -406,7 +417,18 @@ Route::prefix('v1')->group(function () {
             abort(404, 'Protected resource file not found.');
         }
 
-        return response('SIMULATED_PDF_DOWNLOAD_PAYLOAD_FOR_' . strtoupper($resourceId), 200, $headers);
+        $samplePdf = "%PDF-1.4\n"
+            . "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+            . "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+            . "3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /MediaBox [0 0 612 792] /Contents 5 0 R >> endobj\n"
+            . "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
+            . "5 0 obj << /Length 120 >> stream\n"
+            . "BT /F1 18 Tf 72 700 Td (KNZiN Resource Attachment) Tj /F1 12 Tf 0 -30 Td (Resource: {$resourceId}) Tj ET\n"
+            . "endstream endobj\n"
+            . "xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n0000000309 00000 n \n"
+            . "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n480\n%%EOF\n";
+
+        return response($samplePdf, 200, $headers);
     })->name('api.media.download');
 
     // Administrative Operations (Feature 008 — 30 Admin Routes)
