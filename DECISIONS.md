@@ -401,7 +401,62 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
   2. **Live Broadcast Draw Badge Nullability (`DrawResource.php`, `DrawCard.tsx`)**:
      - `live_broadcast` draws emit `badge_label: null` and render no text badge on `DrawCard.tsx`, whereas `automated_electronic` draws retain their localized trust badge.
 
+---
+
+## [DEC-023] Unified Single-Dropdown Course Catalog Filtration, Direct 1-Click Cone Select Menu & Verified Completed-Order Purchase Accounting (`039-unified-catalog-filtration`) (2026-11-01)
+- **Status**: `IMPLEMENTED`
+- **Owner Approved Choices**:
+  - **A1 (Single Unified Cone `<Select>` Dropdown & Deletion of Previous Horizontal Category Bar)**: Mount a `44px` (`h-11`) Cone/Funnel icon `<SelectTrigger>` (`data-testid="catalog-funnel-trigger"`) directly beside the inline Search input (`data-testid="catalog-inline-search-input"`), opening a lightweight non-modal (`modal={false}`) anchored `<SelectPopover>` / `<SelectListBox>` dropdown across **all viewports (Desktop & Mobile)** where clicking any option immediately updates the courses grid and auto-closes the dropdown in 1 click (zero modal `Drawer` popup or `"Done"` step). Completely deleted the previous horizontal category tabs bar (`catalog-category-filter-bar` + sliding pill DOM/state code) from `CatalogClientView.tsx` and moved all dynamic Course Categories (`All Courses` + Admin CMS `custom_categories` + multi-category `course.categories`, honoring `coursesCms.show_category_filter`) directly into the Cone `<Select>` dropdown while leaving all Admin Dashboard category files 100% untouched.
+  - **A2 (6 Truth-Backed Sort Options)**: `featured` (`Featured / Default`), `most_purchased` (`Most Purchased`), `newest` (`Newest Added`), `most_tickets` (`Most Draw Tickets Included`), `price_asc` (`Lowest Price First`), and `price_desc` (`Highest Price First`). Excluded fake `"Highest Rated"` sorting because `rating_score` (`4.9`) has no database review table yet.
+  - **A3 (Saved Quick Filter)**: Included a 1-click `Saved / Bookmarked` item (`savedOnly`) inside the Cone Select dropdown backed by `useSavedCourses()`, updating Category option badge counts dynamically inside the dropdown while keeping all category options visible.
+  - **A4 (`Most Purchased` Authoritative Formula)**: `purchase_count = sales_base_count + completed_purchases_count` (counting strictly `orders.status = 'completed'` via `Course::scopeWithCompletedPurchasesCount()`), while preserving raw `sales_base_count` for Admin Course editing so saving a course never double-counts completed customer orders.
+  - **A5 (Free-Course Pinning Boundary)**: Free courses (`bundle_price_cents === 0`) are pinned first **only** on `featured` (`Default`), and follow pure chosen metric ordering on the other 5 sort modes.
+- **Architectural & Implementation Decisions**:
+  1. **Single-Key Versioned Catalog Cache & Cache-Bypass DoS Shield (`CatalogController::flushCatalogCache` & `index`)**:
+     - Caches a single base active-courses collection per version (`catalog_courses_active_v{N}`) and applies `sortCoursesCollection()`, `$category` filtering (120-char cap), and `$limit` clamping in-memory so random `?category=` / `?limit=` bot floods never bypass cache or pollute Redis, while `OrderService::fulfillOrder()` and `AdminCourseService::clearCatalogCache()` atomically increment `CACHE_VERSION_KEY`.
+  2. **Reusable Composable `<Select>` Primitive, Pure Category Helpers & Schwartzian Sort Parity (`select-dropdown.tsx` & `CatalogFilterControl.tsx`)**:
+     - Standardized reusable `Select`, `SelectTrigger`, `SelectPopover`, `SelectListBox`, `SelectItem`, and `FunnelConeIcon` primitives on `@radix-ui/react-dropdown-menu` (`0` extra npm dependencies), paired with pure `buildCatalogCategoryOptions()`, `filterCoursesByCategory()`, O(N) Schwartzian pre-parsed `sortCatalogCourses()`, and `isCatalogSortOption()` runtime allowlist validation.
 
 
 
 
+
+
+---
+
+## [DEC-024] End-to-End Full-Stack Performance Optimization, Adaptive Live-Draw Sync & Split Storage Cache Boundaries (`038-fullstack-performance-optimization`) (2026-11-01)
+- **Status**: `IMPLEMENTED`
+- **Owner Approved Choices**:
+  - **A1 (Target Scope)**: Full platform end-to-end across Public Storefront & Draws, Learner Hub/Media, Admin Dashboard/Analytics, Local Dev, and Render Free Single-Hoster container + external Aiven SSL MySQL.
+  - **A2 (Smart Adaptive Live-Draw Sync)**: `4s` (`4000ms`) sync on `/draws` & `/raffle` OR whenever any active draw countdown is within `5 minutes` (`<= 300s`) or a live spin is active; lightweight `30s` (`30000ms`) sync on all other visible pages; paused (`null`, `0` requests) when browser tab is hidden or offline (`resolveLiveBeltPollIntervalMs`).
+  - **A3 (Public Visuals vs. Protected Media Cache Boundary)**: Fast-cache public visuals (`/storage/(courses|draws|prizes|general|avatars)/*.(webp|png|jpe?g|gif|svg|avif|ico)` with `Cache-Control: public, max-age=86400, stale-while-revalidate=604800`) directly via Nginx (with `/index.php` cold-redeploy DB chunk fallback), while enforcing `Cache-Control: private, no-store, max-age=0`, `Content-Disposition: inline`, and nested `/storage/` PHP/CGI script execution blocking on all protected lesson PDFs, audio, videos (`/api/v1/media/*`, `/storage/course-materials/*`, `/storage/course-audio/*`, `/storage/course-videos/*`) and KYC/payout documents (`MASTER.md` Law 6).
+  - **A4 (`Do-Not-Remove` UI & Business Lock)**: Preserved 100% of existing visual aesthetics, `'Tajawal'`, `كنزين` orthography (`DEC-021`), routes, navigation links, footer attribution (`DigAge Solutions / ديجتال أيج`), 3-track draws, Moving Belt, 40% partner attribution, and checkout flows.
+- **Architectural & Implementation Decisions**:
+  1. **Laravel Route Compilation Unlock (`php artisan route:cache`)**:
+     - Extracted all 9 HTTP route closures in `routes/api.php` and `routes/web.php` into `HealthController`, `ProtectedMediaStreamController`, and `PublicStorageFallbackController`.
+  2. **Aiven SSL Persistent PDO Reuse & Pre-Cache `ca.pem` Boot**:
+     - `deploy/single-hoster/entrypoint.sh` materializes `storage/ca.pem` and writes `MYSQL_ATTR_SSL_CA`, `DB_PERSISTENT=true`, and `DB_CONNECT_TIMEOUT=5` *before* running `php artisan config:cache`, and configures a 512MB-safe dynamic PHP-FPM pool (`pm = dynamic`, `pm.max_children = 6`).
+  3. **Additive Hot-Path Indexes, Notification `category` Column & Single-Pass SQL Consolidation**:
+     - Migration `2026_11_01_000001_add_fullstack_performance_indexes.php` repairs `idx_orders_status_created`, adds composite indexes across `order_items`, `courses`, `course_parts`, `draws`, `draw_winners`, `tickets`, `affiliate_ledger_entries`, `analytics_sessions`, and `analytics_pageviews`, and adds + backfills indexed `notifications.category` (`DatabaseChannel` + `AppServiceProvider` `saving` hook).
+     - Consolidated `AffiliatePayoutService::getConsolidatedWalletBalances()` (`5 -> 1` query), `TicketController` `?summary=1` (`11+ -> <= 2` queries), `NotificationController::unreadCount()` (`1` aggregate query with `->reorder()`), `AdminAnalyticsController` (`42+ -> single-pass SQL aggregates + 15s versioned cache`), and packet-safe dynamic `@@max_allowed_packet` multi-row chunk inserts in `UploadedMediaAsset::persistFromFile()`.
+  4. **SSR `<HydrationBoundary>`, Closed-Overlay Deferral & Spurious-`403` Elimination**:
+     - `/[locale]/page.tsx` pre-fetches `courses`, `site-wide CMS`, `active draws`, and `concluded draws` in parallel via `HydrationBoundary`; `HeaderHUD` & `CatalogClientView` lazy-mount closed drawers/sheets via `next/dynamic(..., { ssr: false })`; `shouldProbeAdminCapabilities()` skips guaranteed-`403` `/admin/me` calls for non-admin learners while never granting client-side admin authority.
+
+---
+
+## [DEC-025] User-Friendly Bilingual Error Handling & CWE-209 Technical-Leak Firewall (`Frontend + Backend`) (2026-11-01)
+- **Status**: `IMPLEMENTED`
+- **Owner Approved Choices**:
+  - **A1 (Zero Technical/Code Strings in UI Across Both Dev & Prod)**: Never render raw JavaScript exceptions (`Cannot read properties of undefined`, `is not defined`, `TypeError`), HTTP status strings (`HTTP Error 500`, `Blob HTTP 404`), SQL/Eloquent exceptions (`SQLSTATE`, `No query results for model [App\Models\...]`), or internal capability slugs (`Missing capability: manage_draws`) anywhere in the UI—even in `development` mode. Technical diagnostics are logged strictly to `console.error` (frontend) and `Log::error` (backend).
+  - **A2 (Context-Matched User Error Surfaces)**: Inline plain-language field/form messages inside modals & forms (Login, Checkout, Payout, Profile), Retry cards for page/section loads, and `FeedbackDialog` / `Toast` for quick actions.
+  - **A3 (Clean Reassuring Crash Screens)**: `[locale]/error.tsx` and `app/global-error.tsx` display plain-language reassurance + `"Try Again"` (`إعادة المحاولة`) and `"Home"` (`الرئيسية`) buttons only—no reference codes and no monospace `error.message` box—with automatic full-page reload recovery on stale deployment `ChunkLoadError`s.
+  - **A4 (Full-Stack Scope & `Do-Not-Remove` Preservation)**: Full-stack Frontend + Backend bilingual API errors (`0` DB migrations), preserving 100% of existing navigation, CMS `system_notices` customization fields, `كنزين` orthography (`DEC-021`), and uncommitted work from `038` and `039`.
+- **Architectural & Implementation Decisions**:
+  1. **Central Frontend Error Classifier & Technical-Leak Firewall (`frontend/src/lib/user-error.ts`)**:
+     - Exports `isChunkLoadError()`, `isTechnicalOrUnsafeMessage()`, `resolveUserFacingError()`, and `getUserErrorMessage()`.
+     - Blocks JS runtime/bundler exceptions, raw HTTP/fetch errors, PHP/Laravel/SQL leaks, internal snake_case capability slugs, and cross-locale mismatches (English server strings on `/ar` or Arabic server strings on `/en`), translating every failure into clear localized guidance across 10 semantic categories (`network`, `timeout`, `chunk_stale`, `session_expired`, `forbidden`, `not_found`, `validation`, `conflict`, `PayloadTooLarge/RateLimit`, `server`).
+     - Wired centrally into `api-client.ts`, `field-error.tsx` (`extractApiFieldErrors` + `<FieldError />`), `AdminFeedbackContext.tsx` (`resolveAdminSaveError`), `FeedbackDialog.tsx`, `CmsFormLayout.tsx`, and all 43 public/learner/admin `catch` & render sites, plus `Array.isArray(...)` defensive `.length` guards in `SearchCommandDialog.tsx`, `search/page.tsx`, `profile/page.tsx`, and `CatalogFilterControl.tsx`.
+  2. **Hook-Safe Crash Boundaries & `MASTER.md` Law 2 Compliance (`[locale]/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`)**:
+     - Replaced the unsafe `try { useSiteWideCms() } catch {}` hook call in `[locale]/error.tsx` with `useContext(QueryClientContext)` reading cached `['public', 'site-wide', 'cms']` data without throwing when React Query context is absent, added root `app/global-error.tsx` (`<html>` + `<body>`), and replaced semantic background tints (`bg-destructive/10`, `bg-rose-500/10`, `bg-emerald-500/10`, `bg-red-50`) with neutral surfaces (`MASTER.md` Law 2).
+  3. **Backend Bilingual Locale Middleware & JSend Exception Firewall (`SetApiLocale.php`, `lang/ar/validation.php`, `bootstrap/app.php`)**:
+     - Prepended `SetApiLocale` middleware resolving `'ar'` or `'en'` from `X-Locale` -> `Accept-Language`, added complete Arabic validation rules & field attributes (`backend/lang/ar/validation.php`), localized all `bootstrap/app.php` JSend exception renderers (`401`, `403`, `404` model-leak scrub, `405`, `409`, `413`, `422`, `429`, `500` SQL/Throwable scrub), and localized remaining hardcoded English error strings across `EnsureAdminPrincipal`, `EnsureAdminCapability`, `AdminFormRequest`, `AffiliatePayoutController`, `AffiliatePayoutService`, `NotificationController`, `LessonPlaybackController`, `MediaProtectionService`, and `GoogleAuthService`.

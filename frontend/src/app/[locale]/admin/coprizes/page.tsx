@@ -33,7 +33,7 @@ export default function AdminCoPrizesPage() {
       await releaseCoPrize(serial);
       showSuccess(isAr ? 'تم صرف الحصة الشريكة بنجاح.' : 'Co-prize released successfully.');
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل صرف الجائزة.' : 'Failed to release co-prize.'));
+      showError(err, undefined, isAr ? 'تعذّر صرف الجائزة حالياً.' : 'Failed to release co-prize.');
     }
   };
 
@@ -47,7 +47,7 @@ export default function AdminCoPrizesPage() {
       showSuccess(isAr ? 'تم إلغاء الحصة الشريكة بنجاح.' : 'Co-prize revoked successfully.');
       setRevokingItem(null);
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل إلغاء الجائزة.' : 'Failed to revoke co-prize.'));
+      showError(err, undefined, isAr ? 'تعذّر إلغاء الجائزة حالياً.' : 'Failed to revoke co-prize.');
     }
   };
 

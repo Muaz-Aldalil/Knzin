@@ -84,6 +84,8 @@ export interface LearnerTicketsData {
 
 export interface UseLearnerTicketsOptions {
   enableCountdown?: boolean;
+  summaryOnly?: boolean;
+  enabled?: boolean;
 }
 
 const DEFAULT_WALLET: LearnerWalletSummary = {
@@ -103,6 +105,8 @@ const DEFAULT_WALLET: LearnerWalletSummary = {
 
 export function useLearnerTickets(options?: UseLearnerTicketsOptions) {
   const enableCountdown = options?.enableCountdown ?? false;
+  const summaryOnly = options?.summaryOnly ?? false;
+  const isQueryEnabled = options?.enabled ?? true;
   const hasToken = typeof window !== 'undefined' ? !!localStorage.getItem('knzin_auth_token') : false;
   const lastRequestTimestampRef = useRef<number>(0);
 
@@ -110,12 +114,13 @@ export function useLearnerTickets(options?: UseLearnerTicketsOptions) {
   const [syncedCurrentTimeMs, setSyncedCurrentTimeMs] = useState<number>(Date.now());
 
   const query = useQuery<LearnerTicketsData, ApiError>({
-    queryKey: ['learner', 'tickets'],
+    queryKey: summaryOnly ? ['learner', 'tickets', 'summary'] : ['learner', 'tickets'],
     queryFn: async () => {
       const requestStart = Date.now();
       lastRequestTimestampRef.current = requestStart;
 
-      const data = await apiClient<LearnerTicketsData>('/user/tickets');
+      const endpoint = summaryOnly ? '/user/tickets?summary=1' : '/user/tickets';
+      const data = await apiClient<LearnerTicketsData>(endpoint);
 
       // Discard stale out-of-order responses
       if (requestStart < lastRequestTimestampRef.current) {
@@ -133,9 +138,17 @@ export function useLearnerTickets(options?: UseLearnerTicketsOptions) {
 
       return data;
     },
-    enabled: hasToken,
+    enabled: hasToken && isQueryEnabled,
     staleTime: 60 * 1000,
-    refetchInterval: 2 * 60 * 1000,
+    refetchInterval: () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return false;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return false;
+      }
+      return 2 * 60 * 1000;
+    },
     refetchOnWindowFocus: false,
   });
 

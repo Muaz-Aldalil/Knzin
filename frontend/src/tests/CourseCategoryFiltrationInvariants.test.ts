@@ -10,33 +10,34 @@ function readSrcFile(relPath: string): string {
 }
 
 describe('Certified Curricula & Courses Multi-Category Filtration Invariants', () => {
-  it('renders interactive category filtration tabs, multi-filter course matching, and empty-filter reset in CatalogClientView', () => {
+  it('renders interactive category filtration inside the unified Cone Select dropdown, multi-filter course matching, and empty-filter reset in CatalogClientView', () => {
     const src = readSrcFile('components/catalog/CatalogClientView.tsx');
+    const controlSrc = readSrcFile('components/catalog/CatalogFilterControl.tsx');
 
     assert.match(
-      src,
-      /data-testid="catalog-category-filter-bar"/,
-      'CatalogClientView must render the category filtration bar with data-testid="catalog-category-filter-bar"'
+      controlSrc,
+      /data-testid="catalog-funnel-dropdown-menu"/,
+      'CatalogFilterControl must render the unified Cone Select dropdown menu'
     );
     assert.match(
-      src,
-      /role="tablist"/,
-      'Category filtration bar must use role="tablist" for accessibility'
+      controlSrc,
+      /data-testid="catalog-filter-category-all"/,
+      'Cone Select dropdown must include the All Courses category option'
     );
     assert.match(
-      src,
-      /data-testid="catalog-filter-tab-all"/,
-      'Category filtration bar must include the All Courses tab'
-    );
-    assert.match(
-      src,
+      controlSrc,
       /Array\.isArray\(course\.categories\)/,
-      'CatalogClientView must inspect course.categories array so a course linked to multiple filters appears under every linked filter tab'
+      'CatalogFilterControl must inspect course.categories array so a course linked to multiple filters appears under every linked category option'
+    );
+    assert.match(
+      src,
+      /filterCoursesByCategory\(/,
+      'CatalogClientView must filter courses by the active category selected inside the Cone dropdown'
     );
     assert.match(
       src,
       /filteredCourses\.slice\(0,\s*paginationState\.visibleCount\)\.map\(\(course\)/,
-      'Catalog grid must render filteredCourses sliced by paginationState.visibleCount based on the active category tab'
+      'Catalog grid must render filteredCourses sliced by paginationState.visibleCount based on the active category'
     );
     assert.match(
       src,
@@ -108,33 +109,24 @@ describe('Certified Curricula & Courses Multi-Category Filtration Invariants', (
     assert.equal(step3Ar.nextVisibleCount, 20);
   });
 
-  it('implements a pure DOM/CSS sliding active tab indicator and directional tab panel transition without external libraries or glassmorphism', () => {
+  it('removes the old horizontal category slider bar and consolidates category options into the solid Cone Select dropdown without external libraries or glassmorphism', () => {
     const src = readSrcFile('components/catalog/CatalogClientView.tsx');
+    const controlSrc = readSrcFile('components/catalog/CatalogFilterControl.tsx');
 
-    assert.match(
+    assert.doesNotMatch(
       src,
-      /data-testid="catalog-category-slider-track"/,
-      'CatalogClientView must render the inner relative slider track for deterministic RTL/LTR measurement'
+      /catalog-category-filter-bar|catalog-category-slider-track|catalog-category-slider-pill/,
+      'Old horizontal category filter bar and sliding pill DOM code must be completely removed from CatalogClientView'
     );
     assert.match(
       src,
-      /data-testid="catalog-category-slider-pill"/,
-      'CatalogClientView must render the sliding active pill element inside the category filter bar'
+      /data-testid="catalog-filtered-results-panel"/,
+      'CatalogClientView must wrap the filtered courses view in catalog-filtered-results-panel'
     );
     assert.match(
-      src,
-      /translate3d\(\$\{sliderMetrics\.x\}px,\s*\$\{sliderMetrics\.y\}px,\s*0\)/,
-      'Sliding pill must use hardware-accelerated translate3d positioning'
-    );
-    assert.match(
-      src,
-      /cubic-bezier\(0\.22,\s*1,\s*0\.36,\s*1\)/,
-      'Sliding pill must animate transform and width smoothly across intermediate tabs using a smooth cubic-bezier curve'
-    );
-    assert.match(
-      src,
-      /data-testid="catalog-category-tab-panel"/,
-      'CatalogClientView must wrap the filtered courses view in a directional slide/fade tab panel'
+      controlSrc,
+      /data-testid=\{`catalog-filter-category-\$\{cat\.key\}`\}/,
+      'CatalogFilterControl must render dynamic category options inside the Cone Select dropdown'
     );
     assert.doesNotMatch(
       src,
@@ -144,7 +136,7 @@ describe('Certified Curricula & Courses Multi-Category Filtration Invariants', (
     assert.doesNotMatch(
       src,
       /backdrop-blur/,
-      'CatalogClientView category tabs slider must preserve solid colors and backgrounds without glassmorphism'
+      'CatalogClientView must preserve solid colors and backgrounds without glassmorphism'
     );
   });
 

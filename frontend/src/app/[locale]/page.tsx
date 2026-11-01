@@ -1,6 +1,12 @@
 import type { Metadata } from 'next';
+import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
 import { setRequestLocale } from 'next-intl/server';
-import { getCatalogCoursesServer } from '@/lib/server-catalog';
+import {
+  getActiveDrawsServer,
+  getCatalogCoursesServer,
+  getConcludedDrawsServer,
+  getSiteWideCmsServer,
+} from '@/lib/server-catalog';
 import CatalogClientView from '@/components/catalog/CatalogClientView';
 import { JsonLdScript } from '@/components/seo/JsonLdScript';
 import { buildLocalizedMetadata, buildPlatformJsonLd } from '@/lib/seo';
@@ -32,13 +38,36 @@ export default async function CatalogPage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const courses = await getCatalogCoursesServer();
+  const [courses, siteWideCms, activeDraws, concludedDraws] = await Promise.all([
+    getCatalogCoursesServer(),
+    getSiteWideCmsServer(),
+    getActiveDrawsServer(),
+    getConcludedDrawsServer(),
+  ]);
+
+  const queryClient = new QueryClient();
+  if (courses.length > 0) {
+    queryClient.setQueryData(['courses'], courses);
+  }
+  if (siteWideCms) {
+    queryClient.setQueryData(['public', 'site-wide', 'cms'], siteWideCms);
+  }
+  if (activeDraws) {
+    queryClient.setQueryData(['draws', 'active'], {
+      ...activeDraws,
+      server_time_utc: new Date().toISOString(),
+    });
+  }
+  if (concludedDraws) {
+    queryClient.setQueryData(['draws', 'concluded'], concludedDraws);
+  }
+
   const jsonLd = buildPlatformJsonLd(locale, courses);
 
   return (
-    <>
+    <HydrationBoundary state={dehydrate(queryClient)}>
       <JsonLdScript id="knzin-platform-jsonld" data={jsonLd} />
       <CatalogClientView initialCourses={courses} />
-    </>
+    </HydrationBoundary>
   );
 }

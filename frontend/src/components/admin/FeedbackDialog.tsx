@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { getUserErrorMessage, isTechnicalOrUnsafeMessage } from '@/lib/user-error';
 
 export type FeedbackType = 'success' | 'error' | 'warning' | 'info';
 
@@ -57,6 +58,16 @@ export function FeedbackDialog({
   };
 
   const dialogTitle = title || (isAr ? defaultTitles[type].ar : defaultTitles[type].en);
+  const safeDialogMessage =
+    type === 'error' && isTechnicalOrUnsafeMessage(message, isAr ? 'ar' : 'en')
+      ? getUserErrorMessage(
+          message,
+          isAr ? 'ar' : 'en',
+          'حدث خطأ غير متوقع أثناء محاولة الحفظ. يرجى المحاولة مرة أخرى.',
+          'An unexpected error occurred while trying to save. Please try again.',
+          'save'
+        )
+      : message;
 
   const config = {
     success: {
@@ -124,7 +135,7 @@ export function FeedbackDialog({
               className="text-xs sm:text-sm text-content-secondary mt-1.5 leading-relaxed break-words"
               data-testid="admin-feedback-dialog-message"
             >
-              {message}
+              {safeDialogMessage}
             </p>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useLocale } from 'next-intl';
 import { useAdminSettings } from '@/hooks/admin/useAdminSettings';
 import { SettingsForm } from '@/components/admin/SettingsForm';
 import { AdminGuard } from '@/components/admin/AdminGuard';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { Loader2, Settings as SettingsIcon } from 'lucide-react';
 
 export default function AdminSettingsPage() {
@@ -34,8 +35,8 @@ export default function AdminSettingsPage() {
             </p>
           </div>
         ) : isError ? (
-          <div className="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm">
-            {error?.message || (isAr ? 'حدث خطأ أثناء تحميل الإعدادات.' : 'Failed to load settings.')}
+          <div className="p-6 rounded-2xl bg-surface border border-border-subtle text-content-primary text-sm">
+            {getUserErrorMessage(error, locale, 'تعذّر تحميل الإعدادات حالياً. يرجى المحاولة مرة أخرى.', 'Failed to load settings. Please try again.', 'load')}
           </div>
         ) : settings ? (
           <SettingsForm settings={settings} />

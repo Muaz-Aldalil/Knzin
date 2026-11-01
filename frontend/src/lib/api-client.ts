@@ -4,6 +4,13 @@
  * Sanctum Bearer tokens, and base configuration.
  */
 
+import {
+  isTechnicalOrUnsafeMessage,
+  normalizeErrorLocale,
+  resolveUserFacingError,
+  type UserErrorAction,
+} from './user-error';
+
 export interface JSendSuccess<T = any> {
   status: 'success';
   data: T;
@@ -113,6 +120,17 @@ export async function apiClient<T = any>(
 
   const baseUrl = getApiBaseUrl();
   const url = endpoint.startsWith('http') ? endpoint : `${baseUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+  const method = (options.method || 'GET').toUpperCase();
+  const activeLocale = normalizeErrorLocale(headers['X-Locale'] || headers['Accept-Language']);
+  const isArLocale = activeLocale === 'ar';
+  const requestAction: UserErrorAction =
+    method === 'GET' || method === 'HEAD'
+      ? 'load'
+      : method === 'DELETE'
+        ? 'delete'
+        : isFormData
+          ? 'upload'
+          : 'save';
 
   let response: Response;
   try {
@@ -121,10 +139,14 @@ export async function apiClient<T = any>(
       headers,
     });
   } catch (networkErr: any) {
-    const isArLocale = headers['X-Locale'] === 'ar';
-    const offlineMessage = isArLocale
-      ? 'تعذر الاتصال بالخادم بسبب انقطاع الإنترنت أو تعذر الوصول للشبكة. لم يتم حفظ تعديلاتك بعد — يرجى التحقق من الاتصال والمحاولة مرة أخرى.'
-      : 'Unable to reach the server due to an internet disconnection or network failure. Your changes were not saved — please check your connection and try again.';
+    const offlineMessage =
+      requestAction === 'load'
+        ? isArLocale
+          ? 'تعذّر الاتصال بالمنصة حالياً بسبب انقطاع الإنترنت أو تعذر الوصول للشبكة. يرجى التحقق من اتصالك والمحاولة مرة أخرى.'
+          : 'Unable to reach the server due to an internet disconnection or network issue. Please check your connection and try again.'
+        : isArLocale
+          ? 'تعذّر الاتصال بالخادم بسبب انقطاع الإنترنت أو تعذر الوصول للشبكة. لم يتم حفظ تعديلاتك بعد — يرجى التحقق من الاتصال والمحاولة مرة أخرى.'
+          : 'Unable to reach the server due to an internet disconnection or network failure. Your changes were not saved — please check your connection and try again.';
     throw new ApiError(
       offlineMessage,
       'ERR_NETWORK_OFFLINE',
@@ -146,26 +168,50 @@ export async function apiClient<T = any>(
 
   if (!isJson) {
     if (!response.ok) {
-      throw new ApiError(`HTTP Error ${response.status}`, 'ERR_HTTP', response.status);
+      const friendlyMsg = resolveUserFacingError(
+        { httpStatus: response.status, code: 'ERR_HTTP' },
+        { locale: activeLocale, action: requestAction }
+      ).message;
+      throw new ApiError(friendlyMsg, 'ERR_HTTP', response.status);
     }
     return {} as T;
   }
 
-  const data: JSendResponse<T> = await response.json();
+  let data: JSendResponse<T>;
+  try {
+    data = await response.json();
+  } catch {
+    const friendlyMsg = resolveUserFacingError(
+      { httpStatus: response.status || 500, code: 'ERR_INVALID_RESPONSE' },
+      { locale: activeLocale, action: requestAction }
+    ).message;
+    throw new ApiError(friendlyMsg, 'ERR_INVALID_RESPONSE', response.status || 500);
+  }
 
   if (data.status === 'fail') {
     const rawError = (data as any).error;
-    const msg =
+    const localizedServerMsg = isArLocale
+      ? (data as any).message_ar || rawError?.message_ar
+      : (data as any).message_en || rawError?.message_en;
+    const rawMsg =
+      localizedServerMsg ||
       (data as any).message ||
       (typeof rawError === 'string' ? rawError : rawError?.message) ||
-      'Request failed';
+      '';
     const code =
       (data as any).code ||
       (typeof rawError === 'object' ? rawError?.code : undefined) ||
       'ERR_FAIL';
 
+    const safeMsg = !isTechnicalOrUnsafeMessage(rawMsg, activeLocale)
+      ? rawMsg.trim()
+      : resolveUserFacingError(
+          { message: rawMsg, code, httpStatus: response.status, errors: data.errors },
+          { locale: activeLocale, action: requestAction }
+        ).message;
+
     throw new ApiError(
-      msg,
+      safeMsg,
       code,
       response.status,
       data.errors,
@@ -174,13 +220,30 @@ export async function apiClient<T = any>(
   }
 
   if (data.status === 'error') {
-    throw new ApiError(data.message, data.code || 'ERR_INTERNAL_SERVER', response.status);
+    const code = data.code || 'ERR_INTERNAL_SERVER';
+    const safeMsg =
+      response.status < 500 && !isTechnicalOrUnsafeMessage(data.message, activeLocale)
+        ? data.message.trim()
+        : resolveUserFacingError(
+            { message: data.message, code, httpStatus: response.status },
+            { locale: activeLocale, action: requestAction }
+          ).message;
+    throw new ApiError(safeMsg, code, response.status);
   }
 
   if (!response.ok) {
+    const rawMsg = (data as any)?.message || '';
+    const code = (data as any)?.code || 'ERR_HTTP';
+    const safeMsg =
+      response.status < 500 && !isTechnicalOrUnsafeMessage(rawMsg, activeLocale)
+        ? rawMsg.trim()
+        : resolveUserFacingError(
+            { message: rawMsg, code, httpStatus: response.status, errors: (data as any)?.errors },
+            { locale: activeLocale, action: requestAction }
+          ).message;
     throw new ApiError(
-      (data as any)?.message || `HTTP Error ${response.status}`,
-      (data as any)?.code || 'ERR_HTTP',
+      safeMsg,
+      code,
       response.status,
       (data as any)?.errors
     );

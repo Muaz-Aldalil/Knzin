@@ -14,6 +14,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useSimulatorActions, SimulatorTransactionData } from '@/hooks/usePaymentSimulator';
+import { getUserErrorMessage } from '@/lib/user-error';
 
 interface SimulatorDeckProps {
   transactionData: SimulatorTransactionData;
@@ -58,7 +59,7 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
         }, 1200);
       }
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'فشلت معالجة إشعار السداد.' });
+      setFeedback({ type: 'error', message: getUserErrorMessage(err, locale, 'تعذّرت معالجة إشعار السداد.', 'Unable to process payment notification.') });
     }
   };
 
@@ -68,7 +69,7 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
       await triggerFailure({ reason: 'insufficient_funds' });
       setFeedback({ type: 'info', message: 'تم تسجيل فشل المعاملة بنجاح.' });
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'فشل تحديث المعاملة.' });
+      setFeedback({ type: 'error', message: getUserErrorMessage(err, locale, 'تعذّر تحديث حالة المعاملة.', 'Unable to update transaction status.') });
     }
   };
 
@@ -97,7 +98,7 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
       await triggerReplay({ amountIqd: transaction.amount_iqd });
       setFeedback({ type: 'success', message: 'تم فحص تكرار الإشعار بنجاح: تم قبول الطلب دون تكرار أي تذاكر أو عمولات (Idempotent OK).' });
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'حدث خطأ أثناء اختبار تكرار الإشعار.' });
+      setFeedback({ type: 'error', message: getUserErrorMessage(err, locale, 'حدث خلل أثناء اختبار تكرار الإشعار.', 'An issue occurred while testing duplicate notification.') });
     }
   };
 
@@ -107,7 +108,7 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
       await triggerReconcile();
       setFeedback({ type: 'success', message: 'تم استرداد المعاملة واستيفاء الطلب بنجاح عبر محرك التسوية.' });
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'فشلت تسوية المعاملة.' });
+      setFeedback({ type: 'error', message: getUserErrorMessage(err, locale, 'تعذّرت تسوية المعاملة حالياً.', 'Unable to reconcile transaction right now.') });
     }
   };
 
@@ -117,7 +118,7 @@ export default function SimulatorDeck({ transactionData, onSuccessRedirect }: Si
       await triggerRefund();
       setFeedback({ type: 'info', message: 'تم استرداد المعاملة وإنشاء قيد عكسي مخصوم في سجل المسوق بنجاح.' });
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'فشل تنفيذ الاسترداد.' });
+      setFeedback({ type: 'error', message: getUserErrorMessage(err, locale, 'تعذّر تنفيذ الاسترداد حالياً.', 'Unable to process refund right now.') });
     }
   };
 

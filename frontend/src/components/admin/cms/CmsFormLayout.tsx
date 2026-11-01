@@ -21,6 +21,7 @@ import {
   useAdminFeedback,
   getLastFeedbackTimestamp,
 } from '@/components/admin/AdminFeedbackContext';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { useCmsLiveDraft, setCmsLiveDraft } from '@/hooks/admin/useAdminCms';
 import { HeroGrandPrizeCountdown } from '@/components/draws/HeroGrandPrizeCountdown';
 import { LatestThreeWinnersRow } from '@/components/draws/LatestThreeWinnersRow';
@@ -160,6 +161,45 @@ function applyPathUpdate(source: Record<string, any>, path: string, nextValue: a
   return clone;
 }
 
+export const CMS_DESKTOP_PREVIEW_WIDTH = 1280;
+export const CMS_MOBILE_PREVIEW_WIDTH = 390;
+
+export interface CmsPreviewStageGeometry {
+  targetWidth: number;
+  scale: number;
+  isScaled: boolean;
+  scaledWidth: number;
+  scaledHeight: number;
+  scalePercent: number;
+}
+
+export function computeCmsPreviewStageGeometry(
+  viewport: 'desktop' | 'mobile',
+  availableWidth: number,
+  unscaledHeight: number
+): CmsPreviewStageGeometry {
+  const targetWidth =
+    viewport === 'desktop' ? CMS_DESKTOP_PREVIEW_WIDTH : CMS_MOBILE_PREVIEW_WIDTH;
+  const safeAvailable =
+    Number.isFinite(availableWidth) && availableWidth > 0 ? availableWidth : targetWidth;
+  const scale = Math.min(1, Number((safeAvailable / targetWidth).toFixed(4)));
+  const isScaled = scale < 0.999;
+  const scaledWidth = isScaled ? Math.round(targetWidth * scale) : targetWidth;
+  const scaledHeight =
+    Number.isFinite(unscaledHeight) && unscaledHeight > 0
+      ? Math.ceil(unscaledHeight * scale)
+      : 0;
+
+  return {
+    targetWidth,
+    scale,
+    isScaled,
+    scaledWidth,
+    scaledHeight,
+    scalePercent: Math.round(scale * 100),
+  };
+}
+
 export function CmsFormLayout({
   title,
   description,
@@ -178,14 +218,29 @@ export function CmsFormLayout({
   const { showSuccess, showError } = useAdminFeedback();
   const liveDraft = useCmsLiveDraft();
   const formContainerRef = useRef<HTMLDivElement | null>(null);
+  const previewHostRef = useRef<HTMLDivElement | null>(null);
+  const previewStageRef = useRef<HTMLDivElement | null>(null);
 
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewLocale, setPreviewLocale] = useState<'ar' | 'en'>(isAr ? 'ar' : 'en');
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [activeSubBlock, setActiveSubBlock] = useState<string>('');
+  const [previewHostWidth, setPreviewHostWidth] = useState<number>(0);
+  const [previewStageHeight, setPreviewStageHeight] = useState<number>(0);
 
   const sectionKey = liveDraft.section || '';
   const subBlockTabs = useMemo(() => SECTION_SUBBLOCKS[sectionKey] || [], [sectionKey]);
+  const isDesktopPreview = previewViewport === 'desktop';
+
+  const previewGeometry = useMemo(
+    () =>
+      computeCmsPreviewStageGeometry(
+        previewViewport,
+        previewHostWidth,
+        previewStageHeight
+      ),
+    [previewViewport, previewHostWidth, previewStageHeight]
+  );
 
   useEffect(() => {
     if (subBlockTabs.length > 0 && !subBlockTabs.some((t) => t.id === activeSubBlock)) {
@@ -198,6 +253,54 @@ export function CmsFormLayout({
   useEffect(() => {
     bindFormInputsToDraftPaths(formContainerRef.current, liveDraft.content);
   }, [liveDraft.section, liveDraft.content, children]);
+
+  useEffect(() => {
+    if (!isPreviewOpen) return;
+    const hostEl = previewHostRef.current;
+    const stageEl = previewStageRef.current;
+
+    const measure = () => {
+      if (hostEl) {
+        const nextWidth = hostEl.clientWidth;
+        if (nextWidth > 0) {
+          setPreviewHostWidth((prev) => (prev === nextWidth ? prev : nextWidth));
+        }
+      }
+      if (stageEl) {
+        const nextHeight = stageEl.offsetHeight;
+        if (nextHeight > 0) {
+          setPreviewStageHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+        }
+      }
+    };
+
+    measure();
+    const rafId = typeof window !== 'undefined' ? window.requestAnimationFrame(measure) : 0;
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => {
+        if (rafId && typeof window !== 'undefined') window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    const observer = new ResizeObserver(() => {
+      measure();
+    });
+    if (hostEl) observer.observe(hostEl);
+    if (stageEl) observer.observe(stageEl);
+
+    return () => {
+      if (rafId && typeof window !== 'undefined') window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [
+    isPreviewOpen,
+    previewViewport,
+    previewLocale,
+    activeSubBlock,
+    sectionKey,
+    liveDraft.content,
+  ]);
 
   const handleFormMutation = (e: React.FormEvent<HTMLDivElement>) => {
     const target = e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
@@ -239,58 +342,177 @@ export function CmsFormLayout({
     // 1. HERO SECTION SUB-BLOCKS
     if (sectionKey === 'hero') {
       if (activeSubBlock === 'countdown_card') {
+        const countdownSummaryBar = (
+          <div className="rounded-xl bg-surface border border-border-subtle p-4 flex items-center justify-between gap-3 text-xs text-content-secondary">
+            <span>
+              {pick(
+                'timer_label_ar',
+                'timer_label_en',
+                pAr ? 'العد التنازلي للسحب القادم' : 'Next Draw Countdown'
+              )}
+            </span>
+            <span className="font-bold text-primary">
+              {c.timer_active === false
+                ? pAr
+                  ? 'العد التنازلي مخفي'
+                  : 'Timer Hidden'
+                : pAr
+                  ? 'يظهر تلقائياً عند إضافة سحب نشط'
+                  : 'Displays automatically when an active draw exists'}
+            </span>
+          </div>
+        );
+
+        if (isDesktopPreview) {
+          return (
+            <div
+              data-testid="cms-hero-desktop-showcase-countdown"
+              className="grid grid-cols-2 gap-6 items-start"
+            >
+              <div className="w-full min-w-0 opacity-75">
+                <LatestThreeWinnersRow />
+              </div>
+              <div className="w-full min-w-0 rounded-2xl border-2 border-primary/50 bg-surface/40 p-4 space-y-3">
+                <HeroGrandPrizeCountdown />
+                {countdownSummaryBar}
+              </div>
+            </div>
+          );
+        }
+
         return (
           <div className="space-y-3">
             <HeroGrandPrizeCountdown />
-            <div className="rounded-xl bg-surface border border-border-subtle p-4 flex items-center justify-between text-xs text-content-secondary">
-              <span>{pick('timer_label_ar', 'timer_label_en', pAr ? 'العد التنازلي للسحب القادم' : 'Next Draw Countdown')}</span>
-              <span className="font-bold text-primary">
-                {c.timer_active === false
-                  ? pAr ? 'العد التنازلي مخفي' : 'Timer Hidden'
-                  : pAr ? 'يظهر تلقائياً عند إضافة سحب نشط' : 'Displays automatically when an active draw exists'}
-              </span>
-            </div>
+            {countdownSummaryBar}
           </div>
         );
       }
       if (activeSubBlock === 'latest_winners') {
+        const winnersSummaryBar = (
+          <div className="rounded-xl bg-surface border border-border-subtle p-4 flex items-center justify-between gap-3 text-xs text-content-secondary">
+            <span className="font-bold text-content-primary">
+              {pick(
+                'latest_winners_title_ar',
+                'latest_winners_title_en',
+                pAr ? 'آخر الفائزين في السحوبات' : 'Recent Draw Winners'
+              )}
+            </span>
+            <span className="px-3 py-1 rounded-full bg-primary text-white font-bold">
+              {pick(
+                'latest_winners_cta_ar',
+                'latest_winners_cta_en',
+                pAr ? 'استكشف جميع الفائزين' : 'Explore all'
+              )}
+            </span>
+          </div>
+        );
+
+        if (isDesktopPreview) {
+          return (
+            <div
+              data-testid="cms-hero-desktop-showcase-winners"
+              className="grid grid-cols-2 gap-6 items-start"
+            >
+              <div className="w-full min-w-0 rounded-2xl border-2 border-primary/50 bg-surface/40 p-4 space-y-3">
+                <LatestThreeWinnersRow />
+                {winnersSummaryBar}
+              </div>
+              <div className="w-full min-w-0 opacity-75">
+                <HeroGrandPrizeCountdown />
+              </div>
+            </div>
+          );
+        }
+
         return (
           <div className="space-y-3">
             <LatestThreeWinnersRow />
-            <div className="rounded-xl bg-surface border border-border-subtle p-4 flex items-center justify-between text-xs text-content-secondary">
-              <span className="font-bold text-content-primary">
-                {pick('latest_winners_title_ar', 'latest_winners_title_en', pAr ? 'آخر الفائزين في السحوبات' : 'Recent Draw Winners')}
-              </span>
-              <span className="px-3 py-1 rounded-full bg-primary text-white font-bold">
-                {pick('latest_winners_cta_ar', 'latest_winners_cta_en', pAr ? 'استكشف جميع الفائزين' : 'Explore all')}
-              </span>
+            {winnersSummaryBar}
+          </div>
+        );
+      }
+
+      const heroImageUrl = typeof c.hero_image_url === 'string' ? c.hero_image_url.trim() : '';
+
+      if (isDesktopPreview) {
+        return (
+          <div
+            data-testid="cms-hero-banner-desktop-stage"
+            className="rounded-2xl bg-surface border border-border-subtle p-8 space-y-6"
+          >
+            <div className="grid grid-cols-12 gap-8 items-center">
+              <div className={`${heroImageUrl ? 'col-span-7' : 'col-span-12'} space-y-4`}>
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-sm font-bold text-primary">
+                  {pick('badge_ar', 'badge_en')}
+                </span>
+                <h2 className="text-4xl font-black text-content-primary leading-tight">
+                  {pick('heading_ar', 'heading_en')}
+                </h2>
+                <p className="text-base text-content-secondary leading-relaxed max-w-2xl">
+                  {pick('subheading_ar', 'subheading_en')}
+                </p>
+                <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                  {pick('primary_cta_label_ar', 'primary_cta_label_en') && (
+                    <span className="px-6 py-3 rounded-xl bg-primary text-white text-sm font-bold">
+                      {pick('primary_cta_label_ar', 'primary_cta_label_en')}
+                    </span>
+                  )}
+                  {pick('secondary_cta_label_ar', 'secondary_cta_label_en') && (
+                    <span className="px-5 py-3 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-sm font-bold">
+                      {pick('secondary_cta_label_ar', 'secondary_cta_label_en')}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {heroImageUrl && (
+                <div className="col-span-5 rounded-2xl overflow-hidden border border-border-subtle bg-surface-secondary aspect-[16/10]">
+                  <img
+                    src={heroImageUrl}
+                    alt={pick('heading_ar', 'heading_en')}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
             </div>
           </div>
         );
       }
+
       return (
-        <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+        <div
+          data-testid="cms-hero-banner-mobile-stage"
+          className="rounded-2xl bg-surface border border-border-subtle p-5 space-y-3.5"
+        >
           <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
             {pick('badge_ar', 'badge_en')}
           </span>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-content-primary leading-snug">
+          <h2 className="text-xl font-extrabold text-content-primary leading-snug">
             {pick('heading_ar', 'heading_en')}
           </h2>
-          <p className="text-sm text-content-secondary leading-relaxed max-w-[65ch]">
+          <p className="text-xs text-content-secondary leading-relaxed">
             {pick('subheading_ar', 'subheading_en')}
           </p>
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-col items-stretch gap-2.5 pt-1">
             {pick('primary_cta_label_ar', 'primary_cta_label_en') && (
-              <span className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold">
+              <span className="w-full inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold">
                 {pick('primary_cta_label_ar', 'primary_cta_label_en')}
               </span>
             )}
             {pick('secondary_cta_label_ar', 'secondary_cta_label_en') && (
-              <span className="px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-xs font-bold">
+              <span className="w-full inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-primary text-xs font-bold">
                 {pick('secondary_cta_label_ar', 'secondary_cta_label_en')}
               </span>
             )}
           </div>
+          {heroImageUrl && (
+            <div className="rounded-xl overflow-hidden border border-border-subtle bg-surface-secondary aspect-[16/9]">
+              <img
+                src={heroImageUrl}
+                alt={pick('heading_ar', 'heading_en')}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -304,55 +526,65 @@ export function CmsFormLayout({
         const previewSocialLinks = resolveSocialLinks(c);
         return (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-surface border border-border-subtle p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-content-primary">
-                  {pAr
-                    ? 'معاينة شريط أيقونات التواصل في قائمة الهاتف (Mobile More Drawer)'
-                    : 'Mobile "More" Drawer Social Icons Row Preview'}
-                </span>
-                <span className="font-semibold text-primary tabular-nums">
-                  <bdi dir="ltr">{previewSocialLinks.length}</bdi>{' '}
-                  {pAr ? 'أيقونات ظاهرة' : 'visible'}
-                </span>
-              </div>
-              {previewSocialLinks.length > 0 ? (
-                <div
-                  className={`flex items-center ${
-                    previewSocialLinks.length >= 5 ? 'justify-between gap-2' : 'justify-center gap-3'
-                  } max-w-md mx-auto px-1`}
-                >
-                  {previewSocialLinks.map((social) => {
-                    const SocialIcon = social.icon;
-                    return (
-                      <a
-                        key={social.id}
-                        href={social.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={social.label}
-                        className="w-11 h-11 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary border border-border-subtle flex items-center justify-center text-content-secondary hover:text-primary transition-colors"
-                      >
-                        <SocialIcon className="w-4 h-4" />
-                      </a>
-                    );
-                  })}
+            {!isDesktopPreview && (
+              <div className="rounded-2xl bg-surface border border-border-subtle p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-content-primary">
+                    {pAr
+                      ? 'معاينة شريط أيقونات التواصل في قائمة الهاتف (Mobile More Drawer)'
+                      : 'Mobile "More" Drawer Social Icons Row Preview'}
+                  </span>
+                  <span className="font-semibold text-primary tabular-nums">
+                    <bdi dir="ltr">{previewSocialLinks.length}</bdi>{' '}
+                    {pAr ? 'أيقونات ظاهرة' : 'visible'}
+                  </span>
                 </div>
-              ) : (
-                <p className="text-xs text-content-muted text-center py-2">
-                  {pAr
-                    ? 'جميع منصات التواصل معطّلة حالياً — سيختفي شريط الأيقونات تلقائياً.'
-                    : 'All social platforms are disabled — the social row is cleanly hidden.'}
-                </p>
-              )}
-            </div>
+                {previewSocialLinks.length > 0 ? (
+                  <div
+                    className={`flex items-center ${
+                      previewSocialLinks.length >= 5
+                        ? 'justify-between gap-2'
+                        : 'justify-center gap-3'
+                    } max-w-md mx-auto px-1`}
+                  >
+                    {previewSocialLinks.map((social) => {
+                      const SocialIcon = social.icon;
+                      return (
+                        <a
+                          key={social.id}
+                          href={social.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={social.label}
+                          className="w-11 h-11 rounded-xl bg-surface-secondary/70 hover:bg-surface-secondary border border-border-subtle flex items-center justify-center text-content-secondary hover:text-primary transition-colors"
+                        >
+                          <SocialIcon className="w-4 h-4" />
+                        </a>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-content-muted text-center py-2">
+                    {pAr
+                      ? 'جميع منصات التواصل معطّلة حالياً — سيختفي شريط الأيقونات تلقائياً.'
+                      : 'All social platforms are disabled — the social row is cleanly hidden.'}
+                  </p>
+                )}
+              </div>
+            )}
             <Footer />
           </div>
         );
       }
       if (activeSubBlock === 'whatsapp') {
         return (
-          <div className="rounded-2xl bg-surface border border-border-subtle p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div
+            className={`rounded-2xl bg-surface border border-border-subtle flex ${
+              isDesktopPreview
+                ? 'flex-row items-center justify-between p-8 gap-6'
+                : 'flex-col items-start justify-between p-5 gap-4'
+            }`}
+          >
             <div className="space-y-1">
               <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-emerald-400">
                 {c.whatsapp_enabled !== false
@@ -363,31 +595,42 @@ export function CmsFormLayout({
                     ? 'زر واتساب معطّل'
                     : 'WhatsApp Button Disabled'}
               </span>
-              <p className="text-sm font-bold text-content-primary">
+              <p className={`${isDesktopPreview ? 'text-base' : 'text-sm'} font-bold text-content-primary`}>
                 {pick('whatsapp_greeting_ar', 'whatsapp_greeting_en')}
               </p>
-              <p className="text-xs font-mono text-content-secondary">{c.whatsapp_url}</p>
+              <p className="text-xs font-mono text-content-secondary">
+                <bdi dir="ltr">{c.whatsapp_url}</bdi>
+              </p>
             </div>
-            <span className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shrink-0">
+            <span
+              className={`px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shrink-0 ${
+                isDesktopPreview ? '' : 'w-full text-center'
+              }`}
+            >
               {pick('whatsapp_button_label_ar', 'whatsapp_button_label_en')}
             </span>
           </div>
         );
       }
       const steps = Array.isArray(c.how_it_works_steps) ? c.how_it_works_steps : [];
+      const stepsGridClass = isDesktopPreview
+        ? steps.length >= 4
+          ? 'grid-cols-4 gap-4'
+          : 'grid-cols-2 gap-4'
+        : 'grid-cols-1 gap-3';
       return (
-        <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+        <div className={`rounded-2xl bg-surface border border-border-subtle ${isDesktopPreview ? 'p-8' : 'p-5'} space-y-4`}>
           <div>
-            <h3 className="text-lg font-extrabold text-content-primary">
+            <h3 className={`${isDesktopPreview ? 'text-2xl' : 'text-lg'} font-extrabold text-content-primary`}>
               {pick('how_it_works_title_ar', 'how_it_works_title_en')}
             </h3>
-            <p className="text-xs text-content-secondary mt-1">
+            <p className={`${isDesktopPreview ? 'text-sm' : 'text-xs'} text-content-secondary mt-1`}>
               {pick('how_it_works_subtitle_ar', 'how_it_works_subtitle_en')}
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={`grid ${stepsGridClass}`}>
             {steps.map((st: any, idx: number) => (
-              <div key={idx} className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle space-y-1">
+              <div key={idx} className="p-4 rounded-xl bg-surface-secondary border border-border-subtle space-y-1.5">
                 <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary tabular-nums">
                   {pAr ? st.badge_ar : st.badge_en}
                 </span>
@@ -406,20 +649,26 @@ export function CmsFormLayout({
 
     // 3. FAQ ACCORDION
     if (sectionKey === 'referral_faq') {
-      return <FaqAccordion kycSlot={null} />;
+      return <FaqAccordion kycSlot={null} className={isDesktopPreview ? 'my-6' : 'my-2'} />;
     }
 
     // 4. COURSES DISPLAY
     if (sectionKey === 'courses_display') {
       const cats = Array.isArray(c.custom_categories) ? c.custom_categories : [];
       return (
-        <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className={`rounded-2xl bg-surface border border-border-subtle ${isDesktopPreview ? 'p-8 space-y-6' : 'p-5 space-y-4'}`}>
+          <div
+            className={`flex ${
+              isDesktopPreview
+                ? 'flex-col items-center text-center max-w-2xl mx-auto gap-2'
+                : 'flex-wrap items-center justify-between gap-2'
+            }`}
+          >
             <div>
-              <h2 className="text-lg font-extrabold text-content-primary">
+              <h2 className={`${isDesktopPreview ? 'text-3xl' : 'text-lg'} font-extrabold text-content-primary`}>
                 {pick('section_title_ar', 'section_title_en')}
               </h2>
-              <p className="text-xs text-content-secondary mt-1">
+              <p className={`${isDesktopPreview ? 'text-sm' : 'text-xs'} text-content-secondary mt-1`}>
                 {pick('section_subtitle_ar', 'section_subtitle_en')}
               </p>
             </div>
@@ -430,7 +679,7 @@ export function CmsFormLayout({
             )}
           </div>
           {c.show_category_filter !== false && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className={`flex flex-wrap items-center ${isDesktopPreview ? 'justify-center' : ''} gap-2 pt-1`}>
               <span className="px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-bold">
                 {pick('all_filter_label_ar', 'all_filter_label_en', pAr ? 'الكل' : 'All')}
               </span>
@@ -452,29 +701,29 @@ export function CmsFormLayout({
     if (sectionKey === 'draw_content') {
       if (activeSubBlock === 'podcast_header') {
         return (
-          <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-3">
+          <div className={`rounded-2xl bg-surface border border-border-subtle ${isDesktopPreview ? 'p-8' : 'p-5'} space-y-3`}>
             <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
               {pick('verified_badge_ar', 'verified_badge_en', pAr ? 'بث مباشر وبودكاست' : 'Live Stream & Podcast')}
             </span>
-            <h3 className="text-lg font-extrabold text-content-primary">
+            <h3 className={`${isDesktopPreview ? 'text-2xl' : 'text-lg'} font-extrabold text-content-primary`}>
               {pick('podcast_title_ar', 'podcast_title_en')}
             </h3>
-            <p className="text-xs text-content-secondary leading-relaxed">
+            <p className={`${isDesktopPreview ? 'text-sm max-w-3xl' : 'text-xs'} text-content-secondary leading-relaxed`}>
               {pick('podcast_description_ar', 'podcast_description_en')}
             </p>
           </div>
         );
       }
       return (
-        <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+        <div className={`rounded-2xl bg-surface border border-border-subtle ${isDesktopPreview ? 'p-8' : 'p-5'} space-y-4`}>
           <div>
             <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-amber-400">
               {pick('hall_of_fame_badge_ar', 'hall_of_fame_badge_en')}
             </span>
-            <h3 className="text-lg font-extrabold text-content-primary mt-1">
+            <h3 className={`${isDesktopPreview ? 'text-2xl' : 'text-lg'} font-extrabold text-content-primary mt-1`}>
               {pick('hall_of_fame_title_ar', 'hall_of_fame_title_en')}
             </h3>
-            <p className="text-xs text-content-secondary mt-0.5">
+            <p className={`${isDesktopPreview ? 'text-sm' : 'text-xs'} text-content-secondary mt-0.5`}>
               {pick('hall_of_fame_subtitle_ar', 'hall_of_fame_subtitle_en')}
             </p>
           </div>
@@ -516,7 +765,11 @@ export function CmsFormLayout({
       }
       if (activeSubBlock === 'coprize_policy') {
         return (
-          <div className="rounded-2xl bg-surface border border-border-subtle p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div
+            className={`rounded-2xl bg-surface border border-border-subtle grid ${
+              isDesktopPreview ? 'grid-cols-2 gap-6 p-8' : 'grid-cols-1 gap-4 p-5'
+            }`}
+          >
             <div className="p-4 rounded-xl bg-surface-secondary border border-border-subtle space-y-1.5">
               <h4 className="text-sm font-bold text-emerald-400">
                 {pick('coprize_rules_title_ar', 'coprize_rules_title_en')}
@@ -574,7 +827,7 @@ export function CmsFormLayout({
     const faqList = Array.isArray(c.faq_items) ? c.faq_items : Array.isArray(c.items) ? c.items : [];
 
     return (
-      <div className="rounded-2xl bg-surface border border-border-subtle p-6 space-y-4">
+      <div className={`rounded-2xl bg-surface border border-border-subtle ${isDesktopPreview ? 'p-8 space-y-5' : 'p-5 space-y-3.5'}`}>
         {entries.map(([key, val]) => {
           const baseKey = key.slice(0, -3);
           if (Array.isArray(val)) {
@@ -603,7 +856,7 @@ export function CmsFormLayout({
           }
           if (baseKey.includes('title') || baseKey.includes('headline') || baseKey.includes('heading')) {
             return (
-              <h3 key={key} className="text-lg font-extrabold text-content-primary leading-snug">
+              <h3 key={key} className={`${isDesktopPreview ? 'text-2xl' : 'text-lg'} font-extrabold text-content-primary leading-snug`}>
                 {String(val)}
               </h3>
             );
@@ -612,21 +865,25 @@ export function CmsFormLayout({
             return (
               <span
                 key={key}
-                className="inline-flex px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold me-2"
+                className={`inline-flex ${isDesktopPreview ? 'px-5 py-2.5 text-sm' : 'px-4 py-2 text-xs'} rounded-xl bg-primary text-white font-bold me-2`}
               >
                 {String(val)}
               </span>
             );
           }
           return (
-            <p key={key} className="text-xs sm:text-sm text-content-secondary leading-relaxed max-w-[65ch]">
+            <p key={key} className={`${isDesktopPreview ? 'text-sm max-w-3xl' : 'text-xs'} text-content-secondary leading-relaxed`}>
               {String(val)}
             </p>
           );
         })}
 
         {(activeSubBlock === 'draws_faq' || (!activeSubBlock && faqList.length > 0)) && faqList.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-border-subtle">
+          <div
+            className={`pt-2 border-t border-border-subtle ${
+              isDesktopPreview && faqList.length > 1 ? 'grid grid-cols-2 gap-3.5' : 'space-y-2'
+            }`}
+          >
             {faqList.map((item: any, idx: number) => (
               <div key={item.id || idx} className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle space-y-1">
                 <h4 className="text-xs font-bold text-content-primary">
@@ -814,7 +1071,10 @@ export function CmsFormLayout({
                 <button
                   type="button"
                   onClick={() => setPreviewViewport('desktop')}
-                  title="Desktop View"
+                  data-testid="cms-preview-viewport-desktop"
+                  aria-pressed={previewViewport === 'desktop'}
+                  aria-label={isAr ? 'معاينة سطح المكتب (1280px)' : 'Desktop View (1280px)'}
+                  title={isAr ? 'معاينة سطح المكتب (1280px)' : 'Desktop View (1280px)'}
                   className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                     previewViewport === 'desktop'
                       ? 'bg-primary text-white'
@@ -826,7 +1086,10 @@ export function CmsFormLayout({
                 <button
                   type="button"
                   onClick={() => setPreviewViewport('mobile')}
-                  title="Mobile View"
+                  data-testid="cms-preview-viewport-mobile"
+                  aria-pressed={previewViewport === 'mobile'}
+                  aria-label={isAr ? 'معاينة الهاتف المحمول (390px)' : 'Mobile View (390px)'}
+                  title={isAr ? 'معاينة الهاتف المحمول (390px)' : 'Mobile View (390px)'}
                   className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                     previewViewport === 'mobile'
                       ? 'bg-primary text-white'
@@ -839,22 +1102,81 @@ export function CmsFormLayout({
             </div>
           </div>
 
-          <div className="bg-slate-950/60 p-4 flex justify-center">
+          <div className="bg-slate-950/60 p-3 sm:p-4 space-y-2.5">
             <div
-              dir={pAr ? 'rtl' : 'ltr'}
-              data-testid="cms-targeted-section-preview"
-              className={`bg-background rounded-xl overflow-hidden border border-border-subtle shadow-2xl p-4 space-y-3 transition-all duration-300 text-start ${
-                previewViewport === 'mobile' ? 'w-[390px]' : 'w-full'
-              }`}
+              data-testid="cms-preview-viewport-indicator"
+              className="flex items-center justify-between text-[11px] font-bold text-slate-300 px-1"
             >
-              {isSectionHidden && (
-                <div className="p-2.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-bold text-amber-400">
-                  {pAr
-                    ? 'تنبيه: هذا القسم مخفي حالياً عن الجمهور (is_visible = false)'
-                    : 'Note: This section is currently hidden on the public page (is_visible = false)'}
+              <span>
+                {isDesktopPreview
+                  ? isAr
+                    ? 'منظور سطح المكتب (Desktop Point of View)'
+                    : 'Desktop Point of View'
+                  : isAr
+                    ? 'منظور الهاتف المحمول (Mobile Point of View)'
+                    : 'Mobile Point of View'}
+              </span>
+              <bdi dir="ltr" className="font-mono tabular-nums text-slate-400">
+                {previewGeometry.targetWidth}px
+                {previewGeometry.isScaled ? ` · ${previewGeometry.scalePercent}%` : ''}
+              </bdi>
+            </div>
+
+            <div ref={previewHostRef} className="w-full overflow-hidden">
+              <div
+                dir="ltr"
+                data-testid="cms-preview-viewport-frame"
+                style={{
+                  width:
+                    previewHostWidth > 0
+                      ? `${previewGeometry.scaledWidth}px`
+                      : previewViewport === 'mobile'
+                        ? '390px'
+                        : '100%',
+                  maxWidth: '100%',
+                  height:
+                    previewGeometry.isScaled && previewGeometry.scaledHeight > 0
+                      ? `${previewGeometry.scaledHeight}px`
+                      : undefined,
+                }}
+                className="relative overflow-hidden mx-auto transition-[width,height] duration-200"
+              >
+                <div
+                  ref={previewStageRef}
+                  dir={pAr ? 'rtl' : 'ltr'}
+                  data-testid="cms-targeted-section-preview"
+                  data-cms-preview-viewport={previewViewport}
+                  style={
+                    previewHostWidth > 0
+                      ? {
+                          width: `${previewGeometry.targetWidth}px`,
+                          transform: previewGeometry.isScaled
+                            ? `scale(${previewGeometry.scale})`
+                            : 'none',
+                          transformOrigin: '0 0',
+                        }
+                      : undefined
+                  }
+                  className={`bg-background rounded-xl overflow-hidden border border-border-subtle shadow-2xl ${
+                    isDesktopPreview ? 'p-6 space-y-4' : 'p-4 space-y-3'
+                  } text-start ${
+                    previewHostWidth === 0
+                      ? previewViewport === 'mobile'
+                        ? 'w-[390px] max-w-full'
+                        : 'w-full'
+                      : ''
+                  }`}
+                >
+                  {isSectionHidden && (
+                    <div className="p-2.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-bold text-amber-400">
+                      {pAr
+                        ? 'تنبيه: هذا القسم مخفي حالياً عن الجمهور (is_visible = false)'
+                        : 'Note: This section is currently hidden on the public page (is_visible = false)'}
+                    </div>
+                  )}
+                  <div className={isSectionHidden ? 'opacity-60' : ''}>{renderTargetedStage()}</div>
                 </div>
-              )}
-              <div className={isSectionHidden ? 'opacity-60' : ''}>{renderTargetedStage()}</div>
+              </div>
             </div>
           </div>
         </div>
@@ -862,9 +1184,17 @@ export function CmsFormLayout({
 
       {/* Error alert banner */}
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-rose-500/10 text-rose-400 text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{errorMessage}</span>
+        <div className="p-4 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 shrink-0 text-rose-500" />
+          <span>
+            {getUserErrorMessage(
+              errorMessage,
+              locale,
+              'تعذّر تحميل أو حفظ بيانات هذا القسم حالياً. يرجى المحاولة مرة أخرى.',
+              'Unable to load or save this section right now. Please try again.',
+              'save'
+            )}
+          </span>
         </div>
       )}
 

@@ -42,10 +42,14 @@ class AffiliatePayoutController extends Controller
         ]);
 
         if ($validator->fails()) {
+            $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
+
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_VALIDATION',
-                'message' => 'بيانات طلب السحب غير مكتملة أو غير صالحة.',
+                'message' => $isAr
+                    ? 'بيانات طلب السحب غير مكتملة أو غير صالحة.'
+                    : 'Withdrawal request details are incomplete or invalid.',
                 'errors' => $validator->errors(),
             ], 422);
         }
@@ -57,10 +61,14 @@ class AffiliatePayoutController extends Controller
             || ($token instanceof \Laravel\Sanctum\PersonalAccessToken && $token->name === 'guest_session_token')
             || ($user->auth_provider === 'guest' && $user->email_verified_at === null)
         ) {
+            $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
+
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_FORBIDDEN',
-                'message' => 'Verified account required to request affiliate payouts.',
+                'message' => $isAr
+                    ? 'يلزم تسجيل الدخول بحساب موثق لتقديم طلب سحب الأرباح.'
+                    : 'Verified account required to request affiliate payouts.',
             ], 403);
         }
 
@@ -100,22 +108,31 @@ class AffiliatePayoutController extends Controller
                 ],
             ], 201);
         } catch (PayoutThresholdUnmetException $e) {
+            $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
+            $minFormatted = '$' . number_format($e->minimumThresholdCents / 100, 2);
+
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_PAYOUT_THRESHOLD_UNMET',
-                'message' => $e->getMessage(),
+                'message' => $isAr
+                    ? "المبلغ المطلوب أقل من الحد الأدنى للسحب ({$minFormatted})."
+                    : "The requested withdrawal amount is below the minimum payout threshold ({$minFormatted}).",
                 'data' => [
                     'requested_amount_cents' => $e->requestedAmountCents,
                     'minimum_threshold_cents' => $e->minimumThresholdCents,
-                    'minimum_threshold_formatted' => '$' . number_format($e->minimumThresholdCents / 100, 2),
+                    'minimum_threshold_formatted' => $minFormatted,
                     'minimum_threshold_iqd' => intdiv($e->minimumThresholdCents * (int) $this->settingsService->get('platform.iqd_exchange_rate', 1310), 100),
                 ],
             ], 422);
         } catch (InsufficientAvailableBalanceException $e) {
+            $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
+
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_INSUFFICIENT_AVAILABLE_BALANCE',
-                'message' => $e->getMessage(),
+                'message' => $isAr
+                    ? 'الرصيد المتاح للسحب غير كافٍ حالياً. قد تكون بعض العمولات قيد فترة التثبيت (24 ساعة).'
+                    : 'Your available withdrawal balance is currently insufficient. Some commissions may still be in the 24-hour maturation window.',
                 'data' => [
                     'requested_amount_cents' => $e->requestedAmountCents,
                     'available_balance_cents' => $e->availableBalanceCents,
@@ -137,10 +154,14 @@ class AffiliatePayoutController extends Controller
             || ($token instanceof \Laravel\Sanctum\PersonalAccessToken && $token->name === 'guest_session_token')
             || ($user->auth_provider === 'guest' && $user->email_verified_at === null)
         ) {
+            $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
+
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_FORBIDDEN',
-                'message' => 'Verified account required to request affiliate payouts.',
+                'message' => $isAr
+                    ? 'يلزم تسجيل الدخول بحساب موثق لتقديم طلب سحب الأرباح.'
+                    : 'Verified account required to request affiliate payouts.',
             ], 403);
         }
 

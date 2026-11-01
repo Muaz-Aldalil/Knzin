@@ -68,6 +68,42 @@ class LandingCmsService
      */
     public const SECTIONS = self::LANDING_SECTIONS;
 
+    public const CACHE_PREFIX = 'cms_sections_v2_';
+
+    /**
+     * Legacy 3-track default strings that auto-upgrade to 4-track defaults when untouched by Admin.
+     */
+    private const LEGACY_THREE_TRACK_STRINGS = [
+        'promotional_banner' => [
+            'headline_ar' => ['سحوبات كنزين النقدية: يومي $6,000 | أسبوعي $30,000 | شهري $100,000'],
+            'headline_en' => ['KNZiN Cash Draws: Daily $6,000 | Weekly $30,000 | Monthly $100,000'],
+        ],
+        'legal_compliance' => [
+            'kyc_notice_ar' => ['تُسحب الجوائز النقدية بالدولار الأمريكي ($6,000 يومياً، $30,000 أسبوعياً، $100,000 شهرياً) لحاملي التذاكر الفعالة.'],
+            'kyc_notice_en' => ['Cash prizes in USD ($6,000 Daily, $30,000 Weekly, $100,000 Monthly) are drawn for active ticket holders.'],
+        ],
+        'draw_content' => [
+            'hall_of_fame_subtitle_ar' => ['قائمة أحدث الفائزين في السحب اليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000).'],
+            'hall_of_fame_subtitle_en' => ['Latest verified winners across the Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) cash draws.'],
+            'podcast_title_en' => ['In-Platform 3-Track Programmatic Draw System'],
+            'podcast_description_ar' => ['تابع حركة المؤشر البرمجي المباشر على المسار الأزرق اليومي، المسار الأخضر الأسبوعي، والمسار الذهبي الشهري.'],
+            'podcast_description_en' => ['Follow the live programmatic pointer across the Daily Blue Track, Weekly Green U-Track, and Monthly Gold U-Track.'],
+        ],
+        'raffle_arena' => [
+            'hero_title_ar' => [
+                'مسارات السحب البرمجي المباشر كنزين',
+                'مسارات السحب البرمجي المباشر — كنزين',
+            ],
+            'hero_title_en' => ['KNZiN 3-Track Programmatic Draw Arena'],
+            'hero_description_ar' => ['تابع تذكرتك مباشرة داخل مسارات السحب الثلاثة: المسار اليومي الأزرق ($6,000)، المسار الأسبوعي الأخضر ($30,000)، والمسار الشهري الذهبي الكبير ($100,000) مع قائمة آخر 10 فائزين.'],
+            'hero_description_en' => ['Track your ticket live across the 3 Programmatic Draw Tracks: Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.'],
+        ],
+        'checkout_cart' => [
+            'order_ticket_reassurance_ar' => ['يمكنك معاينة تذاكرك ومراقبتها في مسارات السحب الثلاثة في أي وقت.'],
+            'order_ticket_reassurance_en' => ['You can view and track your minted tickets across the 3 Draw Tracks anytime.'],
+        ],
+    ];
+
     public function __construct(
         protected AdminAuditWriter $auditWriter
     ) {
@@ -95,7 +131,7 @@ class LandingCmsService
      */
     protected function getSectionsList(array $sectionList): array
     {
-        $cacheKey = 'cms_sections_' . md5(implode(',', $sectionList));
+        $cacheKey = self::CACHE_PREFIX . md5(implode(',', $sectionList));
 
         return Cache::remember($cacheKey, 300, function () use ($sectionList) {
             $keys = array_map(fn ($s) => "landing.{$s}", $sectionList);
@@ -172,6 +208,113 @@ class LandingCmsService
             $merged['hero_title_ar'] = trim((string) preg_replace('/\s*—\s*/u', ' ', $merged['hero_title_ar']));
         }
 
+        return $this->upgradeLegacyThreeTrackDefaults($section, $default, $merged);
+    }
+
+    /**
+     * Auto-upgrade stored pre-hourly 3-track canonical defaults without overwriting custom Admin edits.
+     */
+    protected function upgradeLegacyThreeTrackDefaults(string $section, array $default, array $merged): array
+    {
+        foreach (self::LEGACY_THREE_TRACK_STRINGS[$section] ?? [] as $field => $legacyValues) {
+            if (
+                isset($merged[$field], $default[$field]) &&
+                is_string($merged[$field]) &&
+                in_array(trim($merged[$field]), $legacyValues, true)
+            ) {
+                $merged[$field] = $default[$field];
+            }
+        }
+
+        if ($section === 'raffle_arena') {
+            if (isset($merged['bundle_perks_ar']) && is_array($merged['bundle_perks_ar'])) {
+                foreach ($merged['bundle_perks_ar'] as $idx => $perk) {
+                    if ($perk === 'مشاركة تلقائية في السحب اليومي والأسبوعي والشهري') {
+                        $merged['bundle_perks_ar'][$idx] = 'مشاركة تلقائية في السحب الساعي واليومي والأسبوعي والشهري';
+                    }
+                }
+            }
+            if (isset($merged['bundle_perks_en']) && is_array($merged['bundle_perks_en'])) {
+                foreach ($merged['bundle_perks_en'] as $idx => $perk) {
+                    if ($perk === 'Automatic entry into Daily, Weekly, and Monthly draws') {
+                        $merged['bundle_perks_en'][$idx] = 'Automatic entry into Hourly, Daily, Weekly, and Monthly draws';
+                    }
+                }
+            }
+            if (isset($merged['faq_items']) && is_array($merged['faq_items'])) {
+                $defaultById = collect($default['faq_items'] ?? [])->keyBy('id');
+                foreach ($merged['faq_items'] as $idx => $item) {
+                    if (!is_array($item)) {
+                        continue;
+                    }
+                    $id = $item['id'] ?? null;
+                    if ($id === 'rf-2' && $defaultById->has('rf-2')) {
+                        $defItem = $defaultById->get('rf-2');
+                        if (($item['question_ar'] ?? '') === 'كيف تعمل مسارات السحب الثلاثة؟') {
+                            $merged['faq_items'][$idx]['question_ar'] = $defItem['question_ar'];
+                        }
+                        if (($item['question_en'] ?? '') === 'How do the 3 Programmatic Draw Tracks work?') {
+                            $merged['faq_items'][$idx]['question_en'] = $defItem['question_en'];
+                        }
+                        if (($item['answer_ar'] ?? '') === 'تضم المنصة 3 مسارات سحب برمجية: المسار الأزرق اليومي ($6,000)، المسار الأخضر الأسبوعي على شكل حرف U ($30,000)، والمسار الذهبي الشهري الكبير ($100,000) حيث يتحرك المؤشر البرمجي ويستقر على التذكرة الفائزة.') {
+                            $merged['faq_items'][$idx]['answer_ar'] = $defItem['answer_ar'];
+                        }
+                        if (($item['answer_en'] ?? '') === 'The arena features 3 tracks: Daily Blue Straight Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) where the pointer locks onto the winning ticket.') {
+                            $merged['faq_items'][$idx]['answer_en'] = $defItem['answer_en'];
+                        }
+                    } elseif ($id === 'rf-3' && $defaultById->has('rf-3')) {
+                        $defItem = $defaultById->get('rf-3');
+                        if (($item['answer_ar'] ?? '') === 'تظهر قائمة آخر 10 فائزين مباشرة أسفل مسارات السحب الثلاثة في صفحة السحوبات وفي صالة الشرف بالصفحة الرئيسية.') {
+                            $merged['faq_items'][$idx]['answer_ar'] = $defItem['answer_ar'];
+                        }
+                        if (($item['answer_en'] ?? '') === 'The Last 10 Winners are displayed directly below the 3 draw tracks on the Draws page and in the Home Hall of Fame.') {
+                            $merged['faq_items'][$idx]['answer_en'] = $defItem['answer_en'];
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($section === 'site_shell' && isset($merged['how_it_works_steps']) && is_array($merged['how_it_works_steps'])) {
+            $defStep3 = collect($default['how_it_works_steps'] ?? [])->firstWhere('step', 3);
+            if (is_array($defStep3)) {
+                foreach ($merged['how_it_works_steps'] as $idx => $stepItem) {
+                    if (!is_array($stepItem) || (int) ($stepItem['step'] ?? 0) !== 3) {
+                        continue;
+                    }
+                    if (($stepItem['title_ar'] ?? '') === 'تابع مسارات السحب الثلاثة المباشرة') {
+                        $merged['how_it_works_steps'][$idx]['title_ar'] = $defStep3['title_ar'];
+                    }
+                    if (($stepItem['title_en'] ?? '') === 'Watch the 3 Live Programmatic Draw Tracks') {
+                        $merged['how_it_works_steps'][$idx]['title_en'] = $defStep3['title_en'];
+                    }
+                    if (($stepItem['desc_ar'] ?? '') === 'تدخل تذاكرك تلقائياً في المسار اليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000) مع إعلان آخر 10 فائزين بشفافية.') {
+                        $merged['how_it_works_steps'][$idx]['desc_ar'] = $defStep3['desc_ar'];
+                    }
+                    if (($stepItem['desc_en'] ?? '') === 'Your tickets automatically enter the Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) tracks.') {
+                        $merged['how_it_works_steps'][$idx]['desc_en'] = $defStep3['desc_en'];
+                    }
+                }
+            }
+        }
+
+        if ($section === 'referral_faq' && isset($merged['items']) && is_array($merged['items'])) {
+            $defFaq2 = collect($default['items'] ?? [])->firstWhere('id', 'faq-2');
+            if (is_array($defFaq2)) {
+                foreach ($merged['items'] as $idx => $item) {
+                    if (!is_array($item) || ($item['id'] ?? '') !== 'faq-2') {
+                        continue;
+                    }
+                    if (($item['answer_ar'] ?? '') === 'يتم الاختيار عبر شريط المسار البرمجي التفاعلي (اليومي والأسبوعي والشهري) حيث يتحرك المؤشر البرمجي ويستقر على رقم التذكرة الفائزة أمام جميع المشتركين.') {
+                        $merged['items'][$idx]['answer_ar'] = $defFaq2['answer_ar'];
+                    }
+                    if (($item['answer_en'] ?? '') === 'Winners are selected via the interactive 3-Track Programmatic Draw Arena (Daily, Weekly, Monthly) where the pointer sweeps active tickets and locks onto the winning serial.') {
+                        $merged['items'][$idx]['answer_en'] = $defFaq2['answer_en'];
+                    }
+                }
+            }
+        }
+
         return $merged;
     }
 
@@ -215,8 +358,8 @@ class LandingCmsService
                 reasonCode: 'CMS_SECTION_UPDATED'
             );
 
-            Cache::forget('cms_sections_' . md5(implode(',', self::LANDING_SECTIONS)));
-            Cache::forget('cms_sections_' . md5(implode(',', self::ALL_SECTIONS)));
+            Cache::forget(self::CACHE_PREFIX . md5(implode(',', self::LANDING_SECTIONS)));
+            Cache::forget(self::CACHE_PREFIX . md5(implode(',', self::ALL_SECTIONS)));
 
             return [
                 'section' => $section,
@@ -362,8 +505,8 @@ class LandingCmsService
                 'is_visible' => true,
                 'badge_ar' => 'جوائز نقدية كبرى بالدولار',
                 'badge_en' => 'Grand USD Cash Prizes',
-                'headline_ar' => 'سحوبات كنزين النقدية: يومي $6,000 | أسبوعي $30,000 | شهري $100,000',
-                'headline_en' => 'KNZiN Cash Draws: Daily $6,000 | Weekly $30,000 | Monthly $100,000',
+                'headline_ar' => 'سحوبات كنزين النقدية: ساعي $100 | يومي $6,000 | أسبوعي $30,000 | شهري $100,000',
+                'headline_en' => 'KNZiN Cash Draws: Hourly $100 | Daily $6,000 | Weekly $30,000 | Monthly $100,000',
                 'subheadline_ar' => 'كل جزء تدريبي بـ $2 يمنحك تذكرة سحب واحدة، وعند شراء الكورس كاملاً (6 أجزاء بـ $10) تحصل على 12 تذكرة سحب!',
                 'subheadline_en' => 'Every $2 course part grants 1 draw ticket, and buying the full 6-part course ($10) grants 12 draw tickets!',
                 'banner_image_url' => '',
@@ -400,8 +543,8 @@ class LandingCmsService
                 'legal_statement_en' => 'I agree to the Terms, Conditions, and Privacy Policy, acknowledging that I am purchasing educational digital content, and the attached draw tickets are free non-refundable promotional gifts.',
                 'consumer_protection_law_ar' => 'جميع تذاكر السحب هدايا ترويجية مجانية مرافقة لشراء الدورات التعليمية.',
                 'consumer_protection_law_en' => 'All draw tickets are complimentary promotional gifts accompanying educational course purchases.',
-                'kyc_notice_ar' => 'تُسحب الجوائز النقدية بالدولار الأمريكي ($6,000 يومياً، $30,000 أسبوعياً، $100,000 شهرياً) لحاملي التذاكر الفعالة.',
-                'kyc_notice_en' => 'Cash prizes in USD ($6,000 Daily, $30,000 Weekly, $100,000 Monthly) are drawn for active ticket holders.',
+                'kyc_notice_ar' => 'تُسحب الجوائز النقدية بالدولار الأمريكي ($100 ساعياً، $6,000 يومياً، $30,000 أسبوعياً، $100,000 شهرياً) لحاملي التذاكر الفعالة.',
+                'kyc_notice_en' => 'Cash prizes in USD ($100 Hourly, $6,000 Daily, $30,000 Weekly, $100,000 Monthly) are drawn for active ticket holders.',
             ],
             'referral_faq' => [
                 'is_visible' => true,
@@ -423,8 +566,8 @@ class LandingCmsService
                         'id' => 'faq-2',
                         'question_ar' => 'كيف يتم تحديد الفائز في السحوبات؟',
                         'question_en' => 'How is the winner determined in promotional draws?',
-                        'answer_ar' => 'يتم الاختيار عبر شريط المسار البرمجي التفاعلي (اليومي والأسبوعي والشهري) حيث يتحرك المؤشر البرمجي ويستقر على رقم التذكرة الفائزة أمام جميع المشتركين.',
-                        'answer_en' => 'Winners are selected via the interactive 3-Track Programmatic Draw Arena (Daily, Weekly, Monthly) where the pointer sweeps active tickets and locks onto the winning serial.',
+                        'answer_ar' => 'يتم الاختيار عبر شريط المسارات البرمجية التفاعلية الأربعة (الساعي واليومي والأسبوعي والشهري) حيث يتحرك المؤشر البرمجي ويستقر على رقم التذكرة الفائزة أمام جميع المشتركين.',
+                        'answer_en' => 'Winners are selected via the interactive 4-Track Programmatic Draw Arena (Hourly, Daily, Weekly, Monthly) where the pointer sweeps active tickets and locks onto the winning serial.',
                     ],
                     [
                         'id' => 'faq-3',
@@ -460,16 +603,16 @@ class LandingCmsService
                 'hall_of_fame_badge_en' => 'Verified Hall of Fame • Last 10 Winners',
                 'hall_of_fame_title_ar' => 'صالة الشرف — آخر 10 فائزين بالسحوبات النقدية',
                 'hall_of_fame_title_en' => 'Hall of Fame — Last 10 Cash Draw Winners',
-                'hall_of_fame_subtitle_ar' => 'قائمة أحدث الفائزين في السحب اليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000).',
-                'hall_of_fame_subtitle_en' => 'Latest verified winners across the Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) cash draws.',
+                'hall_of_fame_subtitle_ar' => 'قائمة أحدث الفائزين في السحب الساعي ($100) واليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000).',
+                'hall_of_fame_subtitle_en' => 'Latest verified winners across the Hourly ($100), Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) cash draws.',
                 'verified_badge_ar' => 'تم التوثيق والتسليم الرسمي 100%',
                 'verified_badge_en' => '100% Officially Verified & Delivered',
                 'empty_winners_ar' => 'لا توجد سجلات فائزين منشورة حالياً.',
                 'empty_winners_en' => 'No published winners in the Hall of Fame yet.',
                 'podcast_title_ar' => 'مسارات السحب البرمجي المباشر داخل المنصة',
-                'podcast_title_en' => 'In-Platform 3-Track Programmatic Draw System',
-                'podcast_description_ar' => 'تابع حركة المؤشر البرمجي المباشر على المسار الأزرق اليومي، المسار الأخضر الأسبوعي، والمسار الذهبي الشهري.',
-                'podcast_description_en' => 'Follow the live programmatic pointer across the Daily Blue Track, Weekly Green U-Track, and Monthly Gold U-Track.',
+                'podcast_title_en' => 'In-Platform 4-Track Programmatic Draw System',
+                'podcast_description_ar' => 'تابع حركة المؤشر البرمجي المباشر على المسار البنفسجي الساعي، المسار الأزرق اليومي، المسار الأخضر الأسبوعي، والمسار الذهبي الشهري.',
+                'podcast_description_en' => 'Follow the live programmatic pointer across the Hourly Violet Track, Daily Blue Track, Weekly Green U-Track, and Monthly Gold U-Track.',
                 'live_stream_url' => '',
                 'latest_podcast_url' => '',
             ],
@@ -647,10 +790,10 @@ class LandingCmsService
                     ],
                     [
                         'step' => 3,
-                        'title_ar' => 'تابع مسارات السحب الثلاثة المباشرة',
-                        'title_en' => 'Watch the 3 Live Programmatic Draw Tracks',
-                        'desc_ar' => 'تدخل تذاكرك تلقائياً في المسار اليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000) مع إعلان آخر 10 فائزين بشفافية.',
-                        'desc_en' => 'Your tickets automatically enter the Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) tracks.',
+                        'title_ar' => 'تابع مسارات السحب الأربعة المباشرة',
+                        'title_en' => 'Watch the 4 Live Programmatic Draw Tracks',
+                        'desc_ar' => 'تدخل تذاكرك تلقائياً في المسار الساعي ($100) واليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000) مع إعلان آخر 10 فائزين بشفافية.',
+                        'desc_en' => 'Your tickets automatically enter the Hourly ($100), Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) tracks.',
                         'badge_ar' => 'سحب برمجي مباشر داخل المنصة',
                         'badge_en' => 'In-Platform Programmatic Draw',
                     ],
@@ -691,10 +834,10 @@ class LandingCmsService
             'raffle_arena' => [
                 'hero_badge_ar' => 'نظام السحوبات القانوني المرخص',
                 'hero_badge_en' => 'Licensed Promotional Draws',
-                'hero_title_ar' => 'مسارات السحب البرمجي المباشر كنزين',
-                'hero_title_en' => 'KNZiN 3-Track Programmatic Draw Arena',
-                'hero_description_ar' => 'تابع تذكرتك مباشرة داخل مسارات السحب الثلاثة: المسار اليومي الأزرق ($6,000)، المسار الأسبوعي الأخضر ($30,000)، والمسار الشهري الذهبي الكبير ($100,000) مع قائمة آخر 10 فائزين.',
-                'hero_description_en' => 'Track your ticket live across the 3 Programmatic Draw Tracks: Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.',
+                'hero_title_ar' => 'مسارات السحب البرمجي الأربعة المباشرة كنزين',
+                'hero_title_en' => 'KNZiN 4-Track Programmatic Draw Arena',
+                'hero_description_ar' => 'تابع تذكرتك مباشرة داخل مسارات السحب الأربعة: المسار الساعي البنفسجي ($100)، المسار اليومي الأزرق ($6,000)، المسار الأسبوعي الأخضر ($30,000)، والمسار الشهري الذهبي الكبير ($100,000) مع قائمة آخر 10 فائزين.',
+                'hero_description_en' => 'Track your ticket live across the 4 Programmatic Draw Tracks: Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.',
                 'active_draws_title_ar' => 'السحوبات النقدية المباشرة والعداد التنازلي',
                 'active_draws_title_en' => 'Active Cash Draws & Live Countdowns',
                 'active_draws_subtitle_ar' => 'جميع تذاكرك الفعالة تدخل تلقائياً في السحوبات المنشورة أدناه حسب توقيتها المباشر.',
@@ -745,12 +888,12 @@ class LandingCmsService
                 'bundle_perks_ar' => [
                     '12 تذكرة سحب فعالة فوراً (ضعف عدد التذاكر)',
                     'فتح جميع الأجزاء الستة (فيديو + صوت + PDF)',
-                    'مشاركة تلقائية في السحب اليومي والأسبوعي والشهري',
+                    'مشاركة تلقائية في السحب الساعي واليومي والأسبوعي والشهري',
                 ],
                 'bundle_perks_en' => [
                     '12 Active Draw Tickets instantly (Double the tickets)',
                     'Unlock all 6 course parts (Video + Audio + PDF)',
-                    'Automatic entry into Daily, Weekly, and Monthly draws',
+                    'Automatic entry into Hourly, Daily, Weekly, and Monthly draws',
                 ],
                 'bundle_badge_ar' => 'الأكثر توفيراً — 12 تذكرة سحب',
                 'bundle_badge_en' => 'Best Value — 12 Draw Tickets',
@@ -764,17 +907,17 @@ class LandingCmsService
                     ],
                     [
                         'id' => 'rf-2',
-                        'question_ar' => 'كيف تعمل مسارات السحب الثلاثة؟',
-                        'question_en' => 'How do the 3 Programmatic Draw Tracks work?',
-                        'answer_ar' => 'تضم المنصة 3 مسارات سحب برمجية: المسار الأزرق اليومي ($6,000)، المسار الأخضر الأسبوعي على شكل حرف U ($30,000)، والمسار الذهبي الشهري الكبير ($100,000) حيث يتحرك المؤشر البرمجي ويستقر على التذكرة الفائزة.',
-                        'answer_en' => 'The arena features 3 tracks: Daily Blue Straight Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) where the pointer locks onto the winning ticket.',
+                        'question_ar' => 'كيف تعمل مسارات السحب الأربعة؟',
+                        'question_en' => 'How do the 4 Programmatic Draw Tracks work?',
+                        'answer_ar' => 'تضم المنصة 4 مسارات سحب برمجية: المسار الساعي البنفسجي ($100)، المسار الأزرق اليومي ($6,000)، المسار الأخضر الأسبوعي على شكل حرف U ($30,000)، والمسار الذهبي الشهري الكبير ($100,000) حيث يتحرك المؤشر البرمجي ويستقر على التذكرة الفائزة.',
+                        'answer_en' => 'The arena features 4 tracks: Hourly Violet Track ($100), Daily Blue Straight Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) where the pointer locks onto the winning ticket.',
                     ],
                     [
                         'id' => 'rf-3',
                         'question_ar' => 'أين يظهر آخر 10 فائزين؟',
                         'question_en' => 'Where can I see the Last 10 Winners?',
-                        'answer_ar' => 'تظهر قائمة آخر 10 فائزين مباشرة أسفل مسارات السحب الثلاثة في صفحة السحوبات وفي صالة الشرف بالصفحة الرئيسية.',
-                        'answer_en' => 'The Last 10 Winners are displayed directly below the 3 draw tracks on the Draws page and in the Home Hall of Fame.',
+                        'answer_ar' => 'تظهر قائمة آخر 10 فائزين مباشرة أسفل مسارات السحب الأربعة في صفحة السحوبات وفي صالة الشرف بالصفحة الرئيسية.',
+                        'answer_en' => 'The Last 10 Winners are displayed directly below the 4 draw tracks on the Draws page and in the Home Hall of Fame.',
                     ],
                 ],
                 'is_visible' => true,
@@ -895,8 +1038,8 @@ class LandingCmsService
                 'order_celebration_title_en' => 'Order Successfully Confirmed! Congratulations!',
                 'order_celebration_desc_ar' => 'تم فتح محتوى الدورة التدريبية وتخصيص تذاكر السحب الترويجية في حسابك بأرقام تسلسلية مشفرة.',
                 'order_celebration_desc_en' => 'Your course entitlement is activated and promotional draw tickets are minted with cryptographic serials.',
-                'order_ticket_reassurance_ar' => 'يمكنك معاينة تذاكرك ومراقبتها في مسارات السحب الثلاثة في أي وقت.',
-                'order_ticket_reassurance_en' => 'You can view and track your minted tickets across the 3 Draw Tracks anytime.',
+                'order_ticket_reassurance_ar' => 'يمكنك معاينة تذاكرك ومراقبتها في مسارات السحب الأربعة في أي وقت.',
+                'order_ticket_reassurance_en' => 'You can view and track your minted tickets across the 4 Draw Tracks anytime.',
                 'is_visible' => true,
             ],
 

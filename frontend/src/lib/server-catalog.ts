@@ -1,5 +1,7 @@
 import { CourseData } from '@/components/catalog/CourseCard';
 import { DetailedCourse } from '@/hooks/useCatalog';
+import type { SiteWideCmsData } from '@/types/cms';
+import type { ActiveDrawsData, ConcludedDrawsData } from '@/types/draws';
 
 const rawPublicApiUrl = process.env.NEXT_PUBLIC_API_URL || '';
 const internalBackendOrigin = (process.env.BACKEND_API_URL || 'http://127.0.0.1:8000')
@@ -68,6 +70,91 @@ export async function getCourseDetailServer(slug: string): Promise<DetailedCours
     return null;
   } catch (error) {
     console.warn(`[server-catalog] Course detail fetch error for "${slug}":`, error);
+    return null;
+  }
+}
+
+/**
+ * Fetch published site-wide CMS sections on the server for zero-waterfall SSR hydration.
+ * Returns null if unreachable so failed server fetches are never hydrated as empty state.
+ */
+export async function getSiteWideCmsServer(): Promise<SiteWideCmsData | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/content/site-wide`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(3000),
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const json = await res.json();
+    if (json?.status === 'success' && json?.data?.sections) {
+      return json.data as SiteWideCmsData;
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch active promotional draws on the server for zero-waterfall SSR hydration.
+ */
+export async function getActiveDrawsServer(): Promise<ActiveDrawsData | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/draws/active`, {
+      next: { revalidate: 15 },
+      signal: AbortSignal.timeout(3000),
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const json = await res.json();
+    if (json?.status === 'success' && json?.data && Array.isArray(json.data.draws)) {
+      return json.data as ActiveDrawsData;
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch concluded draw winners on the server for zero-waterfall SSR hydration.
+ */
+export async function getConcludedDrawsServer(): Promise<ConcludedDrawsData | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/draws/concluded`, {
+      next: { revalidate: 30 },
+      signal: AbortSignal.timeout(3000),
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const json = await res.json();
+    if (json?.status === 'success' && json?.data && Array.isArray(json.data.draws)) {
+      return json.data as ConcludedDrawsData;
+    }
+
+    return null;
+  } catch {
     return null;
   }
 }

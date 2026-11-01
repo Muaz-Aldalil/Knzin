@@ -54,7 +54,7 @@ export function PrizeEditor({ prizes, isLocked, onAddPrize, onDeletePrize }: Pri
         showSuccess(isAr ? 'تم رفع صورة الجائزة بنجاح.' : 'Prize image uploaded successfully.');
       }
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل رفع الصورة.' : 'Failed to upload image.'));
+      showError(err, undefined, isAr ? 'تعذّر رفع الصورة.' : 'Failed to upload image.');
     } finally {
       setIsUploadingImage(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -85,7 +85,7 @@ export function PrizeEditor({ prizes, isLocked, onAddPrize, onDeletePrize }: Pri
       setIsOpen(false);
       showSuccess(isAr ? 'تمت إضافة الجائزة بنجاح.' : 'Prize added successfully.');
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشلت إضافة الجائزة.' : 'Failed to add prize.'));
+      showError(err, undefined, isAr ? 'تعذّرت إضافة الجائزة.' : 'Failed to add prize.');
     } finally {
       setIsLoading(false);
     }
@@ -99,7 +99,7 @@ export function PrizeEditor({ prizes, isLocked, onAddPrize, onDeletePrize }: Pri
       setDeletingPrizeId(null);
       showSuccess(isAr ? 'تم حذف الجائزة بنجاح.' : 'Prize deleted successfully.');
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل حذف الجائزة.' : 'Failed to delete prize.'));
+      showError(err, undefined, isAr ? 'تعذّر حذف الجائزة.' : 'Failed to delete prize.');
     } finally {
       setIsLoading(false);
     }

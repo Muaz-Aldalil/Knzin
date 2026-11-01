@@ -93,7 +93,7 @@ export function CapabilityManager({
         isAr ? 'تم تحديث الصلاحيات' : 'Capabilities Updated'
       );
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل منح الصلاحية.' : 'Failed to grant capability.'));
+      showError(err, undefined, isAr ? 'تعذّر منح الصلاحية.' : 'Failed to grant capability.');
     } finally {
       setIsLoading(false);
     }
@@ -110,7 +110,7 @@ export function CapabilityManager({
         isAr ? 'تم سحب الصلاحية' : 'Capability Revoked'
       );
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل سحب الصلاحية.' : 'Failed to revoke capability.'));
+      showError(err, undefined, isAr ? 'تعذّر سحب الصلاحية.' : 'Failed to revoke capability.');
     } finally {
       setIsLoading(false);
     }

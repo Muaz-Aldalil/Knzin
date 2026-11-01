@@ -30,7 +30,7 @@ export function DrawLifecyclePanel({ draw, onPublish, onComplete }: DrawLifecycl
       setIsPublishOpen(false);
       showSuccess(isAr ? 'تم نشر السحب للجمهور بنجاح.' : 'Draw published successfully.');
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل نشر السحب.' : 'Failed to publish draw.'));
+      showError(err, undefined, isAr ? 'تعذّر نشر السحب.' : 'Failed to publish draw.');
     } finally {
       setIsLoading(false);
     }
@@ -43,7 +43,7 @@ export function DrawLifecyclePanel({ draw, onPublish, onComplete }: DrawLifecycl
       setIsCompleteOpen(false);
       showSuccess(isAr ? 'تم إتمام واختتام السحب بنجاح.' : 'Draw completed successfully.');
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل إتمام السحب.' : 'Failed to complete draw.'));
+      showError(err, undefined, isAr ? 'تعذّر إتمام السحب.' : 'Failed to complete draw.');
     } finally {
       setIsLoading(false);
     }

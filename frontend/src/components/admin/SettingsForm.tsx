@@ -5,6 +5,7 @@ import { useLocale } from 'next-intl';
 import { AdminSettingsData, useAdminSettings } from '@/hooks/admin/useAdminSettings';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useAdminFeedback } from './AdminFeedbackContext';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { formatDate } from '@/lib/admin/format';
 import { ShieldCheck, Info, CheckCircle2, AlertCircle } from 'lucide-react';
 
@@ -58,7 +59,9 @@ export function SettingsForm({ settings }: SettingsFormProps) {
       showSuccess(msg);
     } catch (err: any) {
       setIsConfirmOpen(false);
-      setErrorMessage(err?.message || (isAr ? 'فشل حفظ الإعدادات.' : 'Failed to update settings.'));
+      setErrorMessage(
+        getUserErrorMessage(err, locale, 'تعذّر حفظ الإعدادات حالياً. يرجى المحاولة مرة أخرى.', 'Failed to update settings. Please try again.', 'save')
+      );
       showError(err);
     }
   };
@@ -66,15 +69,15 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-3xl" data-testid="admin-settings-form">
       {successMessage && (
-        <div className="p-4 rounded-xl bg-emerald-500/10 text-emerald-400 text-sm flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 shrink-0" />
+        <div className="p-4 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-500" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-rose-500/10 text-rose-400 text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
+        <div className="p-4 rounded-xl bg-surface border border-border-subtle text-content-primary text-sm flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 shrink-0 text-rose-500" />
           <span>{errorMessage}</span>
         </div>
       )}

@@ -13,6 +13,7 @@ import {
   markAsAdminDevice,
 } from '@/lib/admin/device';
 import { useLearnerTickets } from '@/hooks/useLearnerTickets';
+import { getUserErrorMessage } from '@/lib/user-error';
 import {
   resolveAvatarUrl,
   updateProfileName,
@@ -278,11 +279,13 @@ export default function ProfilePage() {
       );
     } catch (err) {
       setSecQuestionsError(
-        err instanceof Error && err.message
-          ? err.message
-          : isRtl
-            ? 'تعذر إرسال رمز التأكيد للبريد الإلكتروني.'
-            : 'Failed to send confirmation code to your email.'
+        getUserErrorMessage(
+          err,
+          locale,
+          'تعذر إرسال رمز التأكيد للبريد الإلكتروني.',
+          'Failed to send confirmation code to your email.',
+          'auth'
+        )
       );
     } finally {
       setIsSendingSecOtp(false);
@@ -407,11 +410,13 @@ export default function ProfilePage() {
       );
     } catch (err) {
       setSecQuestionsError(
-        err instanceof Error && err.message
-          ? err.message
-          : isRtl
-            ? 'تعذر حفظ الأسئلة الأمنية. يرجى التحقق من رمز التأكيد والمحاولة مجدداً.'
-            : 'Failed to save security questions. Please verify your code and try again.'
+        getUserErrorMessage(
+          err,
+          locale,
+          'تعذر حفظ الأسئلة الأمنية. يرجى التحقق من رمز التأكيد والمحاولة مجدداً.',
+          'Failed to save security questions. Please verify your code and try again.',
+          'save'
+        )
       );
     } finally {
       setIsSavingSecQuestions(false);
@@ -515,13 +520,15 @@ export default function ProfilePage() {
         isRtl ? 'تم حفظ الاسم بنجاح وتحديث ملفك الشخصي.' : 'Your display name has been saved.'
       );
     } catch (err) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : isRtl
-            ? 'تعذر حفظ الاسم حالياً. يرجى المحاولة مرة أخرى.'
-            : 'Failed to update display name. Please try again.';
-      setNameError(msg);
+      setNameError(
+        getUserErrorMessage(
+          err,
+          locale,
+          'تعذر حفظ الاسم حالياً. يرجى المحاولة مرة أخرى.',
+          'Failed to update display name. Please try again.',
+          'save'
+        )
+      );
     } finally {
       setIsSavingName(false);
     }
@@ -587,13 +594,15 @@ export default function ProfilePage() {
           : 'Your profile photo has been uploaded and saved.'
       );
     } catch (err) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : isRtl
-            ? 'تعذر رفع الصورة حالياً. يرجى المحاولة مرة أخرى.'
-            : 'Failed to upload profile photo. Please try again.';
-      setAvatarError(msg);
+      setAvatarError(
+        getUserErrorMessage(
+          err,
+          locale,
+          'تعذر رفع الصورة حالياً. يرجى المحاولة مرة أخرى.',
+          'Failed to upload profile photo. Please try again.',
+          'upload'
+        )
+      );
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -1151,6 +1160,7 @@ export default function ProfilePage() {
             {/* Configured Question Texts Preview (when not editing) */}
             {!isEditingSecQuestions &&
               adminSecStatus?.is_configured &&
+              Array.isArray(adminSecStatus.questions) &&
               adminSecStatus.questions.length === 3 && (
                 <div className="p-3.5 rounded-xl bg-surface-secondary/60 border border-border-subtle space-y-2">
                   <div className="text-xs font-bold text-content-secondary">

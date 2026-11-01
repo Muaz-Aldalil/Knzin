@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useSyncExternalStore } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { CmsSectionName, CmsSectionEnvelope, PublicLandingCmsData, SiteWideCmsData } from '@/types/cms';
@@ -77,10 +77,6 @@ export function useAdminCmsSection<T = any>(section: CmsSectionName, enabled: bo
 }
 
 export function useSiteWideCms() {
-  const [displayedData, setDisplayedData] = useState<SiteWideCmsData | null>(null);
-  const [hasUpdate, setHasUpdate] = useState(false);
-  const liveDraft = useCmsLiveDraft();
-
   const query = useQuery<SiteWideCmsData, ApiError>({
     queryKey: ['public', 'site-wide', 'cms'],
     queryFn: () => apiClient<SiteWideCmsData>('/content/site-wide'),
@@ -89,15 +85,26 @@ export function useSiteWideCms() {
     refetchOnWindowFocus: false,
   });
 
+  const [displayedData, setDisplayedData] = useState<SiteWideCmsData | null>(() => query.data ?? null);
+  const [hasUpdate, setHasUpdate] = useState(false);
+  const lastComparedSectionsRef = useRef<SiteWideCmsData['sections'] | null>(query.data?.sections ?? null);
+  const liveDraft = useCmsLiveDraft();
+
   useEffect(() => {
-    if (query.data && !displayedData) {
+    if (!query.data) return;
+    if (!displayedData) {
       setDisplayedData(query.data);
-    } else if (query.data && displayedData) {
-      const currentJson = JSON.stringify(displayedData.sections);
-      const newJson = JSON.stringify(query.data.sections);
-      if (currentJson !== newJson) {
-        setHasUpdate(true);
-      }
+      lastComparedSectionsRef.current = query.data.sections;
+      return;
+    }
+    if (lastComparedSectionsRef.current === query.data.sections) {
+      return;
+    }
+    lastComparedSectionsRef.current = query.data.sections;
+    const currentJson = JSON.stringify(displayedData.sections);
+    const newJson = JSON.stringify(query.data.sections);
+    if (currentJson !== newJson) {
+      setHasUpdate(true);
     }
   }, [query.data, displayedData]);
 

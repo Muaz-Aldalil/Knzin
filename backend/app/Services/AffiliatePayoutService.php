@@ -92,6 +92,76 @@ class AffiliatePayoutService
     }
 
     /**
+     * Resolve all learner/partner wallet ledger metrics in a single indexed aggregate query.
+     *
+     * @return array{
+     *     available_cents: int,
+     *     pending_cents: int,
+     *     lifetime_earned_cents: int,
+     *     total_withdrawn_cents: int,
+     *     minimum_payout_cents: int
+     * }
+     */
+    public function getConsolidatedWalletBalances(string $userId): array
+    {
+        $now = now();
+        $row = AffiliateLedgerEntry::where('user_id', $userId)
+            ->selectRaw("
+                COALESCE(SUM(CASE
+                    WHEN (
+                        entry_type IN ('sales_commission', 'co_prize_credit', 'promotional_award_credit', 'reversal_credit')
+                        AND (
+                            status IN ('available', 'cleared')
+                            OR (status = 'pending' AND matures_at IS NOT NULL AND matures_at <= ?)
+                        )
+                    ) OR (
+                        entry_type IN ('payout_debit', 'reversal_debit')
+                        AND status != 'cancelled'
+                    )
+                    THEN amount_cents
+                    ELSE 0
+                END), 0) AS available_sum,
+                COALESCE(SUM(CASE
+                    WHEN status = 'pending'
+                        AND (matures_at IS NULL OR matures_at > ?)
+                        AND entry_type IN ('sales_commission', 'co_prize_credit', 'promotional_award_credit')
+                    THEN amount_cents
+                    ELSE 0
+                END), 0) AS pending_sum,
+                COALESCE(SUM(CASE
+                    WHEN entry_type IN ('sales_commission', 'co_prize_credit', 'promotional_award_credit')
+                    THEN amount_cents
+                    ELSE 0
+                END), 0) AS lifetime_earned_sum,
+                COALESCE(SUM(CASE
+                    WHEN entry_type = 'payout_debit' AND status IN ('cleared', 'available')
+                    THEN amount_cents
+                    ELSE 0
+                END), 0) AS total_withdrawn_sum,
+                COALESCE(MAX(CASE
+                    WHEN entry_type IN ('promotional_award_credit', 'co_prize_credit') AND amount_cents > 0
+                    THEN 1
+                    ELSE 0
+                END), 0) AS has_cash_prize_credit
+            ", [$now, $now])
+            ->first();
+
+        $configuredThresholdCents = (int) $this->settingsService->get('affiliate.payout_min_cents', 1500);
+        $hasCashPrizeCredit = ((int) ($row->has_cash_prize_credit ?? 0)) > 0;
+        $minimumPayoutCents = $hasCashPrizeCredit
+            ? min(100, max(1, $configuredThresholdCents))
+            : $configuredThresholdCents;
+
+        return [
+            'available_cents' => max(0, (int) ($row->available_sum ?? 0)),
+            'pending_cents' => max(0, (int) ($row->pending_sum ?? 0)),
+            'lifetime_earned_cents' => max(0, (int) ($row->lifetime_earned_sum ?? 0)),
+            'total_withdrawn_cents' => abs((int) ($row->total_withdrawn_sum ?? 0)),
+            'minimum_payout_cents' => $minimumPayoutCents,
+        ];
+    }
+
+    /**
      * Request a payout withdrawal with atomic balance locking and dynamic threshold snapshotting.
      *
      * @throws PayoutThresholdUnmetException
@@ -246,10 +316,13 @@ class AffiliatePayoutService
 
             // Anti-self-settlement guard
             if ($adminId && $locked->user_id === $adminId) {
+                $isAr = \App\Http\Middleware\SetApiLocale::isArabic(request());
                 abort(response()->json([
                     'status' => 'fail',
                     'code' => 'ERR_SELF_SETTLEMENT_FORBIDDEN',
-                    'message' => 'Administrators cannot settle their own payouts.',
+                    'message' => $isAr
+                        ? 'لا يمكن للمشرف تسوية طلبات السحب الخاصة بحسابه الشخصي.'
+                        : 'Administrators cannot settle their own payouts.',
                 ], 403));
             }
 
@@ -341,10 +414,13 @@ class AffiliatePayoutService
 
             // Anti-self-settlement guard
             if ($adminId && $locked->user_id === $adminId) {
+                $isAr = \App\Http\Middleware\SetApiLocale::isArabic(request());
                 abort(response()->json([
                     'status' => 'fail',
                     'code' => 'ERR_SELF_SETTLEMENT_FORBIDDEN',
-                    'message' => 'Administrators cannot reject their own payouts.',
+                    'message' => $isAr
+                        ? 'لا يمكن للمشرف رفض طلبات السحب الخاصة بحسابه الشخصي.'
+                        : 'Administrators cannot reject their own payouts.',
                 ], 403));
             }
 
@@ -430,10 +506,13 @@ class AffiliatePayoutService
             $lockedUser = User::where('id', $affiliate->id)->lockForUpdate()->firstOrFail();
 
             if ($lockedUser->id === $admin->id) {
+                $isAr = \App\Http\Middleware\SetApiLocale::isArabic(request());
                 abort(response()->json([
                     'status' => 'fail',
                     'code' => 'ERR_SELF_SETTLEMENT_FORBIDDEN',
-                    'message' => 'Administrators cannot settle or zero their own affiliate balance.',
+                    'message' => $isAr
+                        ? 'لا يمكن للمشرف تسوية أو تصفير رصيد الأرباح الخاص بحسابه الشخصي.'
+                        : 'Administrators cannot settle or zero their own affiliate balance.',
                 ], 403));
             }
 

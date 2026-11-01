@@ -105,10 +105,11 @@ export default function AdminDrawsPage() {
       );
     } catch (err: any) {
       showError(
-        err?.message ||
-          (isAr
-            ? 'تعذر رفع الصورة. تأكد من أن الملف صورة حقيقية.'
-            : 'Failed to upload image. Ensure the file is a valid image.')
+        err,
+        undefined,
+        isAr
+          ? 'تعذر رفع الصورة. تأكد من أن الملف صورة حقيقية.'
+          : 'Failed to upload image. Ensure the file is a valid image.'
       );
     } finally {
       setIsUploadingQuickImage(false);
@@ -131,7 +132,7 @@ export default function AdminDrawsPage() {
             : `"${title}" was disabled and hidden from the live countdown.`
       );
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'تعذر تغيير حالة تفعيل السحب.' : 'Failed to toggle draw state.'));
+      showError(err, undefined, isAr ? 'تعذر تغيير حالة تفعيل السحب.' : 'Failed to toggle draw state.');
     } finally {
       setBusyDrawId(null);
     }
@@ -149,7 +150,7 @@ export default function AdminDrawsPage() {
           : `Draw "${target.title_en}" was permanently deleted.`
       );
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'تعذر حذف السحب.' : 'Failed to delete draw.'));
+      showError(err, undefined, isAr ? 'تعذر حذف السحب.' : 'Failed to delete draw.');
     }
   };
 
@@ -181,7 +182,7 @@ export default function AdminDrawsPage() {
           : 'New draw created and activated! It now appears at the top of the table and on the Raffle page.'
       );
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل إضافة السحب.' : 'Failed to add draw.'));
+      showError(err, undefined, isAr ? 'تعذّرت إضافة السحب.' : 'Failed to add draw.');
     }
   };
 

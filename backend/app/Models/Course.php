@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Course extends Model
 {
     use HasFactory, HasUuids;
+
+    /**
+     * Canonical baseline purchase count when a course has no explicit admin baseline set.
+     */
+    public const DEFAULT_SALES_BASE_COUNT = 2397;
 
     /**
      * The attributes that are mass assignable.
@@ -124,5 +130,41 @@ class Course extends Model
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * Eager-count verified completed purchases (`orders.status = 'completed'`) in a single SQL subquery.
+     *
+     * @param  Builder<Course>  $query
+     * @return Builder<Course>
+     */
+    public function scopeWithCompletedPurchasesCount(Builder $query): Builder
+    {
+        return $query->withCount([
+            'orderItems as completed_purchases_count' => function ($q) {
+                $q->whereHas('order', fn ($oq) => $oq->where('status', 'completed'));
+            },
+        ]);
+    }
+
+    /**
+     * Load verified completed purchases count onto an already-hydrated Course instance.
+     */
+    public function loadCompletedPurchasesCount(): self
+    {
+        return $this->loadCount([
+            'orderItems as completed_purchases_count' => function ($q) {
+                $q->whereHas('order', fn ($oq) => $oq->where('status', 'completed'));
+            },
+        ]);
+    }
+
+    /**
+     * Authoritative effective purchase count (`sales_base_count + completed_purchases_count`).
+     */
+    public function effectivePurchaseCount(): int
+    {
+        return ((int) ($this->sales_base_count ?? self::DEFAULT_SALES_BASE_COUNT))
+            + ((int) ($this->completed_purchases_count ?? 0));
     }
 }

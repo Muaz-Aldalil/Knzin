@@ -84,7 +84,7 @@ export default function CreateCoursePage() {
       }
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل رفع الصورة.' : 'Failed to upload image.'));
+      showError(err, undefined, isAr ? 'تعذّر رفع الصورة.' : 'Failed to upload image.');
     } finally {
       setIsUploadingImage(false);
       if (fileInputRef.current) {
@@ -200,10 +200,11 @@ export default function CreateCoursePage() {
     } catch (err: any) {
       console.error(err);
       showError(
-        err?.message ||
-          (isAr
-            ? 'حدث خطأ أثناء حفظ الدورة. يرجى التحقق من الحقول والمحاولة مجدداً.'
-            : 'Error creating course. Please check fields and try again.')
+        err,
+        undefined,
+        isAr
+          ? 'تعذّر حفظ الدورة حالياً. يرجى التحقق من الحقول والمحاولة مجدداً.'
+          : 'Unable to create course. Please check the fields and try again.'
       );
     }
   };

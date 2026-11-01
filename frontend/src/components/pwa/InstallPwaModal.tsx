@@ -26,7 +26,7 @@ export function InstallPwaModal() {
     triggerInstall,
   } = usePwa();
 
-  if (isStandalone) {
+  if (isStandalone || !isInstallModalOpen) {
     return null;
   }
 

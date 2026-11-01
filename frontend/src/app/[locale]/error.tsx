@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
 import { useLocale } from 'next-intl';
+import { QueryClientContext } from '@tanstack/react-query';
 import { Link } from '@/i18n/routing';
-import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
-import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
+import { AlertTriangle, RefreshCw, Home, WifiOff } from 'lucide-react';
+import { SiteWideCmsData } from '@/types/cms';
+import { isChunkLoadError, resolveUserFacingError } from '@/lib/user-error';
 
 export default function ErrorBoundary({
   error,
@@ -15,76 +17,91 @@ export default function ErrorBoundary({
 }) {
   const locale = useLocale();
   const isAr = locale === 'ar';
-  const isRtl = locale === 'ar';
 
-  let notices: any = null;
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const { data: cmsData } = useSiteWideCms();
-    notices = cmsData?.sections?.system_notices;
-  } catch {
-    // Graceful fallback if error occurred outside query client provider
-  }
+  const queryClient = useContext(QueryClientContext);
+  const cmsData = queryClient?.getQueryData<SiteWideCmsData>(['public', 'site-wide', 'cms']);
+  const notices = cmsData?.sections?.system_notices;
 
   useEffect(() => {
-    // Log exception for debugging and telemetry
+    // Log technical exception strictly to developer console / telemetry — never render raw error in UI
     console.error('[Application Crash Boundary Caught Error]:', error);
   }, [error]);
 
-  const errorTitle =
-    (isAr ? notices?.error_title_ar : notices?.error_title_en) ||
-    (isRtl ? 'حدث خطأ غير متوقع' : 'Something went wrong');
+  const chunkOutdated = isChunkLoadError(error);
+  const resolved = resolveUserFacingError(error, {
+    locale: isAr ? 'ar' : 'en',
+    action: 'load',
+  });
+  const isNetworkIssue = resolved.category === 'network' || resolved.category === 'timeout';
 
-  const errorDesc =
-    (isAr ? notices?.error_desc_ar : notices?.error_desc_en) ||
-    (isRtl
-      ? 'نعتذر، واجهت الصفحة مشكلة تقنية غير متوقعة. يرجى إعادة المحاولة أو العودة للصفحة الرئيسية.'
-      : 'An unexpected runtime error occurred. Please try reloading the view or navigate back home.');
+  const errorTitle = chunkOutdated
+    ? resolved.title
+    : isNetworkIssue
+      ? resolved.title
+      : (isAr ? notices?.error_title_ar : notices?.error_title_en) ||
+        (isAr ? 'حدث خلل مؤقت في الصفحة' : 'Something went wrong');
+
+  const errorDesc = chunkOutdated
+    ? resolved.message
+    : isNetworkIssue
+      ? resolved.message
+      : (isAr ? notices?.error_desc_ar : notices?.error_desc_en) ||
+        (isAr
+          ? 'نعتذر، واجهت هذه الصفحة مشكلة مؤقتة أثناء التحميل. يرجى إعادة المحاولة أو العودة إلى الصفحة الرئيسية.'
+          : 'Sorry, this page ran into a temporary issue while loading. Please try again or return to the home page.');
 
   const retryBtn =
     (isAr ? notices?.error_retry_btn_ar : notices?.error_retry_btn_en) ||
-    (isRtl ? 'إعادة المحاولة' : 'Try Again');
+    (isAr ? 'إعادة المحاولة' : 'Try Again');
 
   const homeBtn =
     (isAr ? notices?.error_home_btn_ar : notices?.error_home_btn_en) ||
-    (isRtl ? 'الرئيسية' : 'Go Home');
+    (isAr ? 'الرئيسية' : 'Go Home');
+
+  const handleRetry = () => {
+    if (chunkOutdated && typeof window !== 'undefined') {
+      window.location.reload();
+      return;
+    }
+    reset();
+  };
+
+  const StatusIcon = isNetworkIssue ? WifiOff : AlertTriangle;
 
   return (
-    <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
-      <div className="max-w-md w-full p-8 bg-card border border-border/70 rounded-2xl shadow-xl space-y-6">
-        <div className="w-16 h-16 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mx-auto shadow-inner">
-          <AlertTriangle className="w-8 h-8" />
+    <div
+      dir={isAr ? 'rtl' : 'ltr'}
+      className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center"
+    >
+      <div className="max-w-md w-full p-8 bg-surface border border-border-subtle rounded-2xl shadow-xl space-y-6">
+        <div className="w-16 h-16 rounded-2xl bg-surface-secondary border border-border-subtle text-amber-500 flex items-center justify-center mx-auto">
+          <StatusIcon className="w-8 h-8" aria-hidden="true" />
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-black text-content-primary tracking-tight">
             {errorTitle}
           </h1>
-          <p className="text-sm text-muted-foreground leading-relaxed">
+          <p className="text-sm text-content-secondary leading-relaxed">
             {errorDesc}
           </p>
         </div>
 
-        {process.env.NODE_ENV === 'development' && error.message && (
-          <div className="p-3 bg-muted/50 rounded-xl text-start text-xs font-mono text-destructive/90 overflow-x-auto max-h-32 border border-border">
-            {error.message}
-          </div>
-        )}
-
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
           <button
-            onClick={() => reset()}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow hover:bg-primary/90 transition-all active:scale-[0.98] cursor-pointer"
+            type="button"
+            onClick={handleRetry}
+            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-2xs transition-all active:scale-[0.98] cursor-pointer"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
             <span>{retryBtn}</span>
           </button>
 
           <Link
             href="/"
-            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-muted/60 text-foreground font-semibold text-sm hover:bg-muted transition-all active:scale-[0.98] border border-border/60"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated text-content-primary font-semibold text-sm transition-all active:scale-[0.98] border border-border-subtle"
           >
-            <Home className="w-4 h-4" />
+            <Home className="w-4 h-4" aria-hidden="true" />
             <span>{homeBtn}</span>
           </Link>
         </div>

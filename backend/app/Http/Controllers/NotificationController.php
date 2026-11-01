@@ -5,9 +5,77 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\Schema;
 
 class NotificationController extends ApiController
 {
+    private const ADMIN_CATEGORIES = ['admin_sales', 'admin_ops'];
+
+    private static ?bool $hasCategoryColumn = null;
+
+    public static function resetSchemaCacheForTesting(): void
+    {
+        self::$hasCategoryColumn = null;
+    }
+
+    private static function supportsCategoryColumn(): bool
+    {
+        if (self::$hasCategoryColumn === true) {
+            return true;
+        }
+
+        try {
+            $has = Schema::hasColumn('notifications', 'category');
+            if ($has) {
+                self::$hasCategoryColumn = true;
+            }
+            return $has;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Apply scope filtering using the indexed `category` column (with JSON fallback only for unbackfilled NULL rows).
+     */
+    private function applyScopeFilter($query, string $scope): void
+    {
+        if (!self::supportsCategoryColumn()) {
+            if ($scope === 'admin') {
+                $query->whereIn('data->category', self::ADMIN_CATEGORIES);
+            } elseif ($scope === 'learner') {
+                $query->where(function ($q) {
+                    $q->whereNull('data->category')
+                        ->orWhereNotIn('data->category', self::ADMIN_CATEGORIES);
+                });
+            }
+            return;
+        }
+
+        if ($scope === 'admin') {
+            $query->where(function ($q) {
+                $q->whereIn('category', self::ADMIN_CATEGORIES)
+                    ->orWhere(function ($legacy) {
+                        $legacy->whereNull('category')
+                            ->whereIn('data->category', self::ADMIN_CATEGORIES);
+                    });
+            });
+        } elseif ($scope === 'learner') {
+            $query->where(function ($q) {
+                $q->where(function ($indexed) {
+                    $indexed->whereNotNull('category')
+                        ->whereNotIn('category', self::ADMIN_CATEGORIES);
+                })->orWhere(function ($legacy) {
+                    $legacy->whereNull('category')
+                        ->where(function ($inner) {
+                            $inner->whereNull('data->category')
+                                ->orWhereNotIn('data->category', self::ADMIN_CATEGORIES);
+                        });
+                });
+            });
+        }
+    }
+
     /**
      * Get paginated notifications for the authenticated user.
      */
@@ -20,7 +88,7 @@ class NotificationController extends ApiController
 
         $perPage = min(50, max(1, (int) $request->query('per_page', 15)));
         $filter = $request->query('filter', 'all');
-        $scope = $request->query('scope', 'all');
+        $scope = (string) $request->query('scope', 'all');
 
         if ($scope === 'admin') {
             if (!$user->isAdmin()) {
@@ -29,15 +97,7 @@ class NotificationController extends ApiController
         }
 
         $query = $user->notifications()->latest();
-
-        if ($scope === 'admin') {
-            $query->whereIn('data->category', ['admin_sales', 'admin_ops']);
-        } elseif ($scope === 'learner') {
-            $query->where(function ($q) {
-                $q->whereNull('data->category')
-                    ->orWhereNotIn('data->category', ['admin_sales', 'admin_ops']);
-            });
-        }
+        $this->applyScopeFilter($query, $scope);
 
         if ($filter === 'unread') {
             $query->whereNull('read_at');
@@ -64,7 +124,7 @@ class NotificationController extends ApiController
     }
 
     /**
-     * Get unread notifications count for the authenticated user.
+     * Get unread notifications count for the authenticated user in a single indexed SQL query.
      */
     public function unreadCount(Request $request): JsonResponse
     {
@@ -73,11 +133,45 @@ class NotificationController extends ApiController
             return $this->failResponse('ERR_UNAUTHORIZED', 'Unauthenticated.', [], 401);
         }
 
-        $unreadQuery = $user->unreadNotifications();
-        $totalUnread = (clone $unreadQuery)->count();
-        $adminUnread = ($user->isAdmin() && $totalUnread > 0)
-            ? (clone $unreadQuery)->whereIn('data->category', ['admin_sales', 'admin_ops'])->count()
-            : 0;
+        if (!$user->isAdmin()) {
+            $totalUnread = (int) $user->unreadNotifications()->count();
+
+            return response()->json([
+                'data' => [
+                    'unread_count' => $totalUnread,
+                    'learner_unread_count' => $totalUnread,
+                    'admin_unread_count' => 0,
+                ],
+            ]);
+        }
+
+        if (self::supportsCategoryColumn()) {
+            $row = $user->unreadNotifications()
+                ->reorder()
+                ->selectRaw("
+                    COUNT(*) as total_unread,
+                    COALESCE(SUM(CASE WHEN category IN ('admin_sales', 'admin_ops') THEN 1 ELSE 0 END), 0) as admin_indexed_unread,
+                    COALESCE(SUM(CASE WHEN category IS NULL THEN 1 ELSE 0 END), 0) as null_cat_unread
+                ")
+                ->first();
+
+            $totalUnread = (int) ($row->total_unread ?? 0);
+            $adminUnread = (int) ($row->admin_indexed_unread ?? 0);
+
+            if (((int) ($row->null_cat_unread ?? 0)) > 0) {
+                $adminUnread += (int) $user->unreadNotifications()
+                    ->whereNull('category')
+                    ->whereIn('data->category', self::ADMIN_CATEGORIES)
+                    ->count();
+            }
+        } else {
+            $unreadQuery = $user->unreadNotifications();
+            $totalUnread = (int) (clone $unreadQuery)->count();
+            $adminUnread = $totalUnread > 0
+                ? (int) (clone $unreadQuery)->whereIn('data->category', self::ADMIN_CATEGORIES)->count()
+                : 0;
+        }
+
         $learnerUnread = max(0, $totalUnread - $adminUnread);
 
         return response()->json([
@@ -94,9 +188,15 @@ class NotificationController extends ApiController
      */
     public function markAsRead(Request $request, string $id): JsonResponse
     {
+        $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
         $user = $request->user();
         if (!$user) {
-            return $this->failResponse('ERR_UNAUTHORIZED', 'Unauthenticated.', [], 401);
+            return $this->failResponse(
+                'ERR_UNAUTHORIZED',
+                $isAr ? 'يرجى تسجيل الدخول للمتابعة.' : 'Unauthenticated.',
+                [],
+                401
+            );
         }
 
         /** @var DatabaseNotification|null $notification */
@@ -105,7 +205,8 @@ class NotificationController extends ApiController
         if (!$notification) {
             return response()->json([
                 'status' => 'fail',
-                'message' => 'Notification not found.',
+                'code' => 'ERR_NOT_FOUND',
+                'message' => $isAr ? 'الإشعار المطلوب غير موجود.' : 'Notification not found.',
             ], 404);
         }
 
@@ -133,20 +234,13 @@ class NotificationController extends ApiController
             return $this->failResponse('ERR_UNAUTHORIZED', 'Unauthenticated.', [], 401);
         }
 
-        $scope = $request->query('scope') ?: $request->input('scope', 'all');
-        $query = $user->unreadNotifications();
-
-        if ($scope === 'admin') {
-            if (!$user->isAdmin()) {
-                return $this->failResponse('ERR_UNAUTHORIZED_SCOPE', 'Unauthorized scope access.', [], 403);
-            }
-            $query->whereIn('data->category', ['admin_sales', 'admin_ops']);
-        } elseif ($scope === 'learner') {
-            $query->where(function ($q) {
-                $q->whereNull('data->category')
-                    ->orWhereNotIn('data->category', ['admin_sales', 'admin_ops']);
-            });
+        $scope = (string) ($request->query('scope') ?: $request->input('scope', 'all'));
+        if ($scope === 'admin' && !$user->isAdmin()) {
+            return $this->failResponse('ERR_UNAUTHORIZED_SCOPE', 'Unauthorized scope access.', [], 403);
         }
+
+        $query = $user->unreadNotifications();
+        $this->applyScopeFilter($query, $scope);
 
         $query->update(['read_at' => now()]);
 

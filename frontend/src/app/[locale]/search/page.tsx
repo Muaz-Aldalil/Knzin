@@ -19,6 +19,7 @@ import { SearchResponse, SortOption } from '@/lib/search/types';
 import { Badge } from '@/components/ui/badge';
 import { SearchInput } from '@/components/ui/search-input';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
+import { getUserErrorMessage } from '@/lib/user-error';
 
 const SUGGESTED_QUERIES_AR = [
   'علاج خدوش الصبغ بالنانو',
@@ -88,12 +89,18 @@ function SearchResultsContent() {
         return res.json();
       })
       .then((json: SearchResponse) => {
-        setData(json);
+        const safeResults = Array.isArray(json?.results) ? json.results : [];
+        setData({
+          ...json,
+          results: safeResults,
+          count: typeof json?.count === 'number' ? json.count : safeResults.length,
+          courseCount: typeof json?.courseCount === 'number' ? json.courseCount : 0,
+        });
         setIsLoading(false);
       })
       .catch((err) => {
         if (err.name !== 'AbortError') {
-          setError(err.message || (isAr ? 'حدث خطأ أثناء البحث' : 'An error occurred while searching'));
+          setError(getUserErrorMessage(err, locale, 'تعذّر تحميل نتائج البحث حالياً. يرجى المحاولة مرة أخرى.', 'Unable to load search results right now. Please try again.', 'load'));
           setIsLoading(false);
         }
       });
@@ -286,7 +293,7 @@ function SearchResultsContent() {
       )}
 
       {/* State 3: Empty State */}
-      {!isLoading && data && data.results.length === 0 && (
+      {!isLoading && data && (data.results?.length ?? 0) === 0 && (
         <div className="p-12 text-center rounded-2xl bg-surface border border-border-subtle space-y-4">
           <div className="text-content-muted flex items-center justify-center mx-auto">
             <Search className="w-10 h-10" />
@@ -315,7 +322,7 @@ function SearchResultsContent() {
       )}
 
       {/* State 4: Results List */}
-      {!isLoading && data && data.results.length > 0 && (
+      {!isLoading && data && (data.results?.length ?? 0) > 0 && (
         <div className="space-y-4">
           {data.results.map((result, idx) => {
             if (result.kind === 'video') {

@@ -117,7 +117,7 @@ export default function AdminHallOfFameCmsPage() {
           : 'Winner added to the Last 10 Winners list and synced live!'
       );
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشلت إضافة الفائز.' : 'Failed to add winner.'));
+      showError(err, undefined, isAr ? 'تعذّرت إضافة الفائز.' : 'Failed to add winner.');
     }
   };
 
@@ -153,7 +153,7 @@ export default function AdminHallOfFameCmsPage() {
         isAr ? 'تم تحديث بيانات الفائز بنجاح!' : 'Winner details updated successfully!'
       );
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'تعذر تحديث بيانات الفائز.' : 'Failed to update winner.'));
+      showError(err, undefined, isAr ? 'تعذر تحديث بيانات الفائز.' : 'Failed to update winner.');
     }
   };
 
@@ -168,7 +168,7 @@ export default function AdminHallOfFameCmsPage() {
           : 'Winner removed from the Last 10 Winners list.'
       );
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'تعذر حذف الفائز.' : 'Failed to remove winner.'));
+      showError(err, undefined, isAr ? 'تعذر حذف الفائز.' : 'Failed to remove winner.');
     }
   };
 

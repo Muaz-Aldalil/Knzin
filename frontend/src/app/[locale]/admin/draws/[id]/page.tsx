@@ -12,6 +12,7 @@ import { WinnerMetadataForm } from '@/components/admin/WinnerMetadataForm';
 import { DrawForm } from '@/components/admin/DrawForm';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { Loader2, ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 
 export default function AdminDrawDetailPage() {
@@ -51,8 +52,8 @@ export default function AdminDrawDetailPage() {
 
   if (isError || !draw) {
     return (
-      <div className="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm">
-        {error?.message || (isAr ? 'تعذر العثور على السحب.' : 'Draw not found.')}
+      <div className="p-6 rounded-2xl bg-surface border border-border-subtle text-content-primary text-sm">
+        {getUserErrorMessage(error, locale, 'تعذّر العثور على بيانات السحب المطلوب.', 'Draw not found or unavailable.', 'load')}
       </div>
     );
   }

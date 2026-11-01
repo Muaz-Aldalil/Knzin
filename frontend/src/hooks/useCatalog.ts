@@ -18,6 +18,7 @@ export interface DetailedCourse extends CourseData {
  * Never falls back to mock or reference archive records.
  */
 export function useCatalog(initialCourses?: CourseData[]) {
+  const hasSeedCourses = Array.isArray(initialCourses) && initialCourses.length > 0;
   const coursesQuery = useQuery<CourseData[]>({
     queryKey: ['courses'],
     queryFn: async () => {
@@ -27,13 +28,13 @@ export function useCatalog(initialCourses?: CourseData[]) {
       }
       return [];
     },
-    initialData: initialCourses,
+    ...(hasSeedCourses ? { initialData: initialCourses } : {}),
     staleTime: 60 * 1000,
   });
 
   return {
     courses: coursesQuery.data ?? initialCourses ?? [],
-    isLoading: coursesQuery.isLoading && !initialCourses,
+    isLoading: coursesQuery.isLoading && !hasSeedCourses,
     isError: coursesQuery.isError,
     error: coursesQuery.error,
     refetch: coursesQuery.refetch,

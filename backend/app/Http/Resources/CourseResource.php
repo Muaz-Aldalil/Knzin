@@ -14,6 +14,10 @@ class CourseResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $salesBaseCount = (int) ($this->sales_base_count ?? \App\Models\Course::DEFAULT_SALES_BASE_COUNT);
+        $completedPurchasesCount = (int) ($this->completed_purchases_count ?? 0);
+        $effectivePurchaseCount = $salesBaseCount + $completedPurchasesCount;
+
         return [
             'id' => $this->id,
             'slug' => $this->slug,
@@ -34,9 +38,10 @@ class CourseResource extends JsonResource
             'is_free_course' => (int) $this->bundle_price_cents === 0,
             'compare_at_price_cents' => $this->compare_at_price_cents ? (int) $this->compare_at_price_cents : null,
             'compare_at_tickets' => (int) ($this->compare_at_tickets ?? 5),
-            'sales_base_count' => (int) ($this->sales_base_count ?? 2397),
-            'sales_count' => (int) ($this->sales_base_count ?? 2397),
-            'purchase_count' => (int) ($this->sales_base_count ?? 2397),
+            'sales_base_count' => $salesBaseCount,
+            'completed_purchases_count' => $completedPurchasesCount,
+            'sales_count' => $effectivePurchaseCount,
+            'purchase_count' => $effectivePurchaseCount,
             'rating_score' => 4.9,
             'reviews_count' => 184,
             'display_price_label' => $this->display_price_label,

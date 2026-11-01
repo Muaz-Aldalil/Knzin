@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useAdminAwards } from '@/hooks/admin/useAdminAwards';
 import { useAdminFeedback } from './AdminFeedbackContext';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { Gift, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface AwardFormProps {
@@ -60,7 +61,9 @@ export function AwardForm({ onSuccess }: AwardFormProps) {
       showSuccess(msg);
       onSuccess?.();
     } catch (err: any) {
-      setErrorMessage(err?.message || (isAr ? 'فشل منح المكافأة.' : 'Failed to grant award.'));
+      setErrorMessage(
+        getUserErrorMessage(err, locale, 'تعذّر منح المكافأة حالياً. يرجى المحاولة مرة أخرى.', 'Failed to grant award. Please try again.', 'save')
+      );
       showError(err);
     }
   };

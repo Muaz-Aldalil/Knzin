@@ -22,6 +22,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useNotifications } from '@/hooks/useNotifications';
 import { apiClient } from '@/lib/api-client';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { toast } from 'sonner';
 
 export interface LearnerWinnerClaim {
@@ -235,10 +236,13 @@ export default function WinnerKycPage() {
         setIsEditingExisting(false);
       } else {
         toast.error(
-          err?.message ||
-            (isRtl
-              ? 'تعذّر إرسال طلب استلام الجائزة. يرجى التحقق من جلستك والمحاولة مرة أخرى.'
-              : 'Failed to submit prize claim request. Please verify your session and try again.')
+          getUserErrorMessage(
+            err,
+            locale,
+            'تعذّر إرسال طلب استلام الجائزة. يرجى التحقق من جلستك والمحاولة مرة أخرى.',
+            'Failed to submit prize claim request. Please verify your session and try again.',
+            'save'
+          )
         );
       }
     } finally {

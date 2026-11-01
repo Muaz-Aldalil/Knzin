@@ -41,6 +41,12 @@ services:
         sync: false
       - key: MYSQL_SSL_CA_CONTENT
         sync: false
+      - key: DB_PERSISTENT
+        value: "true"
+      - key: DB_CONNECT_TIMEOUT
+        value: "5"
+      - key: PHP_FPM_MAX_CHILDREN
+        value: "6"
       - key: SEED_TEST_DATA
         value: "true"
       - key: KNZIN_ALLOW_DEMO_ADMIN

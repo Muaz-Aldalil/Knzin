@@ -11,7 +11,7 @@ import {
   AdminSlidingPill,
   AdminAnimatedContent,
 } from '@/components/admin/AdminAnimatedTabs';
-import { apiClient, getApiBaseUrl } from '@/lib/api-client';
+import { ApiError, apiClient, getApiBaseUrl } from '@/lib/api-client';
 import { formatDate } from '@/lib/admin/format';
 import {
   Megaphone,
@@ -311,8 +311,9 @@ export default function AdminBroadcastsPage() {
       ]);
     } catch (err: any) {
       showError(
-        err?.message ||
-          (isAr ? 'تعذر إرسال الحملة البريدية.' : 'Failed to dispatch broadcast campaign.')
+        err,
+        undefined,
+        isAr ? 'تعذر إرسال الحملة البريدية.' : 'Failed to dispatch broadcast campaign.'
       );
     } finally {
       setIsSending(false);
@@ -354,7 +355,7 @@ export default function AdminBroadcastsPage() {
       );
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        throw new ApiError('', 'ERR_HTTP', response.status);
       }
 
       const blob = await response.blob();
@@ -374,10 +375,7 @@ export default function AdminBroadcastsPage() {
           : `Exported (${getSegmentLabel(selectedSubscriberSegment)}) subscriber list to CSV.`
       );
     } catch (err: any) {
-      showError(
-        err?.message ||
-          (isAr ? 'تعذر تصدير ملف المشتركين CSV.' : 'Failed to export subscribers CSV.')
-      );
+      showError(err);
     } finally {
       setIsExportingCsv(false);
     }

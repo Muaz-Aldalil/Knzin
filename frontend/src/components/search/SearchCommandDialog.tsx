@@ -136,13 +136,19 @@ export function SearchCommandDialog({
         }
 
         const json: SearchResponse = await res.json();
-        setData(json);
-        setActiveIndex(json.results.length > 0 ? 0 : -1);
+        const safeResults = Array.isArray(json?.results) ? json.results : [];
+        setData({
+          ...json,
+          results: safeResults,
+          predictions: Array.isArray(json?.predictions) ? json.predictions : [],
+          relatedCourses: Array.isArray(json?.relatedCourses) ? json.relatedCourses : [],
+        });
+        setActiveIndex(safeResults.length > 0 ? 0 : -1);
       } catch {
         setError(
           isRtl
-            ? 'حدث خطأ أثناء البحث، يرجى المحاولة ثانية'
-            : 'Error retrieving search results'
+            ? 'تعذّر عرض نتائج البحث حالياً. يرجى المحاولة مرة أخرى.'
+            : 'Unable to load search results right now. Please try again.'
         );
       } finally {
         setIsLoading(false);
@@ -158,11 +164,10 @@ export function SearchCommandDialog({
     inputRef.current?.focus();
   };
 
-  const filteredResults =
-    data?.results.filter((result) => {
-      if (filterKind === 'all') return true;
-      return result.kind === filterKind;
-    }) || [];
+  const filteredResults = (Array.isArray(data?.results) ? data.results : []).filter((result) => {
+    if (filterKind === 'all') return true;
+    return result.kind === filterKind;
+  });
 
   const predictions = data?.predictions || [];
   const relatedCourses = data?.relatedCourses || [];

@@ -30,9 +30,11 @@ class AdminCourseController extends ApiController
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Course::withCount('parts')->with(['parts' => function ($q) {
-            $q->orderBy('part_number', 'asc');
-        }]);
+        $query = Course::withCount('parts')
+            ->withCompletedPurchasesCount()
+            ->with(['parts' => function ($q) {
+                $q->orderBy('part_number', 'asc');
+            }]);
 
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
@@ -169,9 +171,12 @@ class AdminCourseController extends ApiController
      */
     public function show(string $id): JsonResponse
     {
-        $course = Course::with(['parts' => function ($q) {
-            $q->orderBy('part_number', 'asc');
-        }])->findOrFail($id);
+        $course = Course::withCount('parts')
+            ->withCompletedPurchasesCount()
+            ->with(['parts' => function ($q) {
+                $q->orderBy('part_number', 'asc');
+            }])
+            ->findOrFail($id);
 
         return $this->successResponse(new CourseResource($course));
     }
@@ -191,9 +196,10 @@ class AdminCourseController extends ApiController
             auditContext: $auditContext
         );
 
-        $updated->load(['parts' => function ($q) {
-            $q->orderBy('part_number', 'asc');
-        }]);
+        $updated->loadCompletedPurchasesCount()
+            ->load(['parts' => function ($q) {
+                $q->orderBy('part_number', 'asc');
+            }]);
 
         return $this->successResponse(new CourseResource($updated));
     }

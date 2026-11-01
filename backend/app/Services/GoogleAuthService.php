@@ -39,10 +39,14 @@ class GoogleAuthService
      */
     protected function failGoogleNotConfigured(): never
     {
+        $isAr = \App\Http\Middleware\SetApiLocale::isArabic(request());
+
         throw new HttpResponseException(response()->json([
             'status' => 'fail',
             'code' => 'ERR_GOOGLE_AUTH_UNAVAILABLE',
-            'message' => 'Google sign-in is not available. Please sign in with your email verification code.',
+            'message' => $isAr
+                ? 'تسجيل الدخول عبر Google غير متاح حالياً. يرجى تسجيل الدخول عبر رمز التحقق بالبريد الإلكتروني.'
+                : 'Google sign-in is not available. Please sign in with your email verification code.',
         ], 503));
     }
 

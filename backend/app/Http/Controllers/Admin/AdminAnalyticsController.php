@@ -22,6 +22,7 @@ use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -32,6 +33,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class AdminAnalyticsController extends ApiController
 {
+    public const CACHE_VERSION_KEY = 'knzin_admin_analytics_ver';
+
+    private static ?bool $telemetryTablesExist = null;
+
     public const ALLOWED_PERIODS = [
         'today',
         '7d',
@@ -47,6 +52,38 @@ class AdminAnalyticsController extends ApiController
     public function __construct(
         private readonly AdminAuditWriter $auditWriter = new AdminAuditWriter()
     ) {
+    }
+
+    public static function resetTableCacheForTesting(): void
+    {
+        self::$telemetryTablesExist = null;
+    }
+
+    public static function flushAnalyticsCache(): void
+    {
+        try {
+            $next = ((int) Cache::get(self::CACHE_VERSION_KEY, 1)) + 1;
+            Cache::put(self::CACHE_VERSION_KEY, $next, 86400);
+        } catch (\Throwable) {
+            // Safe no-op if cache store is unavailable during CLI bootstrap
+        }
+    }
+
+    private static function hasTelemetryTables(): bool
+    {
+        if (self::$telemetryTablesExist === true) {
+            return true;
+        }
+
+        try {
+            $exists = Schema::hasTable('analytics_sessions') && Schema::hasTable('analytics_pageviews');
+            if ($exists) {
+                self::$telemetryTablesExist = true;
+            }
+            return $exists;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**
@@ -243,6 +280,38 @@ class AdminAnalyticsController extends ApiController
     public function buildAnalyticsPayload(Request $request): array
     {
         [$period, $startDate, $endDate, $prevStart, $prevEnd, $monthParam] = $this->resolvePeriodBounds($request);
+
+        $compute = fn (): array => $this->computeAnalyticsPayload(
+            $period,
+            $startDate,
+            $endDate,
+            $prevStart,
+            $prevEnd,
+            $monthParam
+        );
+
+        if (app()->environment('testing')) {
+            return $compute();
+        }
+
+        $ver = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
+        $monthKey = $monthParam ?: 'current';
+        $cacheKey = "knzin_admin_analytics_v1:{$ver}:{$period}:{$monthKey}";
+
+        return Cache::remember($cacheKey, 15, $compute);
+    }
+
+    /**
+     * Compute consolidated analytics payload using single-pass SQL aggregates.
+     */
+    private function computeAnalyticsPayload(
+        string $period,
+        ?Carbon $startDate,
+        ?Carbon $endDate,
+        ?Carbon $prevStart,
+        ?Carbon $prevEnd,
+        ?string $monthParam
+    ): array {
         $now = Carbon::now();
 
         $availableMonths = [];
@@ -250,17 +319,26 @@ class AdminAnalyticsController extends ApiController
             $availableMonths[] = $now->copy()->subMonthsNoOverflow($i)->format('Y-m');
         }
 
-        // 1. Authoritative Financial & Order Metrics
+        // 1. Authoritative Financial & Order Metrics (consolidated from 4 queries -> 1 query)
         $ordersQuery = Order::query()->whereIn('status', ['completed', 'paid']);
         if ($startDate && $endDate) {
             $ordersQuery->whereBetween('created_at', [$startDate, $endDate]);
         }
 
-        $grossCourseSalesCents = (int) (clone $ordersQuery)->sum('total_amount_cents');
-        $ordersCount = (int) (clone $ordersQuery)->count();
-        $uniqueBuyersCount = (int) (clone $ordersQuery)->distinct('user_id')->count('user_id');
+        $orderAgg = (clone $ordersQuery)
+            ->selectRaw('
+                COUNT(*) as orders_count,
+                COALESCE(SUM(total_amount_cents), 0) as gross_cents,
+                COUNT(DISTINCT user_id) as unique_buyers_count,
+                COALESCE(SUM(promotional_tickets_granted), 0) as granted_tickets_sum
+            ')
+            ->first();
+
+        $grossCourseSalesCents = (int) ($orderAgg->gross_cents ?? 0);
+        $ordersCount = (int) ($orderAgg->orders_count ?? 0);
+        $uniqueBuyersCount = (int) ($orderAgg->unique_buyers_count ?? 0);
         $aovCents = $ordersCount > 0 ? (int) round($grossCourseSalesCents / $ordersCount) : 0;
-        $orderGrantedTickets = (int) (clone $ordersQuery)->sum('promotional_tickets_granted');
+        $orderGrantedTickets = (int) ($orderAgg->granted_tickets_sum ?? 0);
 
         // Previous period revenue comparison
         $previousPeriodRevenueCents = 0;
@@ -274,39 +352,69 @@ class AdminAnalyticsController extends ApiController
             ? round((($grossCourseSalesCents - $previousPeriodRevenueCents) / $previousPeriodRevenueCents) * 100, 1)
             : ($grossCourseSalesCents > 0 ? 100.0 : 0.0);
 
-        // Bundle ($10) vs Part ($2) breakdown
-        $itemsQuery = OrderItem::query()
-            ->whereHas('order', function ($q) use ($startDate, $endDate) {
-                $q->whereIn('status', ['completed', 'paid']);
-                if ($startDate && $endDate) {
-                    $q->whereBetween('created_at', [$startDate, $endDate]);
-                }
-            });
-
-        $bundleSalesCents = (int) (clone $itemsQuery)->where('item_type', 'bundle')->sum('price_cents');
-        $bundleOrdersCount = (int) (clone $itemsQuery)->where('item_type', 'bundle')->count();
-        $partSalesCents = (int) (clone $itemsQuery)->where('item_type', 'part')->sum('price_cents');
-        $partOrdersCount = (int) (clone $itemsQuery)->where('item_type', 'part')->count();
-
-        // Paid learner tickets (excluding admin_reserve)
-        $paidTicketsQuery = Ticket::query()
-            ->where(function ($q) {
-                $q->whereNull('source_type')
-                    ->orWhere('source_type', '!=', 'admin_reserve');
-            });
+        // Bundle ($10) vs Part ($2) breakdown (consolidated from 4 correlated subqueries -> 1 indexed JOIN)
+        $itemsAggQuery = OrderItem::query()
+            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->whereIn('orders.status', ['completed', 'paid']);
         if ($startDate && $endDate) {
-            $paidTicketsQuery->whereBetween('created_at', [$startDate, $endDate]);
+            $itemsAggQuery->whereBetween('orders.created_at', [$startDate, $endDate]);
         }
-        $mintedPaidTickets = (int) (clone $paidTicketsQuery)->count();
-        $totalCourseTicketsIssued = max($orderGrantedTickets, $mintedPaidTickets);
+        $itemsAgg = $itemsAggQuery
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN order_items.item_type = 'bundle' THEN order_items.price_cents ELSE 0 END), 0) as bundle_sales_cents,
+                COALESCE(SUM(CASE WHEN order_items.item_type = 'bundle' THEN 1 ELSE 0 END), 0) as bundle_orders_count,
+                COALESCE(SUM(CASE WHEN order_items.item_type = 'part' THEN order_items.price_cents ELSE 0 END), 0) as part_sales_cents,
+                COALESCE(SUM(CASE WHEN order_items.item_type = 'part' THEN 1 ELSE 0 END), 0) as part_orders_count
+            ")
+            ->first();
 
-        $activeTicketsTotal = (int) Ticket::query()
-            ->where('status', 'active')
-            ->where(function ($q) {
-                $q->whereNull('source_type')
-                    ->orWhere('source_type', '!=', 'admin_reserve');
-            })
-            ->count();
+        $bundleSalesCents = (int) ($itemsAgg->bundle_sales_cents ?? 0);
+        $bundleOrdersCount = (int) ($itemsAgg->bundle_orders_count ?? 0);
+        $partSalesCents = (int) ($itemsAgg->part_sales_cents ?? 0);
+        $partOrdersCount = (int) ($itemsAgg->part_orders_count ?? 0);
+
+        // Consolidated Ticket counts (paid minted in period + active learner total + active admin reserve total -> 1 query)
+        if ($startDate && $endDate) {
+            $ticketAgg = Ticket::query()
+                ->selectRaw("
+                    COALESCE(SUM(CASE
+                        WHEN (source_type IS NULL OR source_type != 'admin_reserve')
+                            AND created_at BETWEEN ? AND ?
+                        THEN 1 ELSE 0
+                    END), 0) as minted_paid_in_period,
+                    COALESCE(SUM(CASE
+                        WHEN status = 'active' AND (source_type IS NULL OR source_type != 'admin_reserve')
+                        THEN 1 ELSE 0
+                    END), 0) as active_paid_total,
+                    COALESCE(SUM(CASE
+                        WHEN status = 'active' AND source_type = 'admin_reserve'
+                        THEN 1 ELSE 0
+                    END), 0) as active_reserve_total
+                ", [$startDate, $endDate])
+                ->first();
+        } else {
+            $ticketAgg = Ticket::query()
+                ->selectRaw("
+                    COALESCE(SUM(CASE
+                        WHEN (source_type IS NULL OR source_type != 'admin_reserve')
+                        THEN 1 ELSE 0
+                    END), 0) as minted_paid_in_period,
+                    COALESCE(SUM(CASE
+                        WHEN status = 'active' AND (source_type IS NULL OR source_type != 'admin_reserve')
+                        THEN 1 ELSE 0
+                    END), 0) as active_paid_total,
+                    COALESCE(SUM(CASE
+                        WHEN status = 'active' AND source_type = 'admin_reserve'
+                        THEN 1 ELSE 0
+                    END), 0) as active_reserve_total
+                ")
+                ->first();
+        }
+
+        $mintedPaidTickets = (int) ($ticketAgg->minted_paid_in_period ?? 0);
+        $totalCourseTicketsIssued = max($orderGrantedTickets, $mintedPaidTickets);
+        $activeTicketsTotal = (int) ($ticketAgg->active_paid_total ?? 0);
+        $adminReserveTotal = (int) ($ticketAgg->active_reserve_total ?? 0);
 
         // Referred vs Direct order revenue
         $referredOrdersQuery = (clone $ordersQuery)->where(function ($q) {
@@ -319,16 +427,58 @@ class AdminAnalyticsController extends ApiController
         $affiliateReferredRevenueCents = (int) $referredOrdersQuery->sum('total_amount_cents');
         $directSalesRevenueCents = max(0, $grossCourseSalesCents - $affiliateReferredRevenueCents);
 
-        // 40% Affiliate Commissions & Payouts
-        $commissionsQuery = AffiliateLedgerEntry::query()
-            ->where('entry_type', 'sales_commission')
-            ->where('status', '!=', 'cancelled');
+        // 40% Affiliate Commissions & Ledger Totals (consolidated from 4 queries -> 1 query)
         if ($startDate && $endDate) {
-            $commissionsQuery->whereBetween('created_at', [$startDate, $endDate]);
+            $ledgerAgg = AffiliateLedgerEntry::query()
+                ->where('status', '!=', 'cancelled')
+                ->selectRaw("
+                    COALESCE(SUM(CASE
+                        WHEN entry_type = 'sales_commission' AND created_at BETWEEN ? AND ?
+                        THEN amount_cents ELSE 0
+                    END), 0) as period_commissions_cents,
+                    COUNT(DISTINCT CASE
+                        WHEN entry_type = 'sales_commission' AND created_at BETWEEN ? AND ?
+                        THEN user_id ELSE NULL
+                    END) as period_promoters_count,
+                    COALESCE(SUM(CASE
+                        WHEN entry_type IN ('sales_commission', 'co_prize_credit', 'reversal_credit')
+                        THEN amount_cents ELSE 0
+                    END), 0) as all_time_commissions_cents,
+                    COALESCE(SUM(CASE
+                        WHEN entry_type IN ('payout_debit', 'reversal_debit')
+                        THEN amount_cents ELSE 0
+                    END), 0) as all_time_debits_cents
+                ", [$startDate, $endDate, $startDate, $endDate])
+                ->first();
+        } else {
+            $ledgerAgg = AffiliateLedgerEntry::query()
+                ->where('status', '!=', 'cancelled')
+                ->selectRaw("
+                    COALESCE(SUM(CASE
+                        WHEN entry_type = 'sales_commission'
+                        THEN amount_cents ELSE 0
+                    END), 0) as period_commissions_cents,
+                    COUNT(DISTINCT CASE
+                        WHEN entry_type = 'sales_commission'
+                        THEN user_id ELSE NULL
+                    END) as period_promoters_count,
+                    COALESCE(SUM(CASE
+                        WHEN entry_type IN ('sales_commission', 'co_prize_credit', 'reversal_credit')
+                        THEN amount_cents ELSE 0
+                    END), 0) as all_time_commissions_cents,
+                    COALESCE(SUM(CASE
+                        WHEN entry_type IN ('payout_debit', 'reversal_debit')
+                        THEN amount_cents ELSE 0
+                    END), 0) as all_time_debits_cents
+                ")
+                ->first();
         }
 
-        $promoterCommission40Cents = (int) (clone $commissionsQuery)->sum('amount_cents');
-        $benefitedPromotersCount = (int) (clone $commissionsQuery)->distinct('user_id')->count('user_id');
+        $promoterCommission40Cents = (int) ($ledgerAgg->period_commissions_cents ?? 0);
+        $benefitedPromotersCount = (int) ($ledgerAgg->period_promoters_count ?? 0);
+        $allTimeCommissionsCents = (int) ($ledgerAgg->all_time_commissions_cents ?? 0);
+        $allTimeDebitsCents = (int) abs((int) ($ledgerAgg->all_time_debits_cents ?? 0));
+        $promoterUnpaidCents = max(0, $allTimeCommissionsCents - $allTimeDebitsCents);
 
         $paidPayoutsQuery = AffiliatePayout::query()->whereIn('status', ['completed', 'paid']);
         if ($startDate && $endDate) {
@@ -336,20 +486,10 @@ class AdminAnalyticsController extends ApiController
         }
         $promoterPaidCents = (int) $paidPayoutsQuery->sum('amount_cents');
 
-        $allTimeCommissionsCents = (int) AffiliateLedgerEntry::query()
-            ->whereIn('entry_type', ['sales_commission', 'co_prize_credit', 'reversal_credit'])
-            ->where('status', '!=', 'cancelled')
-            ->sum('amount_cents');
-        $allTimeDebitsCents = (int) abs((int) AffiliateLedgerEntry::query()
-            ->whereIn('entry_type', ['payout_debit', 'reversal_debit'])
-            ->where('status', '!=', 'cancelled')
-            ->sum('amount_cents'));
-        $promoterUnpaidCents = max(0, $allTimeCommissionsCents - $allTimeDebitsCents);
-
         $platformNetProfitCents = max(0, $grossCourseSalesCents - $promoterCommission40Cents);
 
         // 2. First-Party Telemetry & Traffic Metrics (Sessions, Pageviews, Countries, Devices)
-        $hasTelemetryTables = Schema::hasTable('analytics_sessions') && Schema::hasTable('analytics_pageviews');
+        $hasTelemetryTables = self::hasTelemetryTables();
         $liveActiveVisitors = 0;
         $totalSessions = 0;
         $totalPageviews = 0;
@@ -374,14 +514,21 @@ class AdminAnalyticsController extends ApiController
                 $pageviewsQuery->whereBetween('created_at', [$startDate, $endDate]);
             }
 
-            $totalSessions = (int) (clone $sessionsQuery)->count();
-            $totalPageviews = (int) (clone $pageviewsQuery)->count();
-            $bouncedSessions = (int) (clone $sessionsQuery)->where('is_bounce', true)->count();
+            $sessionSummary = (clone $sessionsQuery)
+                ->selectRaw('COUNT(*) as total_sessions, COALESCE(SUM(CASE WHEN is_bounce = 1 THEN 1 ELSE 0 END), 0) as bounced_sessions')
+                ->first();
+            $pageviewSummary = (clone $pageviewsQuery)
+                ->selectRaw('COUNT(*) as total_pageviews, COALESCE(AVG(CASE WHEN duration_ms > 0 THEN duration_ms ELSE NULL END), 0) as avg_duration_ms')
+                ->first();
+
+            $totalSessions = (int) ($sessionSummary->total_sessions ?? 0);
+            $bouncedSessions = (int) ($sessionSummary->bounced_sessions ?? 0);
+            $totalPageviews = (int) ($pageviewSummary->total_pageviews ?? 0);
             $bounceRatePercent = $totalSessions > 0
                 ? round(($bouncedSessions / $totalSessions) * 100, 1)
                 : 0.0;
 
-            $avgDurationMs = (float) ((clone $pageviewsQuery)->where('duration_ms', '>', 0)->avg('duration_ms') ?? 0);
+            $avgDurationMs = (float) ($pageviewSummary->avg_duration_ms ?? 0);
             $avgSessionDurationSeconds = (int) round($avgDurationMs / 1000);
 
             $topPages = (clone $pageviewsQuery)
@@ -517,31 +664,31 @@ class AdminAnalyticsController extends ApiController
         }
         $dailySeries = array_reverse($dailySeries);
 
-        // 4. Top Performing Courses Breakdown
-        $topCoursesRaw = OrderItem::query()
-            ->whereHas('order', function ($q) use ($startDate, $endDate) {
-                $q->whereIn('status', ['completed', 'paid']);
-                if ($startDate && $endDate) {
-                    $q->whereBetween('created_at', [$startDate, $endDate]);
-                }
-            })
+        // 4. Top Performing Courses Breakdown (indexed JOIN instead of correlated EXISTS)
+        $topCoursesQuery = OrderItem::query()
+            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->whereIn('orders.status', ['completed', 'paid']);
+        if ($startDate && $endDate) {
+            $topCoursesQuery->whereBetween('orders.created_at', [$startDate, $endDate]);
+        }
+        $topCoursesRaw = $topCoursesQuery
             ->selectRaw("
-                course_id,
+                order_items.course_id,
                 COUNT(*) as items_sold_count,
-                SUM(CASE WHEN item_type = 'bundle' THEN 1 ELSE 0 END) as bundles_sold_count,
-                SUM(CASE WHEN item_type = 'part' THEN 1 ELSE 0 END) as parts_sold_count,
-                COALESCE(SUM(price_cents), 0) as revenue_cents
+                SUM(CASE WHEN order_items.item_type = 'bundle' THEN 1 ELSE 0 END) as bundles_sold_count,
+                SUM(CASE WHEN order_items.item_type = 'part' THEN 1 ELSE 0 END) as parts_sold_count,
+                COALESCE(SUM(order_items.price_cents), 0) as revenue_cents
             ")
-            ->whereNotNull('course_id')
-            ->groupBy('course_id')
+            ->whereNotNull('order_items.course_id')
+            ->groupBy('order_items.course_id')
             ->orderByDesc('revenue_cents')
             ->limit(10)
             ->get();
 
-        $coursesById = Course::query()
-            ->whereIn('id', $topCoursesRaw->pluck('course_id')->filter()->all())
-            ->get()
-            ->keyBy('id');
+        $topCourseIds = $topCoursesRaw->pluck('course_id')->filter()->all();
+        $coursesById = !empty($topCourseIds)
+            ? Course::query()->whereIn('id', $topCourseIds)->get()->keyBy('id')
+            : collect();
 
         $topCourses = $topCoursesRaw->map(function ($row) use ($coursesById) {
             /** @var Course|null $course */
@@ -558,16 +705,37 @@ class AdminAnalyticsController extends ApiController
             ];
         })->values()->all();
 
-        // 5. Draw Track Performance & Last 10 Winners
-        $activeDrawsCount = (int) Draw::query()->whereIn('status', ['upcoming', 'active', 'locked'])->count();
-        $concludedDrawsCount = (int) Draw::query()->where('status', 'completed')->count();
+        // 5. Draw Track Performance & Last 10 Winners (15 queries consolidated into 2 grouped queries)
+        $drawStatusGroups = Draw::query()
+            ->selectRaw('tier, status, COUNT(*) as cnt')
+            ->groupBy('tier', 'status')
+            ->get();
 
-        $drawTracks = collect(['daily', 'weekly', 'monthly'])->map(function (string $tier) {
-            $activeInTier = (int) Draw::query()->where('tier', $tier)->whereIn('status', ['upcoming', 'active', 'locked'])->count();
-            $completedInTier = (int) Draw::query()->where('tier', $tier)->where('status', 'completed')->count();
-            $winnersInTier = (int) DrawWinner::query()
-                ->whereHas('draw', fn ($q) => $q->where('tier', $tier))
-                ->count();
+        $activeStatuses = ['upcoming', 'active', 'locked'];
+        $activeDrawsCount = (int) $drawStatusGroups
+            ->filter(fn ($r) => in_array((string) $r->status, $activeStatuses, true))
+            ->sum('cnt');
+        $concludedDrawsCount = (int) $drawStatusGroups
+            ->filter(fn ($r) => (string) $r->status === 'completed')
+            ->sum('cnt');
+
+        $winnerGroups = DrawWinner::query()
+            ->leftJoin('draws', 'draw_winners.draw_id', '=', 'draws.id')
+            ->leftJoin('prizes', 'draw_winners.prize_id', '=', 'prizes.id')
+            ->selectRaw('draws.tier as draw_tier, draw_winners.selection_mode, COUNT(*) as winners_cnt, COALESCE(SUM(prizes.valuation_usd_cents), 0) as valuation_cents')
+            ->groupBy('draws.tier', 'draw_winners.selection_mode')
+            ->get();
+
+        $drawTracks = collect(['daily', 'weekly', 'monthly'])->map(function (string $tier) use ($drawStatusGroups, $winnerGroups, $activeStatuses) {
+            $activeInTier = (int) $drawStatusGroups
+                ->filter(fn ($r) => (string) $r->tier === $tier && in_array((string) $r->status, $activeStatuses, true))
+                ->sum('cnt');
+            $completedInTier = (int) $drawStatusGroups
+                ->filter(fn ($r) => (string) $r->tier === $tier && (string) $r->status === 'completed')
+                ->sum('cnt');
+            $winnersInTier = (int) $winnerGroups
+                ->filter(fn ($r) => (string) $r->draw_tier === $tier)
+                ->sum('winners_cnt');
 
             return [
                 'tier' => $tier,
@@ -577,16 +745,14 @@ class AdminAnalyticsController extends ApiController
             ];
         })->values()->all();
 
-        $triggeredCount = (int) DrawWinner::where('selection_mode', 'targeted')->count();
-        $triggeredValuationCents = (int) DrawWinner::where('draw_winners.selection_mode', 'targeted')
-            ->leftJoin('prizes', 'draw_winners.prize_id', '=', 'prizes.id')
-            ->sum('prizes.valuation_usd_cents');
+        $targetedRows = $winnerGroups->filter(fn ($r) => (string) $r->selection_mode === 'targeted');
+        $triggeredCount = (int) $targetedRows->sum('winners_cnt');
+        $triggeredValuationCents = (int) $targetedRows->sum('valuation_cents');
         $triggeredValuationUsd = round($triggeredValuationCents / 100, 2);
 
-        $autoRandomCount = (int) DrawWinner::where('selection_mode', 'random_real')->count();
-        $autoRandomValuationCents = (int) DrawWinner::where('draw_winners.selection_mode', 'random_real')
-            ->leftJoin('prizes', 'draw_winners.prize_id', '=', 'prizes.id')
-            ->sum('prizes.valuation_usd_cents');
+        $randomRows = $winnerGroups->filter(fn ($r) => (string) $r->selection_mode === 'random_real');
+        $autoRandomCount = (int) $randomRows->sum('winners_cnt');
+        $autoRandomValuationCents = (int) $randomRows->sum('valuation_cents');
         $autoRandomValuationUsd = round($autoRandomValuationCents / 100, 2);
 
         $recentWinners = DrawWinner::with(['draw', 'prize'])
@@ -596,10 +762,9 @@ class AdminAnalyticsController extends ApiController
             ->get();
 
         $serials = $recentWinners->pluck('winning_ticket_serial')->filter()->unique()->values()->all();
-        $ticketsBySerial = Ticket::with('order')
-            ->whereIn('serial_number', $serials)
-            ->get()
-            ->keyBy('serial_number');
+        $ticketsBySerial = !empty($serials)
+            ? Ticket::with('order')->whereIn('serial_number', $serials)->get()->keyBy('serial_number')
+            : collect();
 
         $last10Winners = $recentWinners->map(function (DrawWinner $w) use ($ticketsBySerial) {
             /** @var Ticket|null $ticket */
@@ -626,30 +791,39 @@ class AdminAnalyticsController extends ApiController
             ];
         })->values()->all();
 
-        $adminReserveTotal = (int) Ticket::where('source_type', 'admin_reserve')
-            ->where('status', 'active')
-            ->count();
-        $sampleReserveSerials = Ticket::where('source_type', 'admin_reserve')
-            ->where('status', 'active')
-            ->orderBy('id', 'asc')
-            ->limit(10)
-            ->pluck('serial_number')
-            ->values()
-            ->all();
+        $sampleReserveSerials = $adminReserveTotal > 0
+            ? Ticket::where('source_type', 'admin_reserve')
+                ->where('status', 'active')
+                ->orderBy('id', 'asc')
+                ->limit(10)
+                ->pluck('serial_number')
+                ->values()
+                ->all()
+            : [];
 
-        // 6. Learner Conversion Funnel
+        // 6. Learner Conversion Funnel (4 queries consolidated into 2 queries)
         $learnersQuery = User::query()
             ->whereDoesntHave('adminCapabilities', function (Builder $q) {
                 $q->where('status', 'active');
             });
-        $registeredLearners = (int) (clone $learnersQuery)->count();
-        $verifiedLearners = (int) (clone $learnersQuery)->whereNotNull('email_verified_at')->count();
-        $allTimeBuyersCount = (int) (clone $learnersQuery)
-            ->whereHas('orders', fn ($q) => $q->whereIn('status', ['completed', 'paid']))
-            ->count();
-        $repeatBuyersCount = (int) (clone $learnersQuery)
-            ->whereHas('orders', fn ($q) => $q->whereIn('status', ['completed', 'paid']), '>=', 2)
-            ->count();
+        $learnerCounts = (clone $learnersQuery)
+            ->selectRaw('COUNT(*) as registered_cnt, COALESCE(SUM(CASE WHEN email_verified_at IS NOT NULL THEN 1 ELSE 0 END), 0) as verified_cnt')
+            ->first();
+        $registeredLearners = (int) ($learnerCounts->registered_cnt ?? 0);
+        $verifiedLearners = (int) ($learnerCounts->verified_cnt ?? 0);
+
+        $buyerSub = Order::query()
+            ->selectRaw('orders.user_id, COUNT(*) as orders_cnt')
+            ->whereIn('orders.status', ['completed', 'paid'])
+            ->whereIn('orders.user_id', (clone $learnersQuery)->select('users.id'))
+            ->groupBy('orders.user_id');
+        $buyerStats = DB::query()
+            ->fromSub($buyerSub, 'learner_buyers')
+            ->selectRaw('COUNT(*) as buyers_cnt, COALESCE(SUM(CASE WHEN orders_cnt >= 2 THEN 1 ELSE 0 END), 0) as repeat_cnt')
+            ->first();
+
+        $allTimeBuyersCount = (int) ($buyerStats->buyers_cnt ?? 0);
+        $repeatBuyersCount = (int) ($buyerStats->repeat_cnt ?? 0);
 
         $visitorToSignupRate = $totalSessions > 0
             ? min(100.0, round(($registeredLearners / $totalSessions) * 100, 1))

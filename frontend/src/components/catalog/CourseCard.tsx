@@ -28,6 +28,8 @@ export interface CourseData {
   parts_count: number;
   sort_order?: number;
   is_free_course?: boolean;
+  created_at?: string | null;
+  completed_purchases_count?: number;
   category_ar?: string | null;
   category_en?: string | null;
   categories?: Array<{ name_ar: string; name_en: string }> | null;

@@ -12,7 +12,7 @@ import {
   AdminSlidingPill,
   AdminAnimatedContent,
 } from '@/components/admin/AdminAnimatedTabs';
-import { getApiBaseUrl } from '@/lib/api-client';
+import { ApiError, getApiBaseUrl } from '@/lib/api-client';
 import {
   BarChart3,
   Calendar,
@@ -110,7 +110,7 @@ export default function AdminAnalyticsPage() {
       );
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        throw new ApiError('', 'ERR_HTTP', response.status);
       }
 
       const blob = await response.blob();
@@ -130,10 +130,7 @@ export default function AdminAnalyticsPage() {
           : 'Exported financial & platform analytics report to CSV.'
       );
     } catch (err: any) {
-      showError(
-        err?.message ||
-          (isAr ? 'تعذر تصدير تقرير التحليلات CSV.' : 'Failed to export analytics CSV.')
-      );
+      showError(err);
     } finally {
       setIsExportingCsv(false);
     }

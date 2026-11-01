@@ -10,6 +10,7 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { fetchAdminCapabilities } from '@/lib/admin/access';
 import { isRegisteredAdminDevice, markAsAdminDevice } from '@/lib/admin/device';
 import { resolvePostLoginDestination } from '@/lib/auth-redirect';
+import { getUserErrorMessage } from '@/lib/user-error';
 import {
   Mail,
   Lock,
@@ -400,15 +401,15 @@ function LoginContent() {
         scrollToFieldError('auth-password');
         return;
       }
-      const rawMsg = err.message || '';
-      const hasArabicChars = /[\u0600-\u06FF]/.test(rawMsg);
-      if (!isRtl && hasArabicChars) {
-        resolvedMsg = fallbackEn;
-      } else {
-        resolvedMsg = rawMsg || (isRtl ? fallbackAr : fallbackEn);
-      }
+      resolvedMsg = getUserErrorMessage(err, locale, fallbackAr, fallbackEn, 'auth');
     } else {
-      resolvedMsg = isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'A network connection error occurred.';
+      resolvedMsg = getUserErrorMessage(
+        err,
+        locale,
+        'تعذّر الاتصال بالمنصة حالياً. يرجى التحقق من الإنترنت والمحاولة مرة أخرى.',
+        'Unable to connect right now. Please check your internet connection and try again.',
+        'auth'
+      );
     }
 
     const { fieldErrors: apiErrors } = extractApiFieldErrors(err, targetField, resolvedMsg);

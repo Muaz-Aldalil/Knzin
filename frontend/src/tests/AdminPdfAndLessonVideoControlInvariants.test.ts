@@ -211,9 +211,11 @@ describe('Learner Playback, Multi-Modality Stage, Entitlement UI & Checkout Mute
     const pdfReaderPath = path.resolve(frontendRoot, 'src/components/lesson/InAppPdfReader.tsx');
     assert.ok(fs.existsSync(pdfReaderPath), 'InAppPdfReader.tsx must exist');
     const pdfReaderSrc = fs.readFileSync(pdfReaderPath, 'utf8');
-    assert.ok(pdfReaderSrc.includes('overscroll-contain'), 'InAppPdfReader must isolate touch scrolling on mobile via overscroll-contain');
-    assert.ok(pdfReaderSrc.includes('<iframe'), 'InAppPdfReader must preserve desktop iframe viewer');
-    assert.ok(pdfReaderSrc.includes('<canvas'), 'InAppPdfReader must render scrollable canvas pages on mobile/tablet');
+    assert.ok(pdfReaderSrc.includes('overscroll-contain'), 'InAppPdfReader must isolate touch scrolling via overscroll-contain');
+    assert.ok(pdfReaderSrc.includes('disableFontFace: true'), 'InAppPdfReader must render embedded font outlines as vector paths via disableFontFace: true so Arabic ligatures never split on mobile/tablet');
+    assert.ok(pdfReaderSrc.includes('overflow-x-hidden touch-pan-y'), 'InAppPdfReader must lock horizontal scrolling at <=100% zoom so scrolling is strictly vertical');
+    assert.ok(pdfReaderSrc.includes('Math.min(920, availableWidth)'), 'InAppPdfReader must cap desktop 100% fit-width at 920px while keeping 100% fit-width on mobile/tablet');
+    assert.ok(pdfReaderSrc.includes('<canvas'), 'InAppPdfReader must render scrollable canvas pages across all viewports');
     assert.ok(pdfReaderSrc.includes("'/vendor/pdfjs/pdf.min.js'"), 'InAppPdfReader must load self-hosted PDF.js so CSP never blocks external CDN scripts');
     assert.ok(pdfReaderSrc.includes('data-testid="pdf-full-preview-btn"'), 'InAppPdfReader must render a Full Preview control button above the PDF viewport');
     assert.ok(pdfReaderSrc.includes('data-testid="pdf-full-preview-modal"'), 'InAppPdfReader must render a full-screen 100dvh in-app preview overlay modal');

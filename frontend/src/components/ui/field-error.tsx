@@ -3,6 +3,11 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import { ApiError } from '@/lib/api-client';
+import {
+  getUserErrorMessage,
+  isTechnicalOrUnsafeMessage,
+  normalizeErrorLocale,
+} from '@/lib/user-error';
 
 export interface FieldErrorProps {
   id?: string;
@@ -16,6 +21,16 @@ export interface FieldErrorProps {
 export function FieldError({ id, message, className = '' }: FieldErrorProps) {
   if (!message) return null;
 
+  const activeLocale = normalizeErrorLocale();
+  const safeDisplayMessage = isTechnicalOrUnsafeMessage(message, undefined)
+    ? getUserErrorMessage(
+        message,
+        activeLocale,
+        'يرجى مراجعة هذا الحقل والمحاولة مرة أخرى.',
+        'Please check this field and try again.'
+      )
+    : message;
+
   return (
     <p
       id={id}
@@ -25,7 +40,7 @@ export function FieldError({ id, message, className = '' }: FieldErrorProps) {
       className={`mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 leading-relaxed ${className}`.trim()}
     >
       <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-      <span>{message}</span>
+      <span>{safeDisplayMessage}</span>
     </p>
   );
 }
@@ -92,6 +107,9 @@ export function extractApiFieldErrors(
   keyMap: Record<string, string> = {}
 ): { fieldErrors: Record<string, string>; firstFieldKey: string } {
   const fieldErrors: Record<string, string> = {};
+  const inferredLocale = /[\u0600-\u06FF]/.test(fallbackMessage)
+    ? 'ar'
+    : normalizeErrorLocale();
 
   if (err instanceof ApiError && err.errors && typeof err.errors === 'object') {
     for (const [rawKey, messages] of Object.entries(err.errors)) {
@@ -99,7 +117,9 @@ export function extractApiFieldErrors(
       if (!firstMsg) continue;
       const mappedKey = keyMap[rawKey] || rawKey;
       if (!fieldErrors[mappedKey]) {
-        fieldErrors[mappedKey] = firstMsg;
+        fieldErrors[mappedKey] = !isTechnicalOrUnsafeMessage(firstMsg, inferredLocale)
+          ? firstMsg
+          : fallbackMessage;
       }
     }
   }
@@ -109,12 +129,13 @@ export function extractApiFieldErrors(
     return { fieldErrors, firstFieldKey: keys[0] };
   }
 
-  const message =
-    err instanceof ApiError
-      ? err.message || fallbackMessage
-      : err instanceof Error && err.message
-        ? err.message
-        : fallbackMessage;
+  const message = getUserErrorMessage(
+    err,
+    inferredLocale,
+    fallbackMessage,
+    fallbackMessage,
+    'save'
+  );
 
   fieldErrors[fallbackField] = message;
   return { fieldErrors, firstFieldKey: fallbackField };

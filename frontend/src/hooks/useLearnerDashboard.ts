@@ -61,7 +61,7 @@ export function useLearnerDashboard() {
     enabled: hasToken,
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
   });
 
   const isUnauthenticated = !hasToken || (query.error instanceof ApiError && query.error.httpStatus === 401);

@@ -17,6 +17,7 @@ import {
 import { usePaymentStatus } from '@/hooks/usePaymentStatus';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { getUserErrorMessage } from '@/lib/user-error';
 
 interface PaymentStatusMonitorProps {
   orderNumber: string;
@@ -66,7 +67,15 @@ export default function PaymentStatusMonitor({
       queryClient.invalidateQueries({ queryKey: ['order'] });
       await refetch();
     } catch (err: any) {
-      setSimulateError(err?.message || (isRtl ? 'فشلت محاكاة الدفع' : 'Payment simulation failed'));
+      setSimulateError(
+        getUserErrorMessage(
+          err,
+          locale,
+          'تعذّر إتمام محاكاة الدفع حالياً. يرجى المحاولة مرة أخرى.',
+          'Payment simulation could not be completed. Please try again.',
+          'checkout'
+        )
+      );
     } finally {
       setIsSimulating(false);
     }
@@ -127,7 +136,15 @@ export default function PaymentStatusMonitor({
         refetch();
       }
     } catch (err: any) {
-      setRetryError(err?.message || 'فشلت إعادة محاولة الدفع');
+      setRetryError(
+        getUserErrorMessage(
+          err,
+          locale,
+          'تعذّر إعادة محاولة الدفع حالياً. يرجى المحاولة مرة أخرى.',
+          'Unable to retry payment right now. Please try again.',
+          'checkout'
+        )
+      );
     } finally {
       setIsRetrying(false);
     }

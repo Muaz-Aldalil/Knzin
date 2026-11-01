@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useRouter, usePathname } from '@/i18n/routing';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,68 @@ import { apiClient } from '@/lib/api-client';
 import type { DrawTier } from '@/types/draws';
 
 export const IMMINENT_DRAW_WINDOW_SECONDS = 60;
+export const FAST_SYNC_COUNTDOWN_WINDOW_SECONDS = 300;
+export const FAST_LIVE_BELT_POLL_MS = 4000;
+export const IDLE_LIVE_BELT_POLL_MS = 30000;
+
+export interface LiveBeltPollIntervalInput {
+  pathname?: string | null;
+  activeDraws?: Array<{ ends_at?: string | null; status?: string | null }> | null;
+  nowMs: number;
+  isVisible: boolean;
+  isOnline: boolean;
+  hasActiveLiveSpin?: boolean;
+}
+
+/**
+ * Smart Adaptive Live-Draw Sync Policy (Locked Owner Decision A2):
+ * - Hidden tab or offline browser -> paused (`null`, 0 background requests).
+ * - `/draws` or `/raffle` routes, active live belt spin, or any active draw within <= 5 minutes (300s) -> fast `4000ms` (4s) sync.
+ * - All other visible pages when no draw is imminent -> lightweight `30000ms` (30s) sync.
+ */
+export function resolveLiveBeltPollIntervalMs({
+  pathname,
+  activeDraws,
+  nowMs,
+  isVisible,
+  isOnline,
+  hasActiveLiveSpin = false,
+}: LiveBeltPollIntervalInput): number | null {
+  if (!isVisible || !isOnline) {
+    return null;
+  }
+
+  if (hasActiveLiveSpin) {
+    return FAST_LIVE_BELT_POLL_MS;
+  }
+
+  const cleanPath = (pathname || '').toLowerCase();
+  if (
+    cleanPath === '/draws' ||
+    cleanPath.startsWith('/draws/') ||
+    cleanPath.endsWith('/draws') ||
+    cleanPath.includes('/draws?') ||
+    cleanPath === '/raffle' ||
+    cleanPath.startsWith('/raffle/') ||
+    cleanPath.endsWith('/raffle')
+  ) {
+    return FAST_LIVE_BELT_POLL_MS;
+  }
+
+  if (Array.isArray(activeDraws)) {
+    for (const draw of activeDraws) {
+      if (!draw?.ends_at || draw.status === 'completed') continue;
+      const targetMs = Date.parse(draw.ends_at);
+      if (Number.isNaN(targetMs)) continue;
+      const diffMs = targetMs - nowMs;
+      if (diffMs > -60_000 && diffMs <= FAST_SYNC_COUNTDOWN_WINDOW_SECONDS * 1000) {
+        return FAST_LIVE_BELT_POLL_MS;
+      }
+    }
+  }
+
+  return IDLE_LIVE_BELT_POLL_MS;
+}
 const ALERTED_STORAGE_KEY = 'knzin_imminent_draw_alerts_v1';
 const inMemoryAlertedKeys = new Set<string>();
 
@@ -195,9 +257,30 @@ export function LiveDrawImminentNotifier() {
     [isAr, navigateAndFocusMovingBelt, queryClient]
   );
 
-  // 1. Local 1-second countdown watcher for active draws entering the final <= 60s (e.g. 60s or 13s) window
+  const [hasActiveLiveSpin, setHasActiveLiveSpin] = useState(false);
+  const activeDrawsRef = useRef(activeDraws);
+  activeDrawsRef.current = activeDraws;
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const hasActiveLiveSpinRef = useRef(hasActiveLiveSpin);
+  hasActiveLiveSpinRef.current = hasActiveLiveSpin;
+
+  // 1. Local 1-second countdown watcher for active draws entering the final <= 60s window
+  //    (only ticks every 1s when at least one draw is within <= 5 minutes; otherwise sleeps cleanly)
   useEffect(() => {
     if (!activeDraws || activeDraws.length === 0) return;
+
+    const hasNearTermDraw = activeDraws.some((draw) => {
+      if (!draw.ends_at || draw.status === 'completed') return false;
+      const targetMs = Date.parse(draw.ends_at);
+      if (Number.isNaN(targetMs)) return false;
+      const diffMs = targetMs - getAuthoritativeNowMs();
+      return diffMs > -5_000 && diffMs <= FAST_SYNC_COUNTDOWN_WINDOW_SECONDS * 1000;
+    });
+
+    if (!hasNearTermDraw) {
+      return;
+    }
 
     const checkImminentCountdowns = () => {
       const nowMs = getAuthoritativeNowMs();
@@ -229,20 +312,64 @@ export function LiveDrawImminentNotifier() {
     return () => clearInterval(intervalId);
   }, [activeDraws, showImminentOrLiveSpinToast]);
 
-  // 2. Live Belt Broadcast & Server Imminent Draw poller across all active app pages
+  // 2. Smart Adaptive Live Belt Broadcast & Server Imminent Draw poller (4s on /draws or <= 5m countdown; 30s elsewhere; paused when hidden/offline)
   useEffect(() => {
     let isCancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const clearScheduledTimer = () => {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+    };
+
+    const getCurrentIntervalMs = (): number | null => {
+      const isVisible =
+        typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
+      const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+
+      return resolveLiveBeltPollIntervalMs({
+        pathname: pathnameRef.current,
+        activeDraws: activeDrawsRef.current,
+        nowMs: getAuthoritativeNowMs(),
+        isVisible,
+        isOnline,
+        hasActiveLiveSpin: hasActiveLiveSpinRef.current,
+      });
+    };
+
+    const scheduleNextPoll = () => {
+      clearScheduledTimer();
+      if (isCancelled) return;
+      const delayMs = getCurrentIntervalMs();
+      if (delayMs === null) {
+        return;
+      }
+      timeoutId = setTimeout(() => {
+        void pollLiveBelt();
+      }, delayMs);
+    };
 
     const pollLiveBelt = async () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      clearScheduledTimer();
+      if (isCancelled) return;
+
+      const currentDelay = getCurrentIntervalMs();
+      if (currentDelay === null) {
+        return;
+      }
 
       try {
         const res = await apiClient<LiveBeltPollResponse>('/draws/live-belt');
         if (isCancelled || !res) return;
 
         const spin = res.live_spin;
-        if (spin && spin.status === 'spinning' && spin.spin_id) {
+        const spinningNow = Boolean(spin && spin.status === 'spinning' && spin.spin_id);
+        hasActiveLiveSpinRef.current = spinningNow;
+        setHasActiveLiveSpin((prev) => (prev === spinningNow ? prev : spinningNow));
+
+        if (spinningNow && spin) {
           const isImminentAutoSpin = String(spin.spin_id).startsWith('imminent-');
           const dedupeKey = isImminentAutoSpin && spin.draw_id
             ? `imminent_server:${spin.spin_id}`
@@ -281,16 +408,42 @@ export function LiveDrawImminentNotifier() {
         }
       } catch {
         // Ignore transient network errors during background poll
+      } finally {
+        scheduleNextPoll();
+      }
+    };
+
+    const handleVisibilityOrOnline = () => {
+      if (isCancelled) return;
+      if (getCurrentIntervalMs() === null) {
+        clearScheduledTimer();
+      } else {
+        void pollLiveBelt();
       }
     };
 
     void pollLiveBelt();
-    const intervalId = setInterval(pollLiveBelt, 4000);
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleVisibilityOrOnline);
+      window.addEventListener('offline', handleVisibilityOrOnline);
+    }
+
     return () => {
       isCancelled = true;
-      clearInterval(intervalId);
+      clearScheduledTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleVisibilityOrOnline);
+        window.removeEventListener('offline', handleVisibilityOrOnline);
+      }
     };
-  }, [showImminentOrLiveSpinToast]);
+  }, [pathname, showImminentOrLiveSpinToast]);
 
   return null;
 }

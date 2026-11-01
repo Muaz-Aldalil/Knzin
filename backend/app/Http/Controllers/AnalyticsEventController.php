@@ -17,6 +17,30 @@ use Illuminate\Support\Str;
  */
 class AnalyticsEventController extends ApiController
 {
+    private static ?bool $telemetryTablesExist = null;
+
+    public static function resetTableCacheForTesting(): void
+    {
+        self::$telemetryTablesExist = null;
+    }
+
+    private static function hasTelemetryTables(): bool
+    {
+        if (self::$telemetryTablesExist === true) {
+            return true;
+        }
+
+        try {
+            $exists = Schema::hasTable('analytics_sessions') && Schema::hasTable('analytics_pageviews');
+            if ($exists) {
+                self::$telemetryTablesExist = true;
+            }
+            return $exists;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     /**
      * Ingest a first-party pageview or session heartbeat event.
      */
@@ -32,7 +56,7 @@ class AnalyticsEventController extends ApiController
             'country_code' => 'nullable|string|size:2',
         ]);
 
-        if (!Schema::hasTable('analytics_sessions') || !Schema::hasTable('analytics_pageviews')) {
+        if (!self::hasTelemetryTables()) {
             return response()->json([
                 'status' => 'success',
                 'data' => ['recorded' => false],

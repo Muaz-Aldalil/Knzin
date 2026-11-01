@@ -13,6 +13,7 @@ import { AffiliateLedgerTable } from './AffiliateLedgerTable';
 import { PayoutRequestModal } from './PayoutRequestModal';
 import { PartnerPromoDarkCard } from './PartnerPromoDarkCard';
 import { getApiBaseUrl } from '@/lib/api-client';
+import { getUserErrorMessage } from '@/lib/user-error';
 
 interface AffiliateDashboardViewProps {
   onOpenPayoutModal?: () => void;
@@ -176,7 +177,13 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
           {isRtl ? 'تعذر تحميل بيانات الشركاء' : 'Failed to load affiliate dashboard'}
         </h3>
         <p className="text-xs text-content-secondary mt-1">
-          {dashboardError?.message || (isRtl ? 'حدث خطأ في الاتصال بالخادم.' : 'A server error occurred.')}
+          {getUserErrorMessage(
+            dashboardError,
+            locale,
+            'تعذّر تحميل بيانات الشركاء حالياً. يرجى التحقق من الاتصال والمحاولة مرة أخرى.',
+            'We could not load your partner dashboard right now. Please check your connection and try again.',
+            'load'
+          )}
         </p>
         <button
           onClick={() => refetchDashboard()}

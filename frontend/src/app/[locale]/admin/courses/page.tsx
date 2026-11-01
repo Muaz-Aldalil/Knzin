@@ -102,8 +102,9 @@ export default function AdminCoursesPage() {
     } catch (err: any) {
       console.error(err);
       showError(
-        err?.message ||
-          (isAr ? 'فشل تحديث ترتيب الدورة.' : 'Failed to update course order.')
+        err,
+        undefined,
+        isAr ? 'تعذّر تحديث ترتيب الدورة.' : 'Failed to update course order.'
       );
     }
   };
@@ -127,7 +128,7 @@ export default function AdminCoursesPage() {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'حدث خطأ أثناء أرشفة أو حذف الدورة.' : 'An error occurred while deleting/archiving course.'));
+      showError(err, undefined, isAr ? 'تعذّرت أرشفة أو حذف الدورة حالياً.' : 'Unable to delete or archive course right now.');
     } finally {
       setIsDeleting(false);
     }
@@ -143,7 +144,7 @@ export default function AdminCoursesPage() {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل تغيير حالة الدورة.' : 'Failed to toggle course status.'));
+      showError(err, undefined, isAr ? 'تعذّر تغيير حالة الدورة.' : 'Failed to toggle course status.');
     }
   };
 

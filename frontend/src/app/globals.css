@@ -603,3 +603,77 @@ summary[data-state="closed"],
   }
 }
 
+
+/* =========================================================================
+   Admin CMS Targeted Section Preview: Deterministic Desktop vs. Mobile POV
+   Ensures nested public components switch responsive layouts based on the
+   selected CMS preview icon (Desktop 1280px vs. Mobile 390px) rather than
+   the Admin's own browser window width.
+   ========================================================================= */
+[data-cms-preview-viewport="desktop"] [data-testid="latest-winners-compact-grid"],
+[data-cms-preview-viewport="desktop"] [data-testid="latest-three-winners-row"] > .md\:hidden {
+  display: none !important;
+}
+
+[data-cms-preview-viewport="desktop"] [data-testid="latest-winners-desktop-stack"],
+[data-cms-preview-viewport="desktop"] [data-testid="latest-three-winners-row"] > .hidden.md\:flex {
+  display: flex !important;
+}
+
+[data-cms-preview-viewport="mobile"] [data-testid="latest-winners-compact-grid"] {
+  display: block !important;
+}
+
+[data-cms-preview-viewport="mobile"] [data-testid="latest-three-winners-row"] > .md\:hidden {
+  display: flex !important;
+}
+
+[data-cms-preview-viewport="mobile"] [data-testid="latest-winners-desktop-stack"],
+[data-cms-preview-viewport="mobile"] [data-testid="latest-three-winners-row"] > .hidden.md\:flex {
+  display: none !important;
+}
+
+[data-cms-preview-viewport="desktop"] [data-testid^="draw-accordion-panel-"] > div > div {
+  flex-direction: row !important;
+  align-items: center !important;
+}
+
+[data-cms-preview-viewport="mobile"] [data-testid^="draw-accordion-panel-"] > div > div {
+  flex-direction: column !important;
+  align-items: stretch !important;
+}
+
+[data-cms-preview-viewport="desktop"] footer > div > div:first-child {
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+}
+
+[data-cms-preview-viewport="desktop"] [data-testid="footer-section-knzin"] {
+  grid-column: span 7 / span 7 !important;
+}
+
+[data-cms-preview-viewport="desktop"] [data-testid="footer-section-knzin"]:only-child {
+  grid-column: span 12 / span 12 !important;
+}
+
+[data-cms-preview-viewport="desktop"] [data-testid="footer-section-social"] {
+  grid-column: span 5 / span 5 !important;
+}
+
+[data-cms-preview-viewport="mobile"] footer > div > div:first-child {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+[data-cms-preview-viewport="mobile"] [data-testid="footer-section-knzin"],
+[data-cms-preview-viewport="mobile"] [data-testid="footer-section-social"] {
+  grid-column: span 1 / span 1 !important;
+}
+
+[data-cms-preview-viewport="desktop"] #referral .sm\:flex-row {
+  flex-direction: row !important;
+  align-items: center !important;
+}
+
+[data-cms-preview-viewport="mobile"] #referral .sm\:flex-row {
+  flex-direction: column !important;
+  align-items: stretch !important;
+}

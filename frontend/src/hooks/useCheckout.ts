@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
+import { getUserErrorMessage, normalizeErrorLocale } from '@/lib/user-error';
 import { getReferralData } from '@/lib/referral-cookie';
 import { CANONICAL_LEGAL_SHIELD } from '@/components/checkout/LegalShieldCheckbox';
 import { QuizAnswers } from '@/components/checkout/AntiPiracyQuizModal';
@@ -120,7 +121,16 @@ export function useCheckout() {
       });
     },
     onError: (error: ApiError) => {
-      setErrorMessage(error.message || 'فشلت معالجة الطلب. يرجى المحاولة مرة أخرى.');
+      const activeLocale = normalizeErrorLocale();
+      setErrorMessage(
+        getUserErrorMessage(
+          error,
+          activeLocale,
+          'تعذّر إتمام الطلب حالياً. يرجى مراجعة البيانات والمحاولة مرة أخرى.',
+          'Unable to process your order right now. Please review your details and try again.',
+          'checkout'
+        )
+      );
     },
   });
 

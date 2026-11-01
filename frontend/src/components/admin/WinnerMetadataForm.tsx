@@ -5,6 +5,7 @@ import { useLocale } from 'next-intl';
 import { DrawWinnerRecord } from '@/types/admin';
 import { SetWinnerPayload } from '@/hooks/admin/useAdminDraws';
 import { useAdminFeedback } from './AdminFeedbackContext';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { Trophy, Loader2, Edit3, Crosshair, Shuffle, Sparkles, Timer } from 'lucide-react';
 
 const TIMEOUT_PRESETS = [8, 12, 15, 20] as const;
@@ -84,7 +85,7 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
     } catch (err: any) {
       setStatusMsg({
         type: 'error',
-        text: err?.message || (isAr ? 'فشل تحديث بيانات الفائز.' : 'Failed to update winner metadata.'),
+        text: getUserErrorMessage(err, locale, 'تعذّر تحديث بيانات الفائز حالياً. يرجى المحاولة مرة أخرى.', 'Failed to update winner metadata. Please try again.', 'save'),
       });
       showError(err);
     } finally {

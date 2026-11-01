@@ -121,6 +121,7 @@ class AdminDrawWinnerController extends ApiController
             'started_at' => now('UTC')->toIso8601String(),
         ], now()->addMinutes(5));
 
+        \App\Http\Controllers\DrawController::flushPublicDrawCaches();
         $this->dispatchLiveBeltSpinNotifications($concludedDraw, $spinId);
 
         return $this->successResponse([

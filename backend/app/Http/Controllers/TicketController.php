@@ -31,20 +31,45 @@ class TicketController extends ApiController
             return $this->failResponse('ERR_UNAUTHORIZED', 'Unauthenticated', [], 401);
         }
 
+        $serverTimeUtc = Carbon::now('UTC');
+
+        // 1. Check for pending ticket orders and trigger async re-dispatch with throttle guard
+        $pendingOrderIds = Order::where('user_id', $user->id)
+            ->where('status', 'completed')
+            ->where('tickets_status', 'pending')
+            ->pluck('id');
+
+        foreach ($pendingOrderIds as $pendingOrderId) {
+            $lockKey = "ticket_dispatch_lock_{$pendingOrderId}";
+            if (Cache::add($lockKey, true, now()->addMinutes(2))) {
+                GenerateTicketsJob::dispatch($pendingOrderId);
+            }
+        }
+
+        // Fast lightweight badge summary mode (?summary=1) for HeaderHUD (~2 indexed point queries instead of 11+)
+        if ($request->boolean('summary')) {
+            $totalTickets = Ticket::where('user_id', $user->id)->count();
+
+            return $this->successResponse([
+                'total_tickets' => (int) $totalTickets,
+                'server_time_utc' => $serverTimeUtc->toISOString(),
+                'active_draws' => (object) [],
+                'tickets' => [],
+            ]);
+        }
+
         // 0. Sync any promotional cash awards into the user's wallet ledger and sweep matured commissions
         app(PromotionalAwardService::class)->syncUserPromotionalAwardsToLedger($user->id);
         app(AffiliateCommissionService::class)->sweepMaturedCommissionsForUser($user->id);
 
         /** @var AffiliatePayoutService $payoutService */
         $payoutService = app(AffiliatePayoutService::class);
-        $availableCents = $payoutService->calculateAvailableBalance($user->id);
-        $pendingCents = $payoutService->calculatePendingBalance($user->id);
-        $lifetimeEarnedCents = $payoutService->calculateLifetimeEarned($user->id);
-        $minPayoutCents = $payoutService->resolveEffectiveMinimumPayoutCents($user->id);
-        $totalWithdrawnCents = abs((int) AffiliateLedgerEntry::where('user_id', $user->id)
-            ->where('entry_type', 'payout_debit')
-            ->whereIn('status', ['cleared', 'available'])
-            ->sum('amount_cents'));
+        $walletSummary = $payoutService->getConsolidatedWalletBalances($user->id);
+        $availableCents = $walletSummary['available_cents'];
+        $pendingCents = $walletSummary['pending_cents'];
+        $lifetimeEarnedCents = $walletSummary['lifetime_earned_cents'];
+        $minPayoutCents = $walletSummary['minimum_payout_cents'];
+        $totalWithdrawnCents = $walletSummary['total_withdrawn_cents'];
 
         $promotionalAwards = PromotionalAward::where('recipient_user_id', $user->id)
             ->orderByDesc('created_at')
@@ -87,21 +112,6 @@ class TicketController extends ApiController
             })
             ->values()
             ->all();
-
-        // 1. Check for pending ticket orders and trigger async re-dispatch with throttle guard
-        $pendingOrders = Order::where('user_id', $user->id)
-            ->where('status', 'completed')
-            ->where('tickets_status', 'pending')
-            ->get();
-
-        foreach ($pendingOrders as $order) {
-            $lockKey = "ticket_dispatch_lock_{$order->id}";
-            if (Cache::add($lockKey, true, now()->addMinutes(2))) {
-                GenerateTicketsJob::dispatch($order->id);
-            }
-        }
-
-        $serverTimeUtc = Carbon::now('UTC');
 
         // 2. Fetch active and locked promotional draws across tiers ordered by starts_at DESC (cached 15s)
         $draws = Cache::remember('active_promotional_draws', 15, function () use ($serverTimeUtc) {

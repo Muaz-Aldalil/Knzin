@@ -224,7 +224,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $draw;
         });
@@ -321,7 +321,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $lockedDraw;
         });
@@ -709,7 +709,7 @@ class DrawLifecycleService
                     $this->syncConcludedWinnerSnapshot($draw, $winner, $actor);
                 }
 
-                Cache::forget('knzin_activity_feed');
+                Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
                 return $winner;
             }
@@ -791,7 +791,7 @@ class DrawLifecycleService
                 $this->syncConcludedWinnerSnapshot($draw, $winner, $actor);
             }
 
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $winner;
         });
@@ -1066,7 +1066,7 @@ class DrawLifecycleService
             if ($dispatchConcludedBroadcast) {
                 $this->dispatchDrawConcludedNotifications($lockedDraw, $winner);
             }
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $lockedDraw->fresh(['prize', 'winner.ticket.user']);
         }
@@ -1244,7 +1244,7 @@ class DrawLifecycleService
             $this->dispatchDrawConcludedNotifications($lockedDraw, $snapshotWinner);
         }
 
-        Cache::forget('knzin_activity_feed');
+        Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
         return $snapshotDraw->fresh(['prize', 'winner.ticket.user']);
     }
@@ -1410,7 +1410,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $lockedDraw->fresh(['prizes', 'winner']);
         });
@@ -1490,7 +1490,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
         });
     }
 
@@ -1652,7 +1652,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $draw->fresh(['prize', 'winner.ticket.user']);
         });
@@ -1773,7 +1773,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $draw->fresh(['prize', 'winner.ticket.user']);
         });
@@ -1813,7 +1813,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed');
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
         });
     }
 }

@@ -97,7 +97,7 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
         showSuccess(isAr ? 'تم رفع صورة الجائزة بنجاح.' : 'Prize image uploaded successfully.');
       }
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل رفع الصورة. تأكد من أن الملف صورة صالحة.' : 'Failed to upload image.'));
+      showError(err, undefined, isAr ? 'تعذّر رفع الصورة. تأكد من أن الملف صورة صالحة.' : 'Failed to upload image.');
     } finally {
       setIsUploadingImage(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

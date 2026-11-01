@@ -74,8 +74,8 @@ export function AdminShell({ children }: AdminShellProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
 
-  // Mount live notification polling & top slide-down toast alerts inside Admin Panel
-  const { unreadCount } = useNotifications(1, 15, 'all', Boolean(user));
+  // Mount live notificationunread-count polling & top slide-down toast alerts inside Admin Panel (list fetched lazily when drawer opens)
+  const { unreadCount } = useNotifications(1, 15, 'all', Boolean(user), false);
 
   useEffect(() => {
     const handleScroll = () => {

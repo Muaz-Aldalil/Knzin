@@ -297,8 +297,9 @@ class OrderService
             // 3. Asynchronously dispatch ticket minting strictly after transaction commit
             GenerateTicketsJob::dispatch($lockedOrder->id)->afterCommit();
 
-            // 3b. Bust public activity feed cache so new learner enrollment surfaces immediately
+            // 3b. Bust public activity feed & catalog purchase-count cache so new learner enrollment surfaces immediately
             \Illuminate\Support\Facades\Cache::forget('knzin_activity_feed');
+            \App\Http\Controllers\CatalogController::flushCatalogCache();
 
             // 4. Dispatch order confirmation notification strictly after transaction commit
             DB::afterCommit(function () use ($lockedOrder) {

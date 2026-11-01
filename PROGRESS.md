@@ -1,13 +1,50 @@
 # Engineering Progress & Working State (KNZiN)
 
 ## 1. Executive Status
-- **Current Milestone**: `037-admin-courses-media-persistence-tashkeel-and-pricing-redistribution`
+- **Current Milestone**: `User-Friendly Bilingual Error Handling & Technical-Leak Firewall (DEC-025)` (alongside `038` & `039` in active working tree)
 - **Status**: `READY_FOR_ACCEPTANCE`
-- **Last Updated**: 2026-10-31T07:55:00+02:00
+- **Last Updated**: 2026-11-01T17:00:00+02:00
 
 ---
 
-## 2. What We Completed, Verified & Pushed to `origin/main` in This Session
+## 2. User-Friendly Bilingual Error Handling & CWE-209 Technical-Leak Firewall (`DEC-025` — `Frontend + Backend`)
+- **Backend Bilingual Locale & Exception Firewall (`13` files: `3` Created, `10` Modified)**:
+  - Created `SetApiLocale` middleware (`X-Locale` -> `Accept-Language` resolution), `backend/lang/ar/validation.php` (full Arabic validation rules & KNZiN field attributes), and `BackendUserFriendlyErrorsTest.php`.
+  - Localized all JSend exception renderers in `backend/bootstrap/app.php` (`401`, `403`, `404` `ModelNotFoundException` class-name scrub, `405`, `409`, `413`, `422`, `429`, `500` `QueryException`/`Throwable` scrub) and localized remaining hardcoded English messages across `EnsureAdminPrincipal`, `EnsureAdminCapability`, `AdminFormRequest`, `AffiliatePayoutController`, `AffiliatePayoutService`, `NotificationController`, `LessonPlaybackController`, `MediaProtectionService`, and `GoogleAuthService`.
+- **Frontend Central Error Classifier, Crash Boundaries & Sweep (`52` files: `3` Created, `49` Modified)**:
+  - Created `frontend/src/lib/user-error.ts` (`isChunkLoadError`, `isTechnicalOrUnsafeMessage`, `resolveUserFacingError`, `getUserErrorMessage`), `frontend/src/app/global-error.tsx`, and `frontend/src/tests/UserFriendlyErrorHandlingInvariants.test.ts`.
+  - Removed raw `{error.message}` rendering from `frontend/src/app/[locale]/error.tsx` across all environments (`dev` & `prod`), replaced `try { useSiteWideCms() } catch` with `useContext(QueryClientContext)` cached CMS lookup, added stale-chunk reload recovery, and eliminated `MASTER.md` Law 2 tinted alert containers.
+  - Wired technical-leak sanitization into `api-client.ts`, `field-error.tsx`, `AdminFeedbackContext.tsx`, `FeedbackDialog.tsx`, `CmsFormLayout.tsx`, and all 43 public/learner/admin `catch` & render sites, plus `Array.isArray(...)` defensive `.length` guards in `SearchCommandDialog.tsx`, `search/page.tsx`, `profile/page.tsx`, and `CatalogFilterControl.tsx`.
+- **Verification (`VERIFIED & PASSING`)**:
+  - [x] `php backend/vendor/phpunit/phpunit/phpunit -c backend/phpunit.xml backend/tests/Feature/BackendUserFriendlyErrorsTest.php ... (6 suites)` — **`30 / 30 passed (178 assertions, 0 errors, 0 failures)`**.
+  - [x] `php backend/artisan route:cache; php backend/artisan route:clear` — **`Routes cached successfully.` + `Route cache cleared successfully.`**.
+  - [x] `npx --prefix frontend tsc --noEmit -p frontend/tsconfig.json` — **`0` TypeScript errors**.
+  - [x] `cd frontend; npx tsx --test src/tests/UserFriendlyErrorHandlingInvariants.test.ts src/tests/AdminFeedbackDialogInvariants.test.ts src/tests/UnifiedCatalogFiltrationInvariants.test.ts src/tests/FullstackPerformanceInvariants.test.ts` — **`22 / 22 passed across 4 suites (`0` failures)`**.
+
+---
+
+## 2A. Feature `038`: End-to-End Full-Stack Performance Optimization (`Frontend + Backend + Database + Nginx/PHP-FPM`)
+- **Pre-Coding & Spec-Kit Artifacts (`10` Created, `100.0% 8/8` `agent_os.py precode audit`)**:
+  - `docs/precode/038-fullstack-performance-optimization/{01-PRD,02-TRD,03-APP_FLOW,04-DESIGN_BRIEF,05-BACKEND_SCHEMA,06-IMPLEMENTATION_PLAN}.md`
+  - `specs/038-fullstack-performance-optimization/{spec,plan,checklist,tasks}.md`
+- **Database, Infrastructure & Backend (`T001`–`T013`, `T018`)**:
+  - Executed migration `2026_11_01_000001_add_fullstack_performance_indexes.php` (`php artisan migrate --force` -> `2s DONE`), repairing `idx_orders_status_created`, indexing hot columns across 9 tables, and adding + backfilling indexed `notifications.category`.
+  - Extracted all 9 HTTP route closures into `HealthController`, `ProtectedMediaStreamController`, and `PublicStorageFallbackController` (`php artisan route:cache` + `route:clear` verified exit `0`).
+  - Enabled Aiven SSL persistent PDO connections (pre-`config:cache` `ca.pem` materialization), dynamic PHP-FPM (`max_children = 6` for 512MB RAM), Nginx `gzip on` + nested `/storage/` PHP/CGI script denylist + 24h static public visual cache vs. `private, no-store, max-age=0` inline protected media (`MASTER.md` Law 6).
+  - Consolidated `CatalogController` (`withMax`), `DrawController` (short-TTL cache + Eloquent invalidation), `TicketController` (`?summary=1` `<= 2` queries), `AffiliatePayoutService::getConsolidatedWalletBalances()` (`1` ledger query), `NotificationController::unreadCount()` (`1` `->reorder()` aggregate query), `AdminAnalyticsController` (single-pass SQL aggregates + 15s versioned cache), and packet-safe `@@max_allowed_packet` multi-row chunk inserts in `UploadedMediaAsset`.
+- **Frontend (`T014`–`T017`, `T019`)**:
+  - Parallel SSR pre-hydration (`HydrationBoundary`) on `/[locale]/page.tsx` for courses, site-wide CMS, active draws, and concluded draws; eliminated mount re-fetch stampedes in `useDraws` and redundant `JSON.stringify` passes in `useSiteWideCms`.
+  - Smart Adaptive Live-Draw Sync (`resolveLiveBeltPollIntervalMs`: `4s` on `/draws` & `/raffle` or `<= 300s` countdown or active spin; `30s` elsewhere; `null` when hidden/offline) + paused `1Hz` countdown timer when no draw is imminent.
+  - Deferred closed-drawer `/notifications` list fetches, split navbar `?summary=1` ticket cache key, suppressed guaranteed-`403` `/admin/me` probes for non-admin learners via `shouldProbeAdminCapabilities()`, and lazy-mounted closed drawers/modals via `next/dynamic(..., { ssr: false })`.
+- **Verification (`T020` — VERIFIED & PASSING)**:
+  - [x] `cd backend; .\vendor\bin\phpunit tests\Feature\PerformanceOptimizationInvariantsTest.php tests\Feature\DrawApiTest.php tests\Feature\AdminCoursePricingRedistributionTest.php` — **`20 / 20 passed (381 assertions, 0 errors, 0 failures)`**.
+  - [x] `cd backend; php artisan route:cache; php artisan route:clear` — **`Routes cached successfully.` + `Route cache cleared successfully.`**.
+  - [x] `cd frontend; node --import tsx --test src/tests/FullstackPerformanceInvariants.test.ts ... (10 suites)` — **`54 / 54 passed (0 failures)`**.
+  - [x] `cd frontend; npx tsc --noEmit` — **`0` TypeScript errors across all touched/created Feature `038` files**.
+
+---
+
+## 3. Prior Session Milestones (`037` — Pushed to `origin/main`)
 
 ### 2.1 Commit `382c8f9` — Arabic Brand Name Tashkeel Removal (`كَنزين` → `كنزين`)
 - **Scope**: Replaced all **335 occurrences** of `كَنزين` (with fatha U+064E) with `كنزين` across **120 files** (`CREATE: 0 + MODIFY: 120 + DELETE: 0 = 120 TOTAL`).

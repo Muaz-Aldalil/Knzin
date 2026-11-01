@@ -10,6 +10,7 @@ import {
   AdminAnimatedContent,
 } from '@/components/admin/AdminAnimatedTabs';
 import { useAdminFeedback } from './AdminFeedbackContext';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { ShieldCheck, UserCheck, Sparkles, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface ApprovalFormProps {
@@ -86,7 +87,9 @@ export function ApprovalForm({ onSuccess }: ApprovalFormProps) {
       }
       onSuccess?.();
     } catch (err: any) {
-      setErrorMessage(err?.message || (isAr ? 'فشل إصدار الموافقة.' : 'Failed to issue approval.'));
+      setErrorMessage(
+        getUserErrorMessage(err, locale, 'تعذّر إصدار الموافقة حالياً. يرجى المحاولة مرة أخرى.', 'Failed to issue approval. Please try again.', 'save')
+      );
       showError(err);
     }
   };

@@ -1,9 +1,23 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import CourseCard, { CourseData } from '@/components/catalog/CourseCard';
-import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
+import {
+  buildCatalogCategoryOptions,
+  CatalogFilterControl,
+  CatalogSortOption,
+  filterCoursesByCategory,
+  SORT_TRANSLATION_KEY_MAP,
+  sortCatalogCourses,
+} from '@/components/catalog/CatalogFilterControl';
+import type { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
+
+const CheckoutBottomSheet = dynamic(
+  () => import('@/components/checkout/CheckoutBottomSheet'),
+  { ssr: false }
+);
 import { ResumeHeroCard } from '@/components/course/ResumeHeroCard';
 import { HeroGrandPrizeCountdown } from '@/components/draws/HeroGrandPrizeCountdown';
 import { LatestThreeWinnersRow } from '@/components/draws/LatestThreeWinnersRow';
@@ -11,9 +25,11 @@ import { FaqAccordion } from '@/components/faq/FaqAccordion';
 import { PartnerPromoDarkCard } from '@/components/affiliate/PartnerPromoDarkCard';
 import { useCatalog } from '@/hooks/useCatalog';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
+import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { ContentUpdateNotification } from '@/components/common/ContentUpdateNotification';
 import { rankCoursesForCatalogSearch } from '@/lib/search/ground';
+import { getUserErrorMessage } from '@/lib/user-error';
 import {
   Loader2,
   AlertCircle,
@@ -90,7 +106,17 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [catalogSearchQuery, setCatalogSearchQuery] = useState<string>('');
+  const [sortBy, setSortBy] = useState<CatalogSortOption>('featured');
+  const [savedOnly, setSavedOnly] = useState<boolean>(false);
   const [visibleCoursesCount, setVisibleCoursesCount] = useState<number>(INITIAL_VISIBLE_COURSES);
+
+  const { isCourseSaved } = useSavedCourses();
+
+  const handleResetAllFilters = useCallback(() => {
+    setSelectedCategory('all');
+    setSortBy('featured');
+    setSavedOnly(false);
+  }, []);
 
   // 1. Course Catalog Data
   const {
@@ -100,6 +126,19 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
     error,
     refetch,
   } = useCatalog(initialCourses);
+
+  const savedCatalogCount = useMemo(
+    () => (courses ?? []).filter((course) => isCourseSaved(course.slug)).length,
+    [courses, isCourseSaved]
+  );
+
+  const baseCourses = useMemo(
+    () =>
+      savedOnly
+        ? (courses ?? []).filter((course) => isCourseSaved(course.slug))
+        : (courses ?? []),
+    [courses, savedOnly, isCourseSaved]
+  );
 
   const { enrolledCourses } = useLearnerDashboard();
   const enrolledMap = useMemo(() => {
@@ -113,269 +152,34 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
 
   // 2. Authoritative Published CMS Content (with instantaneous fallback and Strategy 1 live notifications)
   const { data: cmsData, hasUpdate, applyUpdate, dismissUpdate } = usePublicLandingCms();
-  const heroCms = cmsData?.sections?.hero;
   const coursesCms = cmsData?.sections?.courses_display;
+  const showCategoryFilter = coursesCms?.show_category_filter !== false;
 
-  // 3. Dynamic Course Category Filtration Tabs (merges CMS custom categories + course-assigned categories)
-  const categoryTabs = useMemo(() => {
-    const tabs: Array<{
-      key: string;
-      label_ar: string;
-      label_en: string;
-      count: number;
-    }> = [];
-
-    const findExistingTab = (nameAr: string, nameEn: string) => {
-      const normAr = nameAr.trim().toLowerCase();
-      const normEn = nameEn.trim().toLowerCase();
-      return tabs.find(
-        (tab) =>
-          (normEn && tab.label_en.trim().toLowerCase() === normEn) ||
-          (normAr && tab.label_ar.trim().toLowerCase() === normAr) ||
-          (normEn && tab.key === normEn) ||
-          (normAr && tab.key === normAr)
-      );
-    };
-
-    if (Array.isArray(coursesCms?.custom_categories)) {
-      for (const customCat of coursesCms.custom_categories) {
-        const nameAr = (customCat?.name_ar || customCat?.name_en || '').trim();
-        const nameEn = (customCat?.name_en || customCat?.name_ar || '').trim();
-        if (!nameAr && !nameEn) continue;
-        if (!findExistingTab(nameAr, nameEn)) {
-          tabs.push({
-            key: (nameEn || nameAr).toLowerCase(),
-            label_ar: nameAr || nameEn,
-            label_en: nameEn || nameAr,
-            count: 0,
-          });
-        }
-      }
-    }
-
-    const getCourseCategories = (course: CourseData): Array<{ name_ar: string; name_en: string }> => {
-      if (Array.isArray(course.categories) && course.categories.length > 0) {
-        return course.categories
-          .map((c) => ({
-            name_ar: (c?.name_ar || c?.name_en || '').trim(),
-            name_en: (c?.name_en || c?.name_ar || '').trim(),
-          }))
-          .filter((c) => c.name_ar || c.name_en);
-      }
-      const catAr = (course.category_ar || course.category_en || '').trim();
-      const catEn = (course.category_en || course.category_ar || '').trim();
-      return catAr || catEn ? [{ name_ar: catAr || catEn, name_en: catEn || catAr }] : [];
-    };
-
-    for (const course of courses ?? []) {
-      const courseCategories = getCourseCategories(course);
-      const countedTabKeys = new Set<string>();
-
-      for (const cat of courseCategories) {
-        const catAr = cat.name_ar;
-        const catEn = cat.name_en;
-        if (!catAr && !catEn) continue;
-
-        const existing = findExistingTab(catAr, catEn);
-        if (existing) {
-          if (!countedTabKeys.has(existing.key)) {
-            existing.count += 1;
-            countedTabKeys.add(existing.key);
-          }
-        } else {
-          const newKey = (catEn || catAr).toLowerCase();
-          tabs.push({
-            key: newKey,
-            label_ar: catAr || catEn,
-            label_en: catEn || catAr,
-            count: 1,
-          });
-          countedTabKeys.add(newKey);
-        }
-      }
-    }
-
-    return tabs;
-  }, [courses, coursesCms?.custom_categories]);
+  // 3. Dynamic Course Category Options inside Cone Select Dropdown (merges Admin CMS custom_categories + course-assigned categories)
+  const categoryOptions = useMemo(
+    () => buildCatalogCategoryOptions(courses ?? [], baseCourses, coursesCms?.custom_categories),
+    [courses, baseCourses, coursesCms?.custom_categories]
+  );
 
   const effectiveCategory = useMemo(() => {
-    if (selectedCategory === 'all') return 'all';
-    const exists = categoryTabs.some((tab) => tab.key === selectedCategory);
+    if (!showCategoryFilter || selectedCategory === 'all') return 'all';
+    const exists = categoryOptions.some((opt) => opt.key === selectedCategory);
     return exists ? selectedCategory : 'all';
-  }, [selectedCategory, categoryTabs]);
+  }, [showCategoryFilter, selectedCategory, categoryOptions]);
 
-  // Pure DOM/CSS Apple-style sliding tab pill + directional panel transition (zero external libraries)
-  const tabTrackRef = useRef<HTMLDivElement | null>(null);
-  const tabButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const hasUserSwitchedTabRef = useRef<boolean>(false);
-  const [tabSlideDirection, setTabSlideDirection] = useState<'forward' | 'backward' | 'none'>('none');
-  const [sliderMetrics, setSliderMetrics] = useState<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    ready: boolean;
-    animate: boolean;
-  }>({
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-    ready: false,
-    animate: false,
-  });
-
-  const orderedTabKeys = useMemo(
-    () => ['all', ...categoryTabs.map((tab) => tab.key)],
-    [categoryTabs]
+  const activeCategoryOption = useMemo(
+    () =>
+      effectiveCategory === 'all'
+        ? null
+        : categoryOptions.find((opt) => opt.key === effectiveCategory) ?? null,
+    [effectiveCategory, categoryOptions]
   );
-
-  const registerTabButtonRef = useCallback(
-    (tabKey: string) => (node: HTMLButtonElement | null) => {
-      if (node) {
-        tabButtonRefs.current.set(tabKey, node);
-      } else {
-        tabButtonRefs.current.delete(tabKey);
-      }
-    },
-    []
-  );
-
-  const handleSelectCategory = useCallback(
-    (nextCategoryKey: string) => {
-      const targetBtn = tabButtonRefs.current.get(nextCategoryKey);
-      if (targetBtn && typeof targetBtn.scrollIntoView === 'function') {
-        targetBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
-      if (nextCategoryKey === effectiveCategory) {
-        return;
-      }
-      const prevIdx = orderedTabKeys.indexOf(effectiveCategory);
-      const nextIdx = orderedTabKeys.indexOf(nextCategoryKey);
-      hasUserSwitchedTabRef.current = true;
-      if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
-        setTabSlideDirection(nextIdx > prevIdx ? 'forward' : 'backward');
-      }
-      setSelectedCategory(nextCategoryKey);
-    },
-    [effectiveCategory, orderedTabKeys]
-  );
-
-  const measureActiveTab = useCallback(() => {
-    const trackEl = tabTrackRef.current;
-    const activeBtn =
-      tabButtonRefs.current.get(effectiveCategory) ?? tabButtonRefs.current.get('all');
-    if (!trackEl || !activeBtn) return;
-
-    const trackWidth = trackEl.offsetWidth;
-    const btnOffsetLeft = activeBtn.offsetLeft;
-    const btnOffsetTop = activeBtn.offsetTop;
-    const btnWidth = activeBtn.offsetWidth;
-    const btnHeight = activeBtn.offsetHeight;
-
-    if (btnWidth <= 0 || btnHeight <= 0) return;
-
-    // Logical start-0 anchor calculation:
-    // - In LTR (!isAr), start-0 is the left edge (x = 0), so translation is +btnOffsetLeft.
-    // - In RTL (isAr), start-0 is the right edge (x = trackWidth), so translation from right edge is (btnOffsetLeft + btnWidth) - trackWidth (<= 0).
-    const x = isAr ? btnOffsetLeft + btnWidth - trackWidth : btnOffsetLeft;
-    const y = btnOffsetTop;
-
-    setSliderMetrics((prev) => {
-      const shouldAnimate = hasUserSwitchedTabRef.current && prev.ready;
-      if (
-        prev.ready &&
-        prev.x === x &&
-        prev.y === y &&
-        prev.width === btnWidth &&
-        prev.height === btnHeight &&
-        prev.animate === shouldAnimate
-      ) {
-        return prev;
-      }
-      return {
-        x,
-        y,
-        width: btnWidth,
-        height: btnHeight,
-        ready: true,
-        animate: shouldAnimate,
-      };
-    });
-  }, [effectiveCategory, isAr]);
-
-  useEffect(() => {
-    measureActiveTab();
-
-    const handleResize = () => {
-      measureActiveTab();
-    };
-    window.addEventListener('resize', handleResize);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => {
-        measureActiveTab();
-      });
-      if (tabTrackRef.current) {
-        resizeObserver.observe(tabTrackRef.current);
-      }
-      const activeBtn =
-        tabButtonRefs.current.get(effectiveCategory) ?? tabButtonRefs.current.get('all');
-      if (activeBtn) {
-        resizeObserver.observe(activeBtn);
-      }
-    }
-
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      if (resizeObserver) {
-        resizeObserver.disconnect();
-      }
-    };
-  }, [measureActiveTab, effectiveCategory, categoryTabs, courses?.length]);
 
   const categoryFilteredCourses = useMemo(() => {
-    if (!courses) return [];
-    const sortedCourses = [...courses].sort((a, b) => {
-      const aFree = (a.bundle_price_cents ?? 1000) === 0 ? 0 : 1;
-      const bFree = (b.bundle_price_cents ?? 1000) === 0 ? 0 : 1;
-      if (aFree !== bFree) return aFree - bFree;
-      const aSort = typeof (a as any).sort_order === 'number' ? (a as any).sort_order : 9999;
-      const bSort = typeof (b as any).sort_order === 'number' ? (b as any).sort_order : 9999;
-      return aSort - bSort;
-    });
-    if (effectiveCategory === 'all') return sortedCourses;
-
-    const activeTab = categoryTabs.find((tab) => tab.key === effectiveCategory);
-    if (!activeTab) return sortedCourses;
-
-    const targetAr = activeTab.label_ar.trim().toLowerCase();
-    const targetEn = activeTab.label_en.trim().toLowerCase();
-
-    return sortedCourses.filter((course) => {
-      const entries: Array<{ name_ar: string; name_en: string }> =
-        Array.isArray(course.categories) && course.categories.length > 0
-          ? course.categories
-          : course.category_ar || course.category_en
-          ? [
-              {
-                name_ar: course.category_ar || course.category_en || '',
-                name_en: course.category_en || course.category_ar || '',
-              },
-            ]
-          : [];
-
-      return entries.some((entry) => {
-        const catAr = (entry?.name_ar || entry?.name_en || '').trim().toLowerCase();
-        const catEn = (entry?.name_en || entry?.name_ar || '').trim().toLowerCase();
-        return (
-          (catEn && (catEn === targetEn || catEn === activeTab.key)) ||
-          (catAr && (catAr === targetAr || catAr === activeTab.key))
-        );
-      });
-    });
-  }, [courses, effectiveCategory, categoryTabs]);
+    if (!baseCourses || baseCourses.length === 0) return [];
+    const sortedCourses = sortCatalogCourses(baseCourses, sortBy);
+    return filterCoursesByCategory(sortedCourses, effectiveCategory, categoryOptions);
+  }, [baseCourses, sortBy, effectiveCategory, categoryOptions]);
 
   // 4. Shared 3-Tier Relevance + Predictions + Zero-Dead-End Related Courses Engine
   const catalogSearchState = useMemo(() => {
@@ -388,12 +192,15 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
 
   const filteredCourses = useMemo(() => {
     if (!catalogSearchQuery.trim()) return categoryFilteredCourses;
-    return catalogSearchState.directMatches.map((entry) => entry.course);
-  }, [categoryFilteredCourses, catalogSearchQuery, catalogSearchState]);
+    const directMatched = catalogSearchState.directMatches.map((entry) => entry.course);
+    return sortBy === 'featured'
+      ? directMatched
+      : sortCatalogCourses(directMatched, sortBy);
+  }, [categoryFilteredCourses, catalogSearchQuery, catalogSearchState, sortBy]);
 
   useEffect(() => {
     setVisibleCoursesCount(INITIAL_VISIBLE_COURSES);
-  }, [effectiveCategory, catalogSearchQuery]);
+  }, [effectiveCategory, catalogSearchQuery, sortBy, savedOnly]);
 
   const paginationState = useMemo(
     () => getCatalogPaginationState(filteredCourses.length, visibleCoursesCount, isAr),
@@ -521,7 +328,13 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
               {tCommon('errorOccurred')}
             </h3>
             <p className="text-xs text-content-secondary leading-relaxed max-w-sm mx-auto">
-              {(error as any)?.message || (locale === 'ar' ? 'تعذر تحميل قائمة المساقات المهنية. يرجى التحقق من الاتصال وإعادة المحاولة.' : 'Failed to load vocational courses. Please check your connection and retry.')}
+              {getUserErrorMessage(
+                error,
+                locale,
+                'تعذر تحميل قائمة المساقات المهنية. يرجى التحقق من الاتصال وإعادة المحاولة.',
+                'Failed to load vocational courses. Please check your connection and retry.',
+                'load'
+              )}
             </p>
             <div className="pt-2">
               <button
@@ -566,37 +379,109 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         {/* State 4: Inline Catalog Search + Courses Filtration Bar + Courses Grid */}
         {!isLoading && !isError && courses && courses.length > 0 && (
           <div className="space-y-6">
-            {/* Inline Catalog Search Bar (Most Relevant + Predicted Searches + Zero-Dead-End Related Courses) */}
+            {/* Inline Catalog Search Bar + Unified Funnel Sort & Quick-Filter Control */}
             <div
               data-testid="catalog-inline-search-bar"
               className="max-w-2xl mx-auto w-full space-y-2.5"
             >
-              <div className="relative flex items-center">
-                <Search className="w-4 h-4 text-content-muted absolute start-3.5 pointer-events-none" />
-                <input
-                  type="text"
-                  value={catalogSearchQuery}
-                  onChange={(e) => setCatalogSearchQuery(e.target.value)}
-                  data-testid="catalog-inline-search-input"
-                  placeholder={
+              <div className="flex items-center gap-2.5">
+                <div className="relative flex-1 min-w-0 flex items-center">
+                  <Search className="w-4 h-4 text-content-muted absolute start-3.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={catalogSearchQuery}
+                    onChange={(e) => setCatalogSearchQuery(e.target.value)}
+                    data-testid="catalog-inline-search-input"
+                    placeholder={
+                      isAr
+                        ? 'ابحث عن دورة أو مهارة (مثال: JavaScript، تصميم، صيانة الهواتف، نانو سيراميك)...'
+                        : 'Search for a course or skill (e.g., JavaScript, UI/UX, mobile repair, nano ceramic)...'
+                    }
+                    aria-label={isAr ? 'بحث في الدورات' : 'Search courses'}
+                    className="w-full h-11 ps-10 pe-10 rounded-xl bg-surface border border-border-subtle focus:border-primary text-xs sm:text-sm font-medium text-content-primary placeholder:text-content-muted outline-none transition-colors shadow-xs"
+                  />
+                  {catalogSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setCatalogSearchQuery('')}
+                      aria-label={isAr ? 'مسح البحث' : 'Clear search'}
+                      className="absolute end-3 p-1 rounded-lg text-content-muted hover:text-content-primary transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <CatalogFilterControl
+                  selectedCategory={effectiveCategory}
+                  onCategoryChange={setSelectedCategory}
+                  categoryOptions={categoryOptions}
+                  totalBaseCoursesCount={baseCourses.length}
+                  showCategoryFilter={showCategoryFilter}
+                  allCategoriesLabel={
                     isAr
-                      ? 'ابحث عن دورة أو مهارة (مثال: JavaScript، تصميم، صيانة الهواتف، نانو سيراميك)...'
-                      : 'Search for a course or skill (e.g., JavaScript, UI/UX, mobile repair, nano ceramic)...'
+                      ? coursesCms?.all_filter_label_ar || tCatalog('allCategories')
+                      : coursesCms?.all_filter_label_en || tCatalog('allCategories')
                   }
-                  aria-label={isAr ? 'بحث في الدورات' : 'Search courses'}
-                  className="w-full h-11 ps-10 pe-10 rounded-xl bg-surface border border-border-subtle focus:border-primary text-xs sm:text-sm font-medium text-content-primary placeholder:text-content-muted outline-none transition-colors shadow-xs"
+                  sortBy={sortBy}
+                  onSortChange={setSortBy}
+                  savedOnly={savedOnly}
+                  onSavedOnlyChange={setSavedOnly}
+                  savedCatalogCount={savedCatalogCount}
+                  onResetAll={handleResetAllFilters}
                 />
-                {catalogSearchQuery && (
+              </div>
+
+              {/* Active Cone Dropdown Filters Summary Strip (Law 1 borderless inline typography) */}
+              {(activeCategoryOption !== null || sortBy !== 'featured' || savedOnly) && (
+                <div
+                  data-testid="catalog-active-filters-bar"
+                  className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs"
+                >
+                  <div className="inline-flex flex-wrap items-center gap-2 bg-transparent border-0 p-0">
+                    {activeCategoryOption && (
+                      <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-content-secondary font-semibold">
+                        <span>{tCatalog('activeCategoryPrefix')}</span>
+                        <span className="text-content-primary font-bold">
+                          {isAr ? activeCategoryOption.label_ar : activeCategoryOption.label_en}
+                        </span>
+                      </span>
+                    )}
+                    {activeCategoryOption && (sortBy !== 'featured' || savedOnly) && (
+                      <span aria-hidden="true" className="text-content-muted font-bold">
+                        •
+                      </span>
+                    )}
+                    {sortBy !== 'featured' && (
+                      <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-content-secondary font-semibold">
+                        <span>{tCatalog('activeSortPrefix')}</span>
+                        <span className="text-content-primary font-bold">
+                          {tCatalog(SORT_TRANSLATION_KEY_MAP[sortBy])}
+                        </span>
+                      </span>
+                    )}
+                    {sortBy !== 'featured' && savedOnly && (
+                      <span aria-hidden="true" className="text-content-muted font-bold">
+                        •
+                      </span>
+                    )}
+                    {savedOnly && (
+                      <span className="inline-flex items-center bg-transparent border-0 p-0 text-primary font-bold">
+                        {tCatalog('savedCoursesFilter')}
+                      </span>
+                    )}
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => setCatalogSearchQuery('')}
-                    aria-label={isAr ? 'مسح البحث' : 'Clear search'}
-                    className="absolute end-3 p-1 rounded-lg text-content-muted hover:text-content-primary transition-colors cursor-pointer"
+                    data-testid="catalog-reset-all-filters"
+                    onClick={handleResetAllFilters}
+                    className="inline-flex items-center bg-transparent border-0 p-0 text-primary hover:underline font-bold cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
+                    {tCatalog('resetAllFilters')}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Predicted Search Chips */}
               {catalogSearchQuery.trim() && catalogSearchState.predictions.length > 0 && (
@@ -622,125 +507,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
               )}
             </div>
 
-            {coursesCms?.show_category_filter !== false && categoryTabs.length > 0 && (
-              <div
-                data-testid="catalog-category-filter-bar"
-                role="tablist"
-                aria-label={isAr ? 'تصفية الدورات حسب التصنيف' : 'Filter courses by category'}
-                className="flex items-center justify-start sm:justify-center overflow-x-auto pb-1 no-scrollbar"
-              >
-                <div
-                  ref={tabTrackRef}
-                  data-testid="catalog-category-slider-track"
-                  className="relative inline-flex items-center gap-2 min-w-max"
-                >
-                  <div
-                    data-testid="catalog-category-slider-pill"
-                    aria-hidden="true"
-                    style={{
-                      transform: `translate3d(${sliderMetrics.x}px, ${sliderMetrics.y}px, 0)`,
-                      width: `${sliderMetrics.width}px`,
-                      height: `${sliderMetrics.height}px`,
-                      opacity: sliderMetrics.ready ? 1 : 0,
-                      transition: sliderMetrics.animate
-                        ? 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), width 380ms cubic-bezier(0.22, 1, 0.36, 1), height 380ms cubic-bezier(0.22, 1, 0.36, 1)'
-                        : 'none',
-                    }}
-                    className="absolute start-0 top-0 z-10 rounded-xl bg-primary shadow-xs pointer-events-none motion-reduce:transition-none"
-                  />
-
-                  <button
-                    ref={registerTabButtonRef('all')}
-                    type="button"
-                    role="tab"
-                    aria-selected={effectiveCategory === 'all'}
-                    data-testid="catalog-filter-tab-all"
-                    onClick={() => handleSelectCategory('all')}
-                    className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-colors duration-300 cursor-pointer min-h-[40px] ${
-                      effectiveCategory === 'all'
-                        ? sliderMetrics.ready
-                          ? 'bg-surface text-white border border-transparent'
-                          : 'bg-primary text-white shadow-xs border border-transparent'
-                        : 'bg-surface hover:bg-surface-secondary text-content-secondary hover:text-content-primary border border-border-subtle'
-                    }`}
-                  >
-                    <span className="relative z-20">
-                      {isAr
-                        ? (coursesCms?.all_filter_label_ar || tCatalog('allCategories'))
-                        : (coursesCms?.all_filter_label_en || tCatalog('allCategories'))}
-                    </span>
-                    <span
-                      className={`relative z-20 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums transition-colors duration-300 ${
-                        effectiveCategory === 'all'
-                          ? 'bg-white/20 text-white'
-                          : 'bg-surface-secondary text-content-muted'
-                      }`}
-                    >
-                      {courses.length}
-                    </span>
-                  </button>
-
-                  {categoryTabs.map((tab) => {
-                    const isSelected = effectiveCategory === tab.key;
-                    return (
-                      <button
-                        key={tab.key}
-                        ref={registerTabButtonRef(tab.key)}
-                        type="button"
-                        role="tab"
-                        aria-selected={isSelected}
-                        data-testid={`catalog-filter-tab-${tab.key}`}
-                        onClick={() => handleSelectCategory(tab.key)}
-                        className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-colors duration-300 cursor-pointer min-h-[40px] ${
-                          isSelected
-                            ? sliderMetrics.ready
-                              ? 'bg-surface text-white border border-transparent'
-                              : 'bg-primary text-white shadow-xs border border-transparent'
-                            : 'bg-surface hover:bg-surface-secondary text-content-secondary hover:text-content-primary border border-border-subtle'
-                        }`}
-                      >
-                        <span className="relative z-20">{isAr ? tab.label_ar : tab.label_en}</span>
-                        <span
-                          className={`relative z-20 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums transition-colors duration-300 ${
-                            isSelected
-                              ? 'bg-white/20 text-white'
-                              : 'bg-surface-secondary text-content-muted'
-                          }`}
-                        >
-                          {tab.count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div
-              key={effectiveCategory}
-              data-testid="catalog-category-tab-panel"
-              data-slide-direction={tabSlideDirection}
-              style={
-                tabSlideDirection !== 'none'
-                  ? ({
-                      '--tw-enter-translate-x':
-                        tabSlideDirection === 'forward'
-                          ? isAr
-                            ? '-28px'
-                            : '28px'
-                          : isAr
-                          ? '28px'
-                          : '-28px',
-                      '--tw-duration': '360ms',
-                    } as React.CSSProperties)
-                  : undefined
-              }
-              className={
-                tabSlideDirection !== 'none'
-                  ? 'animate-in fade-in motion-reduce:animate-none'
-                  : undefined
-              }
-            >
+            <div data-testid="catalog-filtered-results-panel">
               {filteredCourses.length > 0 ? (
                 <div className="space-y-8">
                   <div id="catalog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -869,14 +636,25 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
                   className="max-w-md mx-auto py-12 px-6 text-center rounded-2xl bg-surface border border-border-subtle space-y-3"
                 >
                   <p className="text-sm font-semibold text-content-secondary">
-                    {tCatalog('noCoursesInCategory')}
+                    {savedOnly
+                      ? effectiveCategory === 'all'
+                        ? tCatalog('noSavedCourses')
+                        : tCatalog('noSavedCoursesInCategory')
+                      : tCatalog('noCoursesInCategory')}
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleSelectCategory('all')}
+                    onClick={() => {
+                      if (savedOnly) {
+                        setSavedOnly(false);
+                      }
+                      if (effectiveCategory !== 'all') {
+                        setSelectedCategory('all');
+                      }
+                    }}
                     className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer min-h-[40px]"
                   >
-                    {tCatalog('resetCategoryFilter')}
+                    {savedOnly ? tCatalog('resetAllFilters') : tCatalog('resetCategoryFilter')}
                   </button>
                 </div>
               )}

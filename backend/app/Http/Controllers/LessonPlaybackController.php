@@ -21,9 +21,16 @@ class LessonPlaybackController extends ApiController
      */
     public function playbackAuth(Request $request, string $courseSlug, int $partNumber): JsonResponse
     {
+        $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
+
         $course = Course::where('slug', $courseSlug)->where('is_active', true)->first();
         if (!$course) {
-            return $this->failResponse('ERR_COURSE_NOT_FOUND', "Course '{$courseSlug}' not found.", [], 404);
+            return $this->failResponse(
+                'ERR_COURSE_NOT_FOUND',
+                $isAr ? 'المساق التدريبي المطلوب غير متاح حالياً.' : 'The requested course is not available.',
+                [],
+                404
+            );
         }
 
         $part = CoursePart::where('course_id', $course->id)
@@ -32,7 +39,12 @@ class LessonPlaybackController extends ApiController
             ->first();
 
         if (!$part) {
-            return $this->failResponse('ERR_PART_NOT_FOUND', "Part {$partNumber} not found for course '{$courseSlug}'.", [], 404);
+            return $this->failResponse(
+                'ERR_PART_NOT_FOUND',
+                $isAr ? 'الجزء التدريبي المطلوب غير متاح حالياً.' : 'The requested lesson part is not available.',
+                [],
+                404
+            );
         }
 
         $user = $request->user() ?: auth('sanctum')->user();
@@ -69,28 +81,33 @@ class LessonPlaybackController extends ApiController
      */
     public function downloadResource(Request $request, string $courseSlug, int $partNumber, string $resourceId): JsonResponse
     {
+        $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
         $user = $request->user();
         if (!$user) {
+            $unauthMsg = $isAr ? 'يرجى تسجيل الدخول لتحميل الملف المرفق.' : 'Please sign in to download this lesson resource.';
+
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_UNAUTHORIZED',
-                'message' => 'Unauthenticated',
+                'message' => $unauthMsg,
                 'data' => [
                     'code' => 'ERR_UNAUTHORIZED',
-                    'message' => 'Unauthenticated',
+                    'message' => $unauthMsg,
                 ],
             ], 401);
         }
+
+        $notFoundMsg = $isAr ? 'الملف المطلوب غير موجود.' : 'The requested file could not be found.';
 
         $course = Course::where('slug', $courseSlug)->where('is_active', true)->first();
         if (!$course) {
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_RESOURCE_NOT_FOUND',
-                'message' => 'الملف المطلوب غير موجود.',
+                'message' => $notFoundMsg,
                 'data' => [
                     'code' => 'ERR_RESOURCE_NOT_FOUND',
-                    'message' => 'الملف المطلوب غير موجود.',
+                    'message' => $notFoundMsg,
                 ],
             ], 404);
         }
@@ -104,10 +121,10 @@ class LessonPlaybackController extends ApiController
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_RESOURCE_NOT_FOUND',
-                'message' => 'الملف المطلوب غير موجود.',
+                'message' => $notFoundMsg,
                 'data' => [
                     'code' => 'ERR_RESOURCE_NOT_FOUND',
-                    'message' => 'الملف المطلوب غير موجود.',
+                    'message' => $notFoundMsg,
                 ],
             ], 404);
         }

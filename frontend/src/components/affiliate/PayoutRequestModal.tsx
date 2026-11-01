@@ -152,7 +152,9 @@ export function PayoutRequestModal({
       const { fieldErrors: apiFields, firstFieldKey } = extractApiFieldErrors(
         err,
         'full_name',
-        isRtl ? 'حدث خطأ أثناء معالجة الطلب.' : 'An error occurred.',
+        isRtl
+          ? 'تعذّر إرسال طلب السحب حالياً. يرجى المحاولة مرة أخرى.'
+          : 'Unable to submit your payout request right now. Please try again.',
         {
           'recipient_details.account_name': 'full_name',
           id_document: 'id_document',

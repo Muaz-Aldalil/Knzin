@@ -16,6 +16,21 @@ use Illuminate\Support\Facades\Cache;
 
 class DrawController extends ApiController
 {
+    public const CACHE_KEY_ACTIVE = 'knzin_draws_active_v1';
+    public const CACHE_KEY_CONCLUDED = 'knzin_draws_concluded_v1';
+    public const CACHE_KEY_IMMINENT_60S = 'knzin_draws_imminent_60s_v1';
+
+    /**
+     * Flush all short-TTL public draw caches immediately whenever any draw, prize, or winner mutates.
+     */
+    public static function flushPublicDrawCaches(): void
+    {
+        Cache::forget(self::CACHE_KEY_ACTIVE);
+        Cache::forget(self::CACHE_KEY_CONCLUDED);
+        Cache::forget(self::CACHE_KEY_IMMINENT_60S);
+        Cache::forget('active_promotional_draws');
+    }
+
     /**
      * Get all active and rolling-window promotional draws with authoritative server UTC time.
      * Adheres to contracts/draws-active.json.
@@ -24,16 +39,28 @@ class DrawController extends ApiController
     {
         $serverTimeUtc = Carbon::now('UTC');
 
-        $draws = Draw::with(['prize', 'winner'])
-            ->published()
-            ->rollingWindow()
-            ->orderBy('ends_at', 'asc')
-            ->get();
+        $resolveActiveDraws = static function () use ($request): array {
+            $draws = Draw::with(['prize', 'winner'])
+                ->published()
+                ->rollingWindow()
+                ->orderBy('ends_at', 'asc')
+                ->get();
 
-        return $this->successResponse([
-            'server_time_utc' => $serverTimeUtc->toIso8601String(),
-            'draws' => DrawResource::collection($draws),
-        ]);
+            return DrawResource::collection($draws)->resolve($request);
+        };
+
+        $resolvedDraws = app()->environment('testing')
+            ? $resolveActiveDraws()
+            : Cache::remember(self::CACHE_KEY_ACTIVE, 5, $resolveActiveDraws);
+
+        return $this->successResponse(
+            [
+                'server_time_utc' => $serverTimeUtc->toIso8601String(),
+                'draws' => $resolvedDraws,
+            ],
+            200,
+            ['Cache-Control' => 'public, max-age=3, stale-while-revalidate=10']
+        );
     }
 
     /**
@@ -91,22 +118,34 @@ class DrawController extends ApiController
      */
     public function concluded(Request $request): JsonResponse
     {
-        $draws = Draw::with(['prize', 'winner.ticket.user'])
-            ->published()
-            ->concluded()
-            ->whereHas('winner')
-            ->orderByDesc(
-                DrawWinner::select('drawn_at')
-                    ->whereColumn('draw_winners.draw_id', 'draws.id')
-                    ->limit(1)
-            )
-            ->orderBy('ends_at', 'desc')
-            ->limit(10)
-            ->get();
+        $resolveConcludedDraws = static function () use ($request): array {
+            $draws = Draw::with(['prize', 'winner.ticket.user'])
+                ->published()
+                ->concluded()
+                ->whereHas('winner')
+                ->orderByDesc(
+                    DrawWinner::select('drawn_at')
+                        ->whereColumn('draw_winners.draw_id', 'draws.id')
+                        ->limit(1)
+                )
+                ->orderBy('ends_at', 'desc')
+                ->limit(10)
+                ->get();
 
-        return $this->successResponse([
-            'draws' => DrawWinnerResource::collection($draws),
-        ]);
+            return DrawWinnerResource::collection($draws)->resolve($request);
+        };
+
+        $resolvedDraws = app()->environment('testing')
+            ? $resolveConcludedDraws()
+            : Cache::remember(self::CACHE_KEY_CONCLUDED, 30, $resolveConcludedDraws);
+
+        return $this->successResponse(
+            [
+                'draws' => $resolvedDraws,
+            ],
+            200,
+            ['Cache-Control' => 'public, max-age=15, stale-while-revalidate=30']
+        );
     }
 
     /**
@@ -119,12 +158,21 @@ class DrawController extends ApiController
         $now = Carbon::now('UTC');
         $state = Cache::get('knzin_live_belt_spin');
 
-        $imminentDraw = Draw::with(['prize', 'winner.ticket.user'])
-            ->where('is_published', true)
-            ->whereIn('status', ['upcoming', 'active'])
-            ->whereBetween('ends_at', [$now, $now->copy()->addSeconds(60)])
-            ->orderBy('ends_at', 'asc')
-            ->first();
+        $fetchImminentDraw = static function () use ($now): ?Draw {
+            return Draw::with(['prize', 'winner.ticket.user'])
+                ->where('is_published', true)
+                ->whereIn('status', ['upcoming', 'active'])
+                ->whereBetween('ends_at', [$now, $now->copy()->addSeconds(60)])
+                ->orderBy('ends_at', 'asc')
+                ->first();
+        };
+
+        $imminentDraw = app()->environment('testing')
+            ? $fetchImminentDraw()
+            : Cache::remember(self::CACHE_KEY_IMMINENT_60S, 3, $fetchImminentDraw);
+        if ($imminentDraw && $imminentDraw->ends_at && $imminentDraw->ends_at->lessThanOrEqualTo($now)) {
+            $imminentDraw = null;
+        }
 
         $imminentPayload = null;
         if ($imminentDraw) {

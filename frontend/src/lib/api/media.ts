@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api-client';
+import { normalizeErrorLocale } from '@/lib/user-error';
 
 export interface UploadImageResponse {
   url: string;
@@ -119,7 +120,11 @@ export async function uploadAdminImage(
   const resolved = res?.data?.url ? res.data : (res?.url ? res : res?.data);
 
   if (!resolved || !resolved.url) {
-    throw new Error('Image uploaded successfully but server returned an invalid URL format.');
+    throw new Error(
+      normalizeErrorLocale() === 'ar'
+        ? 'تعذّر تثبيت رابط الصورة المرفوعة. يرجى المحاولة مرة أخرى.'
+        : 'We could not finalize the uploaded image link. Please try again.'
+    );
   }
 
   return {
@@ -152,7 +157,11 @@ export async function uploadAdminPdf(file: File): Promise<UploadPdfResponse> {
   const resolved = res?.data?.url ? res.data : (res?.url ? res : res?.data);
 
   if (!resolved || !resolved.url) {
-    throw new Error('PDF uploaded successfully but server returned an invalid URL format.');
+    throw new Error(
+      normalizeErrorLocale() === 'ar'
+        ? 'تعذّر تثبيت رابط ملف PDF المرفوع. يرجى المحاولة مرة أخرى.'
+        : 'We could not finalize the uploaded PDF link. Please try again.'
+    );
   }
 
   return {
@@ -187,7 +196,11 @@ export async function uploadAdminAudio(file: File): Promise<UploadAudioResponse>
   const resolved = res?.data?.url ? res.data : (res?.url ? res : res?.data);
 
   if (!resolved || !resolved.url) {
-    throw new Error('Audio uploaded successfully but server returned an invalid URL format.');
+    throw new Error(
+      normalizeErrorLocale() === 'ar'
+        ? 'تعذّر تثبيت رابط الملف الصوتي المرفوع. يرجى المحاولة مرة أخرى.'
+        : 'We could not finalize the uploaded audio link. Please try again.'
+    );
   }
 
   return {
@@ -293,7 +306,11 @@ export async function uploadAdminVideo(file: File): Promise<UploadVideoResponse>
   const resolved = res?.data?.url ? res.data : (res?.url ? res : res?.data);
 
   if (!resolved || !resolved.url) {
-    throw new Error('Video uploaded successfully but server returned an invalid URL format.');
+    throw new Error(
+      normalizeErrorLocale() === 'ar'
+        ? 'تعذّر تثبيت رابط الفيديو المرفوع. يرجى المحاولة مرة أخرى.'
+        : 'We could not finalize the uploaded video link. Please try again.'
+    );
   }
 
   return {

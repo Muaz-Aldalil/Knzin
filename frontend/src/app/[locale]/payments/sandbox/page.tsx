@@ -20,6 +20,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useSandboxHub } from '@/hooks/usePaymentSimulator';
+import { getUserErrorMessage } from '@/lib/user-error';
 
 export default function SandboxHubPage() {
   const t = useTranslations('simulator');
@@ -60,7 +61,7 @@ export default function SandboxHubPage() {
     } catch (err: any) {
       setFeedback({
         type: 'error',
-        message: err?.message || (isRtl ? 'فشل توليد سيناريو الطلب.' : 'Failed to generate order scenario.'),
+        message: getUserErrorMessage(err, locale, 'تعذّر توليد سيناريو الطلب.', 'Failed to generate order scenario.'),
       });
     }
   };
@@ -74,7 +75,7 @@ export default function SandboxHubPage() {
     } catch (err: any) {
       setFeedback({
         type: 'error',
-        message: err?.message || (isRtl ? 'فشلت معالجة تسريع النضج.' : 'Failed to fast-forward commission maturation.'),
+        message: getUserErrorMessage(err, locale, 'تعذّرت معالجة تسريع النضج.', 'Failed to fast-forward commission maturation.'),
       });
     }
   };
@@ -88,7 +89,7 @@ export default function SandboxHubPage() {
     } catch (err: any) {
       setFeedback({
         type: 'error',
-        message: err?.message || (isRtl ? 'فشلت محاكاة الجائزة المشتركة.' : 'Failed to simulate co-prize reward.'),
+        message: getUserErrorMessage(err, locale, 'تعذّرت محاكاة الجائزة المشتركة.', 'Failed to simulate co-prize reward.'),
       });
     }
   };

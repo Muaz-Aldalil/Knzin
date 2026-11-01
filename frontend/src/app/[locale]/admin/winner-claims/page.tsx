@@ -170,7 +170,9 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
       );
     } catch (err: any) {
       showError(
-        err?.message || (isAr ? 'تعذر حفظ الرد على الطلب.' : 'Failed to submit response.')
+        err,
+        undefined,
+        isAr ? 'تعذر حفظ الرد على الطلب.' : 'Failed to submit response.'
       );
     }
   };
@@ -196,7 +198,9 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
       );
     } catch (err: any) {
       showError(
-        err?.message || (isAr ? 'فشل تنفيذ السحب الآلي.' : 'Failed to execute automated draw.')
+        err,
+        undefined,
+        isAr ? 'تعذّر تنفيذ السحب الآلي.' : 'Failed to execute automated draw.'
       );
     } finally {
       setBusyDrawId(null);
@@ -217,7 +221,9 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
       );
     } catch (err: any) {
       showError(
-        err?.message || (isAr ? 'تعذر تنفيذ السحوبات المستحقة.' : 'Failed to execute due draws.')
+        err,
+        undefined,
+        isAr ? 'تعذر تنفيذ السحوبات المستحقة.' : 'Failed to execute due draws.'
       );
     } finally {
       setBusyDrawId(null);
@@ -235,7 +241,9 @@ export default function AdminWinnerClaimsAndAutomatedDrawsPage() {
       );
     } catch (err: any) {
       showError(
-        err?.message || (isAr ? 'تعذر إعادة إرسال الإشعار.' : 'Failed to resend notification.')
+        err,
+        undefined,
+        isAr ? 'تعذر إعادة إرسال الإشعار.' : 'Failed to resend notification.'
       );
     } finally {
       setBusyResendWinnerId(null);

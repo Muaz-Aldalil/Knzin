@@ -114,8 +114,9 @@ export function ManageCourseFiltersModal({
     } catch (err: any) {
       console.error(err);
       showError(
-        err?.message ||
-          (isAr ? 'حدث خطأ أثناء حفظ الفلتر.' : 'Failed to save filter tab.')
+        err,
+        undefined,
+        isAr ? 'حدث خطأ أثناء حفظ الفلتر.' : 'Failed to save filter tab.'
       );
     }
   };
@@ -139,8 +140,9 @@ export function ManageCourseFiltersModal({
     } catch (err: any) {
       console.error(err);
       showError(
-        err?.message ||
-          (isAr ? 'فشل حذف الفلتر.' : 'Failed to delete filter tab.')
+        err,
+        undefined,
+        isAr ? 'تعذّر حذف الفلتر.' : 'Failed to delete filter tab.'
       );
     }
   };

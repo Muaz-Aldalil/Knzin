@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\AdminActivityLog;
 use App\Models\Course;
 use App\Models\Draw;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Support\AdminCapabilities;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,7 +69,11 @@ class SiteWideCmsTest extends TestCase
         $this->assertContains('joined', $tickerTypes);
         $this->assertCount(4, $sections['site_shell']['how_it_works_steps']);
         $this->assertEquals('40% Partners — Instant Cash Commission', $sections['site_shell']['how_it_works_steps'][3]['title_en']);
+        $this->assertEquals('Watch the 4 Live Programmatic Draw Tracks', $sections['site_shell']['how_it_works_steps'][2]['title_en']);
         $this->assertEquals('Licensed Promotional Draws', $sections['raffle_arena']['hero_badge_en']);
+        $this->assertEquals('KNZiN 4-Track Programmatic Draw Arena', $sections['raffle_arena']['hero_title_en']);
+        $this->assertStringContainsString('Hourly Violet Track ($100), Daily Blue Track ($6,000)', $sections['raffle_arena']['hero_description_en']);
+        $this->assertStringContainsString('المسار الساعي البنفسجي ($100)، المسار اليومي الأزرق ($6,000)', $sections['raffle_arena']['hero_description_ar']);
         $this->assertEquals('KNZiN Certified Vocational Guarantee', $sections['course_detail']['guarantee_badge_en']);
         $this->assertEquals('This Lesson Part Is Locked', $sections['lesson_player']['paywall_headline_en']);
     }
@@ -260,5 +265,36 @@ class SiteWideCmsTest extends TestCase
         $freshCourse = Course::find($course->id);
         $this->assertEquals(1000, $freshCourse->bundle_price_cents);
         $this->assertEquals(15, $freshCourse->bundle_promotional_tickets);
+    }
+
+    public function test_legacy_three_track_defaults_auto_upgrade_to_four_tracks_while_preserving_custom_edits(): void
+    {
+        PlatformSetting::create([
+            'key' => 'landing.raffle_arena',
+            'value' => [
+                'hero_badge_en' => 'Custom Admin Badge',
+                'hero_title_en' => 'KNZiN 3-Track Programmatic Draw Arena',
+                'hero_title_ar' => 'مسارات السحب البرمجي المباشر كنزين',
+                'hero_description_en' => 'Track your ticket live across the 3 Programmatic Draw Tracks: Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.',
+                'hero_description_ar' => 'تابع تذكرتك مباشرة داخل مسارات السحب الثلاثة: المسار اليومي الأزرق ($6,000)، المسار الأسبوعي الأخضر ($30,000)، والمسار الشهري الذهبي الكبير ($100,000) مع قائمة آخر 10 فائزين.',
+            ],
+            'description' => 'Site-Wide CMS section: raffle_arena',
+        ]);
+
+        $response = $this->getJson('/api/v1/content/site-wide');
+        $response->assertStatus(200);
+
+        $raffleArena = $response->json('data.sections.raffle_arena');
+        $this->assertEquals('Custom Admin Badge', $raffleArena['hero_badge_en']);
+        $this->assertEquals('KNZiN 4-Track Programmatic Draw Arena', $raffleArena['hero_title_en']);
+        $this->assertEquals('مسارات السحب البرمجي الأربعة المباشرة كنزين', $raffleArena['hero_title_ar']);
+        $this->assertStringContainsString(
+            'Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000)',
+            $raffleArena['hero_description_en']
+        );
+        $this->assertStringContainsString(
+            'المسار الساعي البنفسجي ($100)، المسار اليومي الأزرق ($6,000)',
+            $raffleArena['hero_description_ar']
+        );
     }
 }

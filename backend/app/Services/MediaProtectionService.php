@@ -109,11 +109,15 @@ class MediaProtectionService
             ];
         }
 
+        $isAr = \App\Http\Middleware\SetApiLocale::isArabic(request());
+
         // Paid parts: Requires authenticated learner with verified entitlement
         if (!$user) {
             return [
                 'error' => 'ERR_UNAUTHORIZED',
-                'message' => 'يرجى تسجيل الدخول أو إدخال بريدك للوصول إلى هذا المحتوى المدفوع.',
+                'message' => $isAr
+                    ? 'يرجى تسجيل الدخول أو إدخال بريدك للوصول إلى هذا المحتوى المدفوع.'
+                    : 'Please sign in or enter your email to access this paid lesson.',
                 'status_code' => 401,
             ];
         }
@@ -121,7 +125,9 @@ class MediaProtectionService
         if (!$this->entitlementService->hasAccess($user, $course, $part)) {
             return [
                 'error' => 'ERR_PART_LOCKED',
-                'message' => 'يجب شراء هذا الجزء التدريبي أو باقة الدورة الكاملة للمشاهدة.',
+                'message' => $isAr
+                    ? 'يجب شراء هذا الجزء التدريبي أو باقة الدورة الكاملة للمشاهدة.'
+                    : 'Please purchase this lesson part or the full course bundle to unlock access.',
                 'status_code' => 403,
                 'pricing' => [
                     'part_price_cents' => (int) $part->part_price_cents,
@@ -210,10 +216,12 @@ class MediaProtectionService
      */
     public function generateDownloadToken(User $user, Course $course, CoursePart $part, string $resourceId): array
     {
+        $isAr = \App\Http\Middleware\SetApiLocale::isArabic(request());
+
         if (!preg_match('/^[a-zA-Z0-9_-]+$/', $resourceId)) {
             return [
                 'error' => 'ERR_INVALID_RESOURCE_ID',
-                'message' => 'معرف الملف غير صالح.',
+                'message' => $isAr ? 'معرف الملف غير صالح.' : 'The requested file reference is invalid.',
                 'status_code' => 400,
             ];
         }
@@ -222,7 +230,9 @@ class MediaProtectionService
         if (!in_array('pdf', $types, true)) {
             return [
                 'error' => 'ERR_RESOURCE_DISABLED',
-                'message' => 'تم تعطيل الملف المرفق لهذا الجزء التدريبي.',
+                'message' => $isAr
+                    ? 'تم تعطيل الملف المرفق لهذا الجزء التدريبي.'
+                    : 'The downloadable attachment is currently disabled for this lesson part.',
                 'status_code' => 403,
             ];
         }
@@ -232,7 +242,9 @@ class MediaProtectionService
         if (!$isFree && !$this->entitlementService->hasAccess($user, $course, $part)) {
             return [
                 'error' => 'ERR_RESOURCE_LOCKED',
-                'message' => 'الملفات المرفقة متاحة حصرياً للمتدربين المشتركين في هذا الجزء أو باقة الدورة.',
+                'message' => $isAr
+                    ? 'الملفات المرفقة متاحة حصرياً للمتدربين المشتركين في هذا الجزء أو باقة الدورة.'
+                    : 'Downloadable attachments are available exclusively to learners enrolled in this part or course bundle.',
                 'status_code' => 403,
             ];
         }

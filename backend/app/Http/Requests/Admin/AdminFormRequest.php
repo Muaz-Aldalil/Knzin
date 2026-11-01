@@ -24,10 +24,14 @@ abstract class AdminFormRequest extends FormRequest
      */
     protected function failedValidation(Validator $validator): void
     {
+        $isAr = \App\Http\Middleware\SetApiLocale::isArabic($this);
+        $firstError = (string) ($validator->errors()->first() ?? '');
         $response = response()->json([
             'status' => 'fail',
             'code' => 'ERR_VALIDATION',
-            'message' => 'Validation failed',
+            'message' => $isAr
+                ? ($firstError !== '' ? $firstError : 'يرجى مراجعة الحقول المدخلة والتأكد من صحتها.')
+                : 'Validation failed',
             'errors' => $validator->errors()->toArray(),
         ], Response::HTTP_UNPROCESSABLE_ENTITY);
 

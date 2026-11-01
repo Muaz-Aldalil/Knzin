@@ -6,6 +6,7 @@ import { PayoutRecord } from '@/types/admin';
 import { MoneyText } from './MoneyText';
 import { CheckCircle2, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { getUserErrorMessage } from '@/lib/user-error';
 
 interface PayoutSettleDialogProps {
   payout: PayoutRecord | null;
@@ -69,7 +70,7 @@ export function PayoutSettleDialog({
       await onSettle(referenceNumber.trim() || undefined, receiptFile, notes.trim() || undefined);
       onClose();
     } catch (err: any) {
-      setError(err?.message || (isAr ? 'فشلت عملية التسوية.' : 'Settlement failed.'));
+      setError(getUserErrorMessage(err, locale, 'تعذّرت تسوية طلب السحب حالياً. يرجى المحاولة مرة أخرى.', 'Unable to settle this payout request right now. Please try again.', 'save'));
     }
   };
 

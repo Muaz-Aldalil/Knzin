@@ -56,6 +56,17 @@ export PAYMENT_DEFAULT_GATEWAY="${PAYMENT_DEFAULT_GATEWAY:-simulator}"
 export KNZIN_PAYMENT_SIMULATOR="${KNZIN_PAYMENT_SIMULATOR:-true}"
 export KNZIN_ALLOW_DEMO_ADMIN="${KNZIN_ALLOW_DEMO_ADMIN:-true}"
 export KNZIN_EXPOSE_DEV_OTP="${KNZIN_EXPOSE_DEV_OTP:-true}"
+export DB_PERSISTENT="${DB_PERSISTENT:-true}"
+export DB_CONNECT_TIMEOUT="${DB_CONNECT_TIMEOUT:-5}"
+
+# 2b. Materialize optional SSL CA certificate BEFORE generating backend/.env & config:cache
+mkdir -p "$BACKEND_DIR/storage"
+if [ -n "$MYSQL_SSL_CA_CONTENT" ]; then
+    printf "%b\n" "$MYSQL_SSL_CA_CONTENT" > "$BACKEND_DIR/storage/ca.pem"
+    chmod 644 "$BACKEND_DIR/storage/ca.pem"
+    chown www-data:www-data "$BACKEND_DIR/storage/ca.pem" || true
+    export MYSQL_ATTR_SSL_CA="$BACKEND_DIR/storage/ca.pem"
+fi
 
 # 3. Ensure backend/.env exists & auto-generate APP_KEY if missing
 if [ ! -f "$BACKEND_DIR/.env" ]; then
@@ -95,6 +106,9 @@ DB_PORT=${DB_PORT}
 DB_DATABASE=${DB_DATABASE}
 DB_USERNAME=${DB_USERNAME}
 DB_PASSWORD=${DB_PASSWORD}
+MYSQL_ATTR_SSL_CA=${MYSQL_ATTR_SSL_CA:-}
+DB_PERSISTENT=${DB_PERSISTENT:-true}
+DB_CONNECT_TIMEOUT=${DB_CONNECT_TIMEOUT:-5}
 SESSION_DRIVER=${SESSION_DRIVER}
 CACHE_STORE=${CACHE_STORE}
 QUEUE_CONNECTION=${QUEUE_CONNECTION}
@@ -232,7 +246,10 @@ php artisan view:cache || true
 
 chown -R www-data:www-data "$BACKEND_DIR/storage" "$BACKEND_DIR/bootstrap/cache" "$BACKEND_DIR/.env"
 
-# 11. Start PHP 8.4-FPM
+# 11. Start PHP 8.4-FPM (allow runtime PHP_FPM_MAX_CHILDREN override for paid containers)
+if [ -n "$PHP_FPM_MAX_CHILDREN" ] && [ -f /usr/local/etc/php-fpm.d/zz-knzin-fpm.conf ]; then
+    sed -ri "s/^pm\.max_children = .*/pm.max_children = ${PHP_FPM_MAX_CHILDREN}/" /usr/local/etc/php-fpm.d/zz-knzin-fpm.conf || true
+fi
 echo "[entrypoint] Starting PHP 8.4-FPM on 127.0.0.1:9000..."
 php-fpm -D
 

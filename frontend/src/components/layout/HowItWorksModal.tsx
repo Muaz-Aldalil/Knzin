@@ -15,7 +15,7 @@ import { BookOpen, Ticket, Trophy, Users, X, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { getPreferredLoginPath } from '@/lib/admin/device';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
-import { ApiError } from '@/lib/api-client';
+import { getUserErrorMessage } from '@/lib/user-error';
 
 interface HowItWorksModalProps {
   open: boolean;
@@ -177,20 +177,15 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
       }
       setAuthSubStep('otp');
     } catch (err) {
-      if (err instanceof ApiError) {
-        setAuthError(
-          err.message ||
-            (isAr
-              ? 'فشل إرسال رمز التحقق. حاول مرة أخرى.'
-              : 'Failed to send verification code.')
-        );
-      } else {
-        setAuthError(
-          isAr
-            ? 'حدث خطأ في الاتصال بالخادم.'
-            : 'A network connection error occurred.'
-        );
-      }
+      setAuthError(
+        getUserErrorMessage(
+          err,
+          locale,
+          'تعذّر إرسال رمز التحقق حالياً. يرجى المحاولة مرة أخرى.',
+          'Failed to send verification code. Please try again.',
+          'auth'
+        )
+      );
     } finally {
       setAuthLoading(false);
     }
@@ -214,20 +209,15 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
       await verifyOtp(email, cleanCode);
       onOpenChange(false);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setAuthError(
-          err.message ||
-            (isAr
-              ? 'رمز التحقق غير صحيح أو منتهي الصلاحية.'
-              : 'Invalid or expired verification code.')
-        );
-      } else {
-        setAuthError(
-          isAr
-            ? 'حدث خطأ أثناء التحقق. حاول مرة أخرى.'
-            : 'Verification failed. Please try again.'
-        );
-      }
+      setAuthError(
+        getUserErrorMessage(
+          err,
+          locale,
+          'رمز التحقق غير صحيح أو منتهي الصلاحية. يرجى المحاولة مرة أخرى.',
+          'Invalid or expired verification code. Please try again.',
+          'auth'
+        )
+      );
     } finally {
       setAuthLoading(false);
     }

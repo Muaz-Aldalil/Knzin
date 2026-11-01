@@ -135,7 +135,7 @@ export default function CourseDetailPage() {
       }
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل رفع الصورة.' : 'Failed to upload image.'));
+      showError(err, undefined, isAr ? 'تعذّر رفع الصورة.' : 'Failed to upload image.');
     } finally {
       setIsUploadingImage(false);
       if (fileInputRef.current) {
@@ -309,7 +309,7 @@ export default function CourseDetailPage() {
       showSuccess(isAr ? 'تم حفظ المعلومات الأساسية والتسعير بنجاح.' : 'General info & pricing saved successfully.');
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل حفظ التعديلات.' : 'Failed to save changes.'));
+      showError(err, undefined, isAr ? 'تعذّر حفظ التعديلات.' : 'Failed to save changes.');
     }
   };
 
@@ -325,7 +325,7 @@ export default function CourseDetailPage() {
       showSuccess(isAr ? 'تم حفظ الوصف ومخطط المنهاج بنجاح.' : 'Description & curriculum summary saved successfully.');
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل حفظ التعديلات.' : 'Failed to save changes.'));
+      showError(err, undefined, isAr ? 'تعذّر حفظ التعديلات.' : 'Failed to save changes.');
     }
   };
 
@@ -338,7 +338,7 @@ export default function CourseDetailPage() {
       showSuccess(isAr ? 'تم حفظ مخرجات المنهاج ("ما ستتقنه") بنجاح.' : 'Learning outcomes saved successfully.');
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل حفظ المخرجات.' : 'Failed to save outcomes.'));
+      showError(err, undefined, isAr ? 'تعذّر حفظ المخرجات.' : 'Failed to save outcomes.');
     }
   };
 
@@ -394,7 +394,7 @@ export default function CourseDetailPage() {
       }
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل رفع الفيديو.' : 'Failed to upload video.'));
+      showError(err, undefined, isAr ? 'تعذّر رفع الفيديو.' : 'Failed to upload video.');
     } finally {
       setIsUploadingVideo(false);
       if (videoFileInputRef.current) {
@@ -455,7 +455,7 @@ export default function CourseDetailPage() {
       }
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل رفع الملف الصوتي.' : 'Failed to upload audio file.'));
+      showError(err, undefined, isAr ? 'تعذّر رفع الملف الصوتي.' : 'Failed to upload audio file.');
     } finally {
       setIsUploadingAudio(false);
       if (audioFileInputRef.current) {
@@ -509,7 +509,7 @@ export default function CourseDetailPage() {
       }
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل رفع ملف الـ PDF.' : 'Failed to upload PDF.'));
+      showError(err, undefined, isAr ? 'تعذّر رفع ملف الـ PDF.' : 'Failed to upload PDF.');
     } finally {
       setIsUploadingPdf(false);
       if (pdfFileInputRef.current) {
@@ -665,7 +665,7 @@ export default function CourseDetailPage() {
       refetch();
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل حفظ الجزء.' : 'Failed to save part.'));
+      showError(err, undefined, isAr ? 'تعذّر حفظ الجزء التدريبي.' : 'Failed to save part.');
     }
   };
 
@@ -701,7 +701,7 @@ export default function CourseDetailPage() {
       );
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل تغيير حالة الدورة.' : 'Failed to toggle course status.'));
+      showError(err, undefined, isAr ? 'تعذّر تغيير حالة الدورة.' : 'Failed to toggle course status.');
     }
   };
 
@@ -716,7 +716,7 @@ export default function CourseDetailPage() {
       refetch();
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل حذف الجزء.' : 'Failed to delete part.'));
+      showError(err, undefined, isAr ? 'تعذّر حذف الجزء التدريبي.' : 'Failed to delete part.');
     }
   };
 
@@ -727,7 +727,7 @@ export default function CourseDetailPage() {
       refetch();
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل استعادة الجزء.' : 'Failed to restore part.'));
+      showError(err, undefined, isAr ? 'تعذّرت استعادة الجزء التدريبي.' : 'Failed to restore part.');
     }
   };
 
@@ -738,7 +738,7 @@ export default function CourseDetailPage() {
       router.push(`/${locale}/admin/courses`);
     } catch (err: any) {
       console.error(err);
-      showError(err?.message || (isAr ? 'فشل حذف الدورة.' : 'Failed to delete course.'));
+      showError(err, undefined, isAr ? 'تعذّر حذف الدورة.' : 'Failed to delete course.');
     }
   };
 

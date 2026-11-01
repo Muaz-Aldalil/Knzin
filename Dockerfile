@@ -99,9 +99,11 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && { \
         echo '[www]'; \
         echo 'listen = 127.0.0.1:9000'; \
-        echo 'pm = ondemand'; \
-        echo 'pm.max_children = 5'; \
-        echo 'pm.process_idle_timeout = 10s'; \
+        echo 'pm = dynamic'; \
+        echo 'pm.max_children = 6'; \
+        echo 'pm.start_servers = 2'; \
+        echo 'pm.min_spare_servers = 2'; \
+        echo 'pm.max_spare_servers = 4'; \
         echo 'pm.max_requests = 500'; \
         echo 'clear_env = no'; \
     } > /usr/local/etc/php-fpm.d/zz-knzin-fpm.conf

@@ -853,12 +853,7 @@ class AdminCourseService
      */
     protected function clearCatalogCache(): void
     {
-        Cache::forget('catalog_courses_index');
-        foreach (['bestselling', 'newest'] as $sort) {
-            foreach (['all', 10, 12, 20, 50, 100, 500] as $limit) {
-                Cache::forget("catalog_courses_index_{$sort}_{$limit}");
-            }
-        }
+        \App\Http\Controllers\CatalogController::flushCatalogCache();
     }
 
     /**

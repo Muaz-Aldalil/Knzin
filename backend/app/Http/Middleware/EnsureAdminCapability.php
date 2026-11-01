@@ -16,13 +16,16 @@ class EnsureAdminCapability
      */
     public function handle(Request $request, Closure $next, string ...$capabilities): Response
     {
+        $isAr = SetApiLocale::isArabic($request);
         $user = $request->user();
 
         if (!$user) {
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_UNAUTHORIZED',
-                'message' => 'Authentication required.',
+                'message' => $isAr
+                    ? 'يلزم تسجيل الدخول للوصول إلى هذا القسم.'
+                    : 'Authentication required.',
             ], Response::HTTP_UNAUTHORIZED);
         }
 
@@ -51,7 +54,9 @@ class EnsureAdminCapability
         return response()->json([
             'status' => 'fail',
             'code' => 'ERR_FORBIDDEN',
-            'message' => 'User does not hold the required administrative capability.',
+            'message' => $isAr
+                ? 'لا يمتلك حسابك الصلاحية الإدارية المطلوبة لتنفيذ هذا الإجراء.'
+                : 'User does not hold the required administrative capability.',
         ], Response::HTTP_FORBIDDEN);
     }
 }

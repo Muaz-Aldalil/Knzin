@@ -4,6 +4,11 @@ import React, { createContext, useContext, useState, useCallback } from 'react';
 import { useLocale } from 'next-intl';
 import { FeedbackDialog, FeedbackType } from './FeedbackDialog';
 import { ApiError, getLastApiError } from '@/lib/api-client';
+import {
+  isChunkLoadError,
+  isTechnicalOrUnsafeMessage,
+  resolveUserFacingError,
+} from '@/lib/user-error';
 
 export type AdminErrorCauseCategory =
   | 'network'
@@ -65,6 +70,20 @@ export function resolveAdminSaveError(
   const isBrowserOffline =
     typeof navigator !== 'undefined' && navigator.onLine === false;
 
+  const activeLocale = isAr ? 'ar' : 'en';
+
+  if (isChunkLoadError(errorOrMessage)) {
+    return {
+      causeCategory: 'network',
+      title: isAr
+        ? 'تعذر الحفظ — يلزم تحديث الصفحة'
+        : 'Unable to Save — Page Refresh Needed',
+      message: isAr
+        ? 'تم تحديث المنصة مؤخراً أو تعثّر تحميل أحد ملفات الصفحة. يرجى نسخ تعديلاتك المهمة ثم تحديث الصفحة والمحاولة مرة أخرى.'
+        : 'The platform was recently updated or a page resource failed to load. Please refresh the page and try again.',
+    };
+  }
+
   // 1. Internet Disconnection / Network Unreachable
   const isNetworkPattern =
     httpStatus === 0 ||
@@ -93,6 +112,7 @@ export function resolveAdminSaveError(
     code === 'ERR_FORBIDDEN' ||
     code === 'FORBIDDEN' ||
     code === 'INSUFFICIENT_CAPABILITY' ||
+    code === 'ERR_SELF_SETTLEMENT_FORBIDDEN' ||
     /403|forbidden|unauthorized action|capability|permission|صلاحية|غير مصرح/i.test(
       trimmedMsg
     );
@@ -102,17 +122,22 @@ export function resolveAdminSaveError(
       ? 'تعذر حفظ التغييرات لأن حسابك لم يعد يمتلك الصلاحية الإدارية المطلوبة لتعديل هذا القسم (ربما تم سحب الصلاحية أو تعديل دورك الإداري).'
       : 'Unable to save your changes because your account no longer has the required administrative permission to edit this section (your permission may have been withdrawn or updated).';
 
+    const hasSafeDetail =
+      trimmedMsg &&
+      !isTechnicalOrUnsafeMessage(trimmedMsg, activeLocale) &&
+      trimmedMsg !== basePermMsg;
+
     return {
       causeCategory: 'permission',
       title: isAr
         ? 'تعذر الحفظ — تم سحب الصلاحية أو تقييد الوصول'
         : 'Unable to Save — Permission Withdrawn',
       message:
-        trimmedMsg &&
-        !/^(http error 403|forbidden|request failed)$/i.test(trimmedMsg) &&
-        trimmedMsg !== basePermMsg
-          ? `${basePermMsg} (${trimmedMsg})`
-          : basePermMsg,
+        code === 'ERR_SELF_SETTLEMENT_FORBIDDEN' && hasSafeDetail
+          ? trimmedMsg
+          : hasSafeDetail
+            ? `${basePermMsg} (${trimmedMsg})`
+            : basePermMsg,
     };
   }
 
@@ -120,8 +145,9 @@ export function resolveAdminSaveError(
   const isSessionExpired =
     httpStatus === 401 ||
     code === 'ERR_UNAUTHORIZED' ||
+    code === 'ERR_ADMIN_SESSION_EXPIRED' ||
     code === 'UNAUTHENTICATED' ||
-    /401|unauthenticated|token expired|session expired|انتهت الجلسة/i.test(trimmedMsg);
+    /401|unauthenticated|token expired|session expired|انتهت الجلسة|انتهت جلسة/i.test(trimmedMsg);
 
   if (isSessionExpired) {
     return {
@@ -150,12 +176,19 @@ export function resolveAdminSaveError(
     httpStatus === 422 ||
     code === 'ERR_VALIDATION' ||
     code === 'VALIDATION_ERROR' ||
+    code === 'ERR_PROTECTED_FIELD' ||
     Boolean(firstFieldError);
 
   if (isValidation) {
+    const safeFieldMsg = !isTechnicalOrUnsafeMessage(firstFieldError, activeLocale)
+      ? firstFieldError
+      : '';
+    const safeTrimmedMsg = !isTechnicalOrUnsafeMessage(trimmedMsg, activeLocale)
+      ? trimmedMsg
+      : '';
     const specificValidationMsg =
-      firstFieldError ||
-      trimmedMsg ||
+      safeFieldMsg ||
+      safeTrimmedMsg ||
       (isAr
         ? 'يرجى مراجعة الحقول المدخلة والتأكد من صحتها قبل الحفظ.'
         : 'Please review the entered fields and ensure they are valid before saving.');
@@ -169,29 +202,53 @@ export function resolveAdminSaveError(
   }
 
   // 5. Conflict / State Lock Error (409)
-  if (httpStatus === 409 || code === 'ERR_CONFLICT') {
+  if (
+    httpStatus === 409 ||
+    code === 'ERR_CONFLICT' ||
+    code === 'ERR_STATE_CONFLICT' ||
+    code === 'ERR_LAST_ADMIN_LOCKOUT' ||
+    code === 'ERR_COPRIZE_APPROVALS_INCOMPLETE'
+  ) {
+    const safeConflictMsg = !isTechnicalOrUnsafeMessage(trimmedMsg, activeLocale)
+      ? trimmedMsg
+      : resolveUserFacingError(apiErr || trimmedMsg, {
+          locale: activeLocale,
+          action: 'save',
+          fallbackAr: 'تعذر حفظ التغييرات بسبب تعارض مع الحالة الحالية للسجل. يرجى تحديث الصفحة والمحاولة مرة أخرى.',
+          fallbackEn: 'Unable to save changes due to a state conflict with the current record. Please refresh and try again.',
+        }).message;
+
     return {
       causeCategory: 'conflict',
       title: isAr
         ? 'تعذر الحفظ — تعارض في حالة البيانات'
         : 'Unable to Save — State Conflict',
-      message:
-        trimmedMsg ||
-        (isAr
-          ? 'تعذر حفظ التغييرات بسبب تعارض مع الحالة الحالية للسجل.'
-          : 'Unable to save changes due to a state conflict with the current record.'),
+      message: safeConflictMsg,
     };
   }
 
-  // 6. General / Server Error
+  // 6. General / Server / Unexpected Runtime Error
+  const isServer5xx = typeof httpStatus === 'number' && httpStatus >= 500;
+  const safeGeneralMsg =
+    !isServer5xx && !isTechnicalOrUnsafeMessage(trimmedMsg, activeLocale)
+      ? trimmedMsg
+      : resolveUserFacingError(apiErr || errorOrMessage, {
+          locale: activeLocale,
+          action: 'save',
+          fallbackAr:
+            fallbackMessage && !isTechnicalOrUnsafeMessage(fallbackMessage, 'ar')
+              ? fallbackMessage
+              : 'حدث خطأ غير متوقع أثناء محاولة الحفظ. يرجى المحاولة مرة أخرى.',
+          fallbackEn:
+            fallbackMessage && !isTechnicalOrUnsafeMessage(fallbackMessage, 'en')
+              ? fallbackMessage
+              : 'An unexpected error occurred while trying to save. Please try again.',
+        }).message;
+
   return {
     causeCategory: 'server',
     title: isAr ? 'تعذر الحفظ' : 'Unable to Save',
-    message:
-      trimmedMsg ||
-      (isAr
-        ? 'حدث خطأ غير متوقع أثناء محاولة الحفظ. يرجى المحاولة مرة أخرى.'
-        : 'An unexpected error occurred while trying to save. Please try again.'),
+    message: safeGeneralMsg,
   };
 }
 
@@ -206,7 +263,7 @@ export interface FeedbackOptions {
 interface AdminFeedbackContextType {
   showFeedback: (options: FeedbackOptions) => void;
   showSuccess: (message: string, title?: string) => void;
-  showError: (errorOrMessage: unknown, title?: string) => void;
+  showError: (errorOrMessage: unknown, title?: string, fallbackMessage?: string) => void;
   showWarning: (message: string, title?: string) => void;
   showInfo: (message: string, title?: string) => void;
   closeFeedback: () => void;
@@ -270,8 +327,8 @@ export function AdminFeedbackProvider({ children }: { children: React.ReactNode 
   );
 
   const showError = useCallback(
-    (errorOrMessage: unknown, title?: string) => {
-      const resolved = resolveAdminSaveError(errorOrMessage, isAr);
+    (errorOrMessage: unknown, title?: string, fallbackMessage?: string) => {
+      const resolved = resolveAdminSaveError(errorOrMessage, isAr, fallbackMessage);
       showFeedback({
         type: 'error',
         message: resolved.message,

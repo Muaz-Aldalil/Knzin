@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { ActiveDrawsData, ConcludedDrawsData, ConcludedDrawItem } from '@/types/draws';
@@ -8,6 +8,8 @@ import { getMockServerTimeUtc } from '@/data/mock-draws';
 import { recordAuthoritativeServerTime } from '@/hooks/useCountdown';
 
 export function useActiveDraws(initialData?: ActiveDrawsData) {
+  const lastRecordedUtcRef = useRef<string | null>(null);
+
   const query = useQuery<ActiveDrawsData>({
     queryKey: ['draws', 'active'],
     queryFn: async () => {
@@ -15,27 +17,37 @@ export function useActiveDraws(initialData?: ActiveDrawsData) {
         const result = await apiClient<ActiveDrawsData>('/draws/active');
         if (result && Array.isArray(result.draws)) {
           recordAuthoritativeServerTime(result.server_time_utc);
+          lastRecordedUtcRef.current = result.server_time_utc ?? null;
           return result;
         }
         const fallbackUtc = getMockServerTimeUtc();
         recordAuthoritativeServerTime(fallbackUtc);
+        lastRecordedUtcRef.current = fallbackUtc;
         return { server_time_utc: fallbackUtc, draws: [] };
       } catch (err) {
         console.warn('Backend active draws endpoint unreachable, returning empty draws list', err);
         const fallbackUtc = getMockServerTimeUtc();
         recordAuthoritativeServerTime(fallbackUtc);
+        lastRecordedUtcRef.current = fallbackUtc;
         return {
           server_time_utc: fallbackUtc,
           draws: [],
         };
       }
     },
-    initialData: initialData ?? { server_time_utc: getMockServerTimeUtc(), draws: [] },
-    initialDataUpdatedAt: initialData ? undefined : 0,
+    ...(initialData ? { initialData } : {}),
     staleTime: 30 * 1000,
     refetchInterval: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
+
+  useEffect(() => {
+    const utc = query.data?.server_time_utc;
+    if (utc && utc !== lastRecordedUtcRef.current) {
+      lastRecordedUtcRef.current = utc;
+      recordAuthoritativeServerTime(utc);
+    }
+  }, [query.data?.server_time_utc]);
 
   const serverTimeUtc = query.data?.server_time_utc ?? getMockServerTimeUtc();
   const draws = query.data?.draws ?? [];
@@ -66,8 +78,7 @@ export function useConcludedDraws(initialData?: ConcludedDrawsData) {
         return { draws: [] };
       }
     },
-    initialData: initialData ?? { draws: [] },
-    initialDataUpdatedAt: initialData ? undefined : 0,
+    ...(initialData ? { initialData } : {}),
     staleTime: 30 * 1000,
   });
 

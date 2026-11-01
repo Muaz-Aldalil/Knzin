@@ -33,14 +33,28 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import dynamic from 'next/dynamic';
 import { SearchCommandDialog } from '@/components/search/SearchCommandDialog';
 import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
-import MobileNavSheet from './MobileNavSheet';
-import { MobileMoreDrawer } from './MobileMoreDrawer';
-import { MobileSettingsDrawer } from './MobileSettingsDrawer';
-import { TicketLedgerDrawer } from './TicketLedgerDrawer';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { NotificationDrawer } from '@/components/notifications/NotificationDrawer';
+
+const MobileNavSheet = dynamic(() => import('./MobileNavSheet'), { ssr: false });
+const MobileMoreDrawer = dynamic(
+  () => import('./MobileMoreDrawer').then((m) => m.MobileMoreDrawer),
+  { ssr: false }
+);
+const MobileSettingsDrawer = dynamic(
+  () => import('./MobileSettingsDrawer').then((m) => m.MobileSettingsDrawer),
+  { ssr: false }
+);
+const TicketLedgerDrawer = dynamic(
+  () => import('./TicketLedgerDrawer').then((m) => m.TicketLedgerDrawer),
+  { ssr: false }
+);
+const NotificationDrawer = dynamic(
+  () => import('@/components/notifications/NotificationDrawer').then((m) => m.NotificationDrawer),
+  { ssr: false }
+);
 import { useNotifications } from '@/hooks/useNotifications';
 import { useLearnerTickets } from '@/hooks/useLearnerTickets';
 import { useAuth } from '@/hooks/useAuth';
@@ -91,7 +105,7 @@ export default function HeaderHUD() {
   const { resolvedTheme, toggleTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
-  const { totalTickets } = useLearnerTickets();
+  const { totalTickets } = useLearnerTickets({ summaryOnly: true });
 
   const router = useRouter();
   const { user: authUser, token, logout, verifyGoogleCredential } = useAuth();
@@ -121,7 +135,38 @@ export default function HeaderHUD() {
   const [isSettingsDrawerOpen, setIsSettingsDrawerOpen] = useState(false);
   const [isTicketsDrawerOpen, setIsTicketsDrawerOpen] = useState(false);
   const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
-  const { unreadCount } = useNotifications();
+  const [openedDrawers, setOpenedDrawers] = useState({
+    mobileNav: false,
+    more: false,
+    settings: false,
+    tickets: false,
+    notifications: false,
+  });
+  useEffect(() => {
+    if (
+      (isMobileMenuOpen && !openedDrawers.mobileNav) ||
+      (isMoreDrawerOpen && !openedDrawers.more) ||
+      (isSettingsDrawerOpen && !openedDrawers.settings) ||
+      (isTicketsDrawerOpen && !openedDrawers.tickets) ||
+      (isNotificationDrawerOpen && !openedDrawers.notifications)
+    ) {
+      setOpenedDrawers((prev) => ({
+        mobileNav: prev.mobileNav || isMobileMenuOpen,
+        more: prev.more || isMoreDrawerOpen,
+        settings: prev.settings || isSettingsDrawerOpen,
+        tickets: prev.tickets || isTicketsDrawerOpen,
+        notifications: prev.notifications || isNotificationDrawerOpen,
+      }));
+    }
+  }, [
+    isMobileMenuOpen,
+    isMoreDrawerOpen,
+    isSettingsDrawerOpen,
+    isTicketsDrawerOpen,
+    isNotificationDrawerOpen,
+    openedDrawers,
+  ]);
+  const { unreadCount } = useNotifications(1, 15, 'all', true, false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -663,54 +708,64 @@ export default function HeaderHUD() {
         </div>
       </div>
 
-      {/* Mobile & Tablet Navigation Sheet Drawer */}
-      <MobileNavSheet
-        open={isMobileMenuOpen}
-        onOpenChange={setIsMobileMenuOpen}
-        user={user}
-        isAdmin={isAdmin}
-        loginHref={loginHref}
-        adminCapabilities={capabilities}
-        onLogout={handleLogout}
-        isLoggingOut={isLoggingOut}
-        onGoogleLogin={handleGoogleLogin}
-        onOpenSearch={() => setIsSearchOpen(true)}
-        totalTickets={totalTickets}
-        onOpenTickets={() => setIsTicketsDrawerOpen(true)}
-      />
+      {/* Mobile & Tablet Navigation Sheet Drawer (lazy-loaded on first open) */}
+      {(isMobileMenuOpen || openedDrawers.mobileNav) && (
+        <MobileNavSheet
+          open={isMobileMenuOpen}
+          onOpenChange={setIsMobileMenuOpen}
+          user={user}
+          isAdmin={isAdmin}
+          loginHref={loginHref}
+          adminCapabilities={capabilities}
+          onLogout={handleLogout}
+          isLoggingOut={isLoggingOut}
+          onGoogleLogin={handleGoogleLogin}
+          onOpenSearch={() => setIsSearchOpen(true)}
+          totalTickets={totalTickets}
+          onOpenTickets={() => setIsTicketsDrawerOpen(true)}
+        />
+      )}
 
-      {/* Ticket Ledger Sliding Drawer */}
-      <TicketLedgerDrawer
-        isOpen={isTicketsDrawerOpen}
-        onClose={() => setIsTicketsDrawerOpen(false)}
-      />
+      {/* Ticket Ledger Sliding Drawer (lazy-loaded on first open) */}
+      {(isTicketsDrawerOpen || openedDrawers.tickets) && (
+        <TicketLedgerDrawer
+          isOpen={isTicketsDrawerOpen}
+          onClose={() => setIsTicketsDrawerOpen(false)}
+        />
+      )}
 
-      {/* Feature 009: In-App Notifications Center Drawer */}
-      <NotificationDrawer
-        isOpen={isNotificationDrawerOpen}
-        onClose={() => setIsNotificationDrawerOpen(false)}
-        isAdmin={isAdmin}
-      />
+      {/* Feature 009: In-App Notifications Center Drawer (lazy-loaded on first open) */}
+      {(isNotificationDrawerOpen || openedDrawers.notifications) && (
+        <NotificationDrawer
+          isOpen={isNotificationDrawerOpen}
+          onClose={() => setIsNotificationDrawerOpen(false)}
+          isAdmin={isAdmin}
+        />
+      )}
 
-      {/* Mobile "More" Bottom Sheet (Notifications, Settings, Tickets, 40% Partner) */}
-      <MobileMoreDrawer
-        isOpen={isMoreDrawerOpen}
-        onClose={() => setIsMoreDrawerOpen(false)}
-        isAuthenticated={Boolean(user)}
-        unreadCount={unreadCount}
-        totalTickets={totalTickets}
-        onOpenNotifications={() => setIsNotificationDrawerOpen(true)}
-        onOpenSettings={() => setIsSettingsDrawerOpen(true)}
-        onOpenTickets={() => setIsTicketsDrawerOpen(true)}
-      />
+      {/* Mobile "More" Bottom Sheet (lazy-loaded on first open) */}
+      {(isMoreDrawerOpen || openedDrawers.more) && (
+        <MobileMoreDrawer
+          isOpen={isMoreDrawerOpen}
+          onClose={() => setIsMoreDrawerOpen(false)}
+          isAuthenticated={Boolean(user)}
+          unreadCount={unreadCount}
+          totalTickets={totalTickets}
+          onOpenNotifications={() => setIsNotificationDrawerOpen(true)}
+          onOpenSettings={() => setIsSettingsDrawerOpen(true)}
+          onOpenTickets={() => setIsTicketsDrawerOpen(true)}
+        />
+      )}
 
-      {/* Mobile Unified Settings Bottom Sheet (Theme, Language, Notification Preferences, Sign Out) */}
-      <MobileSettingsDrawer
-        isOpen={isSettingsDrawerOpen}
-        onClose={() => setIsSettingsDrawerOpen(false)}
-        onLogout={handleLogout}
-        isLoggingOut={isLoggingOut}
-      />
+      {/* Mobile Unified Settings Bottom Sheet (lazy-loaded on first open) */}
+      {(isSettingsDrawerOpen || openedDrawers.settings) && (
+        <MobileSettingsDrawer
+          isOpen={isSettingsDrawerOpen}
+          onClose={() => setIsSettingsDrawerOpen(false)}
+          onLogout={handleLogout}
+          isLoggingOut={isLoggingOut}
+        />
+      )}
     </header>
 
     {/* 5-Tab Sticky Mobile & Tablet Capsule Bottom Navigation (< 1024px) */}

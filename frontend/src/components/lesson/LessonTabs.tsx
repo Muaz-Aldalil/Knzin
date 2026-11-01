@@ -20,6 +20,7 @@ import { LessonResource } from '@/lib/course-content';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { apiClient } from '@/lib/api-client';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
 
 export interface TodoNoteItem {
@@ -231,7 +232,7 @@ export function LessonTabs({
         setEmbeddedResourceTitle(resourceTitle);
       }
     } catch (err: any) {
-      setDownloadError(err?.message || (isRtl ? 'تعذر فتح الملف داخل المنصة، يرجى المحاولة لاحقاً.' : 'Failed to load resource in-platform.'));
+      setDownloadError(getUserErrorMessage(err, locale, 'تعذّر فتح الملف المرفق حالياً. يرجى المحاولة مرة أخرى.', 'Unable to open this attachment right now. Please try again.', 'load'));
     } finally {
       setDownloadingId(null);
     }

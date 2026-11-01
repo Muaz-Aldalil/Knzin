@@ -13,6 +13,7 @@ import {
   getAdminDeviceRecord,
 } from '@/lib/admin/device';
 import { resolvePostLoginDestination } from '@/lib/auth-redirect';
+import { getUserErrorMessage } from '@/lib/user-error';
 import GoogleIdentityButton from '@/components/auth/GoogleIdentityButton';
 import {
   ShieldCheck,
@@ -273,12 +274,13 @@ function AdminLoginContent() {
             : `A 6-digit confirmation code was sent to ${res.email || email} to remake your security questions.`)
       );
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : isRtl
-            ? 'تعذر إرسال رمز إعادة تعيين الأسئلة الأمنية.'
-            : 'Failed to send security questions reset code.';
+      const msg = getUserErrorMessage(
+        err,
+        locale,
+        'تعذر إرسال رمز إعادة تعيين الأسئلة الأمنية.',
+        'Failed to send security questions reset code.',
+        'auth'
+      );
       setFieldErrors({ answer_1: msg });
       scrollToFieldError('admin-q-1');
     } finally {
@@ -455,15 +457,19 @@ function AdminLoginContent() {
 
       completeAdminRedirect(res);
     } catch (err) {
-      const fallbackMsg = isRtl
-        ? 'إجابات الأسئلة الأمنية غير صحيحة.'
-        : 'Security question answers are incorrect.';
-      const errMessage = err instanceof Error ? err.message : fallbackMsg;
+      const errMessage = getUserErrorMessage(
+        err,
+        locale,
+        'إجابات الأسئلة الأمنية غير صحيحة.',
+        'Security question answers are incorrect.',
+        'auth'
+      );
+      const rawHint = err instanceof Error ? err.message : '';
       const isOtpError =
         step === 'setup_questions' &&
-        (errMessage.includes('رمز') ||
-          errMessage.toLowerCase().includes('code') ||
-          errMessage.toLowerCase().includes('otp') ||
+        (rawHint.includes('رمز') ||
+          rawHint.toLowerCase().includes('code') ||
+          rawHint.toLowerCase().includes('otp') ||
           (err instanceof ApiError && Boolean(err.errors?.otp_code || err.errors?.code)));
 
       if (isOtpError) {
@@ -601,18 +607,22 @@ function AdminLoginContent() {
 
       completeAdminRedirect(res);
     } catch (err) {
-      const fallbackMsg = isRtl
-        ? 'تعذر استعادة كلمة المرور الإدارية.'
-        : 'Failed to reset admin password.';
-      const errMessage = err instanceof Error ? err.message : fallbackMsg;
+      const errMessage = getUserErrorMessage(
+        err,
+        locale,
+        'تعذر استعادة كلمة المرور الإدارية.',
+        'Failed to reset admin password.',
+        'auth'
+      );
+      const rawHint = err instanceof Error ? err.message : '';
       if (
-        errMessage.includes('رمز') ||
-        errMessage.toLowerCase().includes('code') ||
-        errMessage.toLowerCase().includes('otp')
+        rawHint.includes('رمز') ||
+        rawHint.toLowerCase().includes('code') ||
+        rawHint.toLowerCase().includes('otp')
       ) {
         setFieldErrors({ reset_otp: errMessage });
         scrollToFieldError('admin-reset-otp');
-      } else if (errMessage.includes('سؤال') || errMessage.includes('أسئلة') || errMessage.toLowerCase().includes('question')) {
+      } else if (rawHint.includes('سؤال') || rawHint.includes('أسئلة') || rawHint.toLowerCase().includes('question')) {
         setFieldErrors({ reset_answer_1: errMessage });
         scrollToFieldError('reset-q-1');
       } else {

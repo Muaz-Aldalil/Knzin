@@ -22,6 +22,7 @@ import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/Che
 import { FirstPurchaseInterestModal } from '@/components/checkout/FirstPurchaseInterestModal';
 import { TicketLedgerDrawer } from '@/components/layout/TicketLedgerDrawer';
 import { formatUsd } from '@/lib/admin/format';
+import { getUserErrorMessage } from '@/lib/user-error';
 
 export function LearnerDashboardView() {
   const locale = useLocale();
@@ -208,24 +209,31 @@ export function LearnerDashboardView() {
   // State 3: Error
   if (isError) {
     return (
-      <div className="max-w-md mx-auto my-16 p-6 rounded-2xl bg-red-50 dark:bg-red-950/20 border border-red-500/30 text-center">
-        <AlertCircle className="w-10 h-10 text-red-600 mx-auto mb-3" />
-        <h3 className="font-bold text-base text-red-900 dark:text-red-200">
+      <div className="max-w-md mx-auto my-16 p-6 rounded-2xl bg-surface border border-border-subtle text-center shadow-xs space-y-3">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-surface-secondary border border-border-subtle flex items-center justify-center text-rose-500">
+          <AlertCircle className="w-6 h-6" />
+        </div>
+        <h3 className="font-bold text-base text-content-primary">
           {isRtl ? 'تعذر تحميل لوحة التدريب' : 'Unable to Load Learning Hub'}
         </h3>
-        <p className="mt-1 text-xs text-red-700 dark:text-red-300">
-          {error?.message ||
-            (isRtl
-              ? 'حدث خطأ غير متوقع في جلب بياناتك.'
-              : 'An error occurred fetching your dashboard.')}
+        <p className="text-xs text-content-secondary leading-relaxed">
+          {getUserErrorMessage(
+            error,
+            locale,
+            'تعذّر تحميل بيانات لوحة التدريب حالياً. يرجى التحقق من الاتصال والمحاولة مرة أخرى.',
+            'We could not load your learning hub right now. Please check your connection and try again.',
+            'load'
+          )}
         </p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="mt-4 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 transition-colors"
-        >
-          {isRtl ? 'إعادة المحاولة' : 'Try Again'}
-        </button>
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            {isRtl ? 'إعادة المحاولة' : 'Try Again'}
+          </button>
+        </div>
       </div>
     );
   }

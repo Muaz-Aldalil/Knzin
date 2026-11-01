@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocale } from 'next-intl';
 import { useAuth, type VerifyOtpResult } from '@/hooks/useAuth';
 import { ApiError, getApiBaseUrl } from '@/lib/api-client';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { isTrustedOAuthOrigin } from '@/lib/safe-url';
 import { Loader2 } from 'lucide-react';
 
@@ -86,13 +87,13 @@ export default function GoogleIdentityButton({
           onSuccess(res);
         }
       } catch (err: unknown) {
-        let msg = isRtl
-          ? 'فشل تسجيل الدخول باستخدام حساب Google. يرجى المحاولة مرة أخرى.'
-          : 'Failed to sign in with Google. Please try again.';
-
-        if (err instanceof ApiError && err.message) {
-          msg = err.message;
-        }
+        const msg = getUserErrorMessage(
+          err,
+          locale,
+          'تعذّر تسجيل الدخول باستخدام حساب Google. يرجى المحاولة مرة أخرى.',
+          'Failed to sign in with Google. Please try again.',
+          'auth'
+        );
         if (onError) {
           onError(msg);
         }

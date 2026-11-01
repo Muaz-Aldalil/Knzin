@@ -180,10 +180,17 @@ export function useActivityFeed(initialData?: { events: ActivityEvent[]; meta: A
         return FALLBACK_FEED_DATA;
       }
     },
-    initialData: initialData ?? FALLBACK_FEED_DATA,
-    initialDataUpdatedAt: initialData ? undefined : 0,
-    staleTime: 15_000,
-    refetchInterval: 30_000,
+    ...(initialData ? { initialData } : {}),
+    staleTime: 45_000,
+    refetchInterval: () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return false;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return false;
+      }
+      return 60_000;
+    },
     refetchOnWindowFocus: false,
   });
 

@@ -77,7 +77,7 @@ export default function AdminUsersPage() {
         setSelectedUser((prev) => (prev ? { ...prev, is_influencer: nextValue } : null));
       }
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'فشل تحديث صلاحية المؤثر.' : 'Failed to update Influencer permission.'));
+      showError(err, undefined, isAr ? 'تعذّر تحديث صلاحية المؤثر.' : 'Failed to update Influencer permission.');
     }
   };
 

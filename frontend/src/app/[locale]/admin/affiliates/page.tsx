@@ -62,7 +62,7 @@ export default function AdminAffiliatesPage() {
       setZeroingUser(null);
       setZeroNotes('');
     } catch (err: any) {
-      showError(err?.message || (isAr ? 'تعذر تصفير الرصيد.' : 'Failed to zero balance.'));
+      showError(err, undefined, isAr ? 'تعذر تصفير الرصيد.' : 'Failed to zero balance.');
     }
   };
 

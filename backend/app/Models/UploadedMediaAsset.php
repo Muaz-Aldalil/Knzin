@@ -31,6 +31,73 @@ class UploadedMediaAsset extends Model
     ];
 
     /**
+     * Per-process cache for uploaded_media_assets / uploaded_media_chunks table existence
+     * so live requests never pay repeated SSL information_schema queries.
+     */
+    private static ?bool $tablesReady = null;
+    private static ?int $resolvedBatchChunks = null;
+
+    private const MAX_INSERT_BATCH_CHUNKS = 8; // 8 * 256KB = 2MB raw (~2.79MB base64) on >= 4MB max_allowed_packet
+    private const APPROX_CHUNK_SQL_BYTES = 360000; // ~349.5KB base64 + SQL row framing
+
+    public static function resetTableCacheForTesting(): void
+    {
+        self::$tablesReady = null;
+        self::$resolvedBatchChunks = null;
+    }
+
+    /**
+     * Resolve packet-safe multi-row INSERT batch size once per PHP worker so 1MB local MariaDB
+     * packets batch 2 chunks (~700KB) without dropping connections, while 64MB Aiven MySQL batches 8 chunks.
+     */
+    public static function resolveInsertBatchChunks(): int
+    {
+        if (self::$resolvedBatchChunks !== null) {
+            return self::$resolvedBatchChunks;
+        }
+
+        $batchSize = 2;
+
+        try {
+            $driver = DB::connection()->getDriverName();
+            if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                $row = DB::selectOne('SELECT @@max_allowed_packet AS max_packet');
+                $maxPacket = (int) ($row->max_packet ?? 0);
+                if ($maxPacket > 0) {
+                    $safeBudget = (int) floor($maxPacket * 0.72);
+                    $computed = (int) floor($safeBudget / self::APPROX_CHUNK_SQL_BYTES);
+                    $batchSize = max(1, min(self::MAX_INSERT_BATCH_CHUNKS, $computed));
+                }
+            } else {
+                $batchSize = self::MAX_INSERT_BATCH_CHUNKS;
+            }
+        } catch (\Throwable) {
+            $batchSize = 2;
+        }
+
+        self::$resolvedBatchChunks = $batchSize;
+
+        return $batchSize;
+    }
+
+    private static function areMediaTablesReady(): bool
+    {
+        if (self::$tablesReady === true) {
+            return true;
+        }
+
+        try {
+            $ready = Schema::hasTable('uploaded_media_assets') && Schema::hasTable('uploaded_media_chunks');
+            if ($ready) {
+                self::$tablesReady = true;
+            }
+            return $ready;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * Store a local file into the database in 256KB chunks so it survives ephemeral container redeploys
      * without ever exceeding MySQL max_allowed_packet limits.
      */
@@ -44,11 +111,7 @@ class UploadedMediaAsset extends Model
             return null;
         }
 
-        try {
-            if (!Schema::hasTable('uploaded_media_assets') || !Schema::hasTable('uploaded_media_chunks')) {
-                return null;
-            }
-        } catch (\Throwable) {
+        if (!self::areMediaTablesReady()) {
             return null;
         }
 
@@ -76,7 +139,9 @@ class UploadedMediaAsset extends Model
             }
 
             $chunkIndex = 0;
-            $chunkSize = 262144; // 256 KB raw bytes -> ~349 KB base64 per query (immune to max_allowed_packet)
+            $chunkSize = 262144; // 256 KB raw bytes -> ~349 KB base64 per chunk
+            $batchLimit = self::resolveInsertBatchChunks();
+            $batch = [];
 
             while (!feof($handle)) {
                 $buffer = fread($handle, $chunkSize);
@@ -84,13 +149,22 @@ class UploadedMediaAsset extends Model
                     break;
                 }
 
-                DB::table('uploaded_media_chunks')->insert([
+                $batch[] = [
                     'asset_id' => $asset->id,
                     'chunk_index' => $chunkIndex,
                     'payload_base64' => base64_encode($buffer),
-                ]);
+                ];
 
                 $chunkIndex++;
+
+                if (count($batch) >= $batchLimit) {
+                    DB::table('uploaded_media_chunks')->insert($batch);
+                    $batch = [];
+                }
+            }
+
+            if ($batch !== []) {
+                DB::table('uploaded_media_chunks')->insert($batch);
             }
 
             fclose($handle);
@@ -122,7 +196,7 @@ class UploadedMediaAsset extends Model
         }
 
         try {
-            if (!Schema::hasTable('uploaded_media_assets') || !Schema::hasTable('uploaded_media_chunks')) {
+            if (!self::areMediaTablesReady()) {
                 return false;
             }
 
