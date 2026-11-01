@@ -35,14 +35,33 @@ class AdminBroadcastController extends ApiController
 
     /**
      * Apply one of the 5 canonical audience segment filters to a User query in-place.
+     * Includes all active signed-up users and administrators (excluding only internal
+     * synthetic system seeds, merged legacy rows, and unverified temporary guest previews).
      */
     private function applySegmentFilter(Builder $query, string $segment): void
     {
+        $excludedEmails = app()->environment('testing')
+            ? ['admin@knzin.com', 'reserve-pool@knzin.com', 'demo@knzin.com', 'student@knzin.com', 'alifaraj_affiliate@knzin.com']
+            : AdminBroadcastNotification::SYNTHETIC_SYSTEM_EMAILS;
+
         $query->where('status', 'active')
-            ->where('email', '!=', 'reserve-pool@knzin.com')
+            ->whereNull('merged_into_user_id')
+            ->whereNotIn('email', $excludedEmails)
+            ->whereNotIn('learner_code', ['LRN-ADMPOOL', 'LRN-5QQD1G'])
             ->where('email', 'not like', '%.test')
-            ->whereDoesntHave('adminCapabilities', function (Builder $q) {
-                $q->where('status', 'active');
+            ->where(function (Builder $q) {
+                $q->where('auth_provider', '!=', 'guest')
+                    ->orWhereNotNull('email_verified_at')
+                    ->orWhere('email', AdminCapabilities::PROTECTED_OWNER_EMAIL)
+                    ->orWhereHas('adminCapabilities', function (Builder $cap) {
+                        $cap->where('status', 'active');
+                    })
+                    ->orWhereHas('orders', function (Builder $ord) {
+                        $ord->where('status', 'completed');
+                    })
+                    ->orWhereHas('courseEntitlements', function (Builder $ent) {
+                        $ent->where('status', 'active');
+                    });
             });
 
         if (config('mail.default') === 'smtp' || !app()->environment('testing')) {
@@ -52,8 +71,12 @@ class AdminBroadcastController extends ApiController
         }
 
         match ($segment) {
-            'course_buyers' => $query->whereHas('orders', function (Builder $q) {
-                $q->where('status', 'completed');
+            'course_buyers' => $query->where(function (Builder $q) {
+                $q->whereHas('orders', function (Builder $ord) {
+                    $ord->where('status', 'completed');
+                })->orWhereHas('courseEntitlements', function (Builder $ent) {
+                    $ent->where('status', 'active');
+                });
             }),
             'ticket_holders' => $query->whereHas('tickets', function (Builder $q) {
                 $q->where(function (Builder $sub) {
@@ -142,66 +165,27 @@ class AdminBroadcastController extends ApiController
     }
 
     /**
-     * Deliver a copy of the broadcast notification to active administrators
-     * (including the sending admin) so they immediately see the broadcast arrive
-     * in their notification bell/drawer without changing learner segment counts.
+     * Determine whether at least one selected broadcast channel is permitted for this recipient.
+     *
+     * @param array<int, string> $channels
      */
-    private function notifyActiveAdministrators(AdminBroadcast $broadcast): void
+    private function recipientAllowsSelectedChannels(User $recipient, array $channels): bool
     {
-        $adminUsers = User::query()
-            ->where('status', 'active')
-            ->whereHas('adminCapabilities', function (Builder $q) {
-                $q->where('status', 'active');
-            })
-            ->with('notificationPreferences')
-            ->get();
-
-        if ($adminUsers->isEmpty()) {
-            return;
+        if (in_array('in_app', $channels, true) && $recipient->allowsNotificationCategory('admin_broadcasts', false, 'database')) {
+            return true;
         }
 
-        $expectedIds = [];
-        foreach ($adminUsers as $adminUser) {
-            $expectedIds[$adminUser->id] = \Ramsey\Uuid\Uuid::uuid5(
-                \Ramsey\Uuid\Uuid::NAMESPACE_OID,
-                "broadcast:{$broadcast->id}:{$adminUser->id}"
-            )->toString();
-        }
+        if (in_array('email', $channels, true)) {
+            $email = strtolower(trim((string) $recipient->email));
+            $canSendSmtp = config('mail.default') !== 'smtp'
+                || ($email !== '' && !AdminBroadcastNotification::isNonRoutableSyntheticEmail($email));
 
-        $existingIds = array_flip(
-            DB::table('notifications')
-                ->whereIn('id', array_values($expectedIds))
-                ->pluck('id')
-                ->all()
-        );
-
-        foreach ($adminUsers as $adminUser) {
-            $prefs = $adminUser->notificationPreferences;
-            if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->admin_broadcasts === false)) {
-                continue;
-            }
-
-            if (isset($existingIds[$expectedIds[$adminUser->id]])) {
-                continue;
-            }
-
-            try {
-                $adminUser->notify(new AdminBroadcastNotification($broadcast, $adminUser));
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Admin broadcast mail delivery fallback for admin recipient', [
-                    'admin_user_id' => $adminUser->id,
-                    'broadcast_id' => $broadcast->id,
-                    'error' => $e->getMessage(),
-                ]);
-                if (in_array('in_app', (array) $broadcast->channels, true)) {
-                    try {
-                        $adminUser->notifyNow(new AdminBroadcastNotification($broadcast, $adminUser), ['database']);
-                    } catch (\Throwable) {
-                        // Already persisted or ignored
-                    }
-                }
+            if ($canSendSmtp && $recipient->allowsNotificationCategory('admin_broadcasts', false, 'mail')) {
+                return true;
             }
         }
+
+        return false;
     }
 
     /**
@@ -303,7 +287,7 @@ class AdminBroadcastController extends ApiController
 
         $recipientQuery
             ->with('notificationPreferences')
-            ->chunkById(250, function ($recipients) use ($broadcast, &$sentCount) {
+            ->chunkById(250, function ($recipients) use ($broadcast, $channels, &$sentCount) {
                 $expectedIds = [];
                 foreach ($recipients as $r) {
                     $expectedIds[$r->id] = \Ramsey\Uuid\Uuid::uuid5(
@@ -320,8 +304,7 @@ class AdminBroadcastController extends ApiController
                 );
 
                 foreach ($recipients as $recipient) {
-                    $prefs = $recipient->notificationPreferences;
-                    if ($prefs && ($prefs->unsubscribed_at !== null || $prefs->admin_broadcasts === false)) {
+                    if (!$this->recipientAllowsSelectedChannels($recipient, $channels)) {
                         continue;
                     }
 
@@ -333,12 +316,12 @@ class AdminBroadcastController extends ApiController
                         $recipient->notify(new AdminBroadcastNotification($broadcast, $recipient));
                         $sentCount++;
                     } catch (\Throwable $e) {
-                        \Illuminate\Support\Facades\Log::warning('Admin broadcast mail delivery fallback for learner recipient', [
+                        \Illuminate\Support\Facades\Log::warning('Admin broadcast mail delivery fallback for recipient', [
                             'recipient_id' => $recipient->id,
                             'broadcast_id' => $broadcast->id,
                             'error' => $e->getMessage(),
                         ]);
-                        if (in_array('in_app', (array) $broadcast->channels, true)) {
+                        if (in_array('in_app', $channels, true) && $recipient->allowsNotificationCategory('admin_broadcasts', false, 'database')) {
                             try {
                                 $recipient->notifyNow(new AdminBroadcastNotification($broadcast, $recipient), ['database']);
                                 $sentCount++;
@@ -351,11 +334,6 @@ class AdminBroadcastController extends ApiController
             });
 
         $broadcast->update(['sent_count' => $sentCount]);
-
-        // Also deliver the broadcast notification to active admin users (including the sender)
-        // so administrators receive live confirmation in their notification bell/inbox without
-        // inflating the learner segment's `sent_count` metric.
-        $this->notifyActiveAdministrators($broadcast);
 
         $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
         $this->auditWriter->record(
@@ -417,10 +395,7 @@ class AdminBroadcastController extends ApiController
         $paginator = $query->paginate($perPage);
 
         $subscribers = collect($paginator->items())->map(function (User $user) {
-            $prefs = $user->notificationPreferences;
-            $marketingSubscribed = $prefs
-                ? ($prefs->unsubscribed_at === null && (bool) $prefs->admin_broadcasts)
-                : true;
+            $marketingSubscribed = $user->allowsNotificationCategory('admin_broadcasts');
             $spentCents = (int) ($user->total_spent_cents ?? 0);
             $isAffiliate = ((int) ($user->referred_users_count ?? 0) > 0)
                 || ((int) ($user->referral_attributions_count ?? 0) > 0)
@@ -517,10 +492,7 @@ class AdminBroadcastController extends ApiController
 
             $query->chunkById(500, function ($users) use ($handle) {
                 foreach ($users as $user) {
-                    $prefs = $user->notificationPreferences;
-                    $marketingSubscribed = $prefs
-                        ? ($prefs->unsubscribed_at === null && (bool) $prefs->admin_broadcasts)
-                        : true;
+                    $marketingSubscribed = $user->allowsNotificationCategory('admin_broadcasts');
                     $spentCents = (int) ($user->total_spent_cents ?? 0);
 
                     fputcsv($handle, [

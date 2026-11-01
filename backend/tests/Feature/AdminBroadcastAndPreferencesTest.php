@@ -165,6 +165,9 @@ class AdminBroadcastAndPreferencesTest extends TestCase
         $response->assertStatus(201)
             ->assertJson([
                 'status' => 'success',
+                'data' => [
+                    'sent_count' => 2,
+                ],
             ]);
 
         $broadcastId = $response->json('data.broadcast_id');

@@ -262,7 +262,7 @@ class AdminEmailSubscribersAndBroadcastTest extends TestCase
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('data.meta.segment', 'ticket_holders')
             ->assertJsonPath('data.meta.total', 1)
-            ->assertJsonPath('data.segment_counts.all_learners', 6)
+            ->assertJsonPath('data.segment_counts.all_learners', 7)
             ->assertJsonPath('data.segment_counts.course_buyers', 3)
             ->assertJsonPath('data.segment_counts.ticket_holders', 1)
             ->assertJsonPath('data.segment_counts.active_draw_ticket_holders', 1)
@@ -347,5 +347,157 @@ class AdminEmailSubscribersAndBroadcastTest extends TestCase
         Notification::assertSentTo($realLearner, AdminBroadcastNotification::class);
         Notification::assertNotSentTo($this->regularLearner, AdminBroadcastNotification::class);
         Notification::assertNotSentTo($perfBot, AdminBroadcastNotification::class);
+    }
+
+    public function test_all_four_admins_and_enrolled_users_are_included_while_excluding_unverified_guest_previews_and_seeds(): void
+    {
+        Notification::fake();
+        config(['mail.default' => 'smtp']);
+
+        // 4 real active Administrators (Protected Owner + 3 delegated Admins, including a corporate @knzin.com mailbox)
+        $ownerAdmin = User::factory()->create([
+            'email' => AdminCapabilities::PROTECTED_OWNER_EMAIL,
+            'display_name' => 'Muaz Owner Admin',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+
+        $adminTwo = User::factory()->create([
+            'email' => 'admin.two@gmail.com',
+            'display_name' => 'Admin Two',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $adminTwo->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, $ownerAdmin, 'delegated_admin');
+
+        $adminThree = User::factory()->create([
+            'email' => 'admin.three@gmail.com',
+            'display_name' => 'Admin Three',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $adminThree->grantCapability(AdminCapabilities::ISSUE_KYC_APPROVAL, $ownerAdmin, 'delegated_admin');
+
+        $adminFourCorporate = User::factory()->create([
+            'email' => 'support@knzin.com',
+            'display_name' => 'Admin Four Support',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $adminFourCorporate->grantCapability(AdminCapabilities::SETTLE_AFFILIATE_PAYOUT, $ownerAdmin, 'delegated_admin');
+
+        // Enrolled guest buyer (unverified guest who completed an order — MUST be included per A2)
+        $enrolledGuestBuyer = User::factory()->unverified()->create([
+            'email' => 'enrolled.guest@gmail.com',
+            'display_name' => 'ضيف',
+            'auth_provider' => 'guest',
+            'status' => 'active',
+        ]);
+        $this->createCompletedOrder($enrolledGuestBuyer, 1000);
+
+        // Unverified temporary guest preview ("ضيف" with 0 orders, 0 entitlements, 0 capabilities — MUST be excluded per A2)
+        $unverifiedGuestPreview = User::factory()->unverified()->create([
+            'email' => 'preview.only@gmail.com',
+            'display_name' => 'ضيف',
+            'auth_provider' => 'guest',
+            'status' => 'active',
+        ]);
+
+        // Synthetic system seed accounts & merged legacy row — MUST be excluded
+        $demoAdminSeed = User::factory()->create([
+            'email' => 'admin@knzin.com',
+            'learner_code' => 'LRN-5QQD1G',
+            'display_name' => 'Demo Seed Admin',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $reserveSeed = User::factory()->create([
+            'email' => 'reserve-pool@knzin.com',
+            'learner_code' => 'LRN-ADMPOOL',
+            'display_name' => 'Reserve Pool',
+            'auth_provider' => 'guest',
+            'status' => 'active',
+        ]);
+        $mergedRow = User::factory()->create([
+            'email' => 'legacy.merged@gmail.com',
+            'display_name' => 'Merged Duplicate',
+            'auth_provider' => 'guest',
+            'status' => 'active',
+            'merged_into_user_id' => $ownerAdmin->id,
+        ]);
+
+        Sanctum::actingAs($ownerAdmin);
+
+        // 1. Verify Subscribers Directory counts and lists ALL 4 Admins + enrolled guest buyer (= 5 total real accounts)
+        $subRes = $this->getJson('/api/v1/admin/notifications/subscribers?segment=all_learners');
+        $subRes->assertStatus(200)
+            ->assertJsonPath('data.segment_counts.all_learners', 5)
+            ->assertJsonPath('data.segment_counts.course_buyers', 1)
+            ->assertJsonPath('data.meta.total', 5);
+
+        $listedEmails = collect($subRes->json('data.subscribers'))->pluck('email')->all();
+        $this->assertContains(AdminCapabilities::PROTECTED_OWNER_EMAIL, $listedEmails);
+        $this->assertContains('admin.two@gmail.com', $listedEmails);
+        $this->assertContains('admin.three@gmail.com', $listedEmails);
+        $this->assertContains('support@knzin.com', $listedEmails);
+        $this->assertContains('enrolled.guest@gmail.com', $listedEmails);
+        $this->assertNotContains('preview.only@gmail.com', $listedEmails);
+        $this->assertNotContains('admin@knzin.com', $listedEmails);
+        $this->assertNotContains('reserve-pool@knzin.com', $listedEmails);
+        $this->assertNotContains('legacy.merged@gmail.com', $listedEmails);
+
+        // 2. Dispatch email-only broadcast to all_learners: all 4 Admins + enrolled guest (= 5) receive ONCE (zero duplicates)
+        $resAll = $this->postJson('/api/v1/admin/notifications/broadcast', [
+            'title_ar' => 'إشعار لجميع المستخدمين والمشرفين',
+            'title_en' => 'Broadcast to All Signed-Up Users and 4 Admins',
+            'body_ar' => 'رسالة تصل لجميع المشرفين الأربعة والمتعلمين.',
+            'body_en' => 'Message delivered to all 4 admins and learners.',
+            'channels' => ['email'],
+            'target_segment' => 'all_learners',
+        ]);
+
+        $resAll->assertStatus(201)
+            ->assertJsonPath('data.sent_count', 5);
+
+        Notification::assertSentToTimes($ownerAdmin, AdminBroadcastNotification::class, 1);
+        Notification::assertSentToTimes($adminTwo, AdminBroadcastNotification::class, 1);
+        Notification::assertSentToTimes($adminThree, AdminBroadcastNotification::class, 1);
+        Notification::assertSentToTimes($adminFourCorporate, AdminBroadcastNotification::class, 1);
+        Notification::assertSentToTimes($enrolledGuestBuyer, AdminBroadcastNotification::class, 1);
+        Notification::assertNotSentTo($unverifiedGuestPreview, AdminBroadcastNotification::class);
+        Notification::assertNotSentTo($demoAdminSeed, AdminBroadcastNotification::class);
+        Notification::assertNotSentTo($reserveSeed, AdminBroadcastNotification::class);
+        Notification::assertNotSentTo($mergedRow, AdminBroadcastNotification::class);
+
+        // 3. Respect personal Admin opt-out toggle identically to regular learners (A3)
+        Notification::fake();
+        NotificationPreference::create([
+            'id' => (string) Str::uuid(),
+            'user_id' => $adminThree->id,
+            'admin_broadcasts' => false,
+        ]);
+
+        $resAfterOptOut = $this->postJson('/api/v1/admin/notifications/broadcast', [
+            'title_ar' => 'حملة ثانية بعد إلغاء اشتراك مشرف',
+            'title_en' => 'Second Broadcast Respecting Admin Opt-Out',
+            'body_ar' => 'احترام إعدادات الإشعارات الشخصية.',
+            'body_en' => 'Respecting personal notification preferences.',
+            'channels' => ['in_app', 'email'],
+            'target_segment' => 'all_learners',
+        ]);
+
+        $resAfterOptOut->assertStatus(201)
+            ->assertJsonPath('data.sent_count', 4);
+
+        Notification::assertSentToTimes($ownerAdmin, AdminBroadcastNotification::class, 1);
+        Notification::assertSentToTimes($adminTwo, AdminBroadcastNotification::class, 1);
+        Notification::assertNotSentTo($adminThree, AdminBroadcastNotification::class);
+        Notification::assertSentToTimes($adminFourCorporate, AdminBroadcastNotification::class, 1);
+        Notification::assertSentToTimes($enrolledGuestBuyer, AdminBroadcastNotification::class, 1);
     }
 }

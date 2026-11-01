@@ -1,13 +1,28 @@
 # Engineering Progress & Working State (KNZiN)
 
 ## 1. Executive Status
-- **Current Milestone**: `KSA (Asia/Riyadh, UTC+03:00) Draw Schedule & Unified Admin Dashboard Clock (DEC-026)`
+- **Current Milestone**: `Unified Signed-Up User & Multi-Admin Broadcast Audience Inclusion (DEC-027)`
 - **Status**: `READY_FOR_ACCEPTANCE`
-- **Last Updated**: 2026-11-01T18:01:00+02:00
+- **Last Updated**: 2026-11-01T18:41:00+02:00
 
 ---
 
-## 2. KSA (`Asia/Riyadh`, `UTC+03:00`) Draw Schedule & Unified Admin Dashboard Clock (`DEC-026` — `Frontend + Backend`, `0` Migrations)
+## 2. Unified Signed-Up User & Multi-Admin Broadcast Audience Inclusion (`DEC-027` — `Frontend + Backend`, `0` Migrations)
+- **Backend Audience Filter & Delivery Unification (`4` Modified files)**:
+  - Updated `AdminBroadcastController::applySegmentFilter()` to remove `whereDoesntHave('adminCapabilities', status='active')`, exclude merged legacy rows (`whereNull('merged_into_user_id')`), exclude synthetic internal system seeds (`admin@knzin.com`, `reserve-pool@knzin.com`, `demo@knzin.com`, `student@knzin.com`, `alifaraj_affiliate@knzin.com`, `LRN-ADMPOOL`, `LRN-5QQD1G`), exclude unverified temporary `"ضيف"` guest previews (while including all signed-up users, all active Admins, and enrolled guest buyers), and include active `courseEntitlements` alongside completed `orders` in `course_buyers`.
+  - Replaced the separate uncounted `notifyActiveAdministrators()` side-loop with unified delivery + `recipientAllowsSelectedChannels()` per-channel consent verification, ensuring all 4+ Admins are counted in `segment_counts`, `sent_count`, the Subscribers table, and CSV exports with zero duplicate emails on `['email']`-only broadcasts.
+  - Replaced blanket `'@knzin.com'` suffix blocking in `AdminBroadcastNotification::NON_ROUTABLE_EMAIL_SUFFIXES` with explicit `SYNTHETIC_SYSTEM_EMAILS` so corporate `@knzin.com` staff admin mailboxes remain routable.
+  - Updated `AdminEmailSubscribersAndBroadcastTest.php` and `AdminBroadcastAndPreferencesTest.php` with 4-Admin + corporate `@knzin.com` + enrolled guest + unverified guest preview + Admin opt-out regression coverage.
+- **Frontend Segment Subtitle Clarification (`1` Modified file)**:
+  - Updated `SEGMENT_DEFINITIONS` subtitles for `all_learners` and `course_buyers` in `frontend/src/app/[locale]/admin/broadcasts/page.tsx` while preserving all canonical segment keys, tabs, checkboxes, History table, Search, and CSV Export.
+- **Verification (`VERIFIED & PASSING`)**:
+  - [x] `php vendor/phpunit/phpunit/phpunit -c phpunit.xml tests/Feature/AdminEmailSubscribersAndBroadcastTest.php tests/Feature/AdminBroadcastAndPreferencesTest.php tests/Feature/NotificationPreferenceEnforcementTest.php tests/Feature/NotificationCenterTest.php` — **`24 / 24 passed (180 assertions, 0 errors, 0 failures)`**.
+  - [x] `npx tsc --noEmit` (in `frontend/`) — **`0` TypeScript errors**.
+  - [x] `node --import tsx --test src/tests/AdminBroadcastsSubscribersInvariants.test.ts src/tests/NotificationCenter.test.ts src/tests/NotificationDualPersonaInvariants.test.ts src/tests/NotificationPreferencePersistenceInvariants.test.ts` — **`20 / 20 passed across 4 suites (`0` failures)`**.
+
+---
+
+## 2.0 KSA (`Asia/Riyadh`, `UTC+03:00`) Draw Schedule & Unified Admin Dashboard Clock (`DEC-026` — `Frontend + Backend`, `0` Migrations — Committed & Pushed `881c668`)
 - **Backend KSA Boundary Normalization & DST-Free SQL Day Bucketing (`8` files: `1` Created, `7` Modified)**:
   - Created `backend/app/Support/KsaTime.php` (`KsaTime::now()`, `KsaTime::parseToUtc()`, `KsaTime::sqlDateExpression()` using `DATE(DATE_ADD(col, INTERVAL 3 HOUR))` on MySQL/MariaDB and `DATE(col, '+3 hours')` on SQLite).
   - Updated `StoreDrawRequest.php`, `UpdateDrawRequest.php`, and `DrawLifecycleService.php` so naive schedule strings normalize as `Asia/Riyadh` -> canonical UTC while preserving explicit offsets (`+03:00`, `Z`), and fixed Invariant D4 lock comparison to evaluate UTC `Carbon` instants.

@@ -479,3 +479,19 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
   3. **Backend KSA Boundary Normalization & DST-Free SQL Day Bucketing (`backend/app/Support/KsaTime.php`)**:
      - `StoreDrawRequest`, `UpdateDrawRequest`, and `DrawLifecycleService` normalize naive schedule strings as `Asia/Riyadh` -> UTC while preserving explicit ISO offsets (`+03:00`, `Z`), and compare parsed UTC `Carbon` instants for Invariant D4 lock checks.
      - `AdminAnalyticsController` and `AdminSettingsController` compute period boundaries in `Asia/Riyadh`, bind `->copy()->utc()` timestamps for `whereBetween` (preserving B-tree index usage and Laravel PDO `'Y-m-d H:i:s'` binding accuracy), and bucket `daily_series` via `DATE(DATE_ADD(col, INTERVAL 3 HOUR))` on MySQL/MariaDB (`DATE(col, '+3 hours')` on SQLite) without relying on `mysql.time_zone_name` tables.
+
+---
+
+## [DEC-027] Unified Signed-Up User & Multi-Admin Broadcast Audience Inclusion (`/admin/broadcasts`) (2026-11-01)
+- **Status**: `IMPLEMENTED`
+- **Owner Approved Choices**:
+  - **A1 (`All Learners` = All Signed-Up Accounts Including All Admins)**: Selecting `All Learners` (`جميع المتعلمين`) targets 100% of active signed-up user accounts listed under **Users & Permissions** (`/admin/users`), **including all Administrators** (protected owner + all delegated capability admins), across segment counts (`segment_counts`), `sent_count`, the Subscribers Directory table, and CSV exports.
+  - **A2 (Exclude Unverified Temporary `"ضيف"` Guest Previews & Internal System Seeds)**: Include all active signed-in users (Google / OTP / Password + all Admins) plus any guest who enrolled/completed an order, while excluding unverified temporary `"ضيف"` guest preview sessions, merged legacy rows (`merged_into_user_id != null`), and internal synthetic system seeds (`admin@knzin.com`, `reserve-pool@knzin.com`, `demo@knzin.com`, `student@knzin.com`, `alifaraj_affiliate@knzin.com`, `LRN-ADMPOOL`, `LRN-5QQD1G`).
+  - **A3 (Personal Opt-Out Preference Parity)**: Respect each Admin's personal notification opt-out preference (`allowsNotificationCategory('admin_broadcasts', ...)`) identically to regular learners.
+  - **A4 (`Do-Not-Remove` Preservation)**: Preserve 100% of existing `/admin/broadcasts` tabs, 5 segment pills, `In-App` + `Email` channel checkboxes, History table, Search, and CSV Export (`0` DB migrations).
+- **Architectural & Implementation Decisions**:
+  1. **Single Authoritative Audience Filter (`AdminBroadcastController::applySegmentFilter`)**:
+     - Removed `whereDoesntHave('adminCapabilities', status='active')` and the separate uncounted `notifyActiveAdministrators()` side-loop so active Admins are counted and notified once through the main recipient pipeline—eliminating under-counted recipient totals and preventing duplicate emails on `['email']`-only broadcasts.
+     - Extended `course_buyers` to match active `courseEntitlements` alongside completed `orders`, and verified per-channel consent via `recipientAllowsSelectedChannels()` before incrementing `sent_count`.
+  2. **Explicit Synthetic Seed Denylist vs. Real Corporate `@knzin.com` Mailboxes (`AdminBroadcastNotification`)**:
+     - Replaced the blanket `'@knzin.com'` suffix block in `NON_ROUTABLE_EMAIL_SUFFIXES` with `SYNTHETIC_SYSTEM_EMAILS` while keeping RFC-2606 / `.test` / `@test.knzin.com` suffixes blocked on live SMTP, ensuring real corporate `@knzin.com` staff admin mailboxes are never dropped.

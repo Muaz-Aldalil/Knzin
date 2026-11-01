@@ -91,6 +91,15 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
         return true;
     }
 
+    public const SYNTHETIC_SYSTEM_EMAILS = [
+        'admin@knzin.com',
+        'reserve-pool@knzin.com',
+        'demo@knzin.com',
+        'student@knzin.com',
+        'alifaraj_affiliate@knzin.com',
+        'mock_student@example.com',
+    ];
+
     public const NON_ROUTABLE_EMAIL_SUFFIXES = [
         '@example.com',
         '@example.org',
@@ -99,7 +108,6 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
         '.invalid',
         '.local',
         '@localhost',
-        '@knzin.com',
         '@test.knzin.com',
     ];
 
@@ -109,6 +117,10 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
     public static function isNonRoutableSyntheticEmail(string $email): bool
     {
         $normalized = strtolower(trim($email));
+
+        if (in_array($normalized, self::SYNTHETIC_SYSTEM_EMAILS, true)) {
+            return true;
+        }
 
         foreach (self::NON_ROUTABLE_EMAIL_SUFFIXES as $suffix) {
             if (str_ends_with($normalized, $suffix)) {
