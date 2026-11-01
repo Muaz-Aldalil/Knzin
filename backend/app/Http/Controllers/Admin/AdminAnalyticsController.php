@@ -17,6 +17,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Admin\AdminAuditWriter;
 use App\Support\AdminCapabilities;
+use App\Support\KsaTime;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
@@ -116,7 +117,7 @@ class AdminAnalyticsController extends ApiController
     {
         $payload = $this->buildAnalyticsPayload($request);
         $period = (string) ($payload['period_meta']['period'] ?? '30d');
-        $dateSlug = now()->format('Y-m-d');
+        $dateSlug = KsaTime::now()->format('Y-m-d');
         $filename = "knzin-analytics-{$period}-{$dateSlug}.csv";
 
         $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
@@ -189,7 +190,7 @@ class AdminAnalyticsController extends ApiController
     {
         $period = (string) $request->query('period', '30d');
         $monthParam = $request->query('month');
-        $now = Carbon::now();
+        $now = KsaTime::now();
 
         $startDate = null;
         $endDate = null;
@@ -197,7 +198,7 @@ class AdminAnalyticsController extends ApiController
         $prevEnd = null;
 
         if ($monthParam && preg_match('/^\d{4}-\d{2}$/', (string) $monthParam) && in_array($period, ['month', 'custom_month'], true)) {
-            $parsedMonth = Carbon::createFromFormat('Y-m-d', "{$monthParam}-01");
+            $parsedMonth = Carbon::createFromFormat('Y-m-d', "{$monthParam}-01", KsaTime::TIMEZONE);
             $startDate = $parsedMonth->copy()->startOfMonth();
             $endDate = $parsedMonth->copy()->endOfMonth();
             $prevMonth = $parsedMonth->copy()->subMonthNoOverflow();
@@ -253,7 +254,7 @@ class AdminAnalyticsController extends ApiController
                     break;
                 case 'month':
                     if ($monthParam && preg_match('/^\d{4}-\d{2}$/', (string) $monthParam)) {
-                        $parsedMonth = Carbon::createFromFormat('Y-m-d', "{$monthParam}-01");
+                        $parsedMonth = Carbon::createFromFormat('Y-m-d', "{$monthParam}-01", KsaTime::TIMEZONE);
                         $startDate = $parsedMonth->copy()->startOfMonth();
                         $endDate = $parsedMonth->copy()->endOfMonth();
                         $prevMonth = $parsedMonth->copy()->subMonthNoOverflow();
@@ -312,17 +313,22 @@ class AdminAnalyticsController extends ApiController
         ?Carbon $prevEnd,
         ?string $monthParam
     ): array {
-        $now = Carbon::now();
+        $ksaNow = KsaTime::now();
+        $nowUtc = Carbon::now('UTC');
+        $startUtc = $startDate?->copy()->utc();
+        $endUtc = $endDate?->copy()->utc();
+        $prevStartUtc = $prevStart?->copy()->utc();
+        $prevEndUtc = $prevEnd?->copy()->utc();
 
         $availableMonths = [];
         for ($i = 0; $i < 12; $i++) {
-            $availableMonths[] = $now->copy()->subMonthsNoOverflow($i)->format('Y-m');
+            $availableMonths[] = $ksaNow->copy()->subMonthsNoOverflow($i)->format('Y-m');
         }
 
         // 1. Authoritative Financial & Order Metrics (consolidated from 4 queries -> 1 query)
         $ordersQuery = Order::query()->whereIn('status', ['completed', 'paid']);
-        if ($startDate && $endDate) {
-            $ordersQuery->whereBetween('created_at', [$startDate, $endDate]);
+        if ($startUtc && $endUtc) {
+            $ordersQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
 
         $orderAgg = (clone $ordersQuery)
@@ -342,10 +348,10 @@ class AdminAnalyticsController extends ApiController
 
         // Previous period revenue comparison
         $previousPeriodRevenueCents = 0;
-        if ($prevStart && $prevEnd) {
+        if ($prevStartUtc && $prevEndUtc) {
             $previousPeriodRevenueCents = (int) Order::query()
                 ->whereIn('status', ['completed', 'paid'])
-                ->whereBetween('created_at', [$prevStart, $prevEnd])
+                ->whereBetween('created_at', [$prevStartUtc, $prevEndUtc])
                 ->sum('total_amount_cents');
         }
         $revenueDeltaPercent = $previousPeriodRevenueCents > 0
@@ -356,8 +362,8 @@ class AdminAnalyticsController extends ApiController
         $itemsAggQuery = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->whereIn('orders.status', ['completed', 'paid']);
-        if ($startDate && $endDate) {
-            $itemsAggQuery->whereBetween('orders.created_at', [$startDate, $endDate]);
+        if ($startUtc && $endUtc) {
+            $itemsAggQuery->whereBetween('orders.created_at', [$startUtc, $endUtc]);
         }
         $itemsAgg = $itemsAggQuery
             ->selectRaw("
@@ -374,7 +380,7 @@ class AdminAnalyticsController extends ApiController
         $partOrdersCount = (int) ($itemsAgg->part_orders_count ?? 0);
 
         // Consolidated Ticket counts (paid minted in period + active learner total + active admin reserve total -> 1 query)
-        if ($startDate && $endDate) {
+        if ($startUtc && $endUtc) {
             $ticketAgg = Ticket::query()
                 ->selectRaw("
                     COALESCE(SUM(CASE
@@ -390,7 +396,7 @@ class AdminAnalyticsController extends ApiController
                         WHEN status = 'active' AND source_type = 'admin_reserve'
                         THEN 1 ELSE 0
                     END), 0) as active_reserve_total
-                ", [$startDate, $endDate])
+                ", [$startUtc, $endUtc])
                 ->first();
         } else {
             $ticketAgg = Ticket::query()
@@ -428,7 +434,7 @@ class AdminAnalyticsController extends ApiController
         $directSalesRevenueCents = max(0, $grossCourseSalesCents - $affiliateReferredRevenueCents);
 
         // 40% Affiliate Commissions & Ledger Totals (consolidated from 4 queries -> 1 query)
-        if ($startDate && $endDate) {
+        if ($startUtc && $endUtc) {
             $ledgerAgg = AffiliateLedgerEntry::query()
                 ->where('status', '!=', 'cancelled')
                 ->selectRaw("
@@ -448,7 +454,7 @@ class AdminAnalyticsController extends ApiController
                         WHEN entry_type IN ('payout_debit', 'reversal_debit')
                         THEN amount_cents ELSE 0
                     END), 0) as all_time_debits_cents
-                ", [$startDate, $endDate, $startDate, $endDate])
+                ", [$startUtc, $endUtc, $startUtc, $endUtc])
                 ->first();
         } else {
             $ledgerAgg = AffiliateLedgerEntry::query()
@@ -481,8 +487,8 @@ class AdminAnalyticsController extends ApiController
         $promoterUnpaidCents = max(0, $allTimeCommissionsCents - $allTimeDebitsCents);
 
         $paidPayoutsQuery = AffiliatePayout::query()->whereIn('status', ['completed', 'paid']);
-        if ($startDate && $endDate) {
-            $paidPayoutsQuery->whereBetween('created_at', [$startDate, $endDate]);
+        if ($startUtc && $endUtc) {
+            $paidPayoutsQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
         $promoterPaidCents = (int) $paidPayoutsQuery->sum('amount_cents');
 
@@ -504,14 +510,14 @@ class AdminAnalyticsController extends ApiController
 
         if ($hasTelemetryTables) {
             $liveActiveVisitors = (int) AnalyticsSession::query()
-                ->where('last_activity_at', '>=', $now->copy()->subMinutes(5))
+                ->where('last_activity_at', '>=', $nowUtc->copy()->subMinutes(5))
                 ->count();
 
             $sessionsQuery = AnalyticsSession::query();
             $pageviewsQuery = AnalyticsPageview::query();
-            if ($startDate && $endDate) {
-                $sessionsQuery->whereBetween('started_at', [$startDate, $endDate]);
-                $pageviewsQuery->whereBetween('created_at', [$startDate, $endDate]);
+            if ($startUtc && $endUtc) {
+                $sessionsQuery->whereBetween('started_at', [$startUtc, $endUtc]);
+                $pageviewsQuery->whereBetween('created_at', [$startUtc, $endUtc]);
             }
 
             $sessionSummary = (clone $sessionsQuery)
@@ -593,48 +599,55 @@ class AdminAnalyticsController extends ApiController
                 ->all();
         }
 
-        // 3. Daily Time-Series (Orders, Revenue, Commissions, Tickets, Sessions, Pageviews)
-        $seriesStart = $startDate ? $startDate->copy() : $now->copy()->subDays(13)->startOfDay();
-        $seriesEnd = $endDate ? min($endDate->copy(), $now->copy()->endOfDay()) : $now->copy()->endOfDay();
-        if ($seriesStart->greaterThan($seriesEnd)) {
-            $seriesEnd = $seriesStart->copy()->endOfDay();
+        // 3. Daily Time-Series in KSA (Asia/Riyadh, UTC+03:00)
+        $seriesStartKsa = $startDate ? $startDate->copy()->setTimezone(KsaTime::TIMEZONE)->startOfDay() : $ksaNow->copy()->subDays(13)->startOfDay();
+        $ksaEndCap = $ksaNow->copy()->endOfDay();
+        $seriesEndKsa = $endDate
+            ? ($endDate->copy()->setTimezone(KsaTime::TIMEZONE)->lessThan($ksaEndCap) ? $endDate->copy()->setTimezone(KsaTime::TIMEZONE) : $ksaEndCap)
+            : $ksaEndCap;
+        if ($seriesStartKsa->greaterThan($seriesEndKsa)) {
+            $seriesEndKsa = $seriesStartKsa->copy()->endOfDay();
         }
+        $seriesStartUtc = $seriesStartKsa->copy()->utc();
+        $seriesEndUtc = $seriesEndKsa->copy()->utc();
+        $createdDaySql = KsaTime::sqlDateExpression('created_at');
+        $startedDaySql = KsaTime::sqlDateExpression('started_at');
 
         $ordersByDay = Order::query()
             ->whereIn('status', ['completed', 'paid'])
-            ->whereBetween('created_at', [$seriesStart, $seriesEnd])
-            ->selectRaw('DATE(created_at) as day_date, COUNT(*) as orders_count, COALESCE(SUM(total_amount_cents), 0) as gross_cents, COALESCE(SUM(promotional_tickets_granted), 0) as tickets_count')
-            ->groupBy(DB::raw('DATE(created_at)'))
+            ->whereBetween('created_at', [$seriesStartUtc, $seriesEndUtc])
+            ->selectRaw("{$createdDaySql} as day_date, COUNT(*) as orders_count, COALESCE(SUM(total_amount_cents), 0) as gross_cents, COALESCE(SUM(promotional_tickets_granted), 0) as tickets_count")
+            ->groupBy(DB::raw($createdDaySql))
             ->get()
             ->keyBy('day_date');
 
         $commissionsByDay = AffiliateLedgerEntry::query()
             ->where('entry_type', 'sales_commission')
             ->where('status', '!=', 'cancelled')
-            ->whereBetween('created_at', [$seriesStart, $seriesEnd])
-            ->selectRaw('DATE(created_at) as day_date, COALESCE(SUM(amount_cents), 0) as commission_cents')
-            ->groupBy(DB::raw('DATE(created_at)'))
+            ->whereBetween('created_at', [$seriesStartUtc, $seriesEndUtc])
+            ->selectRaw("{$createdDaySql} as day_date, COALESCE(SUM(amount_cents), 0) as commission_cents")
+            ->groupBy(DB::raw($createdDaySql))
             ->get()
             ->keyBy('day_date');
 
         if ($hasTelemetryTables) {
             $sessionsByDay = AnalyticsSession::query()
-                ->whereBetween('started_at', [$seriesStart, $seriesEnd])
-                ->selectRaw('DATE(started_at) as day_date, COUNT(*) as sessions_count')
-                ->groupBy(DB::raw('DATE(started_at)'))
+                ->whereBetween('started_at', [$seriesStartUtc, $seriesEndUtc])
+                ->selectRaw("{$startedDaySql} as day_date, COUNT(*) as sessions_count")
+                ->groupBy(DB::raw($startedDaySql))
                 ->get()
                 ->keyBy('day_date');
 
             $pageviewsByDay = AnalyticsPageview::query()
-                ->whereBetween('created_at', [$seriesStart, $seriesEnd])
-                ->selectRaw('DATE(created_at) as day_date, COUNT(*) as pageviews_count')
-                ->groupBy(DB::raw('DATE(created_at)'))
+                ->whereBetween('created_at', [$seriesStartUtc, $seriesEndUtc])
+                ->selectRaw("{$createdDaySql} as day_date, COUNT(*) as pageviews_count")
+                ->groupBy(DB::raw($createdDaySql))
                 ->get()
                 ->keyBy('day_date');
         }
 
         $dailySeries = [];
-        $carbonPeriod = CarbonPeriod::create($seriesStart->copy()->startOfDay(), '1 day', $seriesEnd->copy()->startOfDay());
+        $carbonPeriod = CarbonPeriod::create($seriesStartKsa->copy()->startOfDay(), '1 day', $seriesEndKsa->copy()->startOfDay());
         foreach ($carbonPeriod as $day) {
             $dateStr = $day->format('Y-m-d');
             $dayOrderRow = $ordersByDay->get($dateStr);
@@ -668,8 +681,8 @@ class AdminAnalyticsController extends ApiController
         $topCoursesQuery = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->whereIn('orders.status', ['completed', 'paid']);
-        if ($startDate && $endDate) {
-            $topCoursesQuery->whereBetween('orders.created_at', [$startDate, $endDate]);
+        if ($startUtc && $endUtc) {
+            $topCoursesQuery->whereBetween('orders.created_at', [$startUtc, $endUtc]);
         }
         $topCoursesRaw = $topCoursesQuery
             ->selectRaw("
@@ -835,9 +848,9 @@ class AdminAnalyticsController extends ApiController
         return [
             'period_meta' => [
                 'period' => $period,
-                'month' => $monthParam ?: $now->format('Y-m'),
-                'start_date' => $startDate?->toDateString(),
-                'end_date' => $endDate?->toDateString(),
+                'month' => $monthParam ?: $ksaNow->format('Y-m'),
+                'start_date' => $startDate?->copy()->setTimezone(KsaTime::TIMEZONE)->toDateString(),
+                'end_date' => $endDate?->copy()->setTimezone(KsaTime::TIMEZONE)->toDateString(),
                 'available_months' => $availableMonths,
             ],
             'financial' => [

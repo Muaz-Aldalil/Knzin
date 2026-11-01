@@ -3,11 +3,31 @@
 namespace App\Http\Requests\Admin;
 
 use App\Exceptions\ProtectedFieldException;
+use App\Support\KsaTime;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class UpdateDrawRequest extends AdminFormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $normalized = [];
+        foreach (['starts_at', 'ends_at'] as $field) {
+            $raw = $this->input($field);
+            if (is_string($raw) && trim($raw) !== '') {
+                try {
+                    $normalized[$field] = KsaTime::parseToUtc($raw)->toIso8601String();
+                } catch (Throwable) {
+                    // Leave invalid date string intact so the 'date' rule emits a normal 422 error
+                }
+            }
+        }
+
+        if ($normalized !== []) {
+            $this->merge($normalized);
+        }
+    }
     protected const PROTECTED_FIELDS = [
         'server_seed_hash',
         'server_seed_encrypted',

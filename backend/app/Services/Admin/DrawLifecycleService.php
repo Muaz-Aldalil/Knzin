@@ -17,6 +17,7 @@ use App\Notifications\DrawConcludedNotification;
 use App\Notifications\NewPrizeNotification;
 use App\Notifications\WinnerKycNotification;
 use App\Services\TicketMintingService;
+use App\Support\KsaTime;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -125,8 +126,8 @@ class DrawLifecycleService
     {
         return DB::transaction(function () use ($data, $actor, $auditContext) {
             $activateImmediately = filter_var($data['activate_immediately'] ?? false, FILTER_VALIDATE_BOOLEAN);
-            $startsAt = Carbon::parse($data['starts_at']);
-            $endsAt = Carbon::parse($data['ends_at']);
+            $startsAt = KsaTime::parseToUtc($data['starts_at']);
+            $endsAt = KsaTime::parseToUtc($data['ends_at']);
 
             if ($activateImmediately) {
                 if ($startsAt->greaterThan(now())) {
@@ -261,19 +262,19 @@ class DrawLifecycleService
             $isActiveOrLocked = in_array($lockedDraw->status, ['active', 'locked'], true)
                 || in_array($effectiveStatus, ['active', 'locked'], true);
 
+            $newStartsAt = array_key_exists('starts_at', $data) ? KsaTime::parseToUtc($data['starts_at']) : $lockedDraw->starts_at;
+            $newEndsAt = array_key_exists('ends_at', $data) ? KsaTime::parseToUtc($data['ends_at']) : $lockedDraw->ends_at;
+
             // Invariant D4: Schedule dates read-only when a canonical winner exists on non-active draws
             $hasWinner = DrawWinner::where('draw_id', $lockedDraw->id)->exists();
             if ($hasWinner && !$isActiveOrLocked) {
-                if (array_key_exists('starts_at', $data) && $lockedDraw->starts_at && $data['starts_at'] != $lockedDraw->starts_at) {
+                if (array_key_exists('starts_at', $data) && $lockedDraw->starts_at && $newStartsAt && !$newStartsAt->equalTo($lockedDraw->starts_at)) {
                     throw new AdminStateConflictException('Schedule starts_at is read-only after canonical winner record is created.');
                 }
-                if (array_key_exists('ends_at', $data) && $lockedDraw->ends_at && $data['ends_at'] != $lockedDraw->ends_at) {
+                if (array_key_exists('ends_at', $data) && $lockedDraw->ends_at && $newEndsAt && !$newEndsAt->equalTo($lockedDraw->ends_at)) {
                     throw new AdminStateConflictException('Schedule ends_at is read-only after canonical winner record is created.');
                 }
             }
-
-            $newStartsAt = array_key_exists('starts_at', $data) ? Carbon::parse($data['starts_at']) : $lockedDraw->starts_at;
-            $newEndsAt = array_key_exists('ends_at', $data) ? Carbon::parse($data['ends_at']) : $lockedDraw->ends_at;
 
             // Invariant D2: ends_at > starts_at
             if ($newStartsAt && $newEndsAt && $newEndsAt->lessThanOrEqualTo($newStartsAt)) {
@@ -1542,7 +1543,7 @@ class DrawLifecycleService
                 ? trim((string) $data['title_en'])
                 : "{$tierLabelEn} ({$prizeTitleEn})";
 
-            $drawnAt = !empty($data['drawn_at']) ? Carbon::parse($data['drawn_at']) : $now;
+            $drawnAt = !empty($data['drawn_at']) ? KsaTime::parseToUtc($data['drawn_at']) : $now;
 
             $draw = Draw::create([
                 'tier' => $tier,
@@ -1700,7 +1701,7 @@ class DrawLifecycleService
                 $draw->status = $draw->is_published ? 'completed' : 'upcoming';
             }
             if (!empty($data['drawn_at'])) {
-                $parsedDate = Carbon::parse($data['drawn_at']);
+                $parsedDate = KsaTime::parseToUtc($data['drawn_at']);
                 $draw->ends_at = $parsedDate;
                 $winner->drawn_at = $parsedDate;
             }

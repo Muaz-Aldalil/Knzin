@@ -9,6 +9,7 @@ import { ConcludedDrawItem, DrawTier } from '@/types/draws';
 import { DrawCard } from './DrawCard';
 import { AdminMovingBeltStudio } from './AdminMovingBeltStudio';
 import { sanitizeCtaUrl } from '@/lib/safe-url';
+import { formatKsaConcludedDate } from '@/lib/timezone';
 import { countryCodeToFlagEmoji } from '@/components/layout/ActivityTicker';
 import {
   Clock,
@@ -456,10 +457,7 @@ export function DrawsArena() {
                         : t('tierDaily');
                 const cleanTierLabel = formatHallOfFameTierLabel(rawTierLabel);
                 const isTopThree = idx < 3;
-                const formattedDate = new Date(item.concluded_at).toLocaleDateString('en-GB', {
-                  day: '2-digit',
-                  month: 'short',
-                });
+                const formattedDate = formatKsaConcludedDate(item.concluded_at, false);
 
                 return (
                   <div
@@ -599,11 +597,7 @@ export function DrawsArena() {
                         <td className="py-3.5 px-3.5 text-content-secondary whitespace-nowrap">
                           <div className="flex items-center gap-2.5">
                             <bdi dir="ltr" className="tabular-nums text-[11px] text-content-muted">
-                              {new Date(item.concluded_at).toLocaleDateString('en-GB', {
-                                day: '2-digit',
-                                month: 'short',
-                                year: 'numeric',
-                              })}
+                              {formatKsaConcludedDate(item.concluded_at, true)}
                             </bdi>
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />

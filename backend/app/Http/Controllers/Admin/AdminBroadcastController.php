@@ -471,7 +471,7 @@ class AdminBroadcastController extends ApiController
 
         $segment = (string) $request->query('segment', 'all_learners');
         $search = $request->query('search');
-        $dateSlug = now()->format('Y-m-d');
+        $dateSlug = \App\Support\KsaTime::now()->format('Y-m-d');
         $filename = "knzin-subscribers-{$segment}-{$dateSlug}.csv";
 
         $auditContext = AdminFormRequest::fromRequest($request, AdminCapabilities::MANAGE_PLATFORM_SETTINGS);

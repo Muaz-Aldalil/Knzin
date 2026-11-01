@@ -13,6 +13,7 @@ use App\Models\PlatformSetting;
 use App\Models\Ticket;
 use App\Services\PlatformSettingsService;
 use App\Support\AdminCapabilities;
+use App\Support\KsaTime;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\JsonResponse;
@@ -75,13 +76,13 @@ class AdminSettingsController extends ApiController
     {
         $period = (string) $request->query('period', '30d');
         $monthParam = $request->query('month');
-        $now = Carbon::now();
+        $now = KsaTime::now();
 
         $startDate = null;
         $endDate = null;
 
         if ($monthParam && preg_match('/^\d{4}-\d{2}$/', (string) $monthParam) && in_array($period, ['month', 'custom_month'], true)) {
-            $parsedMonth = Carbon::createFromFormat('Y-m-d', "{$monthParam}-01");
+            $parsedMonth = Carbon::createFromFormat('Y-m-d', "{$monthParam}-01", KsaTime::TIMEZONE);
             $startDate = $parsedMonth->copy()->startOfMonth();
             $endDate = $parsedMonth->copy()->endOfMonth();
             $period = 'month';
@@ -110,7 +111,7 @@ class AdminSettingsController extends ApiController
                     break;
                 case 'month':
                     if ($monthParam && preg_match('/^\d{4}-\d{2}$/', (string) $monthParam)) {
-                        $parsedMonth = Carbon::createFromFormat('Y-m-d', "{$monthParam}-01");
+                        $parsedMonth = Carbon::createFromFormat('Y-m-d', "{$monthParam}-01", KsaTime::TIMEZONE);
                         $startDate = $parsedMonth->copy()->startOfMonth();
                         $endDate = $parsedMonth->copy()->endOfMonth();
                     } else {
@@ -127,7 +128,10 @@ class AdminSettingsController extends ApiController
             }
         }
 
-        // Available months for the month picker (last 12 months)
+        $startUtc = $startDate?->copy()->utc();
+        $endUtc = $endDate?->copy()->utc();
+
+        // Available months for the month picker (last 12 months in KSA time)
         $availableMonths = [];
         for ($i = 0; $i < 12; $i++) {
             $availableMonths[] = $now->copy()->subMonthsNoOverflow($i)->format('Y-m');
@@ -135,8 +139,8 @@ class AdminSettingsController extends ApiController
 
         // Completed orders in period
         $ordersQuery = Order::query()->whereIn('status', ['completed', 'paid']);
-        if ($startDate && $endDate) {
-            $ordersQuery->whereBetween('created_at', [$startDate, $endDate]);
+        if ($startUtc && $endUtc) {
+            $ordersQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
 
         $grossCourseSalesCents = (int) (clone $ordersQuery)->sum('total_amount_cents');
@@ -145,10 +149,10 @@ class AdminSettingsController extends ApiController
 
         // Bundle vs Part breakdown
         $itemsQuery = OrderItem::query()
-            ->whereHas('order', function ($q) use ($startDate, $endDate) {
+            ->whereHas('order', function ($q) use ($startUtc, $endUtc) {
                 $q->whereIn('status', ['completed', 'paid']);
-                if ($startDate && $endDate) {
-                    $q->whereBetween('created_at', [$startDate, $endDate]);
+                if ($startUtc && $endUtc) {
+                    $q->whereBetween('created_at', [$startUtc, $endUtc]);
                 }
             });
 
@@ -163,8 +167,8 @@ class AdminSettingsController extends ApiController
                 $q->whereNull('source_type')
                     ->orWhere('source_type', '!=', 'admin_reserve');
             });
-        if ($startDate && $endDate) {
-            $paidTicketsQuery->whereBetween('created_at', [$startDate, $endDate]);
+        if ($startUtc && $endUtc) {
+            $paidTicketsQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
         $mintedPaidTickets = (int) $paidTicketsQuery->count();
         $totalCourseTicketsIssued = max($orderGrantedTickets, $mintedPaidTickets);
@@ -184,8 +188,8 @@ class AdminSettingsController extends ApiController
         $commissionsQuery = AffiliateLedgerEntry::query()
             ->where('entry_type', 'sales_commission')
             ->where('status', '!=', 'cancelled');
-        if ($startDate && $endDate) {
-            $commissionsQuery->whereBetween('created_at', [$startDate, $endDate]);
+        if ($startUtc && $endUtc) {
+            $commissionsQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
 
         $promoterCommission40Cents = (int) (clone $commissionsQuery)->sum('amount_cents');
@@ -193,8 +197,8 @@ class AdminSettingsController extends ApiController
 
         // Paid vs unpaid promoter balances
         $paidPayoutsQuery = AffiliatePayout::query()->whereIn('status', ['completed', 'paid']);
-        if ($startDate && $endDate) {
-            $paidPayoutsQuery->whereBetween('created_at', [$startDate, $endDate]);
+        if ($startUtc && $endUtc) {
+            $paidPayoutsQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
         $promoterPaidCents = (int) $paidPayoutsQuery->sum('amount_cents');
 
@@ -211,32 +215,38 @@ class AdminSettingsController extends ApiController
         // Net platform profit (100% direct + 60% referred = gross - 40% promoter commission)
         $platformNetProfitCents = max(0, $grossCourseSalesCents - $promoterCommission40Cents);
 
-        // Daily series (day-by-day changes inside selected period)
-        $seriesStart = $startDate ? $startDate->copy() : $now->copy()->subDays(13)->startOfDay();
-        $seriesEnd = $endDate ? min($endDate->copy(), $now->copy()->endOfDay()) : $now->copy()->endOfDay();
-        if ($seriesStart->greaterThan($seriesEnd)) {
-            $seriesEnd = $seriesStart->copy()->endOfDay();
+        // Daily series in KSA (Asia/Riyadh, UTC+03:00)
+        $seriesStartKsa = $startDate ? $startDate->copy()->setTimezone(KsaTime::TIMEZONE)->startOfDay() : $now->copy()->subDays(13)->startOfDay();
+        $ksaEndCap = $now->copy()->endOfDay();
+        $seriesEndKsa = $endDate
+            ? ($endDate->copy()->setTimezone(KsaTime::TIMEZONE)->lessThan($ksaEndCap) ? $endDate->copy()->setTimezone(KsaTime::TIMEZONE) : $ksaEndCap)
+            : $ksaEndCap;
+        if ($seriesStartKsa->greaterThan($seriesEndKsa)) {
+            $seriesEndKsa = $seriesStartKsa->copy()->endOfDay();
         }
+        $seriesStartUtc = $seriesStartKsa->copy()->utc();
+        $seriesEndUtc = $seriesEndKsa->copy()->utc();
+        $createdDaySql = KsaTime::sqlDateExpression('created_at');
 
         $ordersByDay = Order::query()
             ->whereIn('status', ['completed', 'paid'])
-            ->whereBetween('created_at', [$seriesStart, $seriesEnd])
-            ->selectRaw('DATE(created_at) as day_date, COUNT(*) as orders_count, COALESCE(SUM(total_amount_cents), 0) as gross_cents')
-            ->groupBy(DB::raw('DATE(created_at)'))
+            ->whereBetween('created_at', [$seriesStartUtc, $seriesEndUtc])
+            ->selectRaw("{$createdDaySql} as day_date, COUNT(*) as orders_count, COALESCE(SUM(total_amount_cents), 0) as gross_cents")
+            ->groupBy(DB::raw($createdDaySql))
             ->get()
             ->keyBy('day_date');
 
         $commissionsByDay = AffiliateLedgerEntry::query()
             ->where('entry_type', 'sales_commission')
             ->where('status', '!=', 'cancelled')
-            ->whereBetween('created_at', [$seriesStart, $seriesEnd])
-            ->selectRaw('DATE(created_at) as day_date, COALESCE(SUM(amount_cents), 0) as commission_cents')
-            ->groupBy(DB::raw('DATE(created_at)'))
+            ->whereBetween('created_at', [$seriesStartUtc, $seriesEndUtc])
+            ->selectRaw("{$createdDaySql} as day_date, COALESCE(SUM(amount_cents), 0) as commission_cents")
+            ->groupBy(DB::raw($createdDaySql))
             ->get()
             ->keyBy('day_date');
 
         $dailySeries = [];
-        $carbonPeriod = CarbonPeriod::create($seriesStart->copy()->startOfDay(), '1 day', $seriesEnd->copy()->startOfDay());
+        $carbonPeriod = CarbonPeriod::create($seriesStartKsa->copy()->startOfDay(), '1 day', $seriesEndKsa->copy()->startOfDay());
         foreach ($carbonPeriod as $day) {
             $dateStr = $day->format('Y-m-d');
             $dayOrderRow = $ordersByDay->get($dateStr);

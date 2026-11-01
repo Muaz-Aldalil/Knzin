@@ -6,6 +6,11 @@ import { DrawRecord } from '@/types/admin';
 import { CreateDrawPayload, UpdateDrawPayload } from '@/hooks/admin/useAdminDraws';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { uploadAdminImage, validateLocalImageFile } from '@/lib/api/media';
+import {
+  toKsaDateTimeInputValue,
+  ksaDateTimeInputToIso,
+  parseKsaDateTimeToMs,
+} from '@/lib/timezone';
 import { DrawCard } from '@/components/draws/DrawCard';
 import { Sparkles, Loader2, Gift, Zap, Upload, ImageIcon, X, Link2, Eye, EyeOff } from 'lucide-react';
 
@@ -16,18 +21,14 @@ interface DrawFormProps {
 }
 
 export function toLocalDateTimeInputValue(input?: string | Date): string {
-  const date = input ? new Date(input) : new Date();
-  const validDate = Number.isNaN(date.getTime()) ? new Date() : date;
-  const tzOffsetMs = validDate.getTimezoneOffset() * 60000;
-  return new Date(validDate.getTime() - tzOffsetMs).toISOString().slice(0, 16);
+  return toKsaDateTimeInputValue(input);
 }
 
 export function defaultEndsAtForTier(
   drawTier: 'hourly' | 'daily' | 'weekly' | 'monthly',
   startLocalValue?: string
 ): string {
-  const parsedStart = startLocalValue ? new Date(startLocalValue) : new Date();
-  const baseMs = Number.isNaN(parsedStart.getTime()) ? Date.now() : parsedStart.getTime();
+  const baseMs = parseKsaDateTimeToMs(startLocalValue);
   const durationMs =
     drawTier === 'hourly'
       ? 3600 * 1000
@@ -36,7 +37,7 @@ export function defaultEndsAtForTier(
         : drawTier === 'weekly'
           ? 7 * 24 * 3600 * 1000
           : 30 * 24 * 3600 * 1000;
-  return toLocalDateTimeInputValue(new Date(baseMs + durationMs));
+  return toKsaDateTimeInputValue(baseMs + durationMs);
 }
 
 export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormProps) {
@@ -109,11 +110,11 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
     const payload: any = {
       title_ar: titleAr.trim(),
       title_en: titleEn.trim(),
-      starts_at: new Date(startsAt).toISOString(),
-      ends_at: new Date(endsAt).toISOString(),
     };
 
     if (!isEditing) {
+      payload.starts_at = ksaDateTimeInputToIso(startsAt);
+      payload.ends_at = ksaDateTimeInputToIso(endsAt);
       payload.tier = tier;
       payload.execution_type = executionType;
       payload.activate_immediately = activateImmediately;
@@ -121,6 +122,20 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
       if (prizeTitleAr.trim()) payload.prize_title_ar = prizeTitleAr.trim();
       if (prizeTitleEn.trim()) payload.prize_title_en = prizeTitleEn.trim();
       if (prizeImageUrl.trim()) payload.prize_image_url = prizeImageUrl.trim();
+    } else {
+      const initialStartsKsa = initialDraw?.starts_at
+        ? toKsaDateTimeInputValue(initialDraw.starts_at)
+        : '';
+      const initialEndsKsa = initialDraw?.ends_at
+        ? toKsaDateTimeInputValue(initialDraw.ends_at)
+        : '';
+
+      if (startsAt !== initialStartsKsa) {
+        payload.starts_at = ksaDateTimeInputToIso(startsAt);
+      }
+      if (endsAt !== initialEndsKsa) {
+        payload.ends_at = ksaDateTimeInputToIso(endsAt);
+      }
     }
 
     await onSubmit(payload);
@@ -179,8 +194,8 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
                   (isAr ? 'عنوان السحب المباشر' : 'Live Draw Title'),
                 status: 'active',
                 execution_type: executionType,
-                starts_at: new Date(startsAt || Date.now()).toISOString(),
-                ends_at: new Date(endsAt || Date.now() + 86400000).toISOString(),
+                starts_at: ksaDateTimeInputToIso(startsAt, Date.now()),
+                ends_at: ksaDateTimeInputToIso(endsAt, Date.now() + 86400000),
                 badge_label: tier,
                 prize: {
                   title:
@@ -273,43 +288,71 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="text-xs font-bold text-content-primary block mb-1">
-            {isAr ? 'تاريخ ووقت البدء:' : 'Start Date & Time:'}
-          </label>
-          <input
-            type="datetime-local"
-            required
-            disabled={isScheduleLocked}
-            value={startsAt}
-            onChange={(e) => {
-              const nextStarts = e.target.value;
-              setStartsAt(nextStarts);
-              if (!isEditing && !hasCustomEndsAt) {
-                setEndsAt(defaultEndsAtForTier(tier, nextStarts));
-              }
-            }}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
-            data-testid="input-draw-starts-at"
-          />
+      <div className="space-y-2">
+        <div
+          className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-xs font-semibold text-content-secondary"
+          data-testid="draw-schedule-ksa-timezone-notice"
+        >
+          <span>
+            {isAr
+              ? 'جميع مواعيد السحب والعداد التنازلي مضبوطة بتوقيت السعودية'
+              : 'All draw schedules and countdown timers are locked to KSA Time'}
+          </span>
+          <bdi dir="ltr" className="font-mono font-bold text-primary tabular-nums">
+            (UTC+3)
+          </bdi>
         </div>
-        <div>
-          <label className="text-xs font-bold text-content-primary block mb-1">
-            {isAr ? 'تاريخ ووقت الإغلاق (العداد التنازلي):' : 'End Date & Time (Countdown Target):'}
-          </label>
-          <input
-            type="datetime-local"
-            required
-            disabled={isScheduleLocked}
-            value={endsAt}
-            onChange={(e) => {
-              setHasCustomEndsAt(true);
-              setEndsAt(e.target.value);
-            }}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
-            data-testid="input-draw-ends-at"
-          />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-bold text-content-primary block mb-1">
+              {isAr ? (
+                <>
+                  تاريخ ووقت البدء (بتوقيت السعودية <bdi dir="ltr">UTC+3</bdi>):
+                </>
+              ) : (
+                'Start Date & Time (KSA Time UTC+3):'
+              )}
+            </label>
+            <input
+              type="datetime-local"
+              required
+              disabled={isScheduleLocked}
+              value={startsAt}
+              onChange={(e) => {
+                const nextStarts = e.target.value;
+                setStartsAt(nextStarts);
+                if (!isEditing && !hasCustomEndsAt) {
+                  setEndsAt(defaultEndsAtForTier(tier, nextStarts));
+                }
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
+              data-testid="input-draw-starts-at"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-content-primary block mb-1">
+              {isAr ? (
+                <>
+                  تاريخ ووقت الإغلاق — العداد التنازلي (بتوقيت السعودية <bdi dir="ltr">UTC+3</bdi>):
+                </>
+              ) : (
+                'End Date & Time — Countdown Target (KSA Time UTC+3):'
+              )}
+            </label>
+            <input
+              type="datetime-local"
+              required
+              disabled={isScheduleLocked}
+              value={endsAt}
+              onChange={(e) => {
+                setHasCustomEndsAt(true);
+                setEndsAt(e.target.value);
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary font-mono text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
+              data-testid="input-draw-ends-at"
+            />
+          </div>
         </div>
       </div>
 

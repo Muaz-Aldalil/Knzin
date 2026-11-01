@@ -13,6 +13,7 @@ import {
   AdminAnimatedContent,
 } from '@/components/admin/AdminAnimatedTabs';
 import { ApiError, getApiBaseUrl } from '@/lib/api-client';
+import { formatKsaDateYmd } from '@/lib/timezone';
 import {
   BarChart3,
   Calendar,
@@ -116,7 +117,7 @@ export default function AdminAnalyticsPage() {
       const blob = await response.blob();
       const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = formatKsaDateYmd();
       link.href = downloadUrl;
       link.download = `knzin-analytics-${selectedPeriod}-${dateStr}.csv`;
       document.body.appendChild(link);

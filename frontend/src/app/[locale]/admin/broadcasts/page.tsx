@@ -13,6 +13,7 @@ import {
 } from '@/components/admin/AdminAnimatedTabs';
 import { ApiError, apiClient, getApiBaseUrl } from '@/lib/api-client';
 import { formatDate } from '@/lib/admin/format';
+import { formatKsaDateYmd } from '@/lib/timezone';
 import {
   Megaphone,
   Users,
@@ -361,7 +362,7 @@ export default function AdminBroadcastsPage() {
       const blob = await response.blob();
       const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = formatKsaDateYmd();
       link.href = downloadUrl;
       link.download = `knzin-subscribers-${selectedSubscriberSegment}-${dateStr}.csv`;
       document.body.appendChild(link);

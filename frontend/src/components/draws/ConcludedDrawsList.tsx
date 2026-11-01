@@ -7,6 +7,7 @@ import { ConcludedDrawItem } from '@/types/draws';
 import { SeedCommitmentBadge } from './SeedCommitmentBadge';
 import { Trophy, ExternalLink, CheckCircle2, Ticket, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
 import { sanitizeCtaUrl } from '@/lib/safe-url';
+import { formatKsaConcludedDate } from '@/lib/timezone';
 import { countryCodeToFlagEmoji } from '@/components/layout/ActivityTicker';
 
 interface ConcludedDrawsListProps {
@@ -114,11 +115,7 @@ export function ConcludedDrawsList({ draws, className = '' }: ConcludedDrawsList
                     </span>
                     <span className="text-muted-foreground tabular-nums text-[11px]">
                       <bdi dir="ltr">
-                        {new Date(item.concluded_at).toLocaleDateString('en-GB', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
+                        {formatKsaConcludedDate(item.concluded_at, true)}
                       </bdi>
                     </span>
                   </div>

@@ -22,6 +22,7 @@ import {
   getLastFeedbackTimestamp,
 } from '@/components/admin/AdminFeedbackContext';
 import { getUserErrorMessage } from '@/lib/user-error';
+import { KSA_TIMEZONE } from '@/lib/timezone';
 import { useCmsLiveDraft, setCmsLiveDraft } from '@/hooks/admin/useAdminCms';
 import { HeroGrandPrizeCountdown } from '@/components/draws/HeroGrandPrizeCountdown';
 import { LatestThreeWinnersRow } from '@/components/draws/LatestThreeWinnersRow';
@@ -969,10 +970,13 @@ export function CmsFormLayout({
           {updatedAt && (
             <span className="text-xs text-content-muted hidden sm:inline-block tabular-nums">
               {isAr ? 'آخر تحديث: ' : 'Updated: '}
-              {new Date(updatedAt).toLocaleTimeString(locale, {
+              {new Intl.DateTimeFormat(isAr ? 'ar' : 'en-US', {
+                timeZone: KSA_TIMEZONE,
+                calendar: 'gregory',
+                numberingSystem: 'latn',
                 hour: '2-digit',
                 minute: '2-digit',
-              })}
+              }).format(new Date(updatedAt))}
             </span>
           )}
 

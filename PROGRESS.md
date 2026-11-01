@@ -1,13 +1,31 @@
 # Engineering Progress & Working State (KNZiN)
 
 ## 1. Executive Status
-- **Current Milestone**: `User-Friendly Bilingual Error Handling & Technical-Leak Firewall (DEC-025)` (alongside `038` & `039` in active working tree)
+- **Current Milestone**: `KSA (Asia/Riyadh, UTC+03:00) Draw Schedule & Unified Admin Dashboard Clock (DEC-026)`
 - **Status**: `READY_FOR_ACCEPTANCE`
-- **Last Updated**: 2026-11-01T17:00:00+02:00
+- **Last Updated**: 2026-11-01T18:01:00+02:00
 
 ---
 
-## 2. User-Friendly Bilingual Error Handling & CWE-209 Technical-Leak Firewall (`DEC-025` — `Frontend + Backend`)
+## 2. KSA (`Asia/Riyadh`, `UTC+03:00`) Draw Schedule & Unified Admin Dashboard Clock (`DEC-026` — `Frontend + Backend`, `0` Migrations)
+- **Backend KSA Boundary Normalization & DST-Free SQL Day Bucketing (`8` files: `1` Created, `7` Modified)**:
+  - Created `backend/app/Support/KsaTime.php` (`KsaTime::now()`, `KsaTime::parseToUtc()`, `KsaTime::sqlDateExpression()` using `DATE(DATE_ADD(col, INTERVAL 3 HOUR))` on MySQL/MariaDB and `DATE(col, '+3 hours')` on SQLite).
+  - Updated `StoreDrawRequest.php`, `UpdateDrawRequest.php`, and `DrawLifecycleService.php` so naive schedule strings normalize as `Asia/Riyadh` -> canonical UTC while preserving explicit offsets (`+03:00`, `Z`), and fixed Invariant D4 lock comparison to evaluate UTC `Carbon` instants.
+  - Updated `AdminAnalyticsController.php`, `AdminSettingsController.php`, and `AdminBroadcastController.php` so period bounds, `->copy()->utc()` PDO `whereBetween` bindings, `daily_series` grouping, and CSV export date slugs operate on `Asia/Riyadh` while keeping `APP_TIMEZONE=UTC` and MySQL storage in canonical UTC.
+  - Added `test_draw_schedule_and_admin_analytics_operate_on_ksa_timezone_while_storing_utc` in `AdminDrawsSwitchboardAndWinnersTest.php`.
+- **Frontend Browser-OS-Independent KSA Math & Admin-Only Timezone Labels (`10` files: `2` Created, `8` Modified)**:
+  - Created `frontend/src/lib/timezone.ts` (`toKsaDateTimeInputValue`, `ksaDateTimeInputToIso`, `formatKsaDateYmd`, `formatKsaConcludedDate`) and `frontend/src/tests/KsaTimezoneDrawsAndAdminInvariants.test.ts`.
+  - Locked `formatDate()` in `frontend/src/lib/admin/format.ts` and `CmsFormLayout.tsx` to `timeZone: 'Asia/Riyadh'`, `calendar: 'gregory'`, and `numberingSystem: 'latn'` across all Admin Dashboard tables/timestamps, and updated CSV export filename slugs in `admin/analytics/page.tsx` and `admin/broadcasts/page.tsx`.
+  - Wired `DrawForm.tsx` and Quick-Add (`admin/draws/page.tsx`) to `Asia/Riyadh` (`UTC+3`) with Admin-only bilingual timezone indicators (`بتوقيت السعودية (UTC+3)` / `KSA Time (UTC+3)`), while formatting concluded dates in `DrawsArena.tsx` and `ConcludedDrawsList.tsx` in `Asia/Riyadh` with zero country names (`MASTER.md` Law 4).
+- **Verification (`VERIFIED & PASSING`)**:
+  - [x] `php vendor/phpunit/phpunit/phpunit -c phpunit.xml tests/Feature/Admin/AdminDrawsSwitchboardAndWinnersTest.php tests/Feature/Admin/AdminDrawEditingBoundariesTest.php tests/Feature/Admin/AdminDrawLifecycleTest.php tests/Feature/AdminAnalyticsAndTelemetryTest.php tests/Feature/DrawEffectiveStatusTest.php tests/Feature/DrawApiTest.php` + `DrawTracksAndFinancialAnalyticsTest --filter test_period_filtered_financial_and_daily_breakdown_analytics` — **`15 / 15 passed (394 assertions, 0 errors, 0 failures)`**.
+  - [x] `php artisan route:cache; php artisan route:clear` — **`Routes cached successfully.` + `Route cache cleared successfully.`**.
+  - [x] `npx tsc --noEmit` (in `frontend/`) — **`0` TypeScript errors**.
+  - [x] `node --import tsx --test src/tests/KsaTimezoneDrawsAndAdminInvariants.test.ts src/tests/AdminMovingBeltAndCleanRaffle.test.ts src/tests/DrawTracksAndMarketingUiInvariants.test.ts src/tests/DrawsCountdownInvariants.test.ts src/tests/AdminCmsThreePagesAndDrawSwitchboardInvariants.test.ts` (+ cross-OS `$env:TZ='UTC'` & `$env:TZ='America/New_York'`) — **`30 / 30 passed across 8 suites (`0` failures)`**.
+
+---
+
+## 2.1 User-Friendly Bilingual Error Handling & CWE-209 Technical-Leak Firewall (`DEC-025` — `Frontend + Backend`)
 - **Backend Bilingual Locale & Exception Firewall (`13` files: `3` Created, `10` Modified)**:
   - Created `SetApiLocale` middleware (`X-Locale` -> `Accept-Language` resolution), `backend/lang/ar/validation.php` (full Arabic validation rules & KNZiN field attributes), and `BackendUserFriendlyErrorsTest.php`.
   - Localized all JSend exception renderers in `backend/bootstrap/app.php` (`401`, `403`, `404` `ModelNotFoundException` class-name scrub, `405`, `409`, `413`, `422`, `429`, `500` `QueryException`/`Throwable` scrub) and localized remaining hardcoded English messages across `EnsureAdminPrincipal`, `EnsureAdminCapability`, `AdminFormRequest`, `AffiliatePayoutController`, `AffiliatePayoutService`, `NotificationController`, `LessonPlaybackController`, `MediaProtectionService`, and `GoogleAuthService`.

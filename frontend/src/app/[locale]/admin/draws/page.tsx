@@ -14,6 +14,7 @@ import {
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { formatDate } from '@/lib/admin/format';
+import { toKsaDateTimeInputValue, ksaDateTimeInputToIso } from '@/lib/timezone';
 import { uploadAdminImage, validateLocalImageFile } from '@/lib/api/media';
 import {
   Sparkles,
@@ -80,7 +81,7 @@ export default function AdminDrawsPage() {
   const [isUploadingQuickImage, setIsUploadingQuickImage] = useState(false);
   const quickFileInputRef = useRef<HTMLInputElement | null>(null);
   const [quickEndsAt, setQuickEndsAt] = useState(() =>
-    new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16)
+    toKsaDateTimeInputValue(Date.now() + 7 * 86400000)
   );
 
   const handleQuickImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -164,7 +165,7 @@ export default function AdminDrawsPage() {
         tier: quickTier,
         execution_type: quickExecution,
         starts_at: new Date().toISOString(),
-        ends_at: new Date(quickEndsAt).toISOString(),
+        ends_at: ksaDateTimeInputToIso(quickEndsAt, Date.now() + 86400000),
         activate_immediately: true,
         prize_valuation_usd: Math.max(1, Number(quickPrizeUsd) || defaultUsdForTier(quickTier)),
         prize_image_url: quickPrizeImageUrl.trim() || undefined,
@@ -308,7 +309,7 @@ export default function AdminDrawsPage() {
     },
     {
       key: 'dates',
-      header: isAr ? 'موعد السحب' : 'Draw Schedule',
+      header: isAr ? 'موعد السحب (بتوقيت السعودية)' : 'Draw Schedule (KSA UTC+3)',
       render: (item) => (
         <div className="text-xs text-content-secondary">
           <span className="font-semibold text-content-primary block">
@@ -446,7 +447,13 @@ export default function AdminDrawsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-xl bg-surface-elevated/60 text-xs">
           <div>
             <span className="text-[11px] text-content-muted block">
-              {isAr ? 'موعد السحب' : 'Draw End Time'}
+              {isAr ? (
+                <>
+                  موعد السحب (بتوقيت السعودية <bdi dir="ltr">UTC+3</bdi>)
+                </>
+              ) : (
+                'Draw End Time (KSA UTC+3)'
+              )}
             </span>
             <span className="text-[11px] font-semibold text-content-primary block mt-0.5">
               {formatDate(item.ends_at, locale)}
@@ -643,7 +650,7 @@ export default function AdminDrawsPage() {
                       status: 'active',
                       execution_type: quickExecution,
                       starts_at: new Date().toISOString(),
-                      ends_at: new Date(quickEndsAt || Date.now() + 86400000).toISOString(),
+                      ends_at: ksaDateTimeInputToIso(quickEndsAt, Date.now() + 86400000),
                       badge_label: quickTier,
                       prize: {
                         title:
@@ -745,7 +752,13 @@ export default function AdminDrawsPage() {
 
               <div>
                 <label className="text-xs font-bold text-content-secondary block mb-1">
-                  {isAr ? 'موعد انتهاء العداد التنازلي' : 'Countdown End Time'}
+                  {isAr ? (
+                    <>
+                      موعد انتهاء العداد التنازلي (بتوقيت السعودية <bdi dir="ltr">UTC+3</bdi>)
+                    </>
+                  ) : (
+                    'Countdown End Time (KSA Time UTC+3)'
+                  )}
                 </label>
                 <input
                   type="datetime-local"

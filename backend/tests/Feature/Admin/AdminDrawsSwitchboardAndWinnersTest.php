@@ -192,4 +192,73 @@ class AdminDrawsSwitchboardAndWinnersTest extends TestCase
         $goodUploadRes->assertStatus(200);
         $this->assertStringContainsString('/storage/prizes/', $goodUploadRes->json('data.url'));
     }
+
+    public function test_draw_schedule_and_admin_analytics_operate_on_ksa_timezone_while_storing_utc(): void
+    {
+        $headers = $this->createAdminHeaders();
+
+        // 1. Naive 10:00 AM KSA schedule string ('2027-05-01T10:00') must persist as 07:00:00 UTC
+        $createRes = $this->withHeaders($headers)->postJson('/api/v1/admin/draws', [
+            'tier' => 'monthly',
+            'execution_type' => 'automated_electronic',
+            'title_ar' => 'سحب الساعة العاشرة صباحاً بتوقيت السعودية',
+            'title_en' => 'Monthly 10 AM KSA Draw',
+            'starts_at' => '2027-04-01T10:00',
+            'ends_at' => '2027-05-01T10:00',
+            'activate_immediately' => false,
+            'prize_valuation_usd' => 100000,
+        ]);
+
+        $createRes->assertStatus(201);
+        $draw = Draw::findOrFail($createRes->json('data.id'));
+        $this->assertSame('2027-04-01 07:00:00', $draw->starts_at->copy()->utc()->format('Y-m-d H:i:s'));
+        $this->assertSame('2027-05-01 07:00:00', $draw->ends_at->copy()->utc()->format('Y-m-d H:i:s'));
+
+        // 2. Explicit +03:00 ISO string ('2027-05-01T10:00:00+03:00') must also persist as 07:00:00 UTC
+        $updateRes = $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$draw->id}", [
+            'ends_at' => '2027-05-02T10:00:00+03:00',
+        ]);
+        $updateRes->assertStatus(200);
+        $this->assertSame('2027-05-02 07:00:00', $draw->fresh()->ends_at->copy()->utc()->format('Y-m-d H:i:s'));
+
+        // 3. Order completed at 01:30 AM KSA (22:30 UTC previous calendar day) buckets into the KSA calendar day
+        $ksaToday = \App\Support\KsaTime::now()->format('Y-m-d');
+        $ksaOneThirtyAmUtc = Carbon::parse("{$ksaToday} 01:30:00", 'Asia/Riyadh')->utc();
+
+        Carbon::setTestNow(Carbon::parse("{$ksaToday} 12:00:00", 'Asia/Riyadh')->utc());
+        try {
+            $buyer = User::factory()->create(['status' => 'active']);
+            $order = \App\Models\Order::create([
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'order_number' => 'ORD-KSA-0130',
+                'user_id' => $buyer->id,
+                'total_amount_cents' => 1000,
+                'currency' => 'USD',
+                'exchange_rate' => 1.0000,
+                'paid_amount_gateway' => 1000,
+                'display_price_label' => '$10.00 USD',
+                'promotional_tickets_granted' => 12,
+                'status' => 'completed',
+                'tickets_status' => 'completed',
+                'idempotency_key' => 'idem_ksa_0130',
+                'legal_terms_agreed' => true,
+                'terms_agreed_ip' => '127.0.0.1',
+            ]);
+            \Illuminate\Support\Facades\DB::table('orders')
+                ->where('id', $order->id)
+                ->update([
+                    'created_at' => $ksaOneThirtyAmUtc->format('Y-m-d H:i:s'),
+                    'updated_at' => $ksaOneThirtyAmUtc->format('Y-m-d H:i:s'),
+                ]);
+
+            $analyticsRes = $this->withHeaders($headers)->getJson('/api/v1/admin/analytics?period=today');
+            $analyticsRes->assertStatus(200)
+                ->assertJsonPath('data.period_meta.start_date', $ksaToday)
+                ->assertJsonPath('data.financial.gross_revenue_cents', 1000)
+                ->assertJsonPath('data.daily_series.0.date', $ksaToday)
+                ->assertJsonPath('data.daily_series.0.gross_sales_cents', 1000);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }
