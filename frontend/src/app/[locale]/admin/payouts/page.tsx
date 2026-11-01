@@ -301,7 +301,7 @@ export default function AdminPayoutsPage() {
     <AdminGuard requiredCapability="settle_affiliate_payout">
       <div className="space-y-6" data-testid="admin-payouts-page">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-content-primary flex items-center gap-3">
               <BadgeDollarSign className="w-7 h-7 text-primary" />
@@ -314,11 +314,11 @@ export default function AdminPayoutsPage() {
             </p>
           </div>
 
-          {/* Status Filter Tabs */}
+          {/* Status Filter Tabs (Wraps onto 2 balanced visible rows on mobile; 1 row on desktop) */}
           <div
             ref={statusTrackRef}
             role="tablist"
-            className="relative flex items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs max-w-full overflow-x-auto scrollbar-none self-start sm:self-auto"
+            className="relative w-full sm:w-auto flex flex-wrap sm:inline-flex xl:flex-nowrap items-center gap-1 bg-surface-elevated p-1 rounded-xl text-xs self-stretch sm:self-start xl:self-auto"
             data-testid="admin-payouts-status-tabs"
           >
             <AdminSlidingPill
@@ -342,8 +342,9 @@ export default function AdminPayoutsPage() {
                   role="tab"
                   aria-selected={isActive}
                   data-active-tab={isActive ? 'true' : 'false'}
+                  data-testid={`admin-payouts-tab-${tab.id}`}
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`relative z-20 px-3 py-1.5 rounded-lg font-semibold transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`relative z-20 flex-1 sm:flex-initial inline-flex items-center justify-center px-3 py-2 sm:py-1.5 rounded-lg font-semibold transition-colors duration-200 whitespace-nowrap cursor-pointer ${
                     isActive
                       ? statusSlider.ready
                         ? 'bg-transparent text-white'
