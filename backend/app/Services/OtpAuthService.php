@@ -567,8 +567,9 @@ class OtpAuthService
 
     /**
      * Validate a 6-digit OTP code without creating a learner session (used internally by AdminAuthService).
+     * When `$consume` is false, verifies the code in constant time without evicting it from cache yet.
      */
-    public function consumeAndValidateOtpCode(string $email, string $code): void
+    public function consumeAndValidateOtpCode(string $email, string $code, bool $consume = true): void
     {
         $normalizedEmail = strtolower(trim($email));
         $cacheKey = 'otp_auth:' . sha1($normalizedEmail);
@@ -598,7 +599,9 @@ class OtpAuthService
             ]);
         }
 
-        Cache::forget($cacheKey);
+        if ($consume) {
+            Cache::forget($cacheKey);
+        }
     }
 
     /**

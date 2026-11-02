@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ApiError } from '../lib/api-client';
+import { extractSecurityQuestionFieldErrors } from '../components/ui/field-error';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -103,6 +105,9 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
 
   it('implements dedicated Admin Login Portal at /admin/login with Email+Password, 3 Security Questions, Dual-Verified Password Restore, and Inline Field Errors', () => {
     const adminLoginSrc = readSrc('app/[locale]/admin/login/page.tsx');
+    const learnerLoginSrc = readSrc('app/[locale]/auth/login/page.tsx');
+    const fieldErrorSrc = readSrc('components/ui/field-error.tsx');
+
     assert.ok(adminLoginSrc.includes("'/admin/auth/login'"));
     assert.ok(adminLoginSrc.includes("'/admin/auth/verify-questions'"));
     assert.ok(adminLoginSrc.includes("'/admin/auth/password/forgot'"));
@@ -113,6 +118,14 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
     assert.ok(!adminLoginSrc.includes('DeveloperAttribution'));
     assert.ok(adminLoginSrc.includes('FieldError'));
     assert.ok(adminLoginSrc.includes('scrollToFieldError'));
+    assert.ok(adminLoginSrc.includes('extractSecurityQuestionFieldErrors'));
+    assert.ok(learnerLoginSrc.includes('extractSecurityQuestionFieldErrors'));
+    assert.ok(fieldErrorSrc.includes('export function extractSecurityQuestionFieldErrors'));
+    assert.ok(fieldErrorSrc.includes('failed_question_indices'));
+    assert.ok(
+      !adminLoginSrc.includes('setFieldErrors({ reset_answer_1: errMessage })'),
+      'Admin password reset must not hardcode reset_answer_1 when another question is wrong'
+    );
     assert.ok(
       (adminLoginSrc.includes('window.location.href = `/${locale}`;') || adminLoginSrc.includes("window.location.href = dest === '/' ? `/${locale}` : `/${locale}${dest}`;")),
       'Admin login must direct the authenticated admin to the main page (/${locale}) rather than forcing /admin'
@@ -128,5 +141,50 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
     assert.ok(adminGuardSrc.includes('/admin/login'));
     assert.ok(adminShellSrc.includes('/admin/login?expired=1'));
     assert.ok(adminShellSrc.includes('/admin/login?logged_out=1'));
+  });
+
+  it('maps wrong security question errors strictly to the wrong question input field(s) instead of question #1', () => {
+    // Case 1: Question 1 is right, Question 2 is wrong, Question 3 is right
+    const errQ2Only = new ApiError(
+      'The wrong answer. You have 4 times left.',
+      'ERR_ADMIN_QUESTIONS_FAILED',
+      401,
+      { answer_2: ['The wrong answer. You have 4 times left.'] },
+      { failed_question_indices: [2], remaining_attempts: 4 }
+    );
+
+    const mappedQ2 = extractSecurityQuestionFieldErrors(
+      errQ2Only,
+      'The wrong answer. You have 4 times left.',
+      'answer_',
+      'admin-q-'
+    );
+    assert.equal(mappedQ2.fieldErrors.answer_1, undefined, 'Correct Question 1 must not show an error');
+    assert.equal(mappedQ2.fieldErrors.answer_2, 'The wrong answer. You have 4 times left.');
+    assert.equal(mappedQ2.fieldErrors.answer_3, undefined, 'Correct Question 3 must not show an error');
+    assert.equal(mappedQ2.firstInputId, 'admin-q-2', 'Focus must scroll to Question 2 input');
+
+    // Case 2: Question 1 is right, Question 2 and Question 3 are both wrong
+    const errQ2AndQ3 = new ApiError(
+      'الإجابة غير صحيحة. المحاولات المتبقية: 3.',
+      'ERR_ADMIN_QUESTIONS_FAILED',
+      401,
+      {
+        answer_2: ['الإجابة غير صحيحة. المحاولات المتبقية: 3.'],
+        answer_3: ['الإجابة غير صحيحة. المحاولات المتبقية: 3.'],
+      },
+      { failed_question_indices: [2, 3], remaining_attempts: 3 }
+    );
+
+    const mappedQ2Q3 = extractSecurityQuestionFieldErrors(
+      errQ2AndQ3,
+      'الإجابة غير صحيحة. المحاولات المتبقية: 3.',
+      'reset_answer_',
+      'reset-q-'
+    );
+    assert.equal(mappedQ2Q3.fieldErrors.reset_answer_1, undefined);
+    assert.equal(mappedQ2Q3.fieldErrors.reset_answer_2, 'الإجابة غير صحيحة. المحاولات المتبقية: 3.');
+    assert.equal(mappedQ2Q3.fieldErrors.reset_answer_3, 'الإجابة غير صحيحة. المحاولات المتبقية: 3.');
+    assert.equal(mappedQ2Q3.firstInputId, 'reset-q-2');
   });
 });

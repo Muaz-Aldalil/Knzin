@@ -609,8 +609,9 @@ class AdminAuthService
                     ));
 
                     if ($ansText === '' || $qText === '') {
+                        $fieldKey = $qText === '' ? "question_{$idx}" : "answer_{$idx}";
                         throw ValidationException::withMessages([
-                            'answers' => ["يرجى إدخال السؤال والإجابة رقم {$idx} بشكل كامل."],
+                            $fieldKey => ["يرجى إدخال السؤال والإجابة رقم {$idx} بشكل كامل."],
                         ]);
                     }
 
@@ -636,28 +637,19 @@ class AdminAuthService
             }
 
             $normalizedMap = $this->extractIndexedAnswers($answers);
-            $allPassed = true;
+            $failedIndices = [];
 
             foreach ($storedQuestions as $question) {
-                $candidate = (string) ($normalizedMap[$question->question_index] ?? '');
+                $qIdx = (int) $question->question_index;
+                $candidate = (string) ($normalizedMap[$qIdx] ?? '');
                 if ($candidate === '' || !$question->verifyAnswer($candidate)) {
-                    $allPassed = false;
+                    $failedIndices[] = $qIdx;
                 }
             }
 
-            if (!$allPassed) {
+            if (!empty($failedIndices)) {
                 $remaining = $this->recordFailedAttempt($normalizedEmail);
-                throw new HttpResponseException(response()->json([
-                    'status' => 'fail',
-                    'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
-                    'message' => "إجابات الأسئلة الأمنية غير صحيحة. المحاولات المتبقية: {$remaining}.",
-                    'remaining_attempts' => $remaining,
-                    'error' => [
-                        'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
-                        'message' => "إجابات الأسئلة الأمنية غير صحيحة. المحاولات المتبقية: {$remaining}.",
-                        'remaining_attempts' => $remaining,
-                    ],
-                ], 401));
+                $this->throwFailedSecurityQuestions($remaining, $failedIndices);
             }
         }
 
@@ -785,8 +777,9 @@ class AdminAuthService
                     ));
 
                     if ($ansText === '' || $qText === '') {
+                        $fieldKey = $qText === '' ? "question_{$idx}" : "answer_{$idx}";
                         throw ValidationException::withMessages([
-                            'answers' => ["يرجى إدخال السؤال والإجابة رقم {$idx} بشكل كامل."],
+                            $fieldKey => ["يرجى إدخال السؤال والإجابة رقم {$idx} بشكل كامل."],
                         ]);
                     }
 
@@ -808,33 +801,28 @@ class AdminAuthService
                 ]);
             });
         } else {
+            // Verify the 6-digit Email OTP in constant time first (without consuming it yet)
+            // so unauthenticated callers without a valid email OTP cannot probe per-question answers.
+            $this->otpAuthService->consumeAndValidateOtpCode($normalizedEmail, $otpCode, false);
+
             $normalizedMap = $this->extractIndexedAnswers($answers);
-            $allPassed = true;
+            $failedIndices = [];
 
             foreach ($storedQuestions as $question) {
-                $candidate = (string) ($normalizedMap[$question->question_index] ?? '');
+                $qIdx = (int) $question->question_index;
+                $candidate = (string) ($normalizedMap[$qIdx] ?? '');
                 if ($candidate === '' || !$question->verifyAnswer($candidate)) {
-                    $allPassed = false;
+                    $failedIndices[] = $qIdx;
                 }
             }
 
-            if (!$allPassed) {
+            if (!empty($failedIndices)) {
                 $remaining = $this->recordFailedAttempt($normalizedEmail);
-                throw new HttpResponseException(response()->json([
-                    'status' => 'fail',
-                    'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
-                    'message' => "إجابات الأسئلة الأمنية غير صحيحة. المحاولات المتبقية: {$remaining}.",
-                    'remaining_attempts' => $remaining,
-                    'error' => [
-                        'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
-                        'message' => "إجابات الأسئلة الأمنية غير صحيحة. المحاولات المتبقية: {$remaining}.",
-                        'remaining_attempts' => $remaining,
-                    ],
-                ], 401));
+                $this->throwFailedSecurityQuestions($remaining, $failedIndices);
             }
 
-            // Verify and consume the 6-digit Email OTP after security questions pass
-            $this->otpAuthService->consumeAndValidateOtpCode($normalizedEmail, $otpCode);
+            // Consume the 6-digit Email OTP after all security questions pass
+            $this->otpAuthService->consumeAndValidateOtpCode($normalizedEmail, $otpCode, true);
 
             $user->update([
                 'password' => Hash::make($newPassword),
@@ -980,6 +968,62 @@ class AdminAuthService
         }
 
         return $map;
+    }
+
+    /**
+     * Throw a structured 401 response identifying the exact security question index(es) that failed,
+     * with localized Arabic and English messages containing the remaining attempts count.
+     *
+     * @param array<int, int> $failedIndices
+     */
+    protected function throwFailedSecurityQuestions(int $remaining, array $failedIndices): never
+    {
+        $cleanIndices = array_values(array_unique(array_filter(
+            array_map('intval', $failedIndices),
+            static fn (int $idx): bool => $idx >= 1
+        )));
+        sort($cleanIndices);
+        if (empty($cleanIndices)) {
+            $cleanIndices = [1];
+        }
+
+        $messageAr = "الإجابة غير صحيحة. المحاولات المتبقية: {$remaining}.";
+        $timesWord = $remaining === 1 ? 'time' : 'times';
+        $messageEn = "The wrong answer. You have {$remaining} {$timesWord} left.";
+
+        $reqLocale = strtolower(trim((string) request()->header('X-Locale', 'ar')));
+        $isEn = str_starts_with($reqLocale, 'en');
+        $localizedMessage = $isEn ? $messageEn : $messageAr;
+
+        $fieldErrors = [];
+        foreach ($cleanIndices as $idx) {
+            $fieldErrors["answer_{$idx}"] = [$localizedMessage];
+        }
+
+        throw new HttpResponseException(response()->json([
+            'status' => 'fail',
+            'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
+            'message' => $localizedMessage,
+            'message_ar' => $messageAr,
+            'message_en' => $messageEn,
+            'remaining_attempts' => $remaining,
+            'failed_question_indices' => $cleanIndices,
+            'errors' => $fieldErrors,
+            'data' => [
+                'failed_question_indices' => $cleanIndices,
+                'remaining_attempts' => $remaining,
+                'message_ar' => $messageAr,
+                'message_en' => $messageEn,
+            ],
+            'error' => [
+                'code' => 'ERR_ADMIN_QUESTIONS_FAILED',
+                'message' => $localizedMessage,
+                'message_ar' => $messageAr,
+                'message_en' => $messageEn,
+                'remaining_attempts' => $remaining,
+                'failed_question_indices' => $cleanIndices,
+            ],
+        ], 401));
     }
 
     protected function throwInvalidCredentials(int $remainingAttempts): never

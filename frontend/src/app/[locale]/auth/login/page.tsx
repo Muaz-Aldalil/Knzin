@@ -32,6 +32,7 @@ import {
   fieldInputClass,
   scrollToFieldError,
   extractApiFieldErrors,
+  extractSecurityQuestionFieldErrors,
 } from '@/components/ui/field-error';
 import GoogleIdentityButton from '@/components/auth/GoogleIdentityButton';
 import {
@@ -878,14 +879,37 @@ function LoginContent() {
       const errMsg = err instanceof Error ? err.message : '';
       const isOtpErr =
         mode === 'admin_setup_questions' &&
-        (errMsg.includes('رمز') || errMsg.toLowerCase().includes('code') || errMsg.toLowerCase().includes('otp'));
-      handleApiError(
-        err,
-        'إجابات الأسئلة الأمنية غير صحيحة أو انتهت صلاحية الرمز.',
-        'Security question answers are incorrect or code expired.',
-        isOtpErr ? 'admin_otp_code' : 'admin_answer_1',
-        isOtpErr ? 'auth-admin-setup-otp' : 'auth-admin-ans-1'
-      );
+        (errMsg.includes('رمز') ||
+          errMsg.toLowerCase().includes('code') ||
+          errMsg.toLowerCase().includes('otp') ||
+          (err instanceof ApiError && Boolean(err.errors?.otp_code || err.errors?.code)));
+      if (isOtpErr) {
+        handleApiError(
+          err,
+          'إجابات الأسئلة الأمنية غير صحيحة أو انتهت صلاحية الرمز.',
+          'Security question answers are incorrect or code expired.',
+          'admin_otp_code',
+          'auth-admin-setup-otp'
+        );
+      } else {
+        const resolvedMsg = getUserErrorMessage(
+          err,
+          locale,
+          'إجابات الأسئلة الأمنية غير صحيحة.',
+          'Security question answers are incorrect.',
+          'auth'
+        );
+        const { fieldErrors: qFieldErrors, firstInputId } = extractSecurityQuestionFieldErrors(
+          err,
+          resolvedMsg,
+          'admin_answer_',
+          'auth-admin-ans-',
+          'admin_question_',
+          'auth-admin-qtext-'
+        );
+        setFieldErrors(qFieldErrors);
+        scrollToFieldError(firstInputId);
+      }
       setIsLoading(false);
     }
   };

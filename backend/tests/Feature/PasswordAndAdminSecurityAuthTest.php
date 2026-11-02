@@ -188,18 +188,41 @@ class PasswordAndAdminSecurityAuthTest extends TestCase
         $challengeToken = $step1Response->json('data.challenge_token');
         $this->assertNotEmpty($challengeToken);
 
-        // Step 2 with wrong answers must fail with 401 ERR_ADMIN_QUESTIONS_FAILED
-        $wrongStep2 = $this->postJson('/api/v1/admin/auth/verify-questions', [
+        // Step 2a: Q1 correct, Q2 wrong, Q3 correct -> must fail with 401 and target ONLY answer_2 (4 attempts left)
+        $wrongQ2Only = $this->postJson('/api/v1/admin/auth/verify-questions', [
             'challenge_token' => $challengeToken,
             'device_fingerprint' => 'device_laptop_01',
             'answers' => [
-                ['index' => 1, 'answer' => 'wrong-1'],
+                ['index' => 1, 'answer' => 'knzin-vault'],
+                ['index' => 2, 'answer' => 'wrong-2'],
+                ['index' => 3, 'answer' => '778899'],
+            ],
+        ]);
+        $wrongQ2Only->assertStatus(401)
+            ->assertJsonPath('code', 'ERR_ADMIN_QUESTIONS_FAILED')
+            ->assertJsonPath('remaining_attempts', 4)
+            ->assertJsonPath('failed_question_indices', [2])
+            ->assertJsonPath('errors.answer_2.0', 'الإجابة غير صحيحة. المحاولات المتبقية: 4.');
+        $this->assertNull($wrongQ2Only->json('errors.answer_1'));
+        $this->assertNull($wrongQ2Only->json('errors.answer_3'));
+
+        // Step 2b: Q1 correct, Q2 & Q3 wrong with English locale -> targets answer_2 & answer_3 (3 attempts left)
+        $wrongQ2AndQ3En = $this->withHeader('X-Locale', 'en')->postJson('/api/v1/admin/auth/verify-questions', [
+            'challenge_token' => $challengeToken,
+            'device_fingerprint' => 'device_laptop_01',
+            'answers' => [
+                ['index' => 1, 'answer' => 'knzin-vault'],
                 ['index' => 2, 'answer' => 'wrong-2'],
                 ['index' => 3, 'answer' => 'wrong-3'],
             ],
         ]);
-        $wrongStep2->assertStatus(401)
-            ->assertJsonPath('code', 'ERR_ADMIN_QUESTIONS_FAILED');
+        $wrongQ2AndQ3En->assertStatus(401)
+            ->assertJsonPath('code', 'ERR_ADMIN_QUESTIONS_FAILED')
+            ->assertJsonPath('remaining_attempts', 3)
+            ->assertJsonPath('failed_question_indices', [2, 3])
+            ->assertJsonPath('errors.answer_2.0', 'The wrong answer. You have 3 times left.')
+            ->assertJsonPath('errors.answer_3.0', 'The wrong answer. You have 3 times left.');
+        $this->assertNull($wrongQ2AndQ3En->json('errors.answer_1'));
 
         // Step 2 with correct answers issues 8-hour admin_session_token
         $goodStep2 = $this->postJson('/api/v1/admin/auth/verify-questions', [
@@ -265,7 +288,11 @@ class PasswordAndAdminSecurityAuthTest extends TestCase
             'password_confirmation' => 'NewAdminPass#2026',
         ]);
         $badAnswersReset->assertStatus(401)
-            ->assertJsonPath('code', 'ERR_ADMIN_QUESTIONS_FAILED');
+            ->assertJsonPath('code', 'ERR_ADMIN_QUESTIONS_FAILED')
+            ->assertJsonPath('failed_question_indices', [2]);
+        $this->assertNotEmpty($badAnswersReset->json('errors.answer_2.0'));
+        $this->assertNull($badAnswersReset->json('errors.answer_1'));
+        $this->assertNull($badAnswersReset->json('errors.answer_3'));
 
         // 2. Correct security answers + valid OTP resets password and issues new admin session
         $goodReset = $this->postJson('/api/v1/admin/auth/password/reset', [

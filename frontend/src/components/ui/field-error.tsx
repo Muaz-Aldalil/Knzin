@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * Purpose: Inline form field error display, input border styling, viewport focus scrolling, and API/security-question error mapping.
+ * Reused In: admin/login/page.tsx, auth/login/page.tsx, and public/admin CRUD forms.
+ * Key Props/Inputs: FieldError, fieldInputClass, scrollToFieldError, extractApiFieldErrors, extractSecurityQuestionFieldErrors.
+ */
+
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import { ApiError } from '@/lib/api-client';
@@ -139,4 +145,94 @@ export function extractApiFieldErrors(
 
   fieldErrors[fallbackField] = message;
   return { fieldErrors, firstFieldKey: fallbackField };
+}
+
+/**
+ * Maps failed admin security question indices (`1..N`) from an ApiError (`failed_question_indices` or `errors.answer_{idx}`)
+ * to the exact wrong answer input field(s) (`answer_1..N`, `reset_answer_1..N`, or `admin_answer_1..N`) and returns the first wrong input DOM ID.
+ */
+export function extractSecurityQuestionFieldErrors(
+  err: unknown,
+  fallbackMessage: string,
+  answerKeyPrefix: 'answer_' | 'reset_answer_' | 'admin_answer_' = 'answer_',
+  inputIdPrefix: 'admin-q-' | 'reset-q-' | 'auth-admin-ans-' = 'admin-q-',
+  questionKeyPrefix?: 'question_' | 'admin_question_',
+  questionInputIdPrefix?: 'admin-qtext-' | 'auth-admin-qtext-'
+): { fieldErrors: Record<string, string>; firstInputId: string } {
+  const fieldErrors: Record<string, string> = {};
+  let firstInputId = '';
+
+  if (err instanceof ApiError) {
+    if (questionKeyPrefix && questionInputIdPrefix && err.errors && typeof err.errors === 'object') {
+      for (const [key, rawQErr] of Object.entries(err.errors)) {
+        const qMatch = key.match(/^question_(\d+)$/);
+        if (!qMatch) continue;
+        const idx = Number(qMatch[1]);
+        if (!Number.isInteger(idx) || idx < 1) continue;
+        const msg = Array.isArray(rawQErr) ? rawQErr[0] : typeof rawQErr === 'string' ? rawQErr : '';
+        if (msg && msg.trim()) {
+          fieldErrors[`${questionKeyPrefix}${idx}`] = msg.trim();
+          if (!firstInputId) {
+            firstInputId = `${questionInputIdPrefix}${idx}`;
+          }
+        }
+      }
+    }
+
+    const failedIndices = new Set<number>();
+    const rawIndices = err.data?.failed_question_indices;
+    if (Array.isArray(rawIndices)) {
+      for (const item of rawIndices) {
+        const num = Number(item);
+        if (Number.isInteger(num) && num >= 1) {
+          failedIndices.add(num);
+        }
+      }
+    }
+
+    if (err.errors && typeof err.errors === 'object') {
+      for (const key of Object.keys(err.errors)) {
+        const match1Based = key.match(/^(?:reset_|admin_)?answer_(\d+)$/);
+        if (match1Based) {
+          const idx = Number(match1Based[1]);
+          if (Number.isInteger(idx) && idx >= 1) {
+            failedIndices.add(idx);
+          }
+          continue;
+        }
+        const match0Based = key.match(/^answers\.(\d+)(?:\.answer)?$/);
+        if (match0Based) {
+          const idx = Number(match0Based[1]) + 1;
+          if (Number.isInteger(idx) && idx >= 1) {
+            failedIndices.add(idx);
+          }
+        }
+      }
+    }
+
+    const sortedIndices = Array.from(failedIndices).sort((a, b) => a - b);
+    for (const idx of sortedIndices) {
+      const rawFieldErr =
+        err.errors?.[`answer_${idx}`] ??
+        err.errors?.[`${answerKeyPrefix}${idx}`] ??
+        err.errors?.[`answers.${idx - 1}.answer`] ??
+        err.errors?.[`answers.${idx - 1}`];
+      const fieldMsg = Array.isArray(rawFieldErr)
+        ? rawFieldErr[0]
+        : typeof rawFieldErr === 'string'
+          ? rawFieldErr
+          : '';
+      fieldErrors[`${answerKeyPrefix}${idx}`] = (fieldMsg && fieldMsg.trim()) || fallbackMessage;
+      if (!firstInputId) {
+        firstInputId = `${inputIdPrefix}${idx}`;
+      }
+    }
+  }
+
+  if (Object.keys(fieldErrors).length === 0) {
+    fieldErrors[`${answerKeyPrefix}1`] = fallbackMessage;
+    firstInputId = `${inputIdPrefix}1`;
+  }
+
+  return { fieldErrors, firstInputId };
 }

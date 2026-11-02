@@ -36,6 +36,7 @@ import {
   fieldInputClass,
   scrollToFieldError,
   extractApiFieldErrors,
+  extractSecurityQuestionFieldErrors,
 } from '@/components/ui/field-error';
 import {
   InputOTP,
@@ -476,8 +477,16 @@ function AdminLoginContent() {
         setFieldErrors({ otp_code: errMessage });
         scrollToFieldError('admin-setup-otp');
       } else {
-        setFieldErrors({ answer_1: errMessage });
-        scrollToFieldError('admin-q-1');
+        const { fieldErrors: qFieldErrors, firstInputId } = extractSecurityQuestionFieldErrors(
+          err,
+          errMessage,
+          'answer_',
+          'admin-q-',
+          'question_',
+          'admin-qtext-'
+        );
+        setFieldErrors(qFieldErrors);
+        scrollToFieldError(firstInputId);
       }
       setIsLoading(false);
     }
@@ -615,16 +624,35 @@ function AdminLoginContent() {
         'auth'
       );
       const rawHint = err instanceof Error ? err.message : '';
+      const isQuestionsErr =
+        (err instanceof ApiError &&
+          (err.code === 'ERR_ADMIN_QUESTIONS_FAILED' ||
+            Array.isArray(err.data?.failed_question_indices) ||
+            Boolean(err.errors?.answer_1 || err.errors?.answer_2 || err.errors?.answer_3))) ||
+        rawHint.includes('سؤال') ||
+        rawHint.includes('أسئلة') ||
+        rawHint.includes('الإجابة') ||
+        rawHint.toLowerCase().includes('question') ||
+        rawHint.toLowerCase().includes('wrong answer');
+
       if (
-        rawHint.includes('رمز') ||
-        rawHint.toLowerCase().includes('code') ||
-        rawHint.toLowerCase().includes('otp')
+        !isQuestionsErr &&
+        (rawHint.includes('رمز') ||
+          rawHint.toLowerCase().includes('code') ||
+          rawHint.toLowerCase().includes('otp') ||
+          (err instanceof ApiError && Boolean(err.errors?.otp_code || err.errors?.code)))
       ) {
         setFieldErrors({ reset_otp: errMessage });
         scrollToFieldError('admin-reset-otp');
-      } else if (rawHint.includes('سؤال') || rawHint.includes('أسئلة') || rawHint.toLowerCase().includes('question')) {
-        setFieldErrors({ reset_answer_1: errMessage });
-        scrollToFieldError('reset-q-1');
+      } else if (isQuestionsErr) {
+        const { fieldErrors: qFieldErrors, firstInputId } = extractSecurityQuestionFieldErrors(
+          err,
+          errMessage,
+          'reset_answer_',
+          'reset-q-'
+        );
+        setFieldErrors(qFieldErrors);
+        scrollToFieldError(firstInputId);
       } else {
         setFieldErrors({ reset_password: errMessage });
         scrollToFieldError('admin-new-pwd');
