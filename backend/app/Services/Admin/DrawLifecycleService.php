@@ -465,6 +465,8 @@ class DrawLifecycleService
                 $this->dispatchDrawConcludedNotifications($lockedDraw, $winner);
             }
 
+            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+
             return $lockedDraw;
         });
     }
@@ -694,8 +696,9 @@ class DrawLifecycleService
                 }
 
                 $suppressNotif = filter_var($data['suppress_notification'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $isDrawFinished = $draw->status === 'completed' || $draw->seed_revealed_at !== null;
                 $winningTicket = $matchedTicket ?: Ticket::with('user')->where('serial_number', $winner->winning_ticket_serial)->first();
-                if (!$suppressNotif && $winningTicket && $winningTicket->user && $winningTicket->source_type !== 'admin_reserve') {
+                if ($isDrawFinished && !$suppressNotif && $winningTicket && $winningTicket->user && $winningTicket->source_type !== 'admin_reserve') {
                     $winnerUser = $winningTicket->user;
                     $notifId = Uuid::uuid5(Uuid::NAMESPACE_OID, "winner_kyc:{$winner->id}")->toString();
                     DB::afterCommit(function () use ($winnerUser, $winner, $draw, $notifId) {
@@ -703,11 +706,6 @@ class DrawLifecycleService
                             $winnerUser->notify(new WinnerKycNotification($winner, $draw));
                         }
                     });
-                }
-
-                $suppressSnapshot = filter_var($data['suppress_concluded_snapshot'] ?? false, FILTER_VALIDATE_BOOLEAN);
-                if (!$suppressSnapshot && $draw->is_published && $draw->status !== 'completed') {
-                    $this->syncConcludedWinnerSnapshot($draw, $winner, $actor);
                 }
 
                 Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
@@ -782,14 +780,10 @@ class DrawLifecycleService
             }
 
             $suppressNotif = filter_var($data['suppress_notification'] ?? false, FILTER_VALIDATE_BOOLEAN);
-            if (!$suppressNotif) {
+            $isDrawFinished = $draw->status === 'completed' || $draw->seed_revealed_at !== null;
+            if ($isDrawFinished && !$suppressNotif) {
                 $serialChanged = $before['winning_ticket_serial'] !== $winner->winning_ticket_serial;
                 $this->dispatchWinnerKycNotificationIfEligible($winner, $draw, $matchedTicket, $serialChanged);
-            }
-
-            $suppressSnapshot = filter_var($data['suppress_concluded_snapshot'] ?? false, FILTER_VALIDATE_BOOLEAN);
-            if (!$suppressSnapshot && $draw->is_published && $draw->status !== 'completed') {
-                $this->syncConcludedWinnerSnapshot($draw, $winner, $actor);
             }
 
             Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();

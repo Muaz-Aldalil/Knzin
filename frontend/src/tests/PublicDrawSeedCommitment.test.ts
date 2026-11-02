@@ -28,43 +28,37 @@ describe('Public Draw Seed Commitment Invariants', () => {
     );
   });
 
-  it('DrawCard.tsx integrates SeedCommitmentBadge and DrawTermsAccordion in the restored rich card layout (Feature 029 FR-002)', () => {
+  it('DrawCard.tsx integrates DrawTermsAccordion and does NOT expose Pre-Committed Seed to users', () => {
     const filePath = path.resolve(__dirname, '../components/draws/DrawCard.tsx');
     const content = fs.readFileSync(filePath, 'utf8');
 
     assert.ok(
       content.includes('DrawTermsAccordion'),
-      'DrawCard must render SeedCommitmentBadge and DrawTermsAccordion in the restored rich card layout'
+      'DrawCard must render DrawTermsAccordion in the restored rich card layout'
+    );
+    assert.ok(
+      !content.includes('<SeedCommitmentBadge'),
+      'DrawCard must NOT render SeedCommitmentBadge (Pre-Committed Seed) to public users'
     );
   });
 
-  it('HeroGrandPrizeCountdown.tsx integrates SeedCommitmentBadge', () => {
+  it('HeroGrandPrizeCountdown.tsx does NOT render SeedCommitmentBadge (Pre-Committed Seed) to users', () => {
     const filePath = path.resolve(__dirname, '../components/draws/HeroGrandPrizeCountdown.tsx');
     const content = fs.readFileSync(filePath, 'utf8');
 
     assert.ok(
-      content.includes('SeedCommitmentBadge'),
-      'HeroGrandPrizeCountdown must import and render SeedCommitmentBadge'
-    );
-    assert.ok(
-      content.includes('commitmentHash={drawCard.seed_commitment_hash}') ||
-        content.includes('commitmentHash={activeDraw.seed_commitment_hash}') ||
-        content.includes('commitmentHash={grandDraw.seed_commitment_hash}'),
-      'HeroGrandPrizeCountdown must bind drawCard.seed_commitment_hash or activeDraw.seed_commitment_hash'
+      !content.includes('<SeedCommitmentBadge') && !content.includes('SeedCommitmentBadge'),
+      'HeroGrandPrizeCountdown must NOT import or render SeedCommitmentBadge (Pre-Committed Seed) on the public homepage'
     );
   });
 
-  it('ConcludedDrawsList.tsx integrates detailed SeedCommitmentBadge proof', () => {
+  it('ConcludedDrawsList.tsx does NOT render SeedCommitmentBadge (Pre-Committed Seed) to users', () => {
     const filePath = path.resolve(__dirname, '../components/draws/ConcludedDrawsList.tsx');
     const content = fs.readFileSync(filePath, 'utf8');
 
     assert.ok(
-      content.includes('SeedCommitmentBadge'),
-      'ConcludedDrawsList must import and render SeedCommitmentBadge'
-    );
-    assert.ok(
-      content.includes('isDetailed={true}'),
-      'ConcludedDrawsList must pass isDetailed={true} for mathematical proof verification'
+      !content.includes('<SeedCommitmentBadge') && !content.includes('SeedCommitmentBadge'),
+      'ConcludedDrawsList must NOT import or render SeedCommitmentBadge (Pre-Committed Seed) on public winner cards'
     );
   });
 });

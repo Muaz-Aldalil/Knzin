@@ -116,16 +116,8 @@ class EnsureAdminPrincipal
             ], Response::HTTP_FORBIDDEN);
         }
 
-        // Must hold at least one active approved capability
-        $hasAnyCapability = false;
-        foreach (AdminCapabilities::ALL as $capability) {
-            if ($user->hasCapability($capability)) {
-                $hasAnyCapability = true;
-                break;
-            }
-        }
-
-        if (!$hasAnyCapability) {
+        // Must hold at least one active approved capability (single SQL EXISTS query via isAdmin())
+        if (!$user->isAdmin()) {
             return response()->json([
                 'status' => 'fail',
                 'code' => 'ERR_FORBIDDEN',

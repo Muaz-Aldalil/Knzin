@@ -74,8 +74,9 @@ class AdminWinnerClaimController extends ApiController
             ->values()
             ->all();
 
-        // Find real learner winners who haven't submitted the KYC form yet
+        // Find real learner winners on completed draws who haven't submitted the KYC form yet
         $recentWinners = DrawWinner::with(['draw', 'prize', 'ticket.user'])
+            ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
             ->orderByDesc('drawn_at')
             ->limit(40)
             ->get();

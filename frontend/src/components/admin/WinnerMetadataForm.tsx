@@ -73,9 +73,13 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
         stream_recording_url: streamRecordingUrl.trim() || undefined,
         belt_spin_seconds: clampedSpinSec,
       });
-      const msg = isAr
-        ? 'تم اعتماد وتحديث بيانات الفائز بالسحب بنجاح.'
-        : 'Draw winner assigned and metadata updated successfully.';
+      const msg = _isCompleted
+        ? isAr
+          ? 'تم اعتماد وتحديث بيانات الفائز بالسحب بنجاح.'
+          : 'Draw winner assigned and metadata updated successfully.'
+        : isAr
+          ? 'تم حفظ وتثبيت التذكرة الفائزة للسحب بنجاح (ستبقى مخفية عن المستخدمين وشريط الأخبار حتى ينتهي السحب).'
+          : 'Winning ticket preselected and locked for this draw (hidden from users and the News Belt until the draw finishes).';
       setStatusMsg({
         type: 'success',
         text: msg,

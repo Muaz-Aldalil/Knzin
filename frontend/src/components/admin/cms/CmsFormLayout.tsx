@@ -252,8 +252,9 @@ export function CmsFormLayout({
   }, [subBlockTabs, activeSubBlock]);
 
   useEffect(() => {
+    if (!isPreviewOpen) return;
     bindFormInputsToDraftPaths(formContainerRef.current, liveDraft.content);
-  }, [liveDraft.section, liveDraft.content, children]);
+  }, [isPreviewOpen, liveDraft.section, liveDraft.content, children]);
 
   useEffect(() => {
     if (!isPreviewOpen) return;
@@ -304,13 +305,17 @@ export function CmsFormLayout({
   ]);
 
   const handleFormMutation = (e: React.FormEvent<HTMLDivElement>) => {
+    if (!isPreviewOpen) return;
     const target = e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
     if (!target || !liveDraft.section || !liveDraft.content) return;
-    bindFormInputsToDraftPaths(formContainerRef.current, liveDraft.content);
+    if (!target.dataset.cmsBoundPath) {
+      bindFormInputsToDraftPaths(formContainerRef.current, liveDraft.content);
+    }
     const boundPath = target.dataset.cmsBoundPath;
     if (!boundPath) return;
     const isCheckbox = target instanceof HTMLInputElement && target.type === 'checkbox';
     const nextVal = isCheckbox ? target.checked : target.value;
+    if (liveDraft.content[boundPath] === nextVal) return;
     const updated = applyPathUpdate(liveDraft.content, boundPath, nextVal);
     setCmsLiveDraft(liveDraft.section, updated);
   };
@@ -1205,7 +1210,6 @@ export function CmsFormLayout({
       {/* Main Form Body */}
       <div
         ref={formContainerRef}
-        onInput={handleFormMutation}
         onChange={handleFormMutation}
         className="space-y-6"
       >

@@ -73,46 +73,50 @@ class AdminAuthService
             return;
         }
 
-        // 1. Revoke any capability row provisioned via demo_auto_provision
-        $demoCaps = \App\Models\AdminCapability::where('provisioning_source', 'demo_auto_provision')
-            ->where('status', 'active')
-            ->get();
+        Cache::remember('knzin_prod_demo_privileges_purged_v1', 3600, function (): bool {
+            // 1. Revoke any capability row provisioned via demo_auto_provision
+            $demoCaps = \App\Models\AdminCapability::where('provisioning_source', 'demo_auto_provision')
+                ->where('status', 'active')
+                ->get();
 
-        foreach ($demoCaps as $cap) {
-            if (!$cap->belongsToProtectedOwner()) {
-                $cap->revoke(null, 'production_demo_privilege_purge');
-            }
-        }
-
-        // 2. Purge privileges, active Sanctum tokens, trusted devices, and known passwords on demo accounts
-        $demoUsers = User::whereIn('email', self::DEMO_EMAILS)->get();
-        foreach ($demoUsers as $demoUser) {
-            if ($demoUser->isProtectedOwner()) {
-                continue;
+            foreach ($demoCaps as $cap) {
+                if (!$cap->belongsToProtectedOwner()) {
+                    $cap->revoke(null, 'production_demo_privilege_purge');
+                }
             }
 
-            foreach ($demoUser->adminCapabilities()->active()->get() as $cap) {
-                $cap->revoke(null, 'production_demo_privilege_purge');
+            // 2. Purge privileges, active Sanctum tokens, trusted devices, and known passwords on demo accounts
+            $demoUsers = User::whereIn('email', self::DEMO_EMAILS)->get();
+            foreach ($demoUsers as $demoUser) {
+                if ($demoUser->isProtectedOwner()) {
+                    continue;
+                }
+
+                foreach ($demoUser->adminCapabilities()->active()->get() as $cap) {
+                    $cap->revoke(null, 'production_demo_privilege_purge');
+                }
+
+                $demoUser->tokens()->delete();
+                $demoUser->adminTrustedDevices()->delete();
+                $demoUser->adminSecurityQuestions()->delete();
+
+                if (
+                    $demoUser->hasPassword() && (
+                        $demoUser->password === self::DEMO_ADMIN_PASSWORD ||
+                        $demoUser->password === OtpAuthService::DEMO_STUDENT_PASSWORD ||
+                        password_verify(self::DEMO_ADMIN_PASSWORD, (string) $demoUser->password) ||
+                        password_verify(OtpAuthService::DEMO_STUDENT_PASSWORD, (string) $demoUser->password)
+                    )
+                ) {
+                    $demoUser->update([
+                        'password' => Hash::make(Str::random(64)),
+                        'password_set_at' => now(),
+                    ]);
+                }
             }
 
-            $demoUser->tokens()->delete();
-            $demoUser->adminTrustedDevices()->delete();
-            $demoUser->adminSecurityQuestions()->delete();
-
-            if (
-                $demoUser->hasPassword() && (
-                    $demoUser->password === self::DEMO_ADMIN_PASSWORD ||
-                    $demoUser->password === OtpAuthService::DEMO_STUDENT_PASSWORD ||
-                    password_verify(self::DEMO_ADMIN_PASSWORD, (string) $demoUser->password) ||
-                    password_verify(OtpAuthService::DEMO_STUDENT_PASSWORD, (string) $demoUser->password)
-                )
-            ) {
-                $demoUser->update([
-                    'password' => Hash::make(Str::random(64)),
-                    'password_set_at' => now(),
-                ]);
-            }
-        }
+            return true;
+        });
     }
 
     /**

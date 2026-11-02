@@ -8,7 +8,6 @@ import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { DrawItem, DrawTier } from '@/types/draws';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
-import { SeedCommitmentBadge } from './SeedCommitmentBadge';
 import { ChevronDown } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -144,7 +143,6 @@ export function HeroGrandPrizeCountdown() {
         }
       } else if (
         !isMockDraw &&
-        draw.execution_type === 'automated_electronic' &&
         Number.isFinite(remainingMs) &&
         remainingMs <= 0
       ) {
@@ -320,10 +318,7 @@ export function HeroGrandPrizeCountdown() {
                               ...prev,
                               [cardId]: true,
                             }));
-                            if (
-                              !cardId.startsWith('draw-') &&
-                              drawCard.execution_type === 'automated_electronic'
-                            ) {
+                            if (!cardId.startsWith('draw-')) {
                               apiClient('/draws/sync-lifecycle', { method: 'POST' })
                                 .catch(() => null)
                                 .finally(() => {
@@ -345,16 +340,6 @@ export function HeroGrandPrizeCountdown() {
                         />
                       )}
                     </div>
-
-                    {drawCard.seed_commitment_hash && (
-                      <div className="flex justify-center sm:justify-end">
-                        <SeedCommitmentBadge
-                          commitmentHash={drawCard.seed_commitment_hash}
-                          revealedSeed={drawCard.revealed_server_seed}
-                          className="w-auto"
-                        />
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>

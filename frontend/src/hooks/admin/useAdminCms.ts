@@ -56,7 +56,20 @@ export function useAdminCmsSection<T = any>(section: CmsSectionName, enabled: bo
         setCmsLiveDraft(section, data.content as Record<string, any>);
       }
       queryClient.setQueryData(['admin', 'cms', section], data);
-      queryClient.invalidateQueries({ queryKey: ['admin', 'cms'] });
+      queryClient.setQueryData<SiteWideCmsData | undefined>(
+        ['public', 'site-wide', 'cms'],
+        (prev) => {
+          if (!prev || !data?.content) return prev;
+          return {
+            ...prev,
+            sections: {
+              ...prev.sections,
+              [section]: data.content,
+            },
+          };
+        }
+      );
+      queryClient.invalidateQueries({ queryKey: ['admin', 'cms'], refetchType: 'none' });
       queryClient.invalidateQueries({ queryKey: ['public', 'landing', 'cms'] });
       queryClient.invalidateQueries({ queryKey: ['public', 'site-wide', 'cms'] });
     },

@@ -51,6 +51,7 @@ class WinnerClaimController extends ApiController
         $winningRecords = [];
         if (!empty($userSerials)) {
             $winners = DrawWinner::with(['draw', 'prize'])
+                ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
                 ->whereIn('winning_ticket_serial', $userSerials)
                 ->orderByDesc('drawn_at')
                 ->limit(10)
@@ -142,6 +143,7 @@ class WinnerClaimController extends ApiController
 
         $matchedWinner = !empty($candidateSerials)
             ? DrawWinner::with(['draw', 'prize'])
+                ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
                 ->whereIn('winning_ticket_serial', $candidateSerials)
                 ->orderByDesc('drawn_at')
                 ->first()

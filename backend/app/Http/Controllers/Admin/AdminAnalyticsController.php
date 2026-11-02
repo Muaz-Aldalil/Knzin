@@ -735,6 +735,7 @@ class AdminAnalyticsController extends ApiController
         $winnerGroups = DrawWinner::query()
             ->leftJoin('draws', 'draw_winners.draw_id', '=', 'draws.id')
             ->leftJoin('prizes', 'draw_winners.prize_id', '=', 'prizes.id')
+            ->where('draws.status', 'completed')
             ->selectRaw('draws.tier as draw_tier, draw_winners.selection_mode, COUNT(*) as winners_cnt, COALESCE(SUM(prizes.valuation_usd_cents), 0) as valuation_cents')
             ->groupBy('draws.tier', 'draw_winners.selection_mode')
             ->get();
@@ -769,6 +770,7 @@ class AdminAnalyticsController extends ApiController
         $autoRandomValuationUsd = round($autoRandomValuationCents / 100, 2);
 
         $recentWinners = DrawWinner::with(['draw', 'prize'])
+            ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
             ->orderBy('drawn_at', 'desc')
             ->orderBy('id', 'desc')
             ->limit(10)

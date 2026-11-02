@@ -45,8 +45,9 @@ class ActivityController extends ApiController
                 ->get();
 
             // 3. Fetch recent concluded winners from published draws (limit 5)
+            // Strictly exclude preselected winners on upcoming/active/locked draws until the draw is completed.
             $winners = DrawWinner::with(['draw.prize', 'prize'])
-                ->whereHas('draw', fn ($q) => $q->where('is_published', true))
+                ->whereHas('draw', fn ($q) => $q->where('is_published', true)->where('status', 'completed'))
                 ->orderByDesc('drawn_at')
                 ->limit(5)
                 ->get();

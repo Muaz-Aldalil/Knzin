@@ -268,20 +268,27 @@ class AdminSettingsController extends ApiController
         }
         $dailySeries = array_reverse($dailySeries);
 
-        // Winners breakdown: Triggered ('targeted') vs Auto Random ('random_real')
-        $triggeredCount = (int) DrawWinner::where('selection_mode', 'targeted')->count();
+        // Winners breakdown (only completed draws): Triggered ('targeted') vs Auto Random ('random_real')
+        $triggeredCount = (int) DrawWinner::where('selection_mode', 'targeted')
+            ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
+            ->count();
         $triggeredValuationCents = (int) DrawWinner::where('draw_winners.selection_mode', 'targeted')
+            ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
             ->leftJoin('prizes', 'draw_winners.prize_id', '=', 'prizes.id')
             ->sum('prizes.valuation_usd_cents');
         $triggeredValuationUsd = round($triggeredValuationCents / 100, 2);
 
-        $autoRandomCount = (int) DrawWinner::where('selection_mode', 'random_real')->count();
+        $autoRandomCount = (int) DrawWinner::where('selection_mode', 'random_real')
+            ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
+            ->count();
         $autoRandomValuationCents = (int) DrawWinner::where('draw_winners.selection_mode', 'random_real')
+            ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
             ->leftJoin('prizes', 'draw_winners.prize_id', '=', 'prizes.id')
             ->sum('prizes.valuation_usd_cents');
         $autoRandomValuationUsd = round($autoRandomValuationCents / 100, 2);
 
         $recentWinners = DrawWinner::with(['draw', 'prize'])
+            ->whereHas('draw', fn ($q) => $q->where('status', 'completed'))
             ->orderBy('drawn_at', 'desc')
             ->orderBy('id', 'desc')
             ->limit(10)

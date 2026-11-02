@@ -364,7 +364,7 @@ class AdminMovingBeltDrawTest extends TestCase
             'image_url' => '/images/prizes/cash-daily.webp',
         ]);
 
-        // 1. Clicking "Save & Confirm Winner" on active draw immediately publishes to Last 10 Winners (#1)
+        // 1. Pre-selecting a winner on an active draw MUST NOT leak to Last 10 Winners (/draws/concluded) or News Belt (/activity/recent) until the draw finishes
         $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$draw->id}/winner", [
             'selection_mode' => 'targeted',
             'target_ticket_serial' => '#KNZ-26-9P1V-4GXG',
@@ -372,13 +372,27 @@ class AdminMovingBeltDrawTest extends TestCase
             'winner_governorate' => 'كركوك',
         ])->assertStatus(200);
 
+        $concludedBeforeExecution = $this->getJson('/api/v1/draws/concluded')->assertStatus(200)->json('data.draws');
+        $this->assertCount(0, $concludedBeforeExecution, 'Preselected winner on an active draw must remain hidden from Last 10 Winners before draw completion.');
+
+        $activityBeforeExecution = collect($this->getJson('/api/v1/activity/recent')->assertStatus(200)->json('data.events'));
+        $leakedInBelt = $activityBeforeExecution->first(fn ($e) => str_contains((string) ($e['text_en'] ?? ''), '#KNZ-26-9P1V-4GXG'));
+        $this->assertNull($leakedInBelt, 'Preselected winner on an active draw must remain hidden from the Live News Belt before draw completion.');
+
+        // 2. Executing the live draw publishes the preselected winner to Last 10 Winners (#1) and the Live News Belt
+        $this->withHeaders($headers)->postJson("/api/v1/admin/draws/{$draw->id}/execute-live")->assertStatus(200);
+
         $concluded1 = $this->getJson('/api/v1/draws/concluded')->assertStatus(200)->json('data.draws');
         $this->assertCount(1, $concluded1);
         $this->assertSame('#KNZ-26-9P1V-4GXG', $concluded1[0]['winner']['winning_ticket_serial']);
         $this->assertSame('مصطفى ج***', $concluded1[0]['winner']['masked_name']);
         $this->assertSame('IQ', $concluded1[0]['winner']['country_code']);
 
-        // 2. Spinning a new distinct ticket on the Moving Belt adds it at #1 while keeping the previous winner in Last 10 Winners
+        $activityAfterExecution = collect($this->getJson('/api/v1/activity/recent')->assertStatus(200)->json('data.events'));
+        $publishedInBelt = $activityAfterExecution->first(fn ($e) => str_contains((string) ($e['text_en'] ?? ''), '#KNZ-26-9P1V-4GXG'));
+        $this->assertNotNull($publishedInBelt, 'Completed draw winner must appear in the Live News Belt after execution.');
+
+        // 3. Spinning a new distinct ticket on the Moving Belt adds it at #1 while keeping the previous winner in Last 10 Winners
         $this->withHeaders($headers)->postJson("/api/v1/admin/draws/{$draw->id}/execute-live", [
             'winning_ticket_serial' => '#KNZ-26-8M2K-3R9W',
             'winner_masked_name' => 'عمر س***',

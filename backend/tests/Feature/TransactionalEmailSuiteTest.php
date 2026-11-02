@@ -301,8 +301,17 @@ class TransactionalEmailSuiteTest extends TestCase
 
         Notification::assertNothingSent();
 
-        // 2. Updating winner to a real learner ticket (#KNZ-REAL-1001) MUST send WinnerKycNotification to winnerOne
+        // 1b. Pre-selecting a real learner ticket while the draw is still 'active' MUST NOT send WinnerKycNotification prematurely
         $winnerRecord = $drawService->updateWinnerMetadata($draw, [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => '#KNZ-REAL-1001',
+        ], $this->admin);
+
+        Notification::assertNothingSent();
+
+        // 2. Once the draw is completed, updating/confirming the real learner ticket (#KNZ-REAL-1001) MUST send WinnerKycNotification to winnerOne
+        $draw->update(['status' => 'completed', 'seed_revealed_at' => now()]);
+        $winnerRecord = $drawService->updateWinnerMetadata($draw->fresh(), [
             'selection_mode' => 'targeted',
             'target_ticket_serial' => '#KNZ-REAL-1001',
         ], $this->admin);

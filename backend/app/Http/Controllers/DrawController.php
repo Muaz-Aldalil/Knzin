@@ -77,7 +77,10 @@ class DrawController extends ApiController
             ->where('is_published', true)
             ->where('status', '!=', 'completed')
             ->whereNull('seed_revealed_at')
-            ->where('execution_type', 'automated_electronic')
+            ->where(function ($q) {
+                $q->where('execution_type', 'automated_electronic')
+                  ->orWhereHas('winner');
+            })
             ->where('ends_at', '<=', now())
             ->exists();
 
