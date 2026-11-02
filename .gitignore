@@ -65,7 +65,7 @@ tools/
 Ali/
 
 
-# Root scratch reference media & local design cache
+# Root scratch reference media, local design cache & untracked specs/reports
 /*.mp4
 /hero_arabic_*.png
 /login ref.png
@@ -74,3 +74,13 @@ Ali/
 /client-overview-demo.html
 .context/
 .stitch/
+specs/
+docs/precode/
+docs/audit/
+docs/responsive-fix-prompts/
+docs/security/
+docs/FEATURE_ROADMAP_ARCHITECTURE.md
+docs/REQUIREMENTS_BASELINE.md
+Project report/
+Project info/
+project docs/
