@@ -1,9 +1,25 @@
 # Engineering Progress & Working State (KNZiN)
 
 ## 1. Executive Status
-- **Current Milestone**: `Unified Signed-Up User & Multi-Admin Broadcast Audience Inclusion (DEC-027)`
+- **Current Milestone**: `40% Partners Dashboard Anonymous User Counters & Purchase-Gated Bonus (DEC-028)`
 - **Status**: `READY_FOR_ACCEPTANCE`
-- **Last Updated**: 2026-11-01T18:41:00+02:00
+- **Last Updated**: 2026-11-02T10:05:00+02:00
+
+---
+
+## 1.9 40% Partners Dashboard Anonymous User Counters, Course Privacy, Universal Link Attribution & Purchase-Gated 3-Buyers Bonus (`DEC-028` — `Frontend + Backend`, `0` Migrations)
+- **Backend Anonymous Counters, Universal Attribution & Purchase-Gated Bonus (`9` Modified files)**:
+  - `backend/app/Services/TicketMintingService.php`: Added `countAccountsCreatedByReferral()` (active verified non-guest users with `referred_by_user_id`) and `countReferredCourseBuyers()` (`DISTINCT orders.user_id` with `status IN ('completed', 'paid')` and `total_amount_cents > 0`), and updated `mintReferralSignupBonusTickets()` to mint 1 bonus draw ticket per 3 unique referred course buyers.
+  - `backend/app/Services/OrderService.php` & `backend/app/Services/AffiliateCommissionService.php`: Triggered `mintReferralSignupBonusTickets()` inside `OrderService::fulfillOrder()` upon paid order completion, and backfilled `ReferralAttribution` from `$buyer->referred_by_user_id` inside `creditSalesCommission()` so users who signed up via an app link (`/?ref=CODE`) or course link (`/courses/{slug}?ref=CODE`) always generate 40% commission on every subsequent purchase.
+  - `backend/app/Http/Controllers/AuthController.php`, `backend/app/Services/OtpAuthService.php`, & `backend/app/Services/GoogleAuthService.php`: Accepted and cached `referral_code` in `register()` / `sendOtp()` (`otp_auth:<hash>`) so `verifyOtp()` always binds `referred_by_user_id` and `locked_commission_rate_bps`, and sequenced `mergeGuestIntoGoogle()` before `mintReferralSignupBonusTickets()`.
+  - `backend/app/Http/Controllers/AffiliateDashboardController.php`, `backend/app/Http/Controllers/Admin/AdminAffiliateController.php`, `backend/app/Services/LandingCmsService.php`, & `backend/app/Notifications/ReferralBonusTicketNotification.php`: Added `accounts_created_count` and `referred_buyers_count` to `/api/v1/affiliate/dashboard` and `/api/v1/admin/affiliates`, returned `'recent_conversions' => []` so zero course titles/counts or buyer names are exposed, and updated CMS/notification copy to reflect 3 referred course buyers.
+- **Frontend Partner Dashboard & Admin Affiliates Oversight (`8` Modified files)**:
+  - `frontend/src/hooks/useAffiliateDashboard.ts`, `frontend/src/components/affiliate/AffiliateKpiCards.tsx`, `frontend/src/components/affiliate/ReferralLinkCard.tsx`, `frontend/src/components/affiliate/AffiliateDashboardView.tsx`, `frontend/messages/ar.json`, & `frontend/messages/en.json`: Replaced the 4th KPI card with **Users Who Purchased (`مشترون اشتروا دورات`)** + **Accounts Created (`حسابات أُنشئت عبر رابطك`)**, added the 2-stat anonymous user summary grid inside `ReferralLinkCard.tsx` above the `X / 3` course-buyers bonus ticket progress bar, and removed the `Recent Referred Conversions` section from `AffiliateDashboardView.tsx`.
+  - `frontend/src/hooks/admin/useAdminAffiliates.ts` & `frontend/src/app/[locale]/admin/affiliates/page.tsx`: Added `accounts_created_count` and `referred_buyers_count` columns/stats to both desktop table and mobile cards on `/[locale]/admin/affiliates`.
+- **Verification (`VERIFIED & PASSING`)**:
+  - [x] `php artisan test tests/Feature/AffiliateDashboardContractTest.php tests/Feature/Admin/AdminAffiliateReadTest.php tests/Feature/NotificationPreferenceEnforcementTest.php` — **`13 / 13 passed (96 assertions, 0 failures)`**.
+  - [x] `npx --yes tsx --test src/tests/AffiliatePortalInvariants.test.ts src/tests/LandingCourseInfluencerAffiliateLiveDrawInvariants.test.ts` — **`12 / 12 passed across 2 suites (`0` failures)`**.
+  - [x] `npx tsc --noEmit` (in `frontend/`) — **`0` TypeScript errors**.
 
 ---
 

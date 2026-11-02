@@ -22,6 +22,8 @@ export interface AffiliateKpis {
   total_withdrawn_cents: number;
   total_withdrawn_formatted: string;
   total_referred_orders_count: number;
+  accounts_created_count?: number;
+  referred_buyers_count?: number;
   active_co_prize_tickets_count: number;
   verified_signups_count?: number;
   signup_progress_current?: number;

@@ -294,6 +294,16 @@ class OrderService
             // 2. Synchronously credit affiliate sales commission (Feature 006 - US2)
             app(AffiliateCommissionService::class)->creditSalesCommission($lockedOrder);
 
+            // 2b. Evaluate 1-free-draw-ticket-per-3-referred-course-buyers bonus for the referrer
+            $referrerUserId = $lockedOrder->referralAttribution?->referrer_user_id
+                ?? $lockedOrder->user?->referred_by_user_id;
+            if (!empty($referrerUserId) && (string) $referrerUserId !== (string) $lockedOrder->user_id) {
+                $referrerUser = User::find($referrerUserId);
+                if ($referrerUser) {
+                    app(TicketMintingService::class)->mintReferralSignupBonusTickets($referrerUser);
+                }
+            }
+
             // 3. Asynchronously dispatch ticket minting strictly after transaction commit
             GenerateTicketsJob::dispatch($lockedOrder->id)->afterCommit();
 

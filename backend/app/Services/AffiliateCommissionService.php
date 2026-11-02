@@ -27,8 +27,22 @@ class AffiliateCommissionService
     public function creditSalesCommission(Order $order): ?AffiliateLedgerEntry
     {
         return DB::transaction(function () use ($order) {
-            // Check if this order has an active referral attribution
+            // Check if this order has an active referral attribution (or backfill from permanent user referral binding)
             $attribution = ReferralAttribution::where('order_id', $order->id)->first();
+            if ($attribution === null) {
+                $buyer = $order->relationLoaded('user') ? $order->user : User::find($order->user_id);
+                if ($buyer && !empty($buyer->referred_by_user_id) && $buyer->referred_by_user_id !== $buyer->id) {
+                    $savedReferrer = User::where('id', $buyer->referred_by_user_id)
+                        ->where('status', 'active')
+                        ->first();
+                    if ($savedReferrer && !empty($savedReferrer->learner_code)) {
+                        $attribution = app(AffiliateAttributionService::class)->recordAttribution(
+                            $order,
+                            $savedReferrer->learner_code
+                        );
+                    }
+                }
+            }
             if ($attribution === null) {
                 return null;
             }

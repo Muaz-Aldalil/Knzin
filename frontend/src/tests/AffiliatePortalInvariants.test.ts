@@ -57,4 +57,42 @@ describe('Affiliate Portal Invariants (Feature 006 - US4)', () => {
 
     assert.equal(vanityUrl, 'https://knzin.com/alifaraj');
   });
+
+  it('enforces anonymous user counters (Accounts Created & Course Buyers) and hides course ownership details in Partner Dashboard', () => {
+    const kpiCardsSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/affiliate/AffiliateKpiCards.tsx'),
+      'utf8'
+    );
+    const referralCardSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/affiliate/ReferralLinkCard.tsx'),
+      'utf8'
+    );
+    const dashboardViewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/affiliate/AffiliateDashboardView.tsx'),
+      'utf8'
+    );
+
+    assert.ok(
+      kpiCardsSrc.includes('data-testid="kpi-referred-buyers-count"') &&
+        kpiCardsSrc.includes('data-testid="kpi-accounts-created-count"'),
+      'AffiliateKpiCards must render both unique Course Buyers and Accounts Created counters'
+    );
+    assert.ok(
+      !kpiCardsSrc.includes("t('referredOrders')"),
+      'AffiliateKpiCards must not expose course-order counts to partners'
+    );
+
+    assert.ok(
+      referralCardSrc.includes('data-testid="referral-accounts-created-stat"') &&
+        referralCardSrc.includes('data-testid="referral-course-buyers-stat"'),
+      'ReferralLinkCard must render Accounts Created and Users Who Bought Courses stats alongside the 3-buyers bonus tracker'
+    );
+
+    assert.ok(
+      !dashboardViewSrc.includes('Recent Referred Conversions') &&
+        !dashboardViewSrc.includes('course_title_ar') &&
+        !dashboardViewSrc.includes('buyer_name'),
+      'AffiliateDashboardView must never expose which or how many courses referred users own or buyer names'
+    );
+  });
 });

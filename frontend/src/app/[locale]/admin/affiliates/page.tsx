@@ -102,6 +102,24 @@ export default function AdminAffiliatesPage() {
       render: (item) => <MoneyText cents={item.lifetime_earned_cents} />,
     },
     {
+      key: 'accounts_created_count',
+      header: isAr ? 'حسابات مسجلة' : 'Accounts Created',
+      render: (item) => (
+        <span className="font-mono text-xs font-bold text-content-primary tabular-nums">
+          {item.accounts_created_count ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: 'referred_buyers_count',
+      header: isAr ? 'مشترون للدورات' : 'Course Buyers',
+      render: (item) => (
+        <span className="font-mono text-xs font-bold text-emerald-500 tabular-nums">
+          {item.referred_buyers_count ?? 0}
+        </span>
+      ),
+    },
+    {
       key: 'pending_payout_count',
       header: isAr ? 'طلبات سحب معلقة' : 'Pending Payouts',
       render: (item) =>
@@ -185,6 +203,18 @@ export default function AdminAffiliatesPage() {
             <span className="text-[10px] text-content-muted block">{isAr ? 'إجمالي الأرباح' : 'Lifetime'}</span>
             <span className="font-bold text-emerald-400 text-xs block mt-0.5">
               <MoneyText cents={item.lifetime_earned_cents} />
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] text-content-muted block">{isAr ? 'حسابات مسجلة' : 'Accounts Created'}</span>
+            <span className="font-mono font-bold text-content-primary text-xs block mt-0.5 tabular-nums">
+              {item.accounts_created_count ?? 0}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] text-content-muted block">{isAr ? 'مشترون للدورات' : 'Course Buyers'}</span>
+            <span className="font-mono font-bold text-emerald-500 text-xs block mt-0.5 tabular-nums">
+              {item.referred_buyers_count ?? 0}
             </span>
           </div>
         </div>

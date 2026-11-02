@@ -186,18 +186,61 @@ class TicketMintingService
     }
 
     /**
-     * Evaluate verified referred signups for a referrer and idempotently mint
-     * 1 bonus draw ticket for every 3 verified signups.
+     * Count verified, active non-guest accounts created via a partner's referral link.
+     * Excludes page views, unverified sessions, temporary guest accounts, and merged duplicate records.
+     */
+    public function countAccountsCreatedByReferral(string $referrerUserId): int
+    {
+        return \App\Models\User::query()
+            ->where('referred_by_user_id', $referrerUserId)
+            ->where('id', '!=', $referrerUserId)
+            ->whereNotNull('email_verified_at')
+            ->where('auth_provider', '!=', 'guest')
+            ->where('status', 'active')
+            ->whereNull('merged_into_user_id')
+            ->count();
+    }
+
+    /**
+     * Count unique referred users (DISTINCT orders.user_id) who completed at least one paid course purchase
+     * attributed to the partner (either via direct order referral_attributions or account-level referred_by_user_id).
+     * Never counts $0 free courses, guest previews without paid orders, or unpaid pending orders.
+     */
+    public function countReferredCourseBuyers(string $referrerUserId): int
+    {
+        return (int) DB::table('orders')
+            ->whereIn('orders.status', ['completed', 'paid'])
+            ->where('orders.total_amount_cents', '>', 0)
+            ->whereNotNull('orders.user_id')
+            ->where('orders.user_id', '!=', $referrerUserId)
+            ->where(function ($query) use ($referrerUserId) {
+                $query->whereExists(function ($sub) use ($referrerUserId) {
+                    $sub->select(DB::raw(1))
+                        ->from('referral_attributions')
+                        ->whereColumn('referral_attributions.order_id', 'orders.id')
+                        ->where('referral_attributions.referrer_user_id', $referrerUserId);
+                })->orWhereExists(function ($sub) use ($referrerUserId) {
+                    $sub->select(DB::raw(1))
+                        ->from('users')
+                        ->whereColumn('users.id', 'orders.user_id')
+                        ->where('users.referred_by_user_id', $referrerUserId);
+                });
+            })
+            ->distinct()
+            ->count('orders.user_id');
+    }
+
+    /**
+     * Evaluate unique referred course buyers for a referrer and idempotently mint
+     * 1 bonus draw ticket for every 3 unique referred buyers who completed a paid course purchase.
      */
     public function mintReferralSignupBonusTickets(\App\Models\User $referrer): int
     {
         $threshold = max(1, (int) config('knzin.affiliate.signup_ticket_threshold', 3));
 
-        $verifiedSignupsCount = \App\Models\User::where('referred_by_user_id', $referrer->id)
-            ->whereNotNull('email_verified_at')
-            ->count();
+        $referredBuyersCount = $this->countReferredCourseBuyers((string) $referrer->id);
 
-        $entitledBatches = intdiv($verifiedSignupsCount, $threshold);
+        $entitledBatches = intdiv($referredBuyersCount, $threshold);
         if ($entitledBatches <= 0) {
             return 0;
         }

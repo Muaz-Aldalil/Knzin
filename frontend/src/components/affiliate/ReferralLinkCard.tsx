@@ -43,9 +43,10 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
     customTemplate
   );
 
-  const signupCurrent = kpis?.signup_progress_current ?? 0;
+  const accountsCreatedTotal = kpis?.accounts_created_count ?? 0;
+  const referredBuyersTotal = kpis?.referred_buyers_count ?? kpis?.verified_signups_count ?? 0;
+  const signupCurrent = kpis?.signup_progress_current ?? (referredBuyersTotal % 3);
   const signupTarget = kpis?.signup_progress_target ?? 3;
-  const verifiedSignupsTotal = kpis?.verified_signups_count ?? 0;
   const bonusTicketsEarned = kpis?.signup_bonus_tickets_earned ?? 0;
   const progressPercent = Math.min(100, Math.round((signupCurrent / Math.max(1, signupTarget)) * 100));
 
@@ -106,46 +107,62 @@ export function ReferralLinkCard({ referralInfo, kpis }: ReferralLinkCardProps) 
         </div>
       </div>
 
-      {/* Invite Bonus Progress Tracker (X/5 Verified Signups -> 1 Draw Ticket) */}
-      <div className="mb-6 p-4 rounded-2xl bg-surface-secondary border border-border-subtle space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-content-primary">
-            {(isRtl
-              ? affiliatePortalCms?.bonus_progress_title_ar
-              : affiliatePortalCms?.bonus_progress_title_en)
-              ? `${
-                  isRtl
-                    ? affiliatePortalCms?.bonus_progress_title_ar
-                    : affiliatePortalCms?.bonus_progress_title_en
-                }: ${signupCurrent} / ${signupTarget}`
-              : isRtl
-                ? `تقدم مكافأة التسجيل: ${signupCurrent} / ${signupTarget} مسجلين موثقين`
-                : `Signup Bonus Progress: ${signupCurrent} / ${signupTarget} verified signups`}
-          </span>
-          <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-brand-gold tabular-nums">
-            {isRtl
-              ? `تذاكر مكافأة الدعوة المكتسبة: ${bonusTicketsEarned}`
-              : `Invite Bonus Tickets Earned: ${bonusTicketsEarned}`}
-          </span>
-        </div>
-        <div className="h-2 w-full rounded-full bg-surface overflow-hidden border border-border-subtle/60">
+      {/* Anonymous Referred Users Summary & Purchase-Gated Bonus Progress Tracker (X/3 Course Buyers -> 1 Draw Ticket) */}
+      <div className="mb-6 p-4 rounded-2xl bg-surface-secondary border border-border-subtle space-y-3.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <div
-            className="h-full bg-primary transition-all duration-300"
-            style={{ width: `${progressPercent}%` }}
-          />
+            data-testid="referral-accounts-created-stat"
+            className="p-3 rounded-xl bg-surface border border-border-subtle flex flex-col justify-between"
+          >
+            <span className="text-[11px] font-semibold text-content-secondary">
+              {isRtl ? 'حسابات أُنشئت عبر رابطك' : 'Accounts Created via Link'}
+            </span>
+            <span className="mt-1 text-lg sm:text-xl font-black text-content-primary tabular-nums">
+              {accountsCreatedTotal}
+            </span>
+          </div>
+          <div
+            data-testid="referral-course-buyers-stat"
+            className="p-3 rounded-xl bg-surface border border-border-subtle flex flex-col justify-between"
+          >
+            <span className="text-[11px] font-semibold text-content-secondary">
+              {isRtl ? 'مشترون اشتروا دورات' : 'Users Who Bought Courses'}
+            </span>
+            <span className="mt-1 text-lg sm:text-xl font-black text-emerald-500 tabular-nums">
+              {referredBuyersTotal}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center justify-between text-[11px] text-content-secondary gap-2">
-          <span>
-            {(isRtl
-              ? affiliatePortalCms?.bonus_progress_hint_ar
-              : affiliatePortalCms?.bonus_progress_hint_en) ||
-              (isRtl
-                ? 'تذكرة سحب مجانية عن كل 3 مسجلين موثقين عبر رابطك (1 حساب لكل جهاز)'
-                : '1 Free Draw Ticket for every 3 verified signups via your link (1 account per device)')}
-          </span>
-          <span className="tabular-nums font-mono shrink-0">
-            {isRtl ? `الإجمالي: ${verifiedSignupsTotal}` : `Total: ${verifiedSignupsTotal}`}
-          </span>
+
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-content-primary">
+              {isRtl
+                ? `تقدم مكافأة التذكرة المجانية: ${signupCurrent} / ${signupTarget} مشترين للدورات`
+                : `Free Bonus Ticket Progress: ${signupCurrent} / ${signupTarget} course buyers`}
+            </span>
+            <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-semibold text-brand-gold tabular-nums">
+              {isRtl
+                ? `تذاكر مكافأة الدعوة المكتسبة: ${bonusTicketsEarned}`
+                : `Invite Bonus Tickets Earned: ${bonusTicketsEarned}`}
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-surface overflow-hidden border border-border-subtle/60">
+            <div
+              className="h-full bg-primary transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-content-secondary gap-2">
+            <span>
+              {isRtl
+                ? 'تذكرة سحب مجانية عن كل 3 مستخدمين أنشأوا حساباً واشتروا دورات عبر رابطك'
+                : '1 Free Draw Ticket for every 3 referred users who created an account and bought courses'}
+            </span>
+            <span className="tabular-nums font-mono shrink-0">
+              {isRtl ? `المشترون: ${referredBuyersTotal}` : `Buyers: ${referredBuyersTotal}`}
+            </span>
+          </div>
         </div>
       </div>
 

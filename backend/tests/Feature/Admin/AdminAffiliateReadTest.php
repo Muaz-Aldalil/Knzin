@@ -65,6 +65,8 @@ class AdminAffiliateReadTest extends TestCase
         $response->assertJsonPath('data.items.0.pending_cents', 1500);
         $response->assertJsonPath('data.items.0.lifetime_earned_cents', 4000);
         $response->assertJsonPath('data.items.0.pending_payout_count', 1);
+        $response->assertJsonPath('data.items.0.accounts_created_count', 0);
+        $response->assertJsonPath('data.items.0.referred_buyers_count', 0);
 
         // Assert zero database writes occurred
         $this->assertEquals($ledgerCountBefore, AffiliateLedgerEntry::count());

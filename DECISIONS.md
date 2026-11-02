@@ -495,3 +495,23 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
      - Extended `course_buyers` to match active `courseEntitlements` alongside completed `orders`, and verified per-channel consent via `recipientAllowsSelectedChannels()` before incrementing `sent_count`.
   2. **Explicit Synthetic Seed Denylist vs. Real Corporate `@knzin.com` Mailboxes (`AdminBroadcastNotification`)**:
      - Replaced the blanket `'@knzin.com'` suffix block in `NON_ROUTABLE_EMAIL_SUFFIXES` with `SYNTHETIC_SYSTEM_EMAILS` while keeping RFC-2606 / `.test` / `@test.knzin.com` suffixes blocked on live SMTP, ensuring real corporate `@knzin.com` staff admin mailboxes are never dropped.
+
+
+---
+
+## [DEC-028] 40% Partners Dashboard Anonymous User Counters (`Accounts Created` & `Course Buyers`), Course Ownership Privacy, Universal Link Attribution & Purchase-Gated 3-Buyers Bonus Ticket (2026-11-02)
+- **Status**: `IMPLEMENTED`
+- **Owner Approved Choices**:
+  - **A1 (Two Anonymous User Counters Only — Zero Course Ownership Details)**:
+    - **Counter 1 — Accounts Created (`حسابات أُنشئت عبر رابطك` / `Accounts Created`, `accounts_created_count`)**: Counts verified, active non-guest accounts (`users.referred_by_user_id = $referrerId`, `users.email_verified_at IS NOT NULL`, `users.auth_provider != 'guest'`, `users.status = 'active'`, `users.merged_into_user_id IS NULL`) who registered via the partner's link. Never counts page views, link clicks, or temporary `"ضيف"` guest sessions.
+    - **Counter 2 — Users Who Purchased Courses (`مشترون اشتروا دورات` / `Users Who Purchased`, `referred_buyers_count`)**: Counts unique referred users (`DISTINCT orders.user_id`) who completed at least one paid course purchase (`orders.status IN ('completed', 'paid')` and `orders.total_amount_cents > 0`), attributed via `referral_attributions.referrer_user_id = $referrerId` or `users.referred_by_user_id = $referrerId`. Never counts `$0` free courses or unpaid `pending` orders.
+    - Both counters are pure anonymous numbers with zero personal user information exposed.
+  - **A2 (40% Commission on Every Purchase vs. Unique Buyer Counter & Hiding `Recent Referred Conversions`)**:
+    - Partners earn **40% cash commission on every paid course/part purchase** a referred user makes, while the **"Users Who Purchased"** counter shows only the number of **unique people** who bought (e.g., 1 person buying 3 courses counts as `1` buyer, not 3).
+    - Removed `Recent Referred Conversions` (`recentConversions`) from `AffiliateDashboardView.tsx` and returned `'recent_conversions' => []` in `AffiliateDashboardController::dashboard()` so partners never see course titles, per-user course counts, or buyer names.
+  - **A3 (Purchase-Gated 1-Ticket-per-3-Course-Buyers Bonus)**:
+    - Updated `TicketMintingService::mintReferralSignupBonusTickets()` and `ReferralLinkCard.tsx` so the 1-free-draw-ticket-per-3-users bonus counts only unique referred users who created an account AND completed a paid course purchase (`referred_buyers_count`), and triggered evaluation inside `OrderService::fulfillOrder()` as well as OTP/Google auth verification.
+  - **A4 (Universal App Link vs. Course Link Attribution)**:
+    - Updated `AuthController::register()` and `AuthController::sendOtp()` to accept `referral_code` (from body, `?ref=`, `knzin_ref` cookie, or `X-Referral-Code` header) and cache it inside `otp_auth:<hash>` in `OtpAuthService.php`, plus added automatic `ReferralAttribution` backfill from `$buyer->referred_by_user_id` inside `AffiliateCommissionService::creditSalesCommission()` so whether a follower arrived via an app link (`/?ref=CODE`) or a course link (`/courses/{slug}?ref=CODE`), their account and all future course purchases are attributed to the partner.
+  - **A5 (Admin 40% Partners Oversight `/admin/affiliates`)**:
+    - Exposed `accounts_created_count` (`حسابات مسجلة` / `Accounts Created`) and `referred_buyers_count` (`مشترون للدورات` / `Course Buyers`) on `/api/v1/admin/affiliates` and rendered both columns/stats in `/[locale]/admin/affiliates/page.tsx`.

@@ -384,13 +384,30 @@ class NotificationPreferenceEnforcementTest extends TestCase
             }
         );
 
-        // Mint referral bonus ticket after 3 verified referred signups
+        // Mint referral bonus ticket after 3 referred users complete paid course purchases
         for ($i = 1; $i <= 3; $i++) {
-            User::factory()->create([
+            $referredBuyer = User::factory()->create([
                 'email' => "referred-{$i}@example.com",
                 'referred_by_user_id' => $this->optedInUser->id,
                 'email_verified_at' => now(),
                 'status' => 'active',
+            ]);
+
+            Order::create([
+                'order_number' => "KNZ-ORD-REF-{$i}",
+                'user_id' => $referredBuyer->id,
+                'total_amount_cents' => 1000,
+                'currency' => 'USD',
+                'exchange_rate' => 1,
+                'paid_amount_gateway' => 1000,
+                'display_price_label' => '$10',
+                'promotional_tickets_granted' => 12,
+                'status' => 'completed',
+                'tickets_status' => 'completed',
+                'idempotency_key' => "idem-ref-bonus-{$i}",
+                'legal_terms_agreed' => true,
+                'terms_agreed_ip' => '127.0.0.1',
+                'terms_agreed_at' => now(),
             ]);
         }
 

@@ -44,7 +44,9 @@ class AdminAffiliateController extends ApiController
 
         $paginator = $query->paginate($perPage, ['*'], 'page', $page);
 
-        $items = collect($paginator->items())->map(function (User $user) {
+        $ticketMintingService = app(\App\Services\TicketMintingService::class);
+
+        $items = collect($paginator->items())->map(function (User $user) use ($ticketMintingService) {
             $pendingPayoutCount = AffiliatePayout::where('user_id', $user->id)
                 ->whereIn('status', ['requested', 'processing'])
                 ->count();
@@ -52,6 +54,8 @@ class AdminAffiliateController extends ApiController
             $availableCents = $this->payoutService->calculateAvailableBalance($user->id);
             $pendingCents = $this->payoutService->calculatePendingBalance($user->id);
             $lifetimeEarnedCents = $this->payoutService->calculateLifetimeEarned($user->id);
+            $accountsCreatedCount = $ticketMintingService->countAccountsCreatedByReferral((string) $user->id);
+            $referredBuyersCount = $ticketMintingService->countReferredCourseBuyers((string) $user->id);
 
             return [
                 'user_id' => $user->id,
@@ -63,6 +67,8 @@ class AdminAffiliateController extends ApiController
                 'pending_cents' => $pendingCents,
                 'lifetime_earned_cents' => $lifetimeEarnedCents,
                 'pending_payout_count' => $pendingPayoutCount,
+                'accounts_created_count' => $accountsCreatedCount,
+                'referred_buyers_count' => $referredBuyersCount,
             ];
         });
 

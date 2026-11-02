@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Wallet, Clock, TrendingUp, Ticket, ArrowUpRight } from 'lucide-react';
+import { Wallet, Clock, TrendingUp, Users, ArrowUpRight } from 'lucide-react';
 import { AffiliateKpis } from '@/hooks/useAffiliateDashboard';
 
 interface AffiliateKpiCardsProps {
@@ -133,22 +133,31 @@ export function AffiliateKpiCards({
         </div>
       </div>
 
-      {/* 4. Referred Orders & Co-Prize Tickets */}
-      <div className="col-span-2 sm:col-span-1 bg-surface border border-border-subtle rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between">
+      {/* 4. Anonymous Referred Users Counters: Users Who Purchased Courses & Accounts Created */}
+      <div
+        data-testid="affiliate-kpi-referred-users"
+        className="col-span-2 sm:col-span-1 bg-surface border border-border-subtle rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between"
+      >
         <div>
           <div className="flex items-center justify-between mb-2.5 sm:mb-3 gap-2">
             <span className="text-[11px] sm:text-xs font-semibold text-content-secondary">
-              {t('coPrizeTickets')}
+              {t('referredBuyers')}
             </span>
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-surface-secondary text-accent flex items-center justify-center shrink-0">
-              <Ticket className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Users className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="text-lg sm:text-3xl font-black text-content-primary tracking-tight tabular-nums">
-            {kpis.active_co_prize_tickets_count}
+          <div
+            data-testid="kpi-referred-buyers-count"
+            className="text-lg sm:text-3xl font-black text-content-primary tracking-tight tabular-nums"
+          >
+            {kpis.referred_buyers_count ?? kpis.total_referred_orders_count ?? 0}
           </div>
-          <div className="mt-1 text-[11px] sm:text-xs text-content-secondary tabular-nums">
-            {kpis.total_referred_orders_count} {t('referredOrders')}
+          <div
+            data-testid="kpi-accounts-created-count"
+            className="mt-1 text-[11px] sm:text-xs text-content-secondary tabular-nums"
+          >
+            {kpis.accounts_created_count ?? 0} {t('accountsCreated')}
           </div>
         </div>
       </div>

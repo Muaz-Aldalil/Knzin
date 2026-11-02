@@ -141,13 +141,17 @@ class AuthController extends ApiController
             'email' => ['required', 'string', 'email', 'max:255'],
             'display_name' => ['nullable', 'string', 'max:120'],
             'password' => ['required', 'string', 'min:8', 'max:128', 'confirmed'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
         ]);
+
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
 
         $result = $this->otpAuthService->initiateRegistration(
             $validated['email'],
             $validated['password'],
             $validated['display_name'] ?? null,
-            $request->ip()
+            $request->ip(),
+            is_string($referralCode) ? $referralCode : null
         );
 
         return $this->successResponse([
@@ -311,13 +315,18 @@ class AuthController extends ApiController
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['nullable', 'string', 'min:8', 'max:128'],
             'display_name' => ['nullable', 'string', 'max:120'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
         ]);
+
+        $referralCode = $validated['referral_code'] ?? $request->input('ref') ?? $request->cookie('knzin_ref') ?? $request->header('X-Referral-Code');
 
         $result = $this->otpAuthService->sendOtp(
             $validated['email'],
             $request->ip(),
             $validated['password'] ?? null,
-            $validated['display_name'] ?? null
+            $validated['display_name'] ?? null,
+            false,
+            is_string($referralCode) ? $referralCode : null
         );
 
         return $this->successResponse([

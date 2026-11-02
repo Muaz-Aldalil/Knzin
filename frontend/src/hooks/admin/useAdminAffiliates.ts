@@ -13,6 +13,8 @@ export interface AdminAffiliateItem {
   pending_cents: number;
   lifetime_earned_cents: number;
   pending_payout_count: number;
+  accounts_created_count?: number;
+  referred_buyers_count?: number;
 }
 
 export interface AdminAffiliatesResponse {

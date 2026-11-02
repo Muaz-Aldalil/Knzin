@@ -102,6 +102,16 @@ class LandingCmsService
             'order_ticket_reassurance_ar' => ['يمكنك معاينة تذاكرك ومراقبتها في مسارات السحب الثلاثة في أي وقت.'],
             'order_ticket_reassurance_en' => ['You can view and track your minted tickets across the 3 Draw Tracks anytime.'],
         ],
+        'affiliate_portal' => [
+            'bonus_progress_hint_ar' => [
+                'تحصل تلقائياً على تذكرة سحب إضافية مجانية عند تسجيل 5 أصدقاء عبر رابطك.',
+                'تحصل تلقائياً على تذكرة سحب إضافية مجانية عند تسجيل 3 أصدقاء عبر رابطك.',
+            ],
+            'bonus_progress_hint_en' => [
+                'Automatically receive 1 free bonus draw ticket for every 5 verified signups via your link.',
+                'Automatically receive 1 free bonus draw ticket for every 3 verified signups via your link.',
+            ],
+        ],
     ];
 
     public function __construct(
@@ -992,8 +1002,8 @@ class LandingCmsService
                 'referral_card_subtitle_en' => 'Share this link to earn 40% cash commission and bonus tickets',
                 'bonus_progress_title_ar' => 'تقدم مكافأة التذكرة المجانية',
                 'bonus_progress_title_en' => 'Free Bonus Ticket Progress',
-                'bonus_progress_hint_ar' => 'تحصل تلقائياً على تذكرة سحب إضافية مجانية عند تسجيل 5 أصدقاء عبر رابطك.',
-                'bonus_progress_hint_en' => 'Automatically receive 1 free bonus draw ticket for every 5 verified signups via your link.',
+                'bonus_progress_hint_ar' => 'تحصل تلقائياً على تذكرة سحب إضافية مجانية عند شراء 3 مستخدمين للدورات عبر رابطك.',
+                'bonus_progress_hint_en' => 'Automatically receive 1 free bonus draw ticket for every 3 referred users who purchase courses via your link.',
                 'policy_notice_title_ar' => 'سياسة السحب والتحويل اليدوي (Western Union)',
                 'policy_notice_title_en' => 'Manual Withdrawal Policy (Western Union)',
                 'policy_notice_text_ar' => 'الحد الأدنى لطلب السحب هو $15.00. يتم التحويل يدوياً عبر ويسترن يونيون أو التواصل المباشر وتصفير الرصيد فور التحويل.',

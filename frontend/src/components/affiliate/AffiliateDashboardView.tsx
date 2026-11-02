@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
-import { Users, Loader2, AlertCircle, ShoppingBag, ShieldCheck, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Users, Loader2, AlertCircle, ShieldCheck, Sparkles, CheckCircle2 } from 'lucide-react';
 import { useAffiliateDashboard } from '@/hooks/useAffiliateDashboard';
 import { useAffiliateLedger, LedgerEntryType } from '@/hooks/useAffiliateLedger';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
@@ -32,7 +32,6 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
     referralInfo,
     kpis,
     commissionPolicy,
-    recentConversions,
     isLoading: isDashboardLoading,
     isError: isDashboardError,
     error: dashboardError,
@@ -267,58 +266,6 @@ export function AffiliateDashboardView({ onOpenPayoutModal }: AffiliateDashboard
       {/* Link Generator & Referral Tools */}
       {referralInfo && (
         <ReferralLinkCard referralInfo={referralInfo} kpis={kpis} />
-      )}
-
-      {/* Recent Conversions (if any) */}
-      {recentConversions.length > 0 && (
-        <div className="bg-surface border border-border-subtle rounded-3xl p-6 sm:p-8 shadow-xs">
-          <div className="flex items-center gap-2 mb-4">
-            <ShoppingBag className="w-5 h-5 text-primary" />
-            <h3 className="text-base font-bold text-content-primary">
-              {isRtl ? 'أحدث المبيعات المكتسبة من إحالاتك' : 'Recent Referred Conversions'}
-            </h3>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {recentConversions.map((conv) => (
-              <div
-                key={conv.order_number}
-                className="p-4 rounded-2xl bg-surface-secondary/70 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs text-content-secondary mb-1 tabular-nums">
-                    <span className="font-mono">{conv.order_number}</span>
-                    <span className="font-semibold text-emerald-500">
-                      +{conv.commission_formatted}
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-bold text-content-primary line-clamp-1">
-                    {isRtl ? conv.course_title_ar : conv.course_title_en}
-                  </h4>
-                  <div className="mt-1 text-xs text-content-secondary">
-                    {isRtl ? 'المشتري' : 'Buyer'}: {conv.buyer_name}
-                  </div>
-                </div>
-                <div className="mt-3 pt-2 border-t border-border-subtle/50 flex items-center justify-between text-xs text-content-muted">
-                  <span>
-                    {conv.tickets_granted_to_buyer}{' '}
-                    {isRtl ? 'تذكرة سحب مرفقة للمشتري' : 'included draw tickets granted'}
-                  </span>
-                  {conv.status === 'available' ? (
-                    <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-emerald-500 font-semibold text-[11px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
-                      <span>{isRtl ? 'متاحة للسحب فوراً' : 'Available'}</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-amber-500 font-semibold text-[11px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
-                      <span>{isRtl ? 'قيد المراجعة' : 'Pending'}</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       )}
 
       {/* Paginated Append-Only Ledger Table */}

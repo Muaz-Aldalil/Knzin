@@ -43,7 +43,7 @@ class ReferralBonusTicketNotification extends Notification implements ShouldQueu
         return (new MailMessage)
             ->subject("🎟️ تذكرة سحب مجانية جديدة من إحالاتك ({$serial}) | Referral Bonus Ticket Issued")
             ->greeting("مبارك لك يا {$notifiable->display_name}! 🎉")
-            ->line("تم إصدار تذكرة سحب ترويجية مجانية جديدة في محفظتك بعد إتمام 3 تسجيلات موثّقة عبر رابط الإحالة الخاص بك!")
+            ->line("تم إصدار تذكرة سحب ترويجية مجانية جديدة في محفظتك بعد إتمام 3 مشترين للدورات عبر رابط الإحالة الخاص بك!")
             ->line("رقم تذكرتك المجانية الجديدة: {$serial}")
             ->action('عرض محفظة التذاكر / View My Tickets', $ticketsUrl)
             ->line("استمر في مشاركة رابط الإحالة الخاص بك لمضاعفة تذاكرك المجانية وفرصك في السحوبات!")
@@ -51,7 +51,7 @@ class ReferralBonusTicketNotification extends Notification implements ShouldQueu
                 'badgeLabel' => 'REFERRAL BONUS TICKET',
                 'calloutLabel' => 'تذكرة سحب مجانية من برنامج إحالة الأصدقاء',
                 'calloutValue' => $serial,
-                'calloutMeta' => "الدفعة رقم #{$this->batchNumber} (لكل 3 تسجيلات موثقة)",
+                'calloutMeta' => "الدفعة رقم #{$this->batchNumber} (لكل 3 مشترين للدورات)",
                 'serialBadges' => [$serial],
             ]);
     }
@@ -67,8 +67,8 @@ class ReferralBonusTicketNotification extends Notification implements ShouldQueu
             'category' => 'transactional',
             'title_ar' => "🎟️ ربحت تذكرة سحب مجانية من إحالاتك ({$serial})",
             'title_en' => "🎟️ You Earned a Free Referral Bonus Ticket ({$serial})",
-            'body_ar' => "تمت إضافة تذكرة سحب ترويجية مجانية رقم {$serial} إلى محفظتك بعد إتمام 3 تسجيلات موثقة عبر رابط الإحالة الخاص بك.",
-            'body_en' => "A free promotional draw ticket ({$serial}) has been added to your wallet for completing 3 verified referral signups.",
+            'body_ar' => "تمت إضافة تذكرة سحب ترويجية مجانية رقم {$serial} إلى محفظتك بعد إتمام 3 مشترين للدورات عبر رابط الإحالة الخاص بك.",
+            'body_en' => "A free promotional draw ticket ({$serial}) has been added to your wallet for completing 3 referred course buyers via your link.",
             'action_type' => 'navigate',
             'action_url' => '/tickets',
             'entity_type' => 'referral_bonus_ticket',

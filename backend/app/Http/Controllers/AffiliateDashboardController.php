@@ -61,8 +61,16 @@ class AffiliateDashboardController extends Controller
         $totalEarnedCents = (int) ($ledgerStats->total_earned ?? 0);
         $totalWithdrawnCents = abs((int) ($ledgerStats->total_withdrawn ?? 0));
 
-        // 5. Total referred orders
-        $referredOrdersCount = ReferralAttribution::where('referrer_user_id', $user->id)->count();
+        // 5-6b. Anonymous referred user counts & 1-ticket-per-3-course-buyers bonus progress
+        // Partners only have permission to see:
+        // (1) Accounts Created via Referral Link (accounts_created_count)
+        // (2) Unique Users Who Purchased Courses (referred_buyers_count)
+        // Never expose how many or which courses referred users own, nor personal buyer details.
+        $ticketMintingService = app(\App\Services\TicketMintingService::class);
+        $ticketMintingService->mintReferralSignupBonusTickets($user);
+
+        $accountsCreatedCount = $ticketMintingService->countAccountsCreatedByReferral((string) $user->id);
+        $referredBuyersCount = $ticketMintingService->countReferredCourseBuyers((string) $user->id);
 
         // 6. Active draw co-prize tickets count via SQL subquery (prevents in-memory array allocation)
         $activeCoPrizeTicketsCount = Ticket::whereIn('order_id', function ($query) use ($user) {
@@ -71,10 +79,6 @@ class AffiliateDashboardController extends Controller
                 ->where('referrer_user_id', $user->id);
         })->count();
 
-        // 6b. Verified referred signups and 1-ticket-per-3-signups progress
-        $verifiedSignupsCount = \App\Models\User::where('referred_by_user_id', $user->id)
-            ->whereNotNull('email_verified_at')
-            ->count();
         $signupThreshold = max(1, (int) config('knzin.affiliate.signup_ticket_threshold', 3));
         $signupBonusTicketsEarned = Ticket::where('user_id', $user->id)
             ->where('source_type', 'referral_signup_bonus')
@@ -87,52 +91,6 @@ class AffiliateDashboardController extends Controller
         $baseUrl = rtrim((string) config('app.frontend_url', 'http://127.0.0.1:3000'), '/');
         $profile = $user->affiliateProfile;
         $customSlug = $profile?->custom_slug;
-
-        // 9. Recent conversions
-        $recentAttributions = ReferralAttribution::where('referrer_user_id', $user->id)
-            ->with(['order.items.course', 'order.user'])
-            ->orderBy('created_at', 'desc')
-            ->limit(5)
-            ->get();
-
-        $recentOrderIds = $recentAttributions->pluck('order_id')->filter()->values()->all();
-        $commissionEntriesByOrder = !empty($recentOrderIds)
-            ? AffiliateLedgerEntry::whereIn('order_id', $recentOrderIds)
-                ->where('entry_type', 'sales_commission')
-                ->get()
-                ->keyBy('order_id')
-            : collect();
-
-        $recentConversions = $recentAttributions->map(function (ReferralAttribution $attr) use ($commissionEntriesByOrder) {
-            $order = $attr->order;
-            $firstItem = $order?->items?->first();
-            $course = $firstItem?->course;
-
-            $commissionEntry = $order ? $commissionEntriesByOrder->get($order->id) : null;
-
-            $commissionCents = $commissionEntry ? $commissionEntry->amount_cents : 0;
-
-            $isMatured = $commissionEntry && (
-                $commissionEntry->status === 'available' ||
-                ($commissionEntry->status === 'pending' && $commissionEntry->matures_at && $commissionEntry->matures_at->isPast())
-            );
-            $effectiveStatus = $isMatured ? 'available' : ($commissionEntry?->status ?? 'pending');
-
-            return [
-                'order_number' => $order?->order_number ?? 'UNKNOWN',
-                'course_title_ar' => $course?->title_ar ?? 'دورة مهنية',
-                'course_title_en' => $course?->title_en ?? 'Vocational Course',
-                'purchase_type' => $firstItem?->item_type ?? 'bundle',
-                'buyer_name' => $order?->user?->display_name ?? 'طالب كنزين',
-                'order_total_formatted' => sprintf('$%.2f', ($order?->total_amount_cents ?? 0) / 100),
-                'commission_cents' => $commissionCents,
-                'commission_formatted' => sprintf('$%.2f', $commissionCents / 100),
-                'tickets_granted_to_buyer' => $order?->promotional_tickets_granted ?? 0,
-                'status' => $effectiveStatus,
-                'matures_at' => $commissionEntry?->matures_at?->toISOString(),
-                'created_at' => $order?->created_at?->toISOString(),
-            ];
-        });
 
         $exchangeRate = (int) $this->settingsService->get('platform.iqd_exchange_rate', 1310);
 
@@ -156,10 +114,12 @@ class AffiliateDashboardController extends Controller
                     'total_earned_formatted' => sprintf('$%.2f', $totalEarnedCents / 100),
                     'total_withdrawn_cents' => $totalWithdrawnCents,
                     'total_withdrawn_formatted' => sprintf('$%.2f', $totalWithdrawnCents / 100),
-                    'total_referred_orders_count' => $referredOrdersCount,
+                    'accounts_created_count' => $accountsCreatedCount,
+                    'referred_buyers_count' => $referredBuyersCount,
+                    'total_referred_orders_count' => $referredBuyersCount,
                     'active_co_prize_tickets_count' => $activeCoPrizeTicketsCount,
-                    'verified_signups_count' => $verifiedSignupsCount,
-                    'signup_progress_current' => $verifiedSignupsCount % $signupThreshold,
+                    'verified_signups_count' => $referredBuyersCount,
+                    'signup_progress_current' => $referredBuyersCount % $signupThreshold,
                     'signup_progress_target' => $signupThreshold,
                     'signup_bonus_tickets_earned' => $signupBonusTicketsEarned,
                 ],
@@ -172,7 +132,7 @@ class AffiliateDashboardController extends Controller
                     'signup_ticket_threshold' => $signupThreshold,
                     'payout_methods' => config('knzin.affiliate.payout_methods', ['mastercard', 'western_union', 'usdt']),
                 ],
-                'recent_conversions' => $recentConversions,
+                'recent_conversions' => [],
             ],
         ]);
     }

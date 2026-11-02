@@ -296,15 +296,16 @@ class GoogleAuthService
             }
         }
 
+        // 4. One-way merge: re-attribute all unverified guest orders to this verified account
+        $mergeStats = $this->mergeService->mergeGuestIntoGoogle($user);
+
+        $user->refresh();
         if (!empty($user->referred_by_user_id)) {
             $referrer = User::find($user->referred_by_user_id);
             if ($referrer) {
                 app(\App\Services\TicketMintingService::class)->mintReferralSignupBonusTickets($referrer);
             }
         }
-
-        // 4. One-way merge: re-attribute all unverified guest orders to this verified account
-        $mergeStats = $this->mergeService->mergeGuestIntoGoogle($user);
 
         if ($user->isAdmin()) {
             $challenge = app(\App\Services\Admin\AdminAuthService::class)->createChallengeForAdmin(

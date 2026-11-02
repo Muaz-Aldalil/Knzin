@@ -183,7 +183,7 @@ class OtpAuthService
                 );
             }
 
-            $otpResult = $this->sendOtp($normalizedEmail, $clientIp, $password);
+            $otpResult = $this->sendOtp($normalizedEmail, $clientIp, $password, null, false, $referralCode);
 
             return [
                 'requires_otp' => true,
@@ -381,7 +381,8 @@ class OtpAuthService
         string $email,
         string $password,
         ?string $displayName = null,
-        ?string $clientIp = null
+        ?string $clientIp = null,
+        ?string $referralCode = null
     ): array {
         $normalizedEmail = strtolower(trim($email));
         $this->assertNotAdminOnPublicAuth($normalizedEmail);
@@ -410,7 +411,7 @@ class OtpAuthService
             ], 409));
         }
 
-        $otpResult = $this->sendOtp($normalizedEmail, $clientIp, $password, $displayName);
+        $otpResult = $this->sendOtp($normalizedEmail, $clientIp, $password, $displayName, false, $referralCode);
 
         return [
             'requires_otp' => true,
@@ -490,7 +491,8 @@ class OtpAuthService
         ?string $clientIp = null,
         ?string $pendingPlainPassword = null,
         ?string $pendingDisplayName = null,
-        bool $allowAdminInternal = false
+        bool $allowAdminInternal = false,
+        ?string $pendingReferralCode = null
     ): array {
         $normalizedEmail = strtolower(trim($email));
 
@@ -522,6 +524,9 @@ class OtpAuthService
         $resolvedDisplayName = $pendingDisplayName !== null
             ? trim($pendingDisplayName)
             : (is_array($existingCached) ? ($existingCached['display_name'] ?? null) : null);
+        $resolvedReferralCode = ($pendingReferralCode !== null && trim($pendingReferralCode) !== '')
+            ? trim($pendingReferralCode)
+            : (is_array($existingCached) ? ($existingCached['referral_code'] ?? null) : null);
 
         // 3. Cache the OTP with preserved attempt counter (capped at MAX_VERIFY_ATTEMPTS - 1 so a legitimate resend gets 1 valid try)
         $preservedAttempts = is_array($existingCached)
@@ -532,6 +537,7 @@ class OtpAuthService
             'attempts' => $preservedAttempts,
             'password_hash' => $pendingPasswordHash,
             'display_name' => $resolvedDisplayName,
+            'referral_code' => $resolvedReferralCode,
             'created_at' => now()->timestamp,
         ], self::CODE_TTL_SECONDS);
 
@@ -649,6 +655,10 @@ class OtpAuthService
             ? Hash::make($plainPasswordOverride)
             : ($cachedData['password_hash'] ?? null);
         $pendingDisplayName = $cachedData['display_name'] ?? null;
+        $cachedReferralCode = is_string($cachedData['referral_code'] ?? null) ? trim($cachedData['referral_code']) : null;
+        $effectiveReferralCode = ($referralCode !== null && trim($referralCode) !== '')
+            ? trim($referralCode)
+            : $cachedReferralCode;
 
         // Immediately invalidate code to prevent replay
         Cache::forget($cacheKey);
@@ -736,16 +746,8 @@ class OtpAuthService
         }
 
         // Attach referral_code (or direct referrer UUID) if provided and not yet attributed
-        if (empty($user->referred_by_user_id) && !empty($referralCode)) {
-            $this->applyReferralCode($user, $referralCode);
-        }
-
-        // Trigger idempotent 1-ticket-per-5-verified-signups bonus evaluation for referrer
-        if (!empty($user->referred_by_user_id)) {
-            $referrer = User::find($user->referred_by_user_id);
-            if ($referrer) {
-                app(\App\Services\TicketMintingService::class)->mintReferralSignupBonusTickets($referrer);
-            }
+        if (empty($user->referred_by_user_id) && !empty($effectiveReferralCode)) {
+            $this->applyReferralCode($user, $effectiveReferralCode);
         }
 
         // Auto-provision sample enrolled course & tickets for demo student if enabled
@@ -755,6 +757,15 @@ class OtpAuthService
 
         // Execute one-way account merge for any guest assets
         $mergeStats = $this->mergeService->mergeGuestIntoGoogle($user);
+
+        // Trigger idempotent 1-ticket-per-3-course-buyers bonus evaluation for referrer
+        $user->refresh();
+        if (!empty($user->referred_by_user_id)) {
+            $referrer = User::find($user->referred_by_user_id);
+            if ($referrer) {
+                app(\App\Services\TicketMintingService::class)->mintReferralSignupBonusTickets($referrer);
+            }
+        }
 
         if ($revokeExistingTokens) {
             $user->tokens()->delete();
