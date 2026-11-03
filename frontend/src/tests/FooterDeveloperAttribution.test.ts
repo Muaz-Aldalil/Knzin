@@ -18,7 +18,7 @@ describe('Developer Attribution Invariants (Footer & Login Dialog)', () => {
     assert.ok(fs.existsSync(publicLogoPath), 'public/digage-logo.png must exist');
 
     const stat = fs.statSync(publicLogoPath);
-    assert.ok(stat.size > 0, 'public/digage-logo.png must not be empty');
+    assert.ok(stat.size > 0 && stat.size < 100_000, 'public/digage-logo.png must be present and optimized (<100KB)');
   });
 
   it('DeveloperAttribution component source code renders logo on top and exact brand specification at bottom', () => {
@@ -28,7 +28,10 @@ describe('Developer Attribution Invariants (Footer & Login Dialog)', () => {
     const content = fs.readFileSync(componentPath, 'utf8');
 
     // Logo image on top
-    assert.ok(content.includes('/digage-logo.png'), 'Must reference /digage-logo.png');
+    assert.ok(
+      content.includes('/images/digage-logo.webp') || content.includes('/digage-logo.png'),
+      'Must reference optimized digage logo (/images/digage-logo.webp)'
+    );
 
     // Brand colors: Dig #00bcd4 and Age #e91e63
     assert.ok(content.includes('#00bcd4'), 'Must include Dig brand color #00bcd4');

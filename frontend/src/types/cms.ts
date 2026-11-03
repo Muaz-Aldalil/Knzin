@@ -184,6 +184,13 @@ export interface DrawContentSectionContent {
   podcast_description_en: string;
   live_stream_url: string;
   latest_podcast_url: string;
+  winner_name_format?: string;
+  virtual_winner_profiles?: Array<{
+    id: string;
+    name: string;
+    governorate: string;
+    avatar_url?: string | null;
+  }>;
 }
 
 // Site-Wide Application Subsystem Types

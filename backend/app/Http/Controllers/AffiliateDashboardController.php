@@ -67,10 +67,11 @@ class AffiliateDashboardController extends Controller
         // (2) Unique Users Who Purchased Courses (referred_buyers_count)
         // Never expose how many or which courses referred users own, nor personal buyer details.
         $ticketMintingService = app(\App\Services\TicketMintingService::class);
-        $ticketMintingService->mintReferralSignupBonusTickets($user);
+        $referredBuyersCount = $ticketMintingService->countReferredCourseBuyers((string) $user->id);
+        $ticketMintingService->mintReferralSignupBonusTickets($user, $referredBuyersCount);
 
         $accountsCreatedCount = $ticketMintingService->countAccountsCreatedByReferral((string) $user->id);
-        $referredBuyersCount = $ticketMintingService->countReferredCourseBuyers((string) $user->id);
+        $tierMetrics = $this->getTierMetrics($user, $referredBuyersCount);
 
         // 6. Active draw co-prize tickets count via SQL subquery (prevents in-memory array allocation)
         $activeCoPrizeTicketsCount = Ticket::whereIn('order_id', function ($query) use ($user) {
@@ -79,10 +80,8 @@ class AffiliateDashboardController extends Controller
                 ->where('referrer_user_id', $user->id);
         })->count();
 
-        $signupThreshold = max(1, (int) config('knzin.affiliate.signup_ticket_threshold', 3));
-        $signupBonusTicketsEarned = Ticket::where('user_id', $user->id)
-            ->where('source_type', 'referral_signup_bonus')
-            ->count();
+        $signupThreshold = $tierMetrics['signup_threshold'];
+        $signupBonusTicketsEarned = $tierMetrics['signup_bonus_tickets_earned'];
 
         // 7. Active dynamic admin threshold (waived to $1.00 when user has promotional award / co-prize credits)
         $minPayoutCents = app(\App\Services\AffiliatePayoutService::class)->resolveEffectiveMinimumPayoutCents($user->id);
@@ -199,6 +198,25 @@ class AffiliateDashboardController extends Controller
     }
 
     /**
+     * Compute referral signup bonus progress metrics using the pre-computed referred buyers count.
+     *
+     * @return array{signup_threshold: int, signup_progress_current: int, signup_bonus_tickets_earned: int}
+     */
+    protected function getTierMetrics(\App\Models\User $user, int $buyersCount): array
+    {
+        $signupThreshold = max(1, (int) config('knzin.affiliate.signup_ticket_threshold', 3));
+        $signupBonusTicketsEarned = Ticket::where('user_id', $user->id)
+            ->where('source_type', 'referral_signup_bonus')
+            ->count();
+
+        return [
+            'signup_threshold' => $signupThreshold,
+            'signup_progress_current' => $buyersCount % $signupThreshold,
+            'signup_bonus_tickets_earned' => $signupBonusTicketsEarned,
+        ];
+    }
+
+    /**
      * Resolve localized descriptions for ledger entries.
      */
     private function resolveEntryDescriptions(AffiliateLedgerEntry $entry): array
@@ -206,8 +224,10 @@ class AffiliateDashboardController extends Controller
         switch ($entry->entry_type) {
             case 'sales_commission':
                 $orderNum = $entry->order?->order_number ?? '';
-                $attribution = $entry->order?->referralAttribution
-                    ?? ($entry->order_id ? \App\Models\ReferralAttribution::where('order_id', $entry->order_id)->first() : null);
+                $attribution = ($entry->order && $entry->order->relationLoaded('referralAttribution'))
+                    ? $entry->order->referralAttribution
+                    : ($entry->order?->referralAttribution
+                        ?? ($entry->order_id ? \App\Models\ReferralAttribution::where('order_id', $entry->order_id)->first() : null));
                 if ($attribution && $attribution->commission_rate_bps !== null) {
                     $percent = rtrim(rtrim(number_format($attribution->commission_rate_bps / 100, 2), '0'), '.');
                     return [

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AffiliatePayoutService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminAffiliateController extends ApiController
 {
@@ -43,19 +44,116 @@ class AdminAffiliateController extends ApiController
         }
 
         $paginator = $query->paginate($perPage, ['*'], 'page', $page);
+        $pageUsers = collect($paginator->items());
+        $userIds = $pageUsers->pluck('id')->map(static fn ($id): string => (string) $id)->all();
 
-        $ticketMintingService = app(\App\Services\TicketMintingService::class);
+        $pendingPayoutCounts = [];
+        $ledgerByUser = collect();
+        $accountsCreatedByUser = [];
+        $buyersByReferrer = [];
 
-        $items = collect($paginator->items())->map(function (User $user) use ($ticketMintingService) {
-            $pendingPayoutCount = AffiliatePayout::where('user_id', $user->id)
+        if (!empty($userIds)) {
+            $pendingPayoutCounts = AffiliatePayout::query()
+                ->whereIn('user_id', $userIds)
                 ->whereIn('status', ['requested', 'processing'])
-                ->count();
+                ->selectRaw('user_id, COUNT(*) as aggregate_count')
+                ->groupBy('user_id')
+                ->pluck('aggregate_count', 'user_id')
+                ->all();
 
-            $availableCents = $this->payoutService->calculateAvailableBalance($user->id);
-            $pendingCents = $this->payoutService->calculatePendingBalance($user->id);
-            $lifetimeEarnedCents = $this->payoutService->calculateLifetimeEarned($user->id);
-            $accountsCreatedCount = $ticketMintingService->countAccountsCreatedByReferral((string) $user->id);
-            $referredBuyersCount = $ticketMintingService->countReferredCourseBuyers((string) $user->id);
+            $now = now();
+            $ledgerByUser = AffiliateLedgerEntry::query()
+                ->whereIn('user_id', $userIds)
+                ->selectRaw("
+                    user_id,
+                    COALESCE(SUM(CASE
+                        WHEN (
+                            entry_type IN ('sales_commission', 'co_prize_credit', 'promotional_award_credit', 'reversal_credit')
+                            AND (
+                                status IN ('available', 'cleared')
+                                OR (status = 'pending' AND matures_at IS NOT NULL AND matures_at <= ?)
+                            )
+                        ) OR (
+                            entry_type IN ('payout_debit', 'reversal_debit')
+                            AND status != 'cancelled'
+                        )
+                        THEN amount_cents
+                        ELSE 0
+                    END), 0) AS available_sum,
+                    COALESCE(SUM(CASE
+                        WHEN status = 'pending'
+                            AND (matures_at IS NULL OR matures_at > ?)
+                            AND entry_type IN ('sales_commission', 'co_prize_credit', 'promotional_award_credit')
+                        THEN amount_cents
+                        ELSE 0
+                    END), 0) AS pending_sum,
+                    COALESCE(SUM(CASE
+                        WHEN entry_type IN ('sales_commission', 'co_prize_credit', 'promotional_award_credit')
+                        THEN amount_cents
+                        ELSE 0
+                    END), 0) AS lifetime_earned_sum
+                ", [$now, $now])
+                ->groupBy('user_id')
+                ->get()
+                ->keyBy('user_id');
+
+            $accountsCreatedByUser = User::query()
+                ->whereIn('referred_by_user_id', $userIds)
+                ->whereColumn('id', '!=', 'referred_by_user_id')
+                ->whereNotNull('email_verified_at')
+                ->where('auth_provider', '!=', 'guest')
+                ->where('status', 'active')
+                ->whereNull('merged_into_user_id')
+                ->selectRaw('referred_by_user_id, COUNT(*) as aggregate_count')
+                ->groupBy('referred_by_user_id')
+                ->pluck('aggregate_count', 'referred_by_user_id')
+                ->all();
+
+            $directBuyerPairs = DB::table('orders')
+                ->join('referral_attributions', 'referral_attributions.order_id', '=', 'orders.id')
+                ->whereIn('referral_attributions.referrer_user_id', $userIds)
+                ->whereIn('orders.status', ['completed', 'paid'])
+                ->where('orders.total_amount_cents', '>', 0)
+                ->whereNotNull('orders.user_id')
+                ->whereColumn('orders.user_id', '!=', 'referral_attributions.referrer_user_id')
+                ->select('referral_attributions.referrer_user_id as referrer_id', 'orders.user_id as buyer_id')
+                ->distinct()
+                ->get();
+
+            $accountBuyerPairs = DB::table('orders')
+                ->join('users', 'users.id', '=', 'orders.user_id')
+                ->whereIn('users.referred_by_user_id', $userIds)
+                ->whereIn('orders.status', ['completed', 'paid'])
+                ->where('orders.total_amount_cents', '>', 0)
+                ->whereNotNull('orders.user_id')
+                ->whereColumn('orders.user_id', '!=', 'users.referred_by_user_id')
+                ->select('users.referred_by_user_id as referrer_id', 'orders.user_id as buyer_id')
+                ->distinct()
+                ->get();
+
+            foreach ($directBuyerPairs as $pair) {
+                $buyersByReferrer[(string) $pair->referrer_id][(string) $pair->buyer_id] = true;
+            }
+            foreach ($accountBuyerPairs as $pair) {
+                $buyersByReferrer[(string) $pair->referrer_id][(string) $pair->buyer_id] = true;
+            }
+        }
+
+        $items = $pageUsers->map(function (User $user) use (
+            $pendingPayoutCounts,
+            $ledgerByUser,
+            $accountsCreatedByUser,
+            $buyersByReferrer
+        ) {
+            $uid = (string) $user->id;
+            $ledgerRow = $ledgerByUser->get($uid);
+
+            $pendingPayoutCount = (int) ($pendingPayoutCounts[$uid] ?? 0);
+            $availableCents = max(0, (int) ($ledgerRow->available_sum ?? 0));
+            $pendingCents = max(0, (int) ($ledgerRow->pending_sum ?? 0));
+            $lifetimeEarnedCents = max(0, (int) ($ledgerRow->lifetime_earned_sum ?? 0));
+            $accountsCreatedCount = (int) ($accountsCreatedByUser[$uid] ?? 0);
+            $referredBuyersCount = isset($buyersByReferrer[$uid]) ? count($buyersByReferrer[$uid]) : 0;
 
             return [
                 'user_id' => $user->id,

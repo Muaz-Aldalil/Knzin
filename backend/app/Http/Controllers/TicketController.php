@@ -154,6 +154,11 @@ class TicketController extends ApiController
         $weeklyDraw = $selectedDraws['weekly'] ?? null;
         $monthlyDraw = $selectedDraws['monthly'] ?? null;
 
+        $hourlyEffective = $hourlyDraw?->computeEffectiveStatus();
+        $dailyEffective = $dailyDraw?->computeEffectiveStatus();
+        $weeklyEffective = $weeklyDraw?->computeEffectiveStatus();
+        $monthlyEffective = $monthlyDraw?->computeEffectiveStatus();
+
         $ticketsData = [];
         foreach ($tickets as $ticket) {
             $issuedAt = Carbon::parse($ticket->issued_at)->setTimezone('UTC');
@@ -161,7 +166,6 @@ class TicketController extends ApiController
             // Evaluate Hourly eligibility: half-open interval starts_at <= issued_at < ends_at
             if ($hourlyDraw) {
                 $inHourly = $issuedAt->gte($hourlyDraw->starts_at) && $issuedAt->lt($hourlyDraw->ends_at);
-                $hourlyEffective = $hourlyDraw->computeEffectiveStatus();
                 $hourlyStatus = ($hourlyEffective === 'locked') ? 'locked' : ($inHourly ? 'active' : 'concluded');
                 $hourlyEligibility = [
                     'is_eligible' => $inHourly,
@@ -177,7 +181,6 @@ class TicketController extends ApiController
             // Evaluate Daily eligibility: half-open interval starts_at <= issued_at < ends_at
             if ($dailyDraw) {
                 $inDaily = $issuedAt->gte($dailyDraw->starts_at) && $issuedAt->lt($dailyDraw->ends_at);
-                $dailyEffective = $dailyDraw->computeEffectiveStatus();
                 $dailyStatus = ($dailyEffective === 'locked') ? 'locked' : ($inDaily ? 'active' : 'concluded');
                 $dailyEligibility = [
                     'is_eligible' => $inDaily,
@@ -193,7 +196,6 @@ class TicketController extends ApiController
             // Evaluate Weekly eligibility: half-open interval starts_at <= issued_at < ends_at
             if ($weeklyDraw) {
                 $inWeekly = $issuedAt->gte($weeklyDraw->starts_at) && $issuedAt->lt($weeklyDraw->ends_at);
-                $weeklyEffective = $weeklyDraw->computeEffectiveStatus();
                 $weeklyStatus = ($weeklyEffective === 'locked') ? 'locked' : ($inWeekly ? 'active' : 'concluded');
                 $weeklyEligibility = [
                     'is_eligible' => $inWeekly,
@@ -209,7 +211,6 @@ class TicketController extends ApiController
             // Evaluate Monthly Grand eligibility: designated calendar month interval
             if ($monthlyDraw) {
                 $inMonthly = $issuedAt->gte($monthlyDraw->starts_at) && $issuedAt->lt($monthlyDraw->ends_at);
-                $monthlyEffective = $monthlyDraw->computeEffectiveStatus();
                 $monthlyStatus = ($monthlyEffective === 'locked') ? 'locked' : ($inMonthly ? 'active' : 'concluded');
                 $monthlyEligibility = [
                     'is_eligible' => $inMonthly,

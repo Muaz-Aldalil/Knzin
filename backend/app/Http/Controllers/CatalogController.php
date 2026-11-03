@@ -30,7 +30,7 @@ class CatalogController extends ApiController
     /**
      * Atomically invalidate all cached catalog course permutations across all drivers.
      */
-    public static function flushCatalogCache(): void
+    public static function flushCatalogCache(?string $slug = null): void
     {
         $currentVersion = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
         $nextVersion = $currentVersion + 1;
@@ -38,6 +38,15 @@ class CatalogController extends ApiController
 
         Cache::forget("catalog_courses_active_v{$currentVersion}");
         Cache::forget('catalog_courses_index');
+        if ($slug !== null && $slug !== '') {
+            Cache::forget("catalog_course_v{$currentVersion}_{$slug}");
+        }
+
+        $tags = ['courses'];
+        if ($slug !== null && $slug !== '') {
+            $tags[] = "course-{$slug}";
+        }
+        \App\Services\LandingCmsService::triggerFrontendRevalidation($tags);
     }
 
     /**
@@ -154,13 +163,24 @@ class CatalogController extends ApiController
      */
     public function show(\Illuminate\Http\Request $request, string $slug): JsonResponse
     {
-        $course = Course::where('slug', $slug)
-            ->where('is_active', true)
-            ->withCompletedPurchasesCount()
-            ->with(['parts' => function ($query) {
-                $query->where('is_active', true)->orderBy('part_number', 'asc');
-            }])
-            ->first();
+        $version = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
+        $cacheKey = "catalog_course_v{$version}_{$slug}";
+
+        $course = Cache::remember($cacheKey, 60, function () use ($slug) {
+            $found = Course::where('slug', $slug)
+                ->where('is_active', true)
+                ->withCompletedPurchasesCount()
+                ->with(['parts' => function ($query) {
+                    $query->where('is_active', true)->orderBy('part_number', 'asc');
+                }])
+                ->first();
+
+            if ($found) {
+                $found->part_price_cents = $found->parts->max('part_price_cents');
+            }
+
+            return $found;
+        });
 
         if (!$course) {
             return $this->failResponse(
@@ -171,9 +191,9 @@ class CatalogController extends ApiController
             );
         }
 
-        $course->part_price_cents = $course->parts->max('part_price_cents');
-
-        $authUser = $request->user('sanctum') ?? auth('sanctum')->user();
+        $authUser = ($request->bearerToken() || app()->environment('testing'))
+            ? ($request->user('sanctum') ?? auth('sanctum')->user())
+            : null;
         $cacheControl = ($authUser && $authUser->isAdmin())
             ? 'private, no-store, max-age=0'
             : 'public, max-age=60, s-maxage=60, stale-while-revalidate=120';
@@ -181,7 +201,10 @@ class CatalogController extends ApiController
         return $this->successResponse(
             new CourseResource($course),
             Response::HTTP_OK,
-            ['Cache-Control' => $cacheControl]
+            [
+                'Cache-Control' => $cacheControl,
+                'Vary' => 'Authorization',
+            ]
         );
     }
 }

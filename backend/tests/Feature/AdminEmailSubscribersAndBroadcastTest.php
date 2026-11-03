@@ -430,6 +430,20 @@ class AdminEmailSubscribersAndBroadcastTest extends TestCase
             'status' => 'active',
             'merged_into_user_id' => $ownerAdmin->id,
         ]);
+        $stripeE2eSeed = User::factory()->create([
+            'email' => 'stripe_e2e_bundle_hhgzn6@knzin.com',
+            'display_name' => 'Stripe E2E Bot',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $partnerSeed = User::factory()->create([
+            'email' => 'partner.ahmed@knzin.com',
+            'display_name' => 'Seeded Partner Ahmed',
+            'auth_provider' => 'google',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
 
         Sanctum::actingAs($ownerAdmin);
 
@@ -450,6 +464,8 @@ class AdminEmailSubscribersAndBroadcastTest extends TestCase
         $this->assertNotContains('admin@knzin.com', $listedEmails);
         $this->assertNotContains('reserve-pool@knzin.com', $listedEmails);
         $this->assertNotContains('legacy.merged@gmail.com', $listedEmails);
+        $this->assertNotContains('stripe_e2e_bundle_hhgzn6@knzin.com', $listedEmails);
+        $this->assertNotContains('partner.ahmed@knzin.com', $listedEmails);
 
         // 2. Dispatch email-only broadcast to all_learners: all 4 Admins + enrolled guest (= 5) receive ONCE (zero duplicates)
         $resAll = $this->postJson('/api/v1/admin/notifications/broadcast', [
@@ -473,6 +489,12 @@ class AdminEmailSubscribersAndBroadcastTest extends TestCase
         Notification::assertNotSentTo($demoAdminSeed, AdminBroadcastNotification::class);
         Notification::assertNotSentTo($reserveSeed, AdminBroadcastNotification::class);
         Notification::assertNotSentTo($mergedRow, AdminBroadcastNotification::class);
+        Notification::assertNotSentTo($stripeE2eSeed, AdminBroadcastNotification::class);
+        Notification::assertNotSentTo($partnerSeed, AdminBroadcastNotification::class);
+
+        $sampleNotif = new AdminBroadcastNotification(\App\Models\AdminBroadcast::first(), $ownerAdmin);
+        $this->assertSame(['database' => 'sync'], $sampleNotif->viaConnections());
+        $this->assertSame([5, 15, 30], $sampleNotif->backoff());
 
         // 3. Respect personal Admin opt-out toggle identically to regular learners (A3)
         Notification::fake();

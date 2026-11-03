@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 
 export interface DashboardSummary {
@@ -59,7 +59,7 @@ export function useLearnerDashboard() {
     queryKey: ['learner', 'dashboard'],
     queryFn: () => apiClient<LearnerDashboardData>('/user/dashboard'),
     enabled: hasToken,
-    staleTime: 0,
+    staleTime: 30_000,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
@@ -82,4 +82,41 @@ export function useLearnerDashboard() {
     isUnauthenticated,
     refetch: query.refetch,
   };
+}
+
+/**
+ * Parallel learner hub queries with 30s deduplication window across enrollments, tickets, orders, and notifications.
+ */
+export function useLearnerHubQueries(enabled = true) {
+  const hasToken =
+    typeof window !== 'undefined' && enabled ? !!localStorage.getItem('knzin_auth_token') : false;
+
+  return useQueries({
+    queries: [
+      {
+        queryKey: ['learner', 'enrollments'],
+        queryFn: () => apiClient<LearnerDashboardData>('/user/dashboard'),
+        enabled: hasToken,
+        staleTime: 30_000,
+      },
+      {
+        queryKey: ['learner', 'tickets', 'summary'],
+        queryFn: () => apiClient('/user/tickets?summary=1'),
+        enabled: hasToken,
+        staleTime: 30_000,
+      },
+      {
+        queryKey: ['learner', 'orders'],
+        queryFn: () => apiClient('/user/orders'),
+        enabled: hasToken,
+        staleTime: 30_000,
+      },
+      {
+        queryKey: ['learner', 'notifications', 'unread'],
+        queryFn: () => apiClient('/notifications/unread-count'),
+        enabled: hasToken,
+        staleTime: 30_000,
+      },
+    ],
+  });
 }

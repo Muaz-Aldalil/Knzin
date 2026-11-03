@@ -68,11 +68,17 @@ class AdminDrawResource extends JsonResource
                 $gov = trim((string) $this->winner->winner_governorate) !== ''
                     ? (string) $this->winner->winner_governorate
                     : $fallbackProfile['governorate'];
+                $avatarUrl = trim((string) ($this->winner->winner_avatar_url ?? '')) !== ''
+                    ? trim((string) $this->winner->winner_avatar_url)
+                    : ($fallbackProfile['avatar_url'] ?? null);
 
                 return array_merge($this->winner->toArray(), [
                     'winning_ticket_serial' => $normalizedSerial,
                     'winner_masked_name' => $maskedName,
+                    'masked_name' => $maskedName,
                     'winner_governorate' => $gov,
+                    'winner_avatar_url' => $avatarUrl,
+                    'avatar_url' => $avatarUrl,
                     'belt_spin_seconds' => (int) ($this->winner->belt_spin_seconds ?? 12),
                 ]);
             }),

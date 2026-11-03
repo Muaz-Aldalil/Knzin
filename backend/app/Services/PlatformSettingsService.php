@@ -8,12 +8,15 @@ use App\Services\Admin\AdminAuditContext;
 use App\Services\Admin\AdminAuditWriter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class PlatformSettingsService
 {
+    public const CACHE_KEY_ALL = 'platform_settings_all_v1';
+
     private const ALLOWED_ADMIN_SETTINGS = [
         'affiliate.commission_rate_bps' => [
             'type' => 'integer',
@@ -33,14 +36,24 @@ class PlatformSettingsService
     }
 
     /**
+     * Flush cached platform settings map.
+     */
+    public static function flushCache(): void
+    {
+        Cache::forget(self::CACHE_KEY_ALL);
+    }
+
+    /**
      * Retrieve a dynamic runtime setting with fallback to config and default.
      */
     public function get(string $key, mixed $default = null): mixed
     {
         try {
-            $setting = PlatformSetting::where('key', $key)->first();
-            if ($setting !== null && $setting->value !== null) {
-                return $setting->value;
+            $allSettings = Cache::remember(self::CACHE_KEY_ALL, 300, static function (): array {
+                return PlatformSetting::query()->get(['key', 'value'])->pluck('value', 'key')->all();
+            });
+            if (array_key_exists($key, $allSettings) && $allSettings[$key] !== null) {
+                return $allSettings[$key];
             }
         } catch (\Throwable $e) {
             // In case table hasn't migrated yet during bootstrapping, fallback gracefully
@@ -81,6 +94,8 @@ class PlatformSettingsService
                 $attributes
             );
         });
+
+        Cache::forget(self::CACHE_KEY_ALL);
     }
 
     /**
@@ -152,5 +167,26 @@ class PlatformSettingsService
                 );
             }
         });
+
+        Cache::forget(self::CACHE_KEY_ALL);
+    }
+
+    /**
+     * Delete a runtime platform setting and flush the settings cache.
+     */
+    public function delete(string $key, ?User $actor = null): void
+    {
+        $trustedActor = $actor ?? Auth::user();
+
+        if ($trustedActor === null) {
+            throw new AuthorizationException('Unauthenticated actor cannot mutate platform settings.');
+        }
+
+        if (!Gate::forUser($trustedActor)->allows('manage_platform_settings')) {
+            throw new AuthorizationException("User [{$trustedActor->id}] lacks required persistent capability 'manage_platform_settings'.");
+        }
+
+        PlatformSetting::where('key', $key)->delete();
+        Cache::forget(self::CACHE_KEY_ALL);
     }
 }

@@ -153,6 +153,8 @@ export interface DrawWinnerRecord {
   selection_mode?: 'targeted' | 'random_real' | string | null;
   winner_masked_name?: string | null;
   winner_governorate?: string | null;
+  winner_avatar_url?: string | null;
+  avatar_url?: string | null;
   prize_delivered?: boolean;
   stream_recording_url?: string | null;
   belt_spin_seconds?: number;

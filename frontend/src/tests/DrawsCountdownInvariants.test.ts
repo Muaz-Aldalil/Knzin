@@ -1,8 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MOCK_ACTIVE_DRAWS, MOCK_CONCLUDED_DRAWS } from '../data/mock-draws';
 import arMessages from '../../messages/ar.json';
 import enMessages from '../../messages/en.json';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 describe('Promotional Draws & Countdown Invariants (Feature 003)', () => {
   describe('Bilingual Localization Dictionary Parity', () => {
@@ -102,6 +108,38 @@ describe('Promotional Draws & Countdown Invariants (Feature 003)', () => {
       const remainingSecs = Math.floor((targetMs - effectiveNow) / 1000);
 
       assert.equal(remainingSecs, 60, 'Should accurately evaluate to 60s regardless of client clock tampering');
+    });
+  });
+
+  describe('DrawCard Image Overlay Execution Type & Prize Valuation Banner', () => {
+    it('renders execution_type badge unified at the top of the floating USD prize box inside the image background', () => {
+      const drawCardSrc = fs.readFileSync(
+        path.resolve(__dirname, '../components/draws/DrawCard.tsx'),
+        'utf8'
+      );
+      const drawFormSrc = fs.readFileSync(
+        path.resolve(__dirname, '../components/admin/DrawForm.tsx'),
+        'utf8'
+      );
+
+      assert.equal((arMessages as any).draws.executionTypeAutomated, 'سحب إلكتروني مؤتمت');
+      assert.equal((enMessages as any).draws.executionTypeAutomated, 'Automated Draw');
+      assert.equal((arMessages as any).draws.executionTypeLive, 'بث مباشر');
+      assert.equal((enMessages as any).draws.executionTypeLive, 'Live Broadcast');
+
+      const execIdx = drawCardSrc.indexOf('data-testid={`draw-card-execution-type-${draw.tier}`}');
+      const usdIdx = drawCardSrc.indexOf('data-testid={`draw-card-usd-amount-${draw.tier}`}');
+      assert.ok(execIdx > 0, 'DrawCard must render draw-card-execution-type badge');
+      assert.ok(usdIdx > execIdx, 'Execution type badge must appear directly above the USD prize valuation inside the floating image banner');
+      assert.ok(
+        drawCardSrc.includes("t('executionTypeLive')") &&
+          drawCardSrc.includes("t('executionTypeAutomated')"),
+        'DrawCard must render localized executionTypeLive and executionTypeAutomated labels'
+      );
+      assert.ok(
+        drawFormSrc.includes('payload.execution_type = executionType'),
+        'DrawForm must persist execution_type both when creating and editing non-completed draws'
+      );
     });
   });
 });

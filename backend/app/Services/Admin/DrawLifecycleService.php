@@ -79,31 +79,208 @@ class DrawLifecycleService
     }
 
     /**
-     * Resolve a realistic masked learner name and Iraqi governorate when a ticket has no real learner profile
-     * or when the admin leaves Winner Name / Governorate blank.
-     *
-     * @return array{name: string, governorate: string}
+     * Resolve the active Winner Name Format rule from landing.draw_content CMS settings.
      */
-    public static function resolveDefaultWinnerProfile(?string $serial = null): array
+    public static function resolveWinnerNameFormat(?string $overrideFormat = null): string
     {
-        $profiles = [
-            ['name' => 'أحمد م***', 'governorate' => 'بغداد'],
-            ['name' => 'سارة ع***', 'governorate' => 'البصرة'],
-            ['name' => 'مرتضى ح***', 'governorate' => 'أربيل'],
-            ['name' => 'زينب ك***', 'governorate' => 'النجف'],
-            ['name' => 'علي ر***', 'governorate' => 'الموصل'],
-            ['name' => 'حسين ط***', 'governorate' => 'كربلاء'],
-            ['name' => 'نور ال***', 'governorate' => 'بابل'],
-            ['name' => 'مصطفى ج***', 'governorate' => 'كركوك'],
-            ['name' => 'فاطمة س***', 'governorate' => 'السليمانية'],
-            ['name' => 'عمر خ***', 'governorate' => 'الأنبار'],
-            ['name' => 'حسن ق***', 'governorate' => 'ذي قار'],
-            ['name' => 'مريم ن***', 'governorate' => 'بغداد'],
+        $validFormats = [
+            'first_and_starred_rest',
+            'first_and_starred_last',
+            'first_only',
+            'first_and_initials',
+            'exact',
         ];
 
-        $hash = abs((int) crc32((string) ($serial ?: 'knz-default')));
+        if ($overrideFormat !== null && in_array($overrideFormat, $validFormats, true)) {
+            return $overrideFormat;
+        }
 
-        return $profiles[$hash % count($profiles)];
+        try {
+            if (Schema::hasTable('platform_settings')) {
+                $setting = \App\Models\PlatformSetting::where('key', 'landing.draw_content')->first();
+                if ($setting && is_array($setting->value)) {
+                    $storedFormat = trim((string) ($setting->value['winner_name_format'] ?? ''));
+                    if (in_array($storedFormat, $validFormats, true)) {
+                        return $storedFormat;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Safe fallback when database/settings table is not yet initialized
+        }
+
+        return 'first_and_starred_rest';
+    }
+
+    /**
+     * Format a full winner name according to the configured Winner Name Formatting rule.
+     *
+     * Supported modes:
+     * - first_and_starred_rest: "أحمد محمد علي" -> "أحمد م*** ع***"
+     * - first_and_starred_last: "أحمد محمد علي" -> "أحمد ع***"
+     * - first_only:             "أحمد محمد علي" -> "أحمد"
+     * - first_and_initials:     "أحمد محمد علي" -> "أحمد م. ع."
+     * - exact:                  "أحمد محمد علي" -> "أحمد محمد علي"
+     */
+    public static function formatWinnerDisplayName(string $rawName, ?string $format = null): string
+    {
+        $trimmed = trim(preg_replace('/\s+/u', ' ', $rawName) ?? '');
+        if ($trimmed === '') {
+            return '';
+        }
+
+        $effectiveFormat = self::resolveWinnerNameFormat($format);
+        if ($effectiveFormat === 'exact') {
+            return $trimmed;
+        }
+
+        $parts = preg_split('/\s+/u', $trimmed, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (empty($parts)) {
+            return $trimmed;
+        }
+
+        $first = $parts[0];
+        if (count($parts) === 1) {
+            if ($effectiveFormat === 'first_only') {
+                return str_replace('*', '', $first) ?: $first;
+            }
+            if (str_contains($first, '*')) {
+                return $first;
+            }
+            return $first;
+        }
+
+        if ($effectiveFormat === 'first_only') {
+            return str_replace('*', '', $first) ?: $first;
+        }
+
+        if ($effectiveFormat === 'first_and_starred_last') {
+            $last = $parts[count($parts) - 1];
+            $cleanLast = str_replace('*', '', $last);
+            $maskedLast = $cleanLast !== ''
+                ? (mb_substr($cleanLast, 0, 1, 'UTF-8') . '***')
+                : $last;
+            return $first . ' ' . $maskedLast;
+        }
+
+        if ($effectiveFormat === 'first_and_initials') {
+            $restInitials = [];
+            for ($i = 1; $i < count($parts); $i++) {
+                $cleanPart = str_replace(['*', '.'], '', $parts[$i]);
+                if ($cleanPart !== '') {
+                    $restInitials[] = mb_substr($cleanPart, 0, 1, 'UTF-8') . '.';
+                }
+            }
+            return empty($restInitials) ? $first : ($first . ' ' . implode(' ', $restInitials));
+        }
+
+        // Default: first_and_starred_rest
+        $maskedRest = [];
+        for ($i = 1; $i < count($parts); $i++) {
+            $part = $parts[$i];
+            if (str_contains($part, '*')) {
+                $maskedRest[] = $part;
+            } else {
+                $maskedRest[] = mb_substr($part, 0, 1, 'UTF-8') . '***';
+            }
+        }
+
+        return $first . ' ' . implode(' ', $maskedRest);
+    }
+
+    /**
+     * Request-level memoized cache for `landing.draw_content` virtual profiles & name format,
+     * preventing N+1 `platform_settings` queries when serializing 10+ winners.
+     *
+     * @var array{profiles: array<int, array{name: string, governorate: string, avatar_url: string|null}>, stored_format: string|null}|null
+     */
+    private static ?array $cachedDrawContentConfig = null;
+
+    public static function flushDrawContentConfigCache(): void
+    {
+        self::$cachedDrawContentConfig = null;
+    }
+
+    /**
+     * Resolve a realistic masked learner name, country/governorate, and optional avatar URL
+     * from the Admin-configured Non-Real Winner Profiles Pool (with canonical fallback).
+     *
+     * @return array{name: string, raw_name: string, governorate: string, avatar_url: string|null}
+     */
+    public static function resolveDefaultWinnerProfile(?string $serial = null, ?string $formatOverride = null): array
+    {
+        if (self::$cachedDrawContentConfig === null) {
+            $defaultProfiles = [
+                ['name' => 'أحمد محمد الشمري', 'governorate' => 'بغداد', 'avatar_url' => null],
+                ['name' => 'سارة خالد العتيبي', 'governorate' => 'البصرة', 'avatar_url' => null],
+                ['name' => 'مرتضى حسن الكبيسي', 'governorate' => 'أربيل', 'avatar_url' => null],
+                ['name' => 'زينب كريم الدوسري', 'governorate' => 'النجف', 'avatar_url' => null],
+                ['name' => 'علي راشد العبيدي', 'governorate' => 'الموصل', 'avatar_url' => null],
+                ['name' => 'حسين طارق الحربي', 'governorate' => 'كربلاء', 'avatar_url' => null],
+                ['name' => 'نور الهدى محمود', 'governorate' => 'بابل', 'avatar_url' => null],
+                ['name' => 'مصطفى جاسم المنصوري', 'governorate' => 'كركوك', 'avatar_url' => null],
+                ['name' => 'فاطمة سعيد القحطاني', 'governorate' => 'السليمانية', 'avatar_url' => null],
+                ['name' => 'عمر خليل الزهراني', 'governorate' => 'الأنبار', 'avatar_url' => null],
+                ['name' => 'حسن قاسم المالكي', 'governorate' => 'ذي قار', 'avatar_url' => null],
+                ['name' => 'مريم نبيل العامري', 'governorate' => 'بغداد', 'avatar_url' => null],
+            ];
+
+            $profiles = $defaultProfiles;
+            $storedFormat = null;
+
+            try {
+                if (Schema::hasTable('platform_settings')) {
+                    $setting = \App\Models\PlatformSetting::where('key', 'landing.draw_content')->first();
+                    if ($setting && is_array($setting->value)) {
+                        if (!empty($setting->value['winner_name_format']) && is_string($setting->value['winner_name_format'])) {
+                            $storedFormat = trim($setting->value['winner_name_format']);
+                        }
+                        if (!empty($setting->value['virtual_winner_profiles']) && is_array($setting->value['virtual_winner_profiles'])) {
+                            $validCustom = [];
+                            foreach ($setting->value['virtual_winner_profiles'] as $item) {
+                                if (!is_array($item)) {
+                                    continue;
+                                }
+                                $itemName = trim((string) ($item['name'] ?? ''));
+                                if ($itemName === '') {
+                                    continue;
+                                }
+                                $validCustom[] = [
+                                    'name' => $itemName,
+                                    'governorate' => trim((string) ($item['governorate'] ?? $item['country_code'] ?? 'SA')) ?: 'SA',
+                                    'avatar_url' => !empty($item['avatar_url']) ? trim((string) $item['avatar_url']) : null,
+                                ];
+                            }
+                            if (!empty($validCustom)) {
+                                $profiles = $validCustom;
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable) {
+                // Safe fallback to canonical profiles
+            }
+
+            self::$cachedDrawContentConfig = [
+                'profiles' => $profiles,
+                'stored_format' => $storedFormat,
+            ];
+        }
+
+        $profiles = self::$cachedDrawContentConfig['profiles'];
+        $storedFormat = self::$cachedDrawContentConfig['stored_format'];
+
+        $hash = abs((int) crc32((string) ($serial ?: 'knz-default')));
+        $chosen = $profiles[$hash % count($profiles)];
+        $rawName = (string) $chosen['name'];
+        $formattedName = self::formatWinnerDisplayName($rawName, $formatOverride ?? $storedFormat);
+
+        return [
+            'name' => $formattedName,
+            'raw_name' => $rawName,
+            'governorate' => (string) $chosen['governorate'],
+            'avatar_url' => $chosen['avatar_url'] ?? null,
+        ];
     }
 
     /**
@@ -225,7 +402,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $draw;
         });
@@ -322,7 +499,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $lockedDraw;
         });
@@ -409,8 +586,20 @@ class DrawLifecycleService
                 });
             }
 
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache();
+            \App\Http\Controllers\DrawController::flushDrawsCache();
+            \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+
             return $lockedDraw;
         });
+    }
+
+    /**
+     * Alias for complete() to support settle() callers.
+     */
+    public function settle(Draw $draw, User $actor, ?AdminAuditContext $auditContext = null): Draw
+    {
+        return $this->complete($draw, $actor, $auditContext);
     }
 
     /**
@@ -465,7 +654,7 @@ class DrawLifecycleService
                 $this->dispatchDrawConcludedNotifications($lockedDraw, $winner);
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $lockedDraw;
         });
@@ -646,22 +835,44 @@ class DrawLifecycleService
                 }
 
                 $prize = Prize::where('draw_id', $draw->id)->first();
-                $fallbackProfile = self::resolveDefaultWinnerProfile($resolvedSerial);
+                $formatOverride = isset($data['winner_name_format']) && is_string($data['winner_name_format'])
+                    ? trim($data['winner_name_format'])
+                    : null;
+                $fallbackProfile = self::resolveDefaultWinnerProfile($resolvedSerial, $formatOverride);
 
-                $rawProvidedName = isset($data['winner_masked_name']) ? trim((string) $data['winner_masked_name']) : '';
+                $rawProvidedName = isset($data['winner_masked_name'])
+                    ? trim((string) $data['winner_masked_name'])
+                    : (isset($data['masked_name']) ? trim((string) $data['masked_name']) : '');
                 if ($rawProvidedName !== '' && !self::isPlaceholderWinnerName($rawProvidedName)) {
-                    $defaultMaskedName = $rawProvidedName;
+                    $defaultMaskedName = $formatOverride !== null
+                        ? self::formatWinnerDisplayName($rawProvidedName, $formatOverride)
+                        : $rawProvidedName;
                 } elseif ($isRealLearnerTicket) {
                     $resolvedUserName = (string) ($matchedTicket->user->display_name ?: $matchedTicket->user->name);
                     $defaultMaskedName = !self::isPlaceholderWinnerName($resolvedUserName)
-                        ? (mb_substr($resolvedUserName, 0, 2) . '***')
+                        ? ($formatOverride !== null
+                            ? self::formatWinnerDisplayName($resolvedUserName, $formatOverride)
+                            : (mb_substr($resolvedUserName, 0, 2) . '***'))
                         : $fallbackProfile['name'];
                 } else {
                     $defaultMaskedName = $fallbackProfile['name'];
                 }
 
-                $rawProvidedGov = array_key_exists('winner_governorate', $data) ? trim((string) ($data['winner_governorate'] ?? '')) : '';
+                $rawProvidedGov = array_key_exists('winner_governorate', $data)
+                    ? trim((string) ($data['winner_governorate'] ?? ''))
+                    : (array_key_exists('governorate', $data)
+                        ? trim((string) ($data['governorate'] ?? ''))
+                        : (array_key_exists('country_code', $data) ? trim((string) ($data['country_code'] ?? '')) : ''));
                 $defaultGov = $rawProvidedGov !== '' ? $rawProvidedGov : $fallbackProfile['governorate'];
+
+                $rawProvidedAvatar = array_key_exists('winner_avatar_url', $data)
+                    ? trim((string) ($data['winner_avatar_url'] ?? ''))
+                    : (array_key_exists('avatar_url', $data) ? trim((string) ($data['avatar_url'] ?? '')) : null);
+                $defaultAvatar = $rawProvidedAvatar !== null
+                    ? ($rawProvidedAvatar !== '' ? $rawProvidedAvatar : null)
+                    : ($isRealLearnerTicket
+                        ? ($matchedTicket->user->avatar_url ?: null)
+                        : ($fallbackProfile['avatar_url'] ?? null));
 
                 $winner = DrawWinner::create([
                     'draw_id' => $draw->id,
@@ -670,6 +881,7 @@ class DrawLifecycleService
                     'selection_mode' => $resolvedMode ?: 'targeted',
                     'winner_masked_name' => $defaultMaskedName,
                     'winner_governorate' => $defaultGov,
+                    'winner_avatar_url' => $defaultAvatar,
                     'prize_delivered' => array_key_exists('prize_delivered', $data) ? (bool) $data['prize_delivered'] : false,
                     'stream_recording_url' => $data['stream_recording_url'] ?? null,
                     'belt_spin_seconds' => $beltSpinSeconds ?? 12,
@@ -688,6 +900,7 @@ class DrawLifecycleService
                             'selection_mode',
                             'winner_masked_name',
                             'winner_governorate',
+                            'winner_avatar_url',
                             'prize_delivered',
                             'stream_recording_url',
                             'belt_spin_seconds',
@@ -708,7 +921,7 @@ class DrawLifecycleService
                     });
                 }
 
-                Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+                \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
                 return $winner;
             }
@@ -718,22 +931,32 @@ class DrawLifecycleService
                 'selection_mode',
                 'winner_masked_name',
                 'winner_governorate',
+                'winner_avatar_url',
                 'prize_delivered',
                 'stream_recording_url',
                 'belt_spin_seconds',
             ]);
 
             $effectiveSerial = $resolvedSerial ?? self::normalizeTicketSerial($winner->winning_ticket_serial);
-            $fallbackProfile = self::resolveDefaultWinnerProfile($effectiveSerial);
+            $formatOverride = isset($data['winner_name_format']) && is_string($data['winner_name_format'])
+                ? trim($data['winner_name_format'])
+                : null;
+            $fallbackProfile = self::resolveDefaultWinnerProfile($effectiveSerial, $formatOverride);
 
-            $incomingName = array_key_exists('winner_masked_name', $data) && $data['winner_masked_name'] !== null
-                ? trim((string) $data['winner_masked_name'])
+            $hasIncomingName = (array_key_exists('winner_masked_name', $data) && $data['winner_masked_name'] !== null)
+                || (array_key_exists('masked_name', $data) && $data['masked_name'] !== null);
+            $incomingName = $hasIncomingName
+                ? trim((string) ($data['winner_masked_name'] ?? $data['masked_name']))
                 : trim((string) $winner->winner_masked_name);
-            if (self::isPlaceholderWinnerName($incomingName)) {
+            if (!self::isPlaceholderWinnerName($incomingName) && $formatOverride !== null && $hasIncomingName) {
+                $incomingName = self::formatWinnerDisplayName($incomingName, $formatOverride);
+            } elseif (self::isPlaceholderWinnerName($incomingName)) {
                 if ($isRealLearnerTicket) {
                     $resolvedUserName = (string) ($matchedTicket->user->display_name ?: $matchedTicket->user->name);
                     $incomingName = !self::isPlaceholderWinnerName($resolvedUserName)
-                        ? (mb_substr($resolvedUserName, 0, 2) . '***')
+                        ? ($formatOverride !== null
+                            ? self::formatWinnerDisplayName($resolvedUserName, $formatOverride)
+                            : (mb_substr($resolvedUserName, 0, 2) . '***'))
                         : $fallbackProfile['name'];
                 } else {
                     $incomingName = $fallbackProfile['name'];
@@ -742,15 +965,31 @@ class DrawLifecycleService
 
             $incomingGov = array_key_exists('winner_governorate', $data)
                 ? trim((string) ($data['winner_governorate'] ?? ''))
-                : trim((string) $winner->winner_governorate);
+                : (array_key_exists('governorate', $data)
+                    ? trim((string) ($data['governorate'] ?? ''))
+                    : (array_key_exists('country_code', $data)
+                        ? trim((string) ($data['country_code'] ?? ''))
+                        : trim((string) $winner->winner_governorate)));
             if ($incomingGov === '') {
                 $incomingGov = $fallbackProfile['governorate'];
+            }
+
+            $incomingAvatar = $winner->winner_avatar_url;
+            if (array_key_exists('winner_avatar_url', $data)) {
+                $val = trim((string) ($data['winner_avatar_url'] ?? ''));
+                $incomingAvatar = $val !== '' ? $val : null;
+            } elseif (array_key_exists('avatar_url', $data)) {
+                $val = trim((string) ($data['avatar_url'] ?? ''));
+                $incomingAvatar = $val !== '' ? $val : null;
+            } elseif ($incomingAvatar === null && !$isRealLearnerTicket && !empty($fallbackProfile['avatar_url'])) {
+                $incomingAvatar = $fallbackProfile['avatar_url'];
             }
 
             $updates = [
                 'winning_ticket_serial' => $effectiveSerial,
                 'winner_masked_name' => $incomingName,
                 'winner_governorate' => $incomingGov,
+                'winner_avatar_url' => $incomingAvatar,
                 'prize_delivered' => array_key_exists('prize_delivered', $data) && $data['prize_delivered'] !== null
                     ? (bool) $data['prize_delivered']
                     : $winner->prize_delivered,
@@ -786,7 +1025,7 @@ class DrawLifecycleService
                 $this->dispatchWinnerKycNotificationIfEligible($winner, $draw, $matchedTicket, $serialChanged);
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $winner;
         });
@@ -989,6 +1228,7 @@ class DrawLifecycleService
             $incomingMode = $payload['selection_mode'] ?? null;
             $incomingName = $payload['winner_masked_name'] ?? $payload['masked_name'] ?? null;
             $incomingGov = $payload['winner_governorate'] ?? $payload['governorate'] ?? $payload['country_code'] ?? null;
+            $incomingAvatar = $payload['winner_avatar_url'] ?? $payload['avatar_url'] ?? null;
 
             $winner = $lockedDraw->winner;
             if ($incomingSerial !== '') {
@@ -997,19 +1237,23 @@ class DrawLifecycleService
                     'target_ticket_serial' => $incomingSerial,
                     'winner_masked_name' => $incomingName,
                     'winner_governorate' => $incomingGov,
+                    'winner_avatar_url' => $incomingAvatar,
                     'suppress_notification' => true,
                     'suppress_concluded_snapshot' => true,
                 ], $actor, $auditContext);
             } elseif (!$winner) {
                 $winner = $this->updateWinnerMetadata($lockedDraw, [
                     'selection_mode' => 'random_real',
+                    'winner_avatar_url' => $incomingAvatar,
                     'suppress_notification' => true,
                     'suppress_concluded_snapshot' => true,
                 ], $actor, $auditContext);
             } else {
-                $winner->update([
-                    'drawn_at' => now(),
-                ]);
+                $winnerUpdates = ['drawn_at' => now()];
+                if ($incomingAvatar !== null) {
+                    $winnerUpdates['winner_avatar_url'] = trim((string) $incomingAvatar) ?: null;
+                }
+                $winner->update($winnerUpdates);
             }
 
             if ($lockedDraw->status !== 'completed' && $lockedDraw->seed_revealed_at === null) {
@@ -1061,7 +1305,7 @@ class DrawLifecycleService
             if ($dispatchConcludedBroadcast) {
                 $this->dispatchDrawConcludedNotifications($lockedDraw, $winner);
             }
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $lockedDraw->fresh(['prize', 'winner.ticket.user']);
         }
@@ -1192,6 +1436,12 @@ class DrawLifecycleService
         $spinSeconds = max(3, min(120, (int) ($winner->belt_spin_seconds ?? 12)));
         $snapshotSerialChanged = false;
 
+        $effectiveAvatar = array_key_exists('winner_avatar_url', $overrides)
+            ? (trim((string) ($overrides['winner_avatar_url'] ?? '')) ?: null)
+            : (array_key_exists('avatar_url', $overrides)
+                ? (trim((string) ($overrides['avatar_url'] ?? '')) ?: null)
+                : $winner->winner_avatar_url);
+
         if (!$snapshotWinner) {
             $snapshotWinner = DrawWinner::create([
                 'draw_id' => $snapshotDraw->id,
@@ -1200,6 +1450,7 @@ class DrawLifecycleService
                 'selection_mode' => (string) ($winner->selection_mode ?: 'targeted'),
                 'winner_masked_name' => (string) $winner->winner_masked_name,
                 'winner_governorate' => (string) ($winner->winner_governorate ?: 'SD'),
+                'winner_avatar_url' => $effectiveAvatar,
                 'prize_delivered' => (bool) $winner->prize_delivered,
                 'stream_recording_url' => $winner->stream_recording_url,
                 'belt_spin_seconds' => $spinSeconds,
@@ -1213,6 +1464,7 @@ class DrawLifecycleService
                 'selection_mode' => (string) ($winner->selection_mode ?: 'targeted'),
                 'winner_masked_name' => (string) $winner->winner_masked_name,
                 'winner_governorate' => (string) ($winner->winner_governorate ?: 'SD'),
+                'winner_avatar_url' => $effectiveAvatar,
                 'prize_delivered' => (bool) $winner->prize_delivered,
                 'stream_recording_url' => $winner->stream_recording_url,
                 'belt_spin_seconds' => $spinSeconds,
@@ -1239,7 +1491,7 @@ class DrawLifecycleService
             $this->dispatchDrawConcludedNotifications($lockedDraw, $snapshotWinner);
         }
 
-        Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+        \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
         return $snapshotDraw->fresh(['prize', 'winner.ticket.user']);
     }
@@ -1405,7 +1657,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $lockedDraw->fresh(['prizes', 'winner']);
         });
@@ -1485,7 +1737,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
         });
     }
 
@@ -1606,13 +1858,25 @@ class DrawLifecycleService
                 $defaultGov = $fallbackProfile['governorate'];
             }
 
+            $formatOverride = isset($data['winner_name_format']) && is_string($data['winner_name_format'])
+                ? trim($data['winner_name_format'])
+                : null;
             $rawMaskedName = $data['winner_masked_name'] ?? $data['masked_name'] ?? $data['first_name'] ?? null;
-            $maskedName = (!empty($rawMaskedName) && !self::isPlaceholderWinnerName((string) $rawMaskedName))
-                ? trim((string) $rawMaskedName)
-                : $defaultName;
+            if (!empty($rawMaskedName) && !self::isPlaceholderWinnerName((string) $rawMaskedName)) {
+                $maskedName = $formatOverride !== null
+                    ? self::formatWinnerDisplayName(trim((string) $rawMaskedName), $formatOverride)
+                    : trim((string) $rawMaskedName);
+            } else {
+                $maskedName = $defaultName;
+            }
 
             $rawGov = $data['winner_governorate'] ?? $data['governorate'] ?? $data['country_code'] ?? null;
             $resolvedGov = !empty($rawGov) ? trim((string) $rawGov) : $defaultGov;
+
+            $rawAvatar = $data['winner_avatar_url'] ?? $data['avatar_url'] ?? null;
+            $resolvedAvatar = ($rawAvatar !== null && trim((string) $rawAvatar) !== '')
+                ? trim((string) $rawAvatar)
+                : ($fallbackProfile['avatar_url'] ?? null);
 
             $winner = DrawWinner::create([
                 'draw_id' => $draw->id,
@@ -1621,6 +1885,7 @@ class DrawLifecycleService
                 'selection_mode' => $selectionMode,
                 'winner_masked_name' => $maskedName,
                 'winner_governorate' => $resolvedGov,
+                'winner_avatar_url' => $resolvedAvatar,
                 'prize_delivered' => array_key_exists('prize_delivered', $data) ? (bool) $data['prize_delivered'] : true,
                 'stream_recording_url' => $data['stream_recording_url'] ?? null,
                 'belt_spin_seconds' => 12,
@@ -1647,7 +1912,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $draw->fresh(['prize', 'winner.ticket.user']);
         });
@@ -1728,10 +1993,15 @@ class DrawLifecycleService
                 $winner->winning_ticket_serial = self::normalizeTicketSerial($previousSerial);
             }
             $serialChanged = $previousSerial !== (string) ($winner->winning_ticket_serial ?? '');
-            $fallbackProfile = self::resolveDefaultWinnerProfile($winner->winning_ticket_serial);
+            $formatOverride = isset($data['winner_name_format']) && is_string($data['winner_name_format'])
+                ? trim($data['winner_name_format'])
+                : null;
+            $fallbackProfile = self::resolveDefaultWinnerProfile($winner->winning_ticket_serial, $formatOverride);
             $rawUpdateName = $data['winner_masked_name'] ?? $data['masked_name'] ?? $data['first_name'] ?? null;
             if (!empty($rawUpdateName) && !self::isPlaceholderWinnerName((string) $rawUpdateName)) {
-                $winner->winner_masked_name = trim((string) $rawUpdateName);
+                $winner->winner_masked_name = $formatOverride !== null
+                    ? self::formatWinnerDisplayName(trim((string) $rawUpdateName), $formatOverride)
+                    : trim((string) $rawUpdateName);
             } elseif (self::isPlaceholderWinnerName($winner->winner_masked_name)) {
                 $winner->winner_masked_name = $fallbackProfile['name'];
             }
@@ -1740,6 +2010,13 @@ class DrawLifecycleService
                 $winner->winner_governorate = trim((string) $govVal) ?: $fallbackProfile['governorate'];
             } elseif (trim((string) $winner->winner_governorate) === '') {
                 $winner->winner_governorate = $fallbackProfile['governorate'];
+            }
+            if (array_key_exists('winner_avatar_url', $data)) {
+                $avVal = trim((string) ($data['winner_avatar_url'] ?? ''));
+                $winner->winner_avatar_url = $avVal !== '' ? $avVal : null;
+            } elseif (array_key_exists('avatar_url', $data)) {
+                $avVal = trim((string) ($data['avatar_url'] ?? ''));
+                $winner->winner_avatar_url = $avVal !== '' ? $avVal : null;
             }
             if (array_key_exists('prize_delivered', $data)) {
                 $winner->prize_delivered = (bool) $data['prize_delivered'];
@@ -1768,7 +2045,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
 
             return $draw->fresh(['prize', 'winner.ticket.user']);
         });
@@ -1808,7 +2085,7 @@ class DrawLifecycleService
                 );
             }
 
-            Cache::forget('knzin_activity_feed'); \App\Http\Controllers\DrawController::flushPublicDrawCaches(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
+            \App\Http\Controllers\ActivityController::flushActivityFeedCache(); \App\Http\Controllers\DrawController::flushDrawsCache(); \App\Http\Controllers\Admin\AdminAnalyticsController::flushAnalyticsCache();
         });
     }
 }

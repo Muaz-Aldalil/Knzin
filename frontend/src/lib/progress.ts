@@ -1,4 +1,14 @@
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+
+export type CoursePartsProgressMap = Record<
+  number,
+  { percent_complete: number; is_completed: boolean; watch_seconds: number }
+>;
+
+export const courseProgressQueryKey = (courseSlug: string) =>
+  ['course-progress', courseSlug] as const;
 
 export interface ActiveLearningData {
   course_slug: string;
@@ -90,10 +100,33 @@ export async function saveLessonProgress(
         percent_complete: Math.min(100, Math.max(0, Math.round(percentComplete))),
       }),
     });
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('knzin:course-progress-updated', { detail: { courseSlug } })
+      );
+    }
   } catch (err) {
     // Graceful degradation when offline or unauthenticated
     console.warn('[Progress] Failed to persist progress to server:', err);
   }
+}
+
+export async function markLessonComplete(
+  courseSlug: string,
+  partNumber: number,
+  watchSeconds = 0
+): Promise<void> {
+  return saveLessonProgress(courseSlug, partNumber, watchSeconds, 100);
+}
+
+export async function updateLessonPosition(
+  courseSlug: string,
+  partNumber: number,
+  watchSeconds: number,
+  percentComplete: number
+): Promise<void> {
+  return saveLessonProgress(courseSlug, partNumber, watchSeconds, percentComplete);
 }
 
 /**
@@ -130,7 +163,7 @@ export async function fetchActiveLearning(): Promise<ActiveLearningData | null> 
  */
 export async function fetchCourseProgress(
   courseSlug: string
-): Promise<Record<number, { percent_complete: number; is_completed: boolean; watch_seconds: number }>> {
+): Promise<CoursePartsProgressMap> {
   if (typeof window !== 'undefined') {
     if (localStorage.getItem('knzin_guest_mode') === 'true') {
       return {};
@@ -143,7 +176,7 @@ export async function fetchCourseProgress(
 
     try {
       const res = await apiClient<{
-        parts_progress: Record<number, { percent_complete: number; is_completed: boolean; watch_seconds: number }>;
+        parts_progress: CoursePartsProgressMap;
       }>(`/courses/${courseSlug}/progress`);
 
       return res?.parts_progress ?? {};
@@ -153,4 +186,32 @@ export async function fetchCourseProgress(
   }
 
   return {};
+}
+
+/**
+ * Shared React Query hook for course progress deduplication across CourseDetail & LessonPlayer.
+ */
+export function useCourseProgress(courseSlug: string, enabled = true) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !courseSlug) return;
+    const handleProgressUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<{ courseSlug?: string }>;
+      if (!customEvent.detail?.courseSlug || customEvent.detail.courseSlug === courseSlug) {
+        queryClient.invalidateQueries({ queryKey: courseProgressQueryKey(courseSlug) });
+      }
+    };
+    window.addEventListener('knzin:course-progress-updated', handleProgressUpdated);
+    return () => {
+      window.removeEventListener('knzin:course-progress-updated', handleProgressUpdated);
+    };
+  }, [courseSlug, queryClient]);
+
+  return useQuery<CoursePartsProgressMap>({
+    queryKey: courseProgressQueryKey(courseSlug),
+    queryFn: () => fetchCourseProgress(courseSlug),
+    enabled: Boolean(courseSlug) && enabled,
+    staleTime: 30_000,
+  });
 }

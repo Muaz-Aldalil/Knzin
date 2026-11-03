@@ -74,6 +74,7 @@ export interface ConcludedDrawWinner {
   masked_name: string;
   first_name?: string | null;
   avatar_url?: string | null;
+  winner_avatar_url?: string | null;
   country_code?: string | null;
   governorate?: string | null;
   prize_delivered: boolean;
@@ -146,4 +147,3 @@ export interface AdminBeltPoolData {
   belt_tickets: string[];
   winner: AdminBeltWinnerPayload;
 }
-

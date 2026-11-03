@@ -257,9 +257,14 @@ summary,
   animation: marquee-rtl var(--ticker-duration, 95s) linear infinite;
 }
 
-.animate-marquee:hover,
-.animate-marquee:focus,
-.animate-marquee:focus-within {
+@media (hover: hover) and (pointer: fine) {
+  .animate-marquee:hover {
+    animation-play-state: paused;
+  }
+}
+
+.animate-marquee:focus-visible,
+.animate-marquee[data-paused="true"] {
   animation-play-state: paused;
 }
 

@@ -5,14 +5,14 @@ import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { useConcludedDraws } from '@/hooks/useDraws';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
-import { resolveAvatarUrl } from '@/lib/api/profile';
 import { ConcludedDrawItem } from '@/types/draws';
 import { Trophy, ChevronRight } from 'lucide-react';
+import { WinnerAvatar } from './WinnerAvatar';
 
 function getWinnerDisplayName(item: ConcludedDrawItem, isAr: boolean): string {
   const masked = item.winner?.masked_name?.trim();
   if (masked) {
-    return masked.replace(/\*+/g, '.');
+    return masked;
   }
   const explicitFirst = item.winner?.first_name?.trim();
   if (explicitFirst) {
@@ -43,11 +43,8 @@ function WinnerSmallPillCard({
   index: number;
   isAr: boolean;
 }) {
-  const [imgError, setImgError] = useState(false);
   const displayName = getWinnerDisplayName(item, isAr);
   const prizeUsd = getPrizeFormattedUsd(item);
-  const resolvedAvatar = !imgError ? resolveAvatarUrl(item.winner?.avatar_url) : null;
-  const initialChar = displayName.replace(/[^a-zA-Z\u0600-\u06FF]/g, '').charAt(0) || 'K';
 
   return (
     <div
@@ -76,23 +73,12 @@ function WinnerSmallPillCard({
 
       {/* Circular Winner Avatar (with clean CSS fallback so broken images never appear) */}
       <div className="shrink-0">
-        {resolvedAvatar ? (
-          <img
-            src={resolvedAvatar}
-            alt={displayName}
-            data-testid={`latest-winner-avatar-${index + 1}`}
-            onError={() => setImgError(true)}
-            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover object-center border border-border-subtle bg-surface-secondary"
-          />
-        ) : (
-          <div
-            data-testid={`latest-winner-avatar-${index + 1}`}
-            aria-label={displayName}
-            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-surface-secondary border border-border-subtle flex items-center justify-center text-sm font-black text-primary select-none"
-          >
-            {initialChar}
-          </div>
-        )}
+        <WinnerAvatar
+          avatarUrl={item.winner?.avatar_url || item.winner?.winner_avatar_url}
+          displayName={displayName}
+          size="md"
+          testId={`latest-winner-avatar-${index + 1}`}
+        />
       </div>
     </div>
   );
@@ -101,6 +87,7 @@ function WinnerSmallPillCard({
 export function LatestThreeWinnersRow() {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const [isPaused, setIsPaused] = useState(false);
   const { draws, isLoading } = useConcludedDraws();
   const { data: cmsData } = useSiteWideCms();
   const heroCms = cmsData?.sections?.hero;
@@ -178,13 +165,26 @@ export function LatestThreeWinnersRow() {
           Desktop swaps to a static stacked list below — same cards, same tokens, no motion. */}
       <div
         data-testid="latest-winners-compact-grid"
+        data-paused={isPaused ? 'true' : 'false'}
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+        onTouchStart={() => setIsPaused(true)}
+        onTouchEnd={() => setIsPaused(false)}
+        onTouchCancel={() => setIsPaused(false)}
         className="w-full overflow-hidden relative ticker-viewport group select-none md:hidden"
       >
         <div
           tabIndex={0}
+          data-testid="latest-winners-marquee-track"
+          data-paused={isPaused ? 'true' : 'false'}
           aria-label={isAr ? 'شريط آخر الفائزين المتصل' : 'Continuous recent winners belt'}
-          style={{ '--ticker-duration': '22s' } as React.CSSProperties}
-          className="animate-marquee flex items-center w-max whitespace-nowrap group-hover:[animation-play-state:paused] focus:[animation-play-state:paused] focus-within:[animation-play-state:paused] focus-visible:outline-hidden"
+          style={
+            {
+              '--ticker-duration': '22s',
+              animationPlayState: isPaused ? 'paused' : 'running',
+            } as React.CSSProperties
+          }
+          className="animate-marquee flex items-center w-max whitespace-nowrap focus-visible:outline-hidden"
         >
           <div
             data-marquee-track="primary"

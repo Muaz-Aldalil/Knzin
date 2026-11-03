@@ -255,7 +255,7 @@ php-fpm -D
 
 # 12. Start Supervised Background Queue Worker & 1-Minute Cron Scheduler
 echo "[entrypoint] Starting Laravel background queue worker & 1-minute scheduler..."
-(while true; do su -s /bin/sh www-data -c "php $BACKEND_DIR/artisan queue:work --sleep=3 --tries=3 --timeout=120 --max-time=3600" >/dev/null 2>&1; sleep 3; done) &
+(while true; do su -s /bin/sh www-data -c "php $BACKEND_DIR/artisan queue:work --sleep=1 --tries=3 --timeout=120 --max-time=3600" >/dev/null 2>&1; sleep 1; done) &
 (while true; do su -s /bin/sh www-data -c "php $BACKEND_DIR/artisan schedule:run --no-interaction" >/dev/null 2>&1; sleep 60; done) &
 
 # 13. Start Next.js 16 Standalone Server on 127.0.0.1:3000

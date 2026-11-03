@@ -515,3 +515,21 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
     - Updated `AuthController::register()` and `AuthController::sendOtp()` to accept `referral_code` (from body, `?ref=`, `knzin_ref` cookie, or `X-Referral-Code` header) and cache it inside `otp_auth:<hash>` in `OtpAuthService.php`, plus added automatic `ReferralAttribution` backfill from `$buyer->referred_by_user_id` inside `AffiliateCommissionService::creditSalesCommission()` so whether a follower arrived via an app link (`/?ref=CODE`) or a course link (`/courses/{slug}?ref=CODE`), their account and all future course purchases are attributed to the partner.
   - **A5 (Admin 40% Partners Oversight `/admin/affiliates`)**:
     - Exposed `accounts_created_count` (`حسابات مسجلة` / `Accounts Created`) and `referred_buyers_count` (`مشترون للدورات` / `Course Buyers`) on `/api/v1/admin/affiliates` and rendered both columns/stats in `/[locale]/admin/affiliates/page.tsx`.
+
+---
+
+## [DEC-029] News Belt Mobile Touch-Hold Parity, All-Image/SVG Anti-Malware Winner Avatars & Non-Real Winner Profiles Pool with Live Name Formatting (`040-news-belt-winner-avatars-and-profiles-pool`) (2026-11-03)
+- **Status**: `IMPLEMENTED`
+- **Owner Approved Choices**:
+  - **A1 (News Belt Desktop Hover & Mobile Touch-Hold Parity)**:
+    - Default behavior of `ActivityTicker.tsx` and `LatestThreeWinnersRow.tsx` is continuously moving (`animationPlayState: 'running'`).
+    - On Desktop, moving the mouse over the belt (`onMouseEnter`) pauses it (`paused`), and moving the mouse off (`onMouseLeave`) resumes movement (`running`).
+    - On Mobile, touching and holding (`onTouchStart`) pauses the belt (`paused`) **only while the user's finger remains on the belt**, and lifting the finger off (`onTouchEnd` / `onTouchCancel`) immediately resumes movement (`running`)—eliminating the sticky `:hover` / `:focus` bug on mobile tap (`@media (hover: hover) and (pointer: fine)` in `globals.css`).
+  - **A2 (Winner Profile Image Upload in Both Admin Places + All-Image & SVG Anti-Malware Security)**:
+    - Added secure **Winner Profile Image (Avatar) Upload** (`winner_avatar_url`) in both `/[locale]/admin/draws/[id]` (`WinnerMetadataForm.tsx`) and `/[locale]/admin/draws/hall-of-fame` (Add Winner, Edit Winner, and Non-Real Winner Profiles Pool).
+    - Supports all genuine image extensions (`svg, png, jpg, jpeg, jfif, webp, gif, avif, bmp, ico, tif, tiff, heic, heif`) with client + server 3-layer binary magic-byte inspection and strict SVG XML/script/XXE sanitization (`<script>`, `<!entity`, `onload=`, `javascript:`), while rejecting non-image documents and executables (`.md`, `.exe`, `.php`, `.js`, `.html`, `.zip`).
+    - Renders circular winner avatars (`winner.avatar_url` with initial-letter fallback when null) across `#hall-of-fame` (`DrawsArena.tsx`), `ConcludedDrawsList.tsx`, and `LatestThreeWinnersRow.tsx` while strictly preserving `DEC-012` (zero country name text on public winner surfaces).
+  - **A3 (Non-Real Winner Profiles Pool & 5-Mode Name Formatting Studio with Live Visual Examples)**:
+    - Mounted the **"Non-Real Winner Profiles Pool & Name Formatting Studio"** inside `/[locale]/admin/draws/hall-of-fame` (persisted in `landing.draw_content` as `virtual_winner_profiles` and `winner_name_format`) plus quick-pick / auto-pick and format controls inside `WinnerMetadataForm.tsx`.
+    - Provided 5 selectable formatting modes (`first_and_starred_rest`, `first_and_starred_last`, `first_only`, `first_and_initials`, `exact`) with live Arabic (`أحمد محمد علي` → `أحمد م*** ع***`) and English (`Ahmed Mohammed Ali` → `Ahmed M*** A***`) visual examples.
+

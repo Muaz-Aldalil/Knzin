@@ -24,7 +24,7 @@ class AdminMediaController extends ApiController
                 'file',
                 'max:10240', // 10MB
             ],
-            'folder' => ['nullable', 'string', 'in:courses,draws,prizes,general'],
+            'folder' => ['nullable', 'string', 'in:courses,draws,prizes,general,avatars'],
         ]);
 
         $file = $request->file('image');
@@ -34,6 +34,25 @@ class AdminMediaController extends ApiController
                 'ERR_INVALID_IMAGE',
                 'Invalid image upload payload.',
                 ['image' => ['The uploaded file could not be read.']],
+                422
+            );
+        }
+
+        $clientOriginalName = strtolower((string) $file->getClientOriginalName());
+        $clientExt = strtolower((string) $file->getClientOriginalExtension());
+        $forbiddenExtensions = [
+            'md', 'markdown', 'txt', 'csv', 'json', 'xml', 'yml', 'yaml',
+            'php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'inc',
+            'exe', 'sh', 'bat', 'cmd', 'ps1', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx',
+            'html', 'htm', 'hta', 'jar', 'py', 'rb', 'pl', 'cgi', 'dll', 'so', 'msi',
+            'vbs', 'scr', 'com', 'apk', 'zip', 'rar', '7z', 'tar', 'gz', 'pdf', 'doc', 'docx', 'xls', 'xlsx',
+        ];
+        $nameParts = array_values(array_filter(explode('.', $clientOriginalName)));
+        if (in_array($clientExt, $forbiddenExtensions, true) || count($nameParts) > 1 && count(array_intersect(array_slice($nameParts, 1), $forbiddenExtensions)) > 0) {
+            return $this->failResponse(
+                'ERR_FORBIDDEN_EXTENSION',
+                'Security check failed: Non-image document or executable extension is blocked.',
+                ['image' => ['لا يُسمح برفع المستندات النصية (مثل .md) أو الملفات التنفيذية/البرمجية. يرجى رفع ملف صورة حقيقي فقط.']],
                 422
             );
         }
@@ -74,7 +93,8 @@ class AdminMediaController extends ApiController
             }
         }
 
-        if (preg_match('/<\?php|<\?=|<!doctype\s+html|<html\b/i', $headBytes)) {
+        $fullFileBytes = (string) file_get_contents($realPath);
+        if (preg_match('/<\?php|<\?=|<!doctype\s+html|<html\b/i', $fullFileBytes)) {
             return $this->failResponse(
                 'ERR_DISGUISED_SCRIPT',
                 'Security check failed: Executable script content detected inside uploaded file.',
@@ -138,12 +158,20 @@ class AdminMediaController extends ApiController
             );
         }
 
-        // Layer 3: Format-specific structural & XSS verification
+        // Layer 3: Format-specific structural & XSS/XXE/Polyglot verification
         if ($extension === 'svg') {
-            $fullSvgContent = (string) file_get_contents($realPath);
+            $fullSvgContent = $fullFileBytes;
+            $hasUtf16Or32Bom = str_starts_with($fullSvgContent, "\xFF\xFE")
+                || str_starts_with($fullSvgContent, "\xFE\xFF")
+                || str_starts_with($fullSvgContent, "\x00\x00\xFE\xFF");
+            $decodedSvgContent = html_entity_decode($fullSvgContent, ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $unsafeSvgPattern = '/<script\b|<!entity\b|<!doctype\b|javascript:|vbscript:|data:text\/html|<iframe\b|<object\b|<embed\b|<foreignObject\b|<set\b|<animate\b|\bon[a-z]+\s*=/i';
+
             if (
+                $hasUtf16Or32Bom ||
                 !str_contains(strtolower($fullSvgContent), '<svg') ||
-                preg_match('/<script\b|javascript:|vbscript:|data:text\/html|<iframe\b|<object\b|<embed\b|<foreignObject\b|\bon[a-z]+\s*=/i', $fullSvgContent)
+                preg_match($unsafeSvgPattern, $fullSvgContent) ||
+                preg_match($unsafeSvgPattern, $decodedSvgContent)
             ) {
                 return $this->failResponse(
                     'ERR_UNSAFE_SVG',
@@ -153,6 +181,14 @@ class AdminMediaController extends ApiController
                 );
             }
         } elseif (in_array($extension, ['jpg', 'png', 'webp', 'gif', 'bmp', 'ico', 'tiff'], true)) {
+            if (preg_match('/<script\b/i', $fullFileBytes)) {
+                return $this->failResponse(
+                    'ERR_POLYGLOT_IMAGE',
+                    'Security check failed: Embedded script tag detected inside raster image.',
+                    ['image' => ['تم رفض الصورة لاحتوائها على بيانات نصية/برمجية مدمجة غير آمنة.']],
+                    422
+                );
+            }
             $imgInfo = @getimagesize($realPath);
             if ($imgInfo === false || ($imgInfo[0] ?? 0) <= 0 || ($imgInfo[1] ?? 0) <= 0) {
                 return $this->failResponse(

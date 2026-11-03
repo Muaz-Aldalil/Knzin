@@ -32,7 +32,7 @@ export function DeveloperAttribution({
         aria-label={isAr ? 'ديجتال أيج للحلول التقنية' : 'DigAge for Tech Solutions'}
       >
         <Image
-          src="/digage-logo.png"
+          src="/images/digage-logo.webp"
           alt={isAr ? 'ديجتال أيج للحلول التقنية' : 'DigAge for Tech Solutions'}
           width={logoSize}
           height={logoSize}

@@ -29,6 +29,31 @@ class DrawController extends ApiController
         Cache::forget(self::CACHE_KEY_CONCLUDED);
         Cache::forget(self::CACHE_KEY_IMMINENT_60S);
         Cache::forget('active_promotional_draws');
+        \App\Services\LandingCmsService::triggerFrontendRevalidation(['draws']);
+    }
+
+    /**
+     * Alias for flushPublicDrawCaches() used across draw lifecycle services.
+     */
+    public static function flushDrawsCache(): void
+    {
+        self::flushPublicDrawCaches();
+    }
+
+    /**
+     * Alias for active() to support index() callers.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        return $this->active($request);
+    }
+
+    /**
+     * Alias for concluded() to support winners() callers.
+     */
+    public function winners(Request $request): JsonResponse
+    {
+        return $this->concluded($request);
     }
 
     /**
@@ -51,7 +76,7 @@ class DrawController extends ApiController
 
         $resolvedDraws = app()->environment('testing')
             ? $resolveActiveDraws()
-            : Cache::remember(self::CACHE_KEY_ACTIVE, 5, $resolveActiveDraws);
+            : Cache::flexible(self::CACHE_KEY_ACTIVE, [30, 90], $resolveActiveDraws);
 
         return $this->successResponse(
             [
@@ -140,7 +165,7 @@ class DrawController extends ApiController
 
         $resolvedDraws = app()->environment('testing')
             ? $resolveConcludedDraws()
-            : Cache::remember(self::CACHE_KEY_CONCLUDED, 30, $resolveConcludedDraws);
+            : Cache::flexible(self::CACHE_KEY_CONCLUDED, [30, 90], $resolveConcludedDraws);
 
         return $this->successResponse(
             [

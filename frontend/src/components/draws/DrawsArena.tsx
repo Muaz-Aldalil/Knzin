@@ -11,6 +11,7 @@ import { AdminMovingBeltStudio } from './AdminMovingBeltStudio';
 import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { formatKsaConcludedDate } from '@/lib/timezone';
 import { countryCodeToFlagEmoji } from '@/components/layout/ActivityTicker';
+import { WinnerAvatar } from './WinnerAvatar';
 import {
   Clock,
   Trophy,
@@ -479,6 +480,12 @@ export function DrawsArena() {
                         >
                           #{idx + 1}
                         </span>
+                        <WinnerAvatar
+                          avatarUrl={item.winner?.avatar_url || item.winner?.winner_avatar_url}
+                          displayName={winnerDisplayName}
+                          size="sm"
+                          testId={`hall-of-fame-winner-mobile-avatar-${idx + 1}`}
+                        />
                         <span aria-hidden="true" className="text-base leading-none select-none shrink-0">
                           {flag}
                         </span>
@@ -579,6 +586,12 @@ export function DrawsArena() {
                         </td>
                         <td className="py-3.5 px-3.5 font-bold text-content-primary whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
+                            <WinnerAvatar
+                              avatarUrl={item.winner?.avatar_url || item.winner?.winner_avatar_url}
+                              displayName={winnerDisplayName}
+                              size="sm"
+                              testId={`hall-of-fame-winner-avatar-${idx + 1}`}
+                            />
                             <span aria-hidden="true" className="text-base leading-none select-none shrink-0">
                               {flag}
                             </span>

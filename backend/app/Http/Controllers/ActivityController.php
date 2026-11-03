@@ -16,6 +16,16 @@ use Illuminate\Support\Facades\Cache;
 
 class ActivityController extends ApiController
 {
+    public const CACHE_KEY_FEED = 'knzin_activity_feed';
+
+    /**
+     * Flush cached public activity feed immediately on draw or order lifecycle transitions.
+     */
+    public static function flushActivityFeedCache(): void
+    {
+        Cache::forget(self::CACHE_KEY_FEED);
+    }
+
     /**
      * Public unauthenticated endpoint providing sanitized, non-PII recent course enrollments,
      * verified draw winners, upcoming draw countdown urgency alarms, and active courses.
@@ -25,7 +35,7 @@ class ActivityController extends ApiController
     {
         $cacheTtl = app()->environment('testing') ? 0 : 120;
 
-        $cachedPayload = Cache::remember('knzin_activity_feed', $cacheTtl, function () {
+        $cachedPayload = Cache::remember(self::CACHE_KEY_FEED, $cacheTtl, function () {
             $now = Carbon::now('UTC');
 
             // 1. Fetch recent completed orders (limit 10, eager loading items.course to prevent N+1)

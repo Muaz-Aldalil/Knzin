@@ -72,6 +72,7 @@ export function ActivityTicker({ variant = 'default' }: ActivityTickerProps = {}
   const locale = useLocale();
   const isAr = locale === 'ar';
   const t = useTranslations('ticker');
+  const [isPaused, setIsPaused] = React.useState(false);
   const { events } = useActivityFeed();
   const { data: cmsData } = useSiteWideCms();
   const siteShell = cmsData?.sections?.site_shell;
@@ -175,20 +176,33 @@ export function ActivityTicker({ variant = 'default' }: ActivityTickerProps = {}
       data-testid="activity-ticker"
       data-variant={variant}
       data-speed={siteShell?.ticker_speed || 'normal'}
+      data-paused={isPaused ? 'true' : 'false'}
       aria-label={isAr ? 'شريط الأخبار والنشاط' : 'Activity News Belt'}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onTouchStart={() => setIsPaused(true)}
+      onTouchEnd={() => setIsPaused(false)}
+      onTouchCancel={() => setIsPaused(false)}
       className={`h-10 w-full overflow-hidden relative flex items-center group z-30 select-none ${
         isHeroVariant
           ? 'bg-slate-950/45 backdrop-blur-md border-b border-white/10 text-white'
           : 'bg-surface-secondary/85 backdrop-blur-xs border-b border-border-subtle'
       }`}
     >
-      {/* Marquee Track with hover/focus pause, twin w-max sub-tracks for zero-gap infinite loop & bdi isolation */}
+      {/* Marquee Track with desktop hover & mobile touch-hold pause, twin w-max sub-tracks for zero-gap infinite loop & bdi isolation */}
       <div className="flex-1 overflow-hidden relative ticker-viewport">
         <div
           tabIndex={0}
+          data-testid="activity-ticker-track"
+          data-paused={isPaused ? 'true' : 'false'}
           aria-label={isAr ? 'إعلانات النشاط الجارية' : 'Ongoing activity announcements'}
-          style={{ '--ticker-duration': `${durationSeconds}s` } as React.CSSProperties}
-          className="animate-marquee flex items-center w-max whitespace-nowrap group-hover:[animation-play-state:paused] focus:[animation-play-state:paused] focus-within:[animation-play-state:paused] focus-visible:outline-hidden"
+          style={
+            {
+              '--ticker-duration': `${durationSeconds}s`,
+              animationPlayState: isPaused ? 'paused' : 'running',
+            } as React.CSSProperties
+          }
+          className="animate-marquee flex items-center w-max whitespace-nowrap focus-visible:outline-hidden"
         >
           <div data-marquee-track="primary" className="flex items-center w-max shrink-0">
             {renderTrackItems('primary')}

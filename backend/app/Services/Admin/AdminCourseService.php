@@ -851,9 +851,17 @@ class AdminCourseService
     /**
      * Clear public catalog cache so learners see updates immediately.
      */
-    protected function clearCatalogCache(): void
+    protected function clearCatalogCache(?string $slug = null): void
     {
-        \App\Http\Controllers\CatalogController::flushCatalogCache();
+        $this->bumpCatalogCacheVersion($slug);
+    }
+
+    /**
+     * Bump catalog cache version and trigger non-blocking Next.js Data Cache revalidation.
+     */
+    public function bumpCatalogCacheVersion(?string $slug = null): void
+    {
+        \App\Http\Controllers\CatalogController::flushCatalogCache($slug);
     }
 
     /**
@@ -1245,7 +1253,7 @@ class AdminCourseService
     /**
      * Persist updated `landing.courses_display` content and invalidate CMS caches.
      */
-    protected function saveCoursesDisplaySetting(array $coursesDisplay, ?User $actor = null): void
+    public function saveCoursesDisplaySetting(array $coursesDisplay, ?User $actor = null): void
     {
         \App\Models\PlatformSetting::updateOrCreate(
             ['key' => 'landing.courses_display'],
@@ -1256,8 +1264,7 @@ class AdminCourseService
             ]
         );
 
-        Cache::forget('cms_sections_' . md5(implode(',', \App\Services\LandingCmsService::LANDING_SECTIONS)));
-        Cache::forget('cms_sections_' . md5(implode(',', \App\Services\LandingCmsService::ALL_SECTIONS)));
+        \App\Services\LandingCmsService::flushCmsCache('courses_display');
     }
 
     /**

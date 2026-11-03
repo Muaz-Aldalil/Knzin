@@ -12,6 +12,17 @@ class CoursePart extends Model
 {
     use HasFactory, HasUuids;
 
+    protected static function booted(): void
+    {
+        static::saved(static function (): void {
+            \App\Http\Controllers\CatalogController::flushCatalogCache();
+        });
+
+        static::deleted(static function (): void {
+            \App\Http\Controllers\CatalogController::flushCatalogCache();
+        });
+    }
+
     protected $attributes = [
         'resource_types' => '["video","pdf"]',
         'is_active' => true,

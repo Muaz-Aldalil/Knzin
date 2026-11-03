@@ -234,11 +234,11 @@ class TicketMintingService
      * Evaluate unique referred course buyers for a referrer and idempotently mint
      * 1 bonus draw ticket for every 3 unique referred buyers who completed a paid course purchase.
      */
-    public function mintReferralSignupBonusTickets(\App\Models\User $referrer): int
+    public function mintReferralSignupBonusTickets(\App\Models\User $referrer, ?int $precomputedBuyersCount = null): int
     {
         $threshold = max(1, (int) config('knzin.affiliate.signup_ticket_threshold', 3));
 
-        $referredBuyersCount = $this->countReferredCourseBuyers((string) $referrer->id);
+        $referredBuyersCount = $precomputedBuyersCount ?? $this->countReferredCourseBuyers((string) $referrer->id);
 
         $entitledBatches = intdiv($referredBuyersCount, $threshold);
         if ($entitledBatches <= 0) {

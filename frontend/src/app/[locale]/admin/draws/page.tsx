@@ -264,8 +264,8 @@ export default function AdminDrawsPage() {
                   ? 'بث مباشر'
                   : 'Live Broadcast'
                 : isAr
-                  ? 'إلكتروني مؤتمت'
-                  : 'Automated'}
+                  ? 'سحب إلكتروني مؤتمت'
+                  : 'Automated Draw'}
             </span>
           </div>
         </div>
@@ -436,6 +436,15 @@ export default function AdminDrawsPage() {
             </h3>
             <div className="flex flex-wrap items-center gap-2">
               {renderTierBadge(item.tier)}
+              <span className="text-[11px] text-content-muted">
+                {item.execution_type === 'live_broadcast'
+                  ? isAr
+                    ? 'بث مباشر'
+                    : 'Live Broadcast'
+                  : isAr
+                    ? 'سحب إلكتروني مؤتمت'
+                    : 'Automated Draw'}
+              </span>
               <span className="font-mono font-extrabold text-brand-gold text-xs">
                 <bdi dir="ltr">${usd.toLocaleString()} USD</bdi>
               </span>

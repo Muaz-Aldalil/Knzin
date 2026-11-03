@@ -7,7 +7,8 @@ export interface UploadImageResponse {
   filename: string;
 }
 
-const ALLOWED_IMAGE_EXTENSIONS = new Set([
+export const ALLOWED_IMAGE_EXTENSIONS = new Set([
+  'svg',
   'jpg',
   'jpeg',
   'jfif',
@@ -23,20 +24,41 @@ const ALLOWED_IMAGE_EXTENSIONS = new Set([
   'heif',
 ]);
 
-const FORBIDDEN_FILE_EXTENSIONS = new Set([
-  'svg',
+export const FORBIDDEN_FILE_EXTENSIONS = new Set([
+  'md',
+  'markdown',
+  'txt',
+  'csv',
+  'json',
+  'xml',
+  'yml',
+  'yaml',
   'exe',
   'dll',
   'bat',
   'cmd',
+  'ps1',
   'sh',
   'php',
   'phtml',
+  'phar',
   'js',
   'mjs',
+  'cjs',
   'ts',
+  'tsx',
+  'jsx',
   'html',
   'htm',
+  'hta',
+  'py',
+  'rb',
+  'pl',
+  'cgi',
+  'vbs',
+  'scr',
+  'com',
+  'msi',
   'pdf',
   'doc',
   'docx',
@@ -51,33 +73,42 @@ const FORBIDDEN_FILE_EXTENSIONS = new Set([
   'jar',
 ]);
 
+const UNSAFE_SCRIPT_OR_SVG_PATTERN =
+  /<\?php|<\?=|<script\b|<!entity\b|javascript:|vbscript:|data:text\/html|<iframe\b|<object\b|<embed\b|<foreignObject\b|\bon[a-z]+\s*=/i;
+
 /**
  * Validates that a local file selected by the admin is a genuine image file
- * (any valid image extension/MIME, up to 10MB) and not a document/script/executable.
+ * (any valid image extension/MIME including SVG, up to 10MB) and not a document/script/executable.
  */
 export function validateLocalImageFile(
   file: File,
   isAr: boolean = true
 ): { valid: boolean; error?: string } {
-  const name = (file.name || '').toLowerCase();
-  const ext = name.includes('.') ? name.split('.').pop() || '' : '';
+  const name = (file.name || '').toLowerCase().trim();
+  const parts = name.split('.').filter(Boolean);
+  const ext = parts.length > 1 ? parts[parts.length - 1] : '';
+  const hasForbiddenPart = parts.slice(1).some((part) => FORBIDDEN_FILE_EXTENSIONS.has(part));
   const mime = (file.type || '').toLowerCase();
 
-  if (FORBIDDEN_FILE_EXTENSIONS.has(ext) || mime === 'image/svg+xml' || (mime && !mime.startsWith('image/'))) {
+  if (
+    FORBIDDEN_FILE_EXTENSIONS.has(ext) ||
+    hasForbiddenPart ||
+    (mime && !mime.startsWith('image/'))
+  ) {
     return {
       valid: false,
       error: isAr
-        ? 'تم رفض الملف: يرجى اختيار ملف صورة حقيقي فقط (لا يُسمح برفع المستندات أو الملفات غير الصور).'
-        : 'File rejected: Please select a valid image file only (non-image files are blocked).',
+        ? 'تم رفض الملف: يرجى اختيار ملف صورة حقيقي فقط (لا يُسمح برفع المستندات مثل .md أو الملفات البرمجية/التنفيذية).'
+        : 'File rejected: Please select a valid image file only (documents such as .md and executable/script files are blocked).',
     };
   }
 
-  if (!mime.startsWith('image/') && !ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
+  if (!ALLOWED_IMAGE_EXTENSIONS.has(ext) && !mime.startsWith('image/')) {
     return {
       valid: false,
       error: isAr
-        ? 'صيغة الملف غير مدعومة كصورة. يرجى رفع صورة من جهازك.'
-        : 'Unsupported file format. Please upload a valid image file from your device.',
+        ? 'صيغة الملف غير مدعومة كصورة. يرجى رفع صورة من جهازك (SVG, PNG, JPG, WEBP, GIF, AVIF, BMP, ICO, TIFF, HEIC).'
+        : 'Unsupported file format. Please upload a valid image file from your device (SVG, PNG, JPG, WEBP, GIF, AVIF, BMP, ICO, TIFF, HEIC).',
     };
   }
 
@@ -101,12 +132,59 @@ export function validateLocalImageFile(
 }
 
 /**
+ * Inspects file header/text content (especially SVG and disguised scripts) for malware/XSS before upload.
+ */
+export async function validateLocalImageContentAsync(
+  file: File,
+  isAr: boolean = true
+): Promise<{ valid: boolean; error?: string }> {
+  const syncResult = validateLocalImageFile(file, isAr);
+  if (!syncResult.valid) {
+    return syncResult;
+  }
+
+  try {
+    const ext = (file.name || '').toLowerCase().split('.').pop() || '';
+    const isSvg = ext === 'svg' || (file.type || '').toLowerCase().includes('svg');
+    const sampleBlob = isSvg ? file : file.slice(0, 4096);
+    if (typeof sampleBlob.text === 'function') {
+      const sampleText = await sampleBlob.text();
+      if (UNSAFE_SCRIPT_OR_SVG_PATTERN.test(sampleText)) {
+        return {
+          valid: false,
+          error: isAr
+            ? 'تم حظر الملف لأسباب أمنية: يحتوي الملف على شيفرة برمجية أو عناصر نشطة غير آمنة.'
+            : 'File blocked for security reasons: Executable script or unsafe active content detected.',
+        };
+      }
+      if (isSvg && !sampleText.toLowerCase().includes('<svg')) {
+        return {
+          valid: false,
+          error: isAr
+            ? 'ملف SVG المرفوع غير صالح ولا يحتوي على بنية رسومية صحيحة.'
+            : 'The selected SVG file is invalid and does not contain valid vector markup.',
+        };
+      }
+    }
+  } catch {
+    // Allow server-side binary inspection to perform authoritative verification
+  }
+
+  return { valid: true };
+}
+
+/**
  * Uploads an image file from the admin device to the backend storage.
  */
 export async function uploadAdminImage(
   file: File,
-  folder: 'courses' | 'draws' | 'prizes' | 'general' = 'courses'
+  folder: 'courses' | 'draws' | 'prizes' | 'general' | 'avatars' = 'courses'
 ): Promise<UploadImageResponse> {
+  const securityCheck = await validateLocalImageContentAsync(file);
+  if (!securityCheck.valid) {
+    throw new Error(securityCheck.error || 'Invalid image file.');
+  }
+
   const formData = new FormData();
   formData.append('image', file);
   formData.append('folder', folder);

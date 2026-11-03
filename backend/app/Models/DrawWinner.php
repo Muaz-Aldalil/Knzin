@@ -23,6 +23,7 @@ class DrawWinner extends Model
         'selection_mode',
         'winner_masked_name',
         'winner_governorate',
+        'winner_avatar_url',
         'prize_delivered',
         'stream_recording_url',
         'belt_spin_seconds',

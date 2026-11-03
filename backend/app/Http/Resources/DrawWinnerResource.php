@@ -48,6 +48,17 @@ class DrawWinnerResource extends JsonResource
         $rawGov = trim((string) ($winner?->winner_governorate ?? ''));
         $governorate = $rawGov !== '' ? $rawGov : $fallbackProfile['governorate'];
 
+        $rawAvatar = trim((string) ($winner?->winner_avatar_url ?? ''));
+        if ($rawAvatar !== '') {
+            $effectiveAvatarUrl = $rawAvatar;
+        } elseif ($winnerUser?->avatar_url && trim((string) $winnerUser->avatar_url) !== '') {
+            $effectiveAvatarUrl = trim((string) $winnerUser->avatar_url);
+        } elseif (!empty($fallbackProfile['avatar_url'])) {
+            $effectiveAvatarUrl = trim((string) $fallbackProfile['avatar_url']);
+        } else {
+            $effectiveAvatarUrl = null;
+        }
+
         $defaultTierUsd = DrawLifecycleService::defaultValuationUsdForTier((string) $this->tier);
         $prizeUsd = $prize && (float) $prize->valuation_usd > 0
             ? (float) $prize->valuation_usd
@@ -72,7 +83,8 @@ class DrawWinnerResource extends JsonResource
                 'winning_ticket_serial' => $normalizedSerial,
                 'masked_name' => $effectiveMaskedName,
                 'first_name' => (string) $firstName,
-                'avatar_url' => $winnerUser?->avatar_url ? (string) $winnerUser->avatar_url : null,
+                'avatar_url' => $effectiveAvatarUrl,
+                'winner_avatar_url' => $effectiveAvatarUrl,
                 'governorate' => $governorate,
                 'country_code' => DrawLifecycleService::resolveCountryCode($governorate),
                 'prize_delivered' => (bool) $winner->prize_delivered,

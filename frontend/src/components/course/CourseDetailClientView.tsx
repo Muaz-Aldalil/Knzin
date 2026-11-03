@@ -7,7 +7,7 @@ import CoursePartList from '@/components/catalog/CoursePartList';
 import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
 import { LearningOutcomes } from '@/components/course/LearningOutcomes';
 import { CourseProgressBar } from '@/components/course/CourseProgressBar';
-import { fetchCourseProgress } from '@/lib/progress';
+import { useCourseProgress } from '@/lib/progress';
 import {
   Loader2,
   AlertCircle,
@@ -69,7 +69,6 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
 
   const [checkoutItem, setCheckoutItem] = useState<CheckoutItemData | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [studentProgress, setStudentProgress] = useState<number>(0);
   const [isShared, setIsShared] = useState(false);
 
   const learnerCode =
@@ -95,22 +94,18 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const ownedPartNumbers = currentEnrolled?.owned_part_numbers ?? [];
   const resumePartNumber = currentEnrolled?.resume_part_number ?? 1;
 
-  React.useEffect(() => {
-    let mounted = true;
-    fetchCourseProgress(slug).then((progressMap) => {
-      if (mounted && progressMap) {
-        const partsCount = course?.parts?.length || course?.parts_count || 1;
-        const completedParts = Object.values(progressMap).filter((p) => p.is_completed).length;
-        const currentPart = Object.values(progressMap).find((p) => !p.is_completed && p.percent_complete > 0);
-        const inProgressContribution = currentPart ? (currentPart.percent_complete / 100) : 0;
-        const total = Math.round(((completedParts + inProgressContribution) / partsCount) * 100);
-        setStudentProgress(Math.min(100, Math.max(0, total)));
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [slug, course]);
+  const { data: progressMap } = useCourseProgress(slug, Boolean(token));
+  const studentProgress = React.useMemo(() => {
+    if (!progressMap) return 0;
+    const partsCount = course?.parts?.length || course?.parts_count || 1;
+    const completedParts = Object.values(progressMap).filter((p) => p.is_completed).length;
+    const currentPart = Object.values(progressMap).find(
+      (p) => !p.is_completed && p.percent_complete > 0
+    );
+    const inProgressContribution = currentPart ? currentPart.percent_complete / 100 : 0;
+    const total = Math.round(((completedParts + inProgressContribution) / partsCount) * 100);
+    return Math.min(100, Math.max(0, total));
+  }, [progressMap, course]);
 
   // Restore pending checkout after returning from login or ?buyPart= query param (Req 10)
   React.useEffect(() => {

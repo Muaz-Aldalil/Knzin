@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class PublicStorageFallbackController extends Controller
 {
-    private const PUBLIC_VISUAL_PATH_PATTERN = '#^(?:courses|draws|prizes|general|avatars)/.+\.(?:webp|png|jpe?g|gif|svg|avif|ico)$#i';
+    private const PUBLIC_VISUAL_PATH_PATTERN = '#^(?:courses|draws|prizes|general|avatars)/.+\.(?:webp|png|jpe?g|jfif|gif|svg|avif|ico|bmp|tiff?|heic|heif)$#i';
 
     public function serve(Request $request, string $path): Response
     {

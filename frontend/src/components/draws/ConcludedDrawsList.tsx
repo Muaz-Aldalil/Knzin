@@ -8,6 +8,7 @@ import { Trophy, ExternalLink, CheckCircle2, Ticket, Calendar, ChevronDown, Chev
 import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { formatKsaConcludedDate } from '@/lib/timezone';
 import { countryCodeToFlagEmoji } from '@/components/layout/ActivityTicker';
+import { WinnerAvatar } from './WinnerAvatar';
 
 interface ConcludedDrawsListProps {
   draws: ConcludedDrawItem[];
@@ -93,17 +94,22 @@ export function ConcludedDrawsList({ draws, className = '' }: ConcludedDrawsList
                   </span>
                 </div>
 
-                {/* Winner Name & Flag Icon (Zero Country Names) */}
+                {/* Winner Name, Avatar & Flag Icon (Zero Country Names) */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">{t('winnerName')}</span>
                     <span className="font-bold text-foreground inline-flex items-center gap-1.5">
+                      <WinnerAvatar
+                        avatarUrl={item.winner?.avatar_url || item.winner?.winner_avatar_url}
+                        displayName={item.winner?.masked_name || 'K'}
+                        size="xs"
+                      />
                       <span aria-hidden="true" className="text-sm leading-none select-none">
                         {countryCodeToFlagEmoji(item.winner?.country_code)}
                       </span>
-                      <span>
+                      <bdi>
                         {item.winner?.masked_name ?? (isAr ? 'سحب قيد المراجعة' : 'Verification pending')}
-                      </span>
+                      </bdi>
                     </span>
                   </div>
 

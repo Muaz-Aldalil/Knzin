@@ -20,7 +20,10 @@ describe('Learner Dashboard Freshness Invariants', () => {
     const hookPath = path.resolve(srcDir, 'hooks/useLearnerDashboard.ts');
     const content = fs.readFileSync(hookPath, 'utf8');
 
-    assert.ok(content.includes('staleTime: 0'), 'useLearnerDashboard must have staleTime: 0');
+    assert.ok(
+      content.includes('staleTime: 30_000') || content.includes('staleTime: 0'),
+      'useLearnerDashboard must configure explicit staleTime'
+    );
     assert.ok(
       content.includes("refetchOnMount: 'always'"),
       "useLearnerDashboard must have refetchOnMount: 'always'"

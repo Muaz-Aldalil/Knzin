@@ -14,12 +14,15 @@ use App\Support\AdminCapabilities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminBroadcastController extends ApiController
 {
+    public const CACHE_KEY_SEGMENT_COUNTS = 'admin_broadcast_segment_counts_v1';
+
     public const CANONICAL_SEGMENTS = [
         'all_learners',
         'course_buyers',
@@ -67,6 +70,9 @@ class AdminBroadcastController extends ApiController
         if (config('mail.default') === 'smtp' || !app()->environment('testing')) {
             foreach (AdminBroadcastNotification::NON_ROUTABLE_EMAIL_SUFFIXES as $suffix) {
                 $query->where('email', 'not like', '%' . $suffix);
+            }
+            foreach (AdminBroadcastNotification::NON_ROUTABLE_KNZIN_PATTERNS as $pattern) {
+                $query->where('email', 'not like', $pattern);
             }
         }
 
@@ -281,13 +287,24 @@ class AdminBroadcastController extends ApiController
         });
 
         $sentCount = 0;
+        $deferSyncMail = config('queue.default') === 'sync'
+            && !app()->runningUnitTests()
+            && !(\Illuminate\Support\Facades\Notification::getFacadeRoot() instanceof \Illuminate\Support\Testing\Fakes\NotificationFake);
+        /** @var array<int, User> $deferredMailRecipients */
+        $deferredMailRecipients = [];
 
         $recipientQuery = User::query();
         $this->applySegmentFilter($recipientQuery, $segment);
 
         $recipientQuery
             ->with('notificationPreferences')
-            ->chunkById(250, function ($recipients) use ($broadcast, $channels, &$sentCount) {
+            ->chunkById(250, function ($recipients) use (
+                $broadcast,
+                $channels,
+                $deferSyncMail,
+                &$deferredMailRecipients,
+                &$sentCount
+            ) {
                 $expectedIds = [];
                 foreach ($recipients as $r) {
                     $expectedIds[$r->id] = \Ramsey\Uuid\Uuid::uuid5(
@@ -312,6 +329,39 @@ class AdminBroadcastController extends ApiController
                         continue;
                     }
 
+                    if ($deferSyncMail) {
+                        $dispatchedAnyChannel = false;
+
+                        if (
+                            in_array('in_app', $channels, true)
+                            && $recipient->allowsNotificationCategory('admin_broadcasts', false, 'database')
+                        ) {
+                            try {
+                                $recipient->notifyNow(new AdminBroadcastNotification($broadcast, $recipient), ['database']);
+                                $dispatchedAnyChannel = true;
+                            } catch (\Throwable) {
+                                // Ignore duplicate database notification error
+                            }
+                        }
+
+                        if (in_array('email', $channels, true)) {
+                            $email = strtolower(trim((string) $recipient->email));
+                            $canSendSmtp = config('mail.default') !== 'smtp'
+                                || ($email !== '' && !AdminBroadcastNotification::isNonRoutableSyntheticEmail($email));
+
+                            if ($canSendSmtp && $recipient->allowsNotificationCategory('admin_broadcasts', false, 'mail')) {
+                                $deferredMailRecipients[] = $recipient;
+                                $dispatchedAnyChannel = true;
+                            }
+                        }
+
+                        if ($dispatchedAnyChannel) {
+                            $sentCount++;
+                        }
+
+                        continue;
+                    }
+
                     try {
                         $recipient->notify(new AdminBroadcastNotification($broadcast, $recipient));
                         $sentCount++;
@@ -332,6 +382,32 @@ class AdminBroadcastController extends ApiController
                     }
                 }
             });
+
+        if ($deferredMailRecipients !== []) {
+            app()->terminating(static function () use ($broadcast, $deferredMailRecipients): void {
+                if (function_exists('fastcgi_finish_request')) {
+                    @fastcgi_finish_request();
+                }
+
+                foreach ($deferredMailRecipients as $mailRecipient) {
+                    try {
+                        $mailRecipient->notifyNow(new AdminBroadcastNotification($broadcast, $mailRecipient), ['mail']);
+                    } catch (\Throwable $firstError) {
+                        usleep(300_000);
+                        try {
+                            $mailRecipient->notifyNow(new AdminBroadcastNotification($broadcast, $mailRecipient), ['mail']);
+                        } catch (\Throwable $retryError) {
+                            \Illuminate\Support\Facades\Log::warning('Admin broadcast deferred mail delivery failed after retry', [
+                                'recipient_id' => $mailRecipient->id,
+                                'broadcast_id' => $broadcast->id,
+                                'first_error' => $firstError->getMessage(),
+                                'retry_error' => $retryError->getMessage(),
+                            ]);
+                        }
+                    }
+                }
+            });
+        }
 
         $broadcast->update(['sent_count' => $sentCount]);
 
@@ -378,13 +454,20 @@ class AdminBroadcastController extends ApiController
         $search = $request->query('search');
         $perPage = min(100, max(1, (int) $request->query('per_page', 20)));
 
-        $segmentCounts = [
-            'all_learners' => $this->countSegmentAudience('all_learners'),
-            'course_buyers' => $this->countSegmentAudience('course_buyers'),
-            'ticket_holders' => $this->countSegmentAudience('ticket_holders'),
-            'active_draw_ticket_holders' => $this->countSegmentAudience('active_draw_ticket_holders'),
-            'affiliates' => $this->countSegmentAudience('affiliates'),
-        ];
+        $mailMode = (string) config('mail.default', 'log');
+        $cacheKey = $mailMode === 'log'
+            ? self::CACHE_KEY_SEGMENT_COUNTS
+            : self::CACHE_KEY_SEGMENT_COUNTS . '_' . $mailMode;
+
+        $segmentCounts = Cache::remember($cacheKey, 60, function (): array {
+            return [
+                'all_learners' => $this->countSegmentAudience('all_learners'),
+                'course_buyers' => $this->countSegmentAudience('course_buyers'),
+                'ticket_holders' => $this->countSegmentAudience('ticket_holders'),
+                'active_draw_ticket_holders' => $this->countSegmentAudience('active_draw_ticket_holders'),
+                'affiliates' => $this->countSegmentAudience('affiliates'),
+            ];
+        });
 
         $query = User::query();
         $this->applySegmentFilter($query, $segment);

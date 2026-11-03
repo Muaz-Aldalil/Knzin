@@ -12,6 +12,17 @@ class Course extends Model
 {
     use HasFactory, HasUuids;
 
+    protected static function booted(): void
+    {
+        static::saved(static function (Course $course): void {
+            \App\Http\Controllers\CatalogController::flushCatalogCache((string) $course->slug);
+        });
+
+        static::deleted(static function (Course $course): void {
+            \App\Http\Controllers\CatalogController::flushCatalogCache((string) $course->slug);
+        });
+    }
+
     /**
      * Canonical baseline purchase count when a course has no explicit admin baseline set.
      */

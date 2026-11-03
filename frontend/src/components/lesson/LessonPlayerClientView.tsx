@@ -20,7 +20,7 @@ import { formatUsd } from '@/lib/admin/format';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
-import { fetchCourseProgress } from '@/lib/progress';
+import { useCourseProgress } from '@/lib/progress';
 
 interface LessonPlayerClientViewProps {
   slug: string;
@@ -70,24 +70,8 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
     initialCourse || undefined
   );
 
-  // Fetch server-persisted progress for all parts of this course to support seamless cross-device resume
-  const [coursePartsProgress, setCoursePartsProgress] = useState<
-    Record<number, { percent_complete: number; is_completed: boolean; watch_seconds: number }>
-  >({});
-
-  React.useEffect(() => {
-    let active = true;
-    if (slug && token) {
-      fetchCourseProgress(slug).then((map) => {
-        if (active && map) {
-          setCoursePartsProgress(map);
-        }
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [slug, token]);
+  // Fetch server-persisted progress for all parts of this course via shared React Query cache (staleTime: 30_000)
+  const { data: coursePartsProgress = {} } = useCourseProgress(slug, Boolean(token));
 
   const serverSavedSeconds = coursePartsProgress[partNumber]?.watch_seconds || 0;
   const effectiveStartSeconds = startSeconds > 0 ? startSeconds : serverSavedSeconds;

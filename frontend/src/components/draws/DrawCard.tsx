@@ -12,7 +12,7 @@ import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { DrawTermsAccordion } from './DrawTermsAccordion';
-import { Gift, CheckCircle2 } from 'lucide-react';
+import { Gift, CheckCircle2, Radio, Sparkles } from 'lucide-react';
 
 interface DrawCardProps {
   draw: DrawItem;
@@ -145,9 +145,29 @@ export function DrawCard({
           {/* Dark Gradient Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
-          {/* USD-Only Valuation Floating Banner */}
+          {/* USD-Only Valuation + Execution Type Floating Banner */}
           <div className="absolute bottom-2.5 inset-x-3 flex items-end justify-between">
-            <div className="inline-flex flex-col bg-black/75 backdrop-blur-md border border-amber-500/40 px-3.5 py-1.5 rounded-xl shadow-lg tabular-nums">
+            <div className="inline-flex flex-col bg-black/75 backdrop-blur-md border border-amber-500/40 px-3.5 py-2 rounded-xl shadow-lg tabular-nums">
+              <div
+                data-testid={`draw-card-execution-type-${draw.tier}`}
+                className="inline-flex items-center gap-1.5 pb-1 mb-1 border-b border-white/15"
+              >
+                {draw.execution_type === 'live_broadcast' ? (
+                  <>
+                    <Radio className="h-3 w-3 text-rose-400 shrink-0 animate-pulse" aria-hidden="true" />
+                    <span className="text-[10px] font-extrabold text-rose-300 tracking-wide">
+                      {t('executionTypeLive')}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3 w-3 text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span className="text-[10px] font-extrabold text-emerald-300 tracking-wide">
+                      {t('executionTypeAutomated')}
+                    </span>
+                  </>
+                )}
+              </div>
               <p className="text-[10px] text-slate-300 font-medium">
                 {t('prizeValueUsd')}
               </p>

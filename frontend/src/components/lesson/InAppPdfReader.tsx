@@ -175,6 +175,34 @@ function SinglePdfPageCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [isRendered, setIsRendered] = useState(false);
+  const [shouldRenderCanvas, setShouldRenderCanvas] = useState<boolean>(
+    () => pageNumber <= 2 || typeof IntersectionObserver === 'undefined'
+  );
+
+  useEffect(() => {
+    if (pageNumber <= 2 || typeof IntersectionObserver === 'undefined') {
+      setShouldRenderCanvas(true);
+      return;
+    }
+    const el = wrapperRef.current;
+    if (!el || shouldRenderCanvas) return;
+
+    const lazyObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setShouldRenderCanvas(true);
+            lazyObserver.disconnect();
+            break;
+          }
+        }
+      },
+      { rootMargin: '600px 0px' }
+    );
+
+    lazyObserver.observe(el);
+    return () => lazyObserver.disconnect();
+  }, [pageNumber, shouldRenderCanvas]);
 
   useEffect(() => {
     const el = wrapperRef.current;
@@ -196,6 +224,8 @@ function SinglePdfPageCanvas({
   }, [pageNumber, onPageVisible]);
 
   useEffect(() => {
+    if (!shouldRenderCanvas) return;
+
     let isCancelled = false;
     let renderTask: { promise: Promise<void>; cancel?: () => void } | null = null;
 
@@ -249,7 +279,7 @@ function SinglePdfPageCanvas({
         } catch {}
       }
     };
-  }, [pdfDoc, pageNumber, containerWidth, zoomScale]);
+  }, [pdfDoc, pageNumber, containerWidth, zoomScale, shouldRenderCanvas]);
 
   return (
     <div

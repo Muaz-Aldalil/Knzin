@@ -197,6 +197,8 @@
     "watchLiveStream": "Watch Live Stream on YouTube",
     "watchReplay": "Watch Draw Broadcast Replay",
     "electronicVerification": "Transparent Programmatic Electronic Draw",
+    "executionTypeAutomated": "Automated Draw",
+    "executionTypeLive": "Live Broadcast",
     "approxIqd": "Cash Prize Valuation",
     "prizeValueUsd": "Cash Prize Value",
     "browseCoursesToEnter": "Browse Courses to Get Draw Tickets",

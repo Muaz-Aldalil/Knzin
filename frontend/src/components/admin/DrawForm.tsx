@@ -69,11 +69,16 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
   const [hasCustomEndsAt, setHasCustomEndsAt] = useState<boolean>(Boolean(initialDraw?.ends_at));
 
   // 1-Step Live Countdown Activation & Always-Visible Prize + Local Image Upload Fields
+  const initialPrimaryPrize = initialDraw?.prizes?.[0];
   const [activateImmediately, setActivateImmediately] = useState(true);
-  const [prizeValuationUsd, setPrizeValuationUsd] = useState<string>('10000');
-  const [prizeTitleAr, setPrizeTitleAr] = useState('');
-  const [prizeTitleEn, setPrizeTitleEn] = useState('');
-  const [prizeImageUrl, setPrizeImageUrl] = useState('');
+  const [prizeValuationUsd, setPrizeValuationUsd] = useState<string>(() =>
+    initialPrimaryPrize?.valuation_usd_cents
+      ? String(Math.max(1, Math.round(initialPrimaryPrize.valuation_usd_cents / 100)))
+      : '10000'
+  );
+  const [prizeTitleAr, setPrizeTitleAr] = useState(initialPrimaryPrize?.title_ar ?? '');
+  const [prizeTitleEn, setPrizeTitleEn] = useState(initialPrimaryPrize?.title_en ?? '');
+  const [prizeImageUrl, setPrizeImageUrl] = useState(initialPrimaryPrize?.image_url ?? '');
   const [imageMode, setImageMode] = useState<'upload' | 'url'>('upload');
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isCardPreviewOpen, setIsCardPreviewOpen] = useState(false);
@@ -135,6 +140,9 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
       }
       if (endsAt !== initialEndsKsa) {
         payload.ends_at = ksaDateTimeInputToIso(endsAt);
+      }
+      if (executionType !== initialDraw?.execution_type) {
+        payload.execution_type = executionType;
       }
     }
 
@@ -243,8 +251,8 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
         </div>
       </div>
 
-      {!isEditing && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {!isEditing && (
           <div>
             <label className="text-xs font-bold text-content-primary block mb-1">
               {isAr ? 'دورية السحب (Tier):' : 'Draw Tier:'}
@@ -267,26 +275,27 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
               <option value="monthly">{isAr ? 'شهري (Monthly)' : 'Monthly'}</option>
             </select>
           </div>
-          <div>
-            <label className="text-xs font-bold text-content-primary block mb-1">
-              {isAr ? 'طريقة التنفيذ:' : 'Execution Type:'}
-            </label>
-            <select
-              value={executionType}
-              onChange={(e) => setExecutionType(e.target.value as any)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary text-sm focus:border-primary focus:outline-hidden"
-              data-testid="select-draw-execution"
-            >
-              <option value="automated_electronic">
-                {isAr ? 'إلكتروني مؤتمت (Automated)' : 'Automated Electronic'}
-              </option>
-              <option value="live_broadcast">
-                {isAr ? 'بث مباشر مرئي (Live Broadcast)' : 'Live Broadcast'}
-              </option>
-            </select>
-          </div>
+        )}
+        <div className={isEditing ? 'sm:col-span-2' : ''}>
+          <label className="text-xs font-bold text-content-primary block mb-1">
+            {isAr ? 'طريقة التنفيذ:' : 'Execution Type:'}
+          </label>
+          <select
+            value={executionType}
+            disabled={isScheduleLocked}
+            onChange={(e) => setExecutionType(e.target.value as any)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-content-primary text-sm focus:border-primary focus:outline-hidden disabled:opacity-50"
+            data-testid="select-draw-execution"
+          >
+            <option value="automated_electronic">
+              {isAr ? 'سحب إلكتروني مؤتمت (Automated)' : 'Automated Draw'}
+            </option>
+            <option value="live_broadcast">
+              {isAr ? 'بث مباشر (Live Broadcast)' : 'Live Broadcast'}
+            </option>
+          </select>
         </div>
-      )}
+      </div>
 
       <div className="space-y-2">
         <div

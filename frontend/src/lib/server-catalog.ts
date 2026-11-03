@@ -19,7 +19,7 @@ const API_BASE_URL = rawPublicApiUrl.startsWith('http')
 export async function getCatalogCoursesServer(): Promise<CourseData[]> {
   try {
     const res = await fetch(`${API_BASE_URL}/catalog/courses`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: ['courses'] },
       signal: AbortSignal.timeout(3000),
       headers: {
         'Accept': 'application/json',
@@ -51,7 +51,7 @@ export async function getCatalogCoursesServer(): Promise<CourseData[]> {
 export async function getCourseDetailServer(slug: string): Promise<DetailedCourse | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/catalog/courses/${slug}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: ['courses', `course-${slug}`] },
       signal: AbortSignal.timeout(3000),
       headers: {
         'Accept': 'application/json',
@@ -81,7 +81,7 @@ export async function getCourseDetailServer(slug: string): Promise<DetailedCours
 export async function getSiteWideCmsServer(): Promise<SiteWideCmsData | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/content/site-wide`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: ['cms'] },
       signal: AbortSignal.timeout(3000),
       headers: {
         'Accept': 'application/json',
@@ -109,7 +109,7 @@ export async function getSiteWideCmsServer(): Promise<SiteWideCmsData | null> {
 export async function getActiveDrawsServer(): Promise<ActiveDrawsData | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/draws/active`, {
-      next: { revalidate: 15 },
+      next: { revalidate: 15, tags: ['draws'] },
       signal: AbortSignal.timeout(3000),
       headers: {
         'Accept': 'application/json',
@@ -137,7 +137,7 @@ export async function getActiveDrawsServer(): Promise<ActiveDrawsData | null> {
 export async function getConcludedDrawsServer(): Promise<ConcludedDrawsData | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/draws/concluded`, {
-      next: { revalidate: 30 },
+      next: { revalidate: 30, tags: ['draws'] },
       signal: AbortSignal.timeout(3000),
       headers: {
         'Accept': 'application/json',

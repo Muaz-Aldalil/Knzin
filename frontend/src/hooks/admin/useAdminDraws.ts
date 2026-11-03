@@ -26,6 +26,7 @@ export interface CreateDrawPayload {
 export interface UpdateDrawPayload {
   title_ar?: string;
   title_en?: string;
+  execution_type?: 'automated_electronic' | 'live_broadcast';
   starts_at?: string;
   ends_at?: string;
   scheduled_at?: string;
@@ -50,6 +51,9 @@ export interface SetWinnerPayload {
   pick_from_admin_reserve?: boolean;
   winner_masked_name?: string;
   winner_governorate?: string;
+  winner_avatar_url?: string | null;
+  avatar_url?: string | null;
+  winner_name_format?: string | null;
   prize_delivered?: boolean;
   stream_recording_url?: string;
   belt_spin_seconds?: number;
@@ -71,6 +75,8 @@ export interface AdminConcludedWinnerItem extends ConcludedDrawItem {
   selection_mode: 'targeted' | 'random_real' | 'admin_reserve';
   winner_masked_name: string;
   winner_governorate: string;
+  winner_avatar_url?: string | null;
+  avatar_url?: string | null;
   prize_delivered: boolean;
   stream_recording_url?: string | null;
 }
@@ -92,6 +98,9 @@ export interface DirectWinnerPayload {
   winner_governorate?: string;
   governorate?: string;
   country_code?: string;
+  winner_avatar_url?: string | null;
+  avatar_url?: string | null;
+  winner_name_format?: string | null;
   prize_delivered?: boolean;
   stream_recording_url?: string;
   drawn_at?: string;

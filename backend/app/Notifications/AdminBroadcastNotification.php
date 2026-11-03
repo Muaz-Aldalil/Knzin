@@ -17,6 +17,11 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    /**
+     * Maximum delivery attempts before marking the queued mail notification as failed.
+     */
+    public int $tries = 3;
+
     public function __construct(public AdminBroadcast $broadcast, public ?User $user = null)
     {
         if ($user) {
@@ -25,6 +30,29 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
                 "broadcast:{$broadcast->id}:{$user->id}"
             )->toString();
         }
+    }
+
+    /**
+     * Persist in-app ('database') notifications synchronously so learners see them immediately,
+     * while allowing 'mail' to use the configured queue connection.
+     *
+     * @return array<string, string>
+     */
+    public function viaConnections(): array
+    {
+        return [
+            'database' => 'sync',
+        ];
+    }
+
+    /**
+     * Retry backoff intervals (in seconds) for transient SMTP timeouts.
+     *
+     * @return array<int, int>
+     */
+    public function backoff(): array
+    {
+        return [5, 15, 30];
     }
 
     /**
@@ -98,6 +126,13 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
         'student@knzin.com',
         'alifaraj_affiliate@knzin.com',
         'mock_student@example.com',
+        'stripe_verify_partner@knzin.com',
+        'partner.ahmed@knzin.com',
+        'partner.sara@knzin.com',
+        'partner.omar@knzin.com',
+        'partner.zainab@knzin.com',
+        'partner.hassan@knzin.com',
+        'partner.noor@knzin.com',
     ];
 
     public const NON_ROUTABLE_EMAIL_SUFFIXES = [
@@ -109,6 +144,14 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
         '.local',
         '@localhost',
         '@test.knzin.com',
+    ];
+
+    public const NON_ROUTABLE_KNZIN_PATTERNS = [
+        'stripe_%@knzin.com',
+        'partner.%@knzin.com',
+        'e2e_%@knzin.com',
+        'seed_%@knzin.com',
+        'test_%@knzin.com',
     ];
 
     /**
@@ -125,6 +168,14 @@ class AdminBroadcastNotification extends Notification implements ShouldQueue
         foreach (self::NON_ROUTABLE_EMAIL_SUFFIXES as $suffix) {
             if (str_ends_with($normalized, $suffix)) {
                 return true;
+            }
+        }
+
+        if (str_ends_with($normalized, '@knzin.com')) {
+            foreach (['stripe_', 'partner.', 'e2e_', 'seed_', 'test_'] as $prefix) {
+                if (str_starts_with($normalized, $prefix)) {
+                    return true;
+                }
             }
         }
 

@@ -10,6 +10,7 @@ use App\Services\Admin\AdminAuditContext;
 use App\Services\Admin\AdminAuditWriter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
 class LandingCmsService
@@ -117,6 +118,60 @@ class LandingCmsService
     public function __construct(
         protected AdminAuditWriter $auditWriter
     ) {
+    }
+
+    /**
+     * Centralize CMS cache invalidation across LANDING_SECTIONS, SITE_WIDE_SECTIONS, ALL_SECTIONS,
+     * legacy cms_sections_* keys, and optional single-section hash keys, then trigger Next.js revalidation.
+     */
+    public static function flushCmsCache(?string $sectionKey = null): void
+    {
+        foreach ([self::LANDING_SECTIONS, self::SITE_WIDE_SECTIONS, self::ALL_SECTIONS] as $group) {
+            $hash = md5(implode(',', $group));
+            Cache::forget(self::CACHE_PREFIX . $hash);
+            Cache::forget('cms_sections_' . $hash);
+        }
+
+        if ($sectionKey !== null && $sectionKey !== '') {
+            Cache::forget(self::CACHE_PREFIX . md5($sectionKey));
+            Cache::forget(self::CACHE_PREFIX . $sectionKey);
+            Cache::forget('cms_sections_' . md5($sectionKey));
+        }
+
+        Cache::forget(PlatformSettingsService::CACHE_KEY_ALL);
+        self::triggerFrontendRevalidation(['cms']);
+    }
+
+    /**
+     * Best-effort non-blocking webhook to revalidate Next.js Data Cache tags on demand.
+     *
+     * @param  array<int, string>  $tags
+     */
+    public static function triggerFrontendRevalidation(array $tags): void
+    {
+        $cleanTags = array_values(array_unique(array_filter(array_map('strval', $tags))));
+        if (empty($cleanTags)) {
+            return;
+        }
+
+        $secret = trim((string) config('knzin.revalidate_secret', env('REVALIDATE_SECRET', '')));
+        if ($secret === '') {
+            return;
+        }
+
+        if (app()->environment('testing') && !config('knzin.enable_revalidate_in_tests', false)) {
+            return;
+        }
+
+        $frontendUrl = rtrim((string) config('app.frontend_url', env('FRONTEND_URL', 'http://127.0.0.1:3000')), '/');
+
+        try {
+            Http::timeout(0.2)
+                ->withHeaders(['x-revalidate-secret' => $secret])
+                ->post("{$frontendUrl}/api/revalidate", ['tags' => $cleanTags]);
+        } catch (\Throwable) {
+            // Non-blocking best-effort cache revalidation
+        }
     }
 
     /**
@@ -368,8 +423,11 @@ class LandingCmsService
                 reasonCode: 'CMS_SECTION_UPDATED'
             );
 
-            Cache::forget(self::CACHE_PREFIX . md5(implode(',', self::LANDING_SECTIONS)));
-            Cache::forget(self::CACHE_PREFIX . md5(implode(',', self::ALL_SECTIONS)));
+            self::flushCmsCache($section);
+            if ($section === 'draw_content') {
+                \App\Services\Admin\DrawLifecycleService::flushDrawContentConfigCache();
+                \App\Http\Controllers\DrawController::flushDrawsCache();
+            }
 
             return [
                 'section' => $section,
@@ -435,8 +493,7 @@ class LandingCmsService
             );
         }
 
-        Cache::forget('cms_sections_' . md5(implode(',', self::LANDING_SECTIONS)));
-        Cache::forget('cms_sections_' . md5(implode(',', self::ALL_SECTIONS)));
+        self::flushCmsCache();
     }
 
     /**
@@ -625,6 +682,17 @@ class LandingCmsService
                 'podcast_description_en' => 'Follow the live programmatic pointer across the Hourly Violet Track, Daily Blue Track, Weekly Green U-Track, and Monthly Gold U-Track.',
                 'live_stream_url' => '',
                 'latest_podcast_url' => '',
+                'winner_name_format' => 'first_and_starred_rest',
+                'virtual_winner_profiles' => [
+                    ['id' => 'vwp-1', 'name' => 'أحمد محمد الشمري', 'governorate' => 'SA', 'avatar_url' => ''],
+                    ['id' => 'vwp-2', 'name' => 'سارة خالد العتيبي', 'governorate' => 'AE', 'avatar_url' => ''],
+                    ['id' => 'vwp-3', 'name' => 'عمر عبد الله الكبيسي', 'governorate' => 'QA', 'avatar_url' => ''],
+                    ['id' => 'vwp-4', 'name' => 'فاطمة يوسف الدوسري', 'governorate' => 'KW', 'avatar_url' => ''],
+                    ['id' => 'vwp-5', 'name' => 'مروان جاسم العبيدي', 'governorate' => 'IQ', 'avatar_url' => ''],
+                    ['id' => 'vwp-6', 'name' => 'ريم حسن الحربي', 'governorate' => 'OM', 'avatar_url' => ''],
+                    ['id' => 'vwp-7', 'name' => 'خالد راشد المنصوري', 'governorate' => 'BH', 'avatar_url' => ''],
+                    ['id' => 'vwp-8', 'name' => 'نور الهدى محمود', 'governorate' => 'EG', 'avatar_url' => ''],
+                ],
             ],
 
             // Site-Wide Subsystem Sections

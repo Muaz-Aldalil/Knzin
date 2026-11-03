@@ -6,6 +6,7 @@ use App\Models\AnalyticsPageview;
 use App\Models\AnalyticsSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -79,10 +80,24 @@ class AnalyticsEventController extends ApiController
         $userId = $request->user('sanctum')?->id ?? $request->user()?->id;
         $now = now();
 
-        $session = AnalyticsSession::query()->find($sessionId);
+        $pdo = DB::getPdo();
+        $quotedUserId = $userId !== null ? $pdo->quote((string) $userId) : 'NULL';
+        $quotedReferrer = $referrerDomain !== null ? $pdo->quote($referrerDomain) : 'NULL';
+        $quotedUtm = $utmSource !== null ? $pdo->quote($utmSource) : 'NULL';
 
-        if (!$session) {
-            $session = AnalyticsSession::query()->create([
+        $updatedRows = AnalyticsSession::query()
+            ->where('id', $sessionId)
+            ->update([
+                'user_id' => DB::raw("COALESCE(user_id, {$quotedUserId})"),
+                'pageviews_count' => DB::raw('pageviews_count + 1'),
+                'is_bounce' => false,
+                'last_activity_at' => $now,
+                'referrer_domain' => DB::raw("COALESCE(referrer_domain, {$quotedReferrer})"),
+                'utm_source' => DB::raw("COALESCE(utm_source, {$quotedUtm})"),
+            ]);
+
+        if ($updatedRows === 0) {
+            AnalyticsSession::query()->create([
                 'id' => $sessionId,
                 'user_id' => $userId,
                 'country_code' => $countryCode,
@@ -98,23 +113,11 @@ class AnalyticsEventController extends ApiController
                 'started_at' => $now,
                 'last_activity_at' => $now,
             ]);
-        } else {
-            $newPageviewsCount = (int) $session->pageviews_count + 1;
-            $isBounce = $newPageviewsCount <= 1 && $durationMs < 10000;
-
-            $session->update([
-                'user_id' => $session->user_id ?: $userId,
-                'pageviews_count' => $newPageviewsCount,
-                'is_bounce' => $isBounce,
-                'last_activity_at' => $now,
-                'referrer_domain' => $session->referrer_domain ?: $referrerDomain,
-                'utm_source' => $session->utm_source ?: $utmSource,
-            ]);
         }
 
         AnalyticsPageview::query()->create([
             'id' => (string) Str::uuid(),
-            'session_id' => $session->id,
+            'session_id' => $sessionId,
             'path' => $path,
             'locale' => $locale,
             'referrer_domain' => $referrerDomain,
@@ -126,7 +129,7 @@ class AnalyticsEventController extends ApiController
             'status' => 'success',
             'data' => [
                 'recorded' => true,
-                'session_id' => $session->id,
+                'session_id' => $sessionId,
             ],
         ], 201);
     }

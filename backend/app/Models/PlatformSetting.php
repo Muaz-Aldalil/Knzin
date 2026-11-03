@@ -5,10 +5,22 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 
 class PlatformSetting extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(static function (): void {
+            Cache::forget('platform_settings_all_v1');
+        });
+
+        static::deleted(static function (): void {
+            Cache::forget('platform_settings_all_v1');
+        });
+    }
 
     /**
      * The table associated with the model.

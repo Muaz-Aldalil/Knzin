@@ -197,6 +197,8 @@
     "watchLiveStream": "مشاهدة البث المباشر على YouTube",
     "watchReplay": "مشاهدة توثيق السحب",
     "electronicVerification": "سحب إلكتروني شفاف ومبرمج",
+    "executionTypeAutomated": "سحب إلكتروني مؤتمت",
+    "executionTypeLive": "بث مباشر",
     "approxIqd": "قيمة الجائزة النقدية",
     "prizeValueUsd": "قيمة الجائزة النقدية",
     "browseCoursesToEnter": "تصفح الدورات للحصول على تذاكر السحب",
