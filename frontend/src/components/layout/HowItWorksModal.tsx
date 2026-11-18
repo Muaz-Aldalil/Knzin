@@ -16,6 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { getPreferredLoginPath } from '@/lib/admin/device';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { getUserErrorMessage } from '@/lib/user-error';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 interface HowItWorksModalProps {
   open: boolean;
@@ -33,6 +34,10 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
   const { user, isLoggedIn, sendOtp, verifyOtp } = useAuth();
   const { data: cmsData } = useSiteWideCms();
   const siteShell = cmsData?.sections?.site_shell;
+
+  // Presentation-level visibility switchboard: modal steps filter to active
+  // features (course step always allowed; tickets/draws/partner steps gated).
+  const featureFlags = useFeatureFlags();
 
   const [activeStep, setActiveStep] = useState(0);
   const [showAuthStage, setShowAuthStage] = useState(false);
@@ -65,6 +70,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
   };
 
   const steps = [
+    // Step 1 (course) is always allowed.
     {
       step: 1,
       icon: BookOpen,
@@ -76,39 +82,54 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
         ? '/images/how-it-works/step-1-course-ar.jpg'
         : '/images/how-it-works/step-1-course.jpg',
     },
-    {
-      step: 2,
-      icon: Ticket,
-      title: getCmsStepField(2, 'title_ar', 'title_en', t('step2_title')),
-      desc: getCmsStepField(2, 'desc_ar', 'desc_en', t('step2_desc')),
-      badge: getCmsStepField(2, 'badge_ar', 'badge_en', t('step2_badge')),
-      accentColor: stepColors[1],
-      image: isAr
-        ? '/images/how-it-works/step-2-tickets-ar.jpg'
-        : '/images/how-it-works/step-2-tickets.jpg',
-    },
-    {
-      step: 3,
-      icon: Trophy,
-      title: getCmsStepField(3, 'title_ar', 'title_en', t('step3_title')),
-      desc: getCmsStepField(3, 'desc_ar', 'desc_en', t('step3_desc')),
-      badge: getCmsStepField(3, 'badge_ar', 'badge_en', t('step3_badge')),
-      accentColor: stepColors[2],
-      image: isAr
-        ? '/images/how-it-works/step-3-draws-ar.jpg'
-        : '/images/how-it-works/step-3-draws.jpg',
-    },
-    {
-      step: 4,
-      icon: Users,
-      title: getCmsStepField(4, 'title_ar', 'title_en', t('step4_title')),
-      desc: getCmsStepField(4, 'desc_ar', 'desc_en', t('step4_desc')),
-      badge: getCmsStepField(4, 'badge_ar', 'badge_en', t('step4_badge')),
-      accentColor: stepColors[3],
-      image: isAr
-        ? '/images/how-it-works/step-4-partner-ar.jpg'
-        : '/images/how-it-works/step-4-partner.jpg',
-    },
+    // Step 2 (tickets) — hidden while the tickets ledger is deactivated.
+    ...(featureFlags.tickets
+      ? [
+          {
+            step: 2,
+            icon: Ticket,
+            title: getCmsStepField(2, 'title_ar', 'title_en', t('step2_title')),
+            desc: getCmsStepField(2, 'desc_ar', 'desc_en', t('step2_desc')),
+            badge: getCmsStepField(2, 'badge_ar', 'badge_en', t('step2_badge')),
+            accentColor: stepColors[1],
+            image: isAr
+              ? '/images/how-it-works/step-2-tickets-ar.jpg'
+              : '/images/how-it-works/step-2-tickets.jpg',
+          },
+        ]
+      : []),
+    // Step 3 (draws) — hidden while the draws section is deactivated.
+    ...(featureFlags.draws_section
+      ? [
+          {
+            step: 3,
+            icon: Trophy,
+            title: getCmsStepField(3, 'title_ar', 'title_en', t('step3_title')),
+            desc: getCmsStepField(3, 'desc_ar', 'desc_en', t('step3_desc')),
+            badge: getCmsStepField(3, 'badge_ar', 'badge_en', t('step3_badge')),
+            accentColor: stepColors[2],
+            image: isAr
+              ? '/images/how-it-works/step-3-draws-ar.jpg'
+              : '/images/how-it-works/step-3-draws.jpg',
+          },
+        ]
+      : []),
+    // Step 4 (40% partners) — hidden while referral is deactivated.
+    ...(featureFlags.referral
+      ? [
+          {
+            step: 4,
+            icon: Users,
+            title: getCmsStepField(4, 'title_ar', 'title_en', t('step4_title')),
+            desc: getCmsStepField(4, 'desc_ar', 'desc_en', t('step4_desc')),
+            badge: getCmsStepField(4, 'badge_ar', 'badge_en', t('step4_badge')),
+            accentColor: stepColors[3],
+            image: isAr
+              ? '/images/how-it-works/step-4-partner-ar.jpg'
+              : '/images/how-it-works/step-4-partner.jpg',
+          },
+        ]
+      : []),
   ];
 
   // Reset stepper state whenever modal opens/closes

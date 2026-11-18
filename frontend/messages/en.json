@@ -40,7 +40,7 @@
   },
   "catalog": {
     "heading": "Practical Vocational Courses for Modern Skills",
-    "subheading": "Pick a course and gain real income-generating skills. Buy standalone parts, each with its own included draw ticket, or unlock the complete bundle to get all its parts plus the full included draw-ticket set.",
+    "subheading": "Pick a course and gain real income-generating skills. Buy standalone parts or unlock the complete bundle with all its parts.",
     "bundleOffer": "Complete Bundle ({parts} Parts)",
     "bundleSavings": "Save {savings} — includes {tickets} draw tickets!",
     "bundleTicketsNote": "Includes {tickets} draw tickets!",
@@ -233,7 +233,7 @@
     "copyright": "© 2026 KNZiN. All rights reserved. Global Vocational Learning Platform.",
     "disclaimer": "Draw tickets included with courses are non-exchangeable and non-refundable.",
     "developerSubtitle": "Platform Engineering & Development",
-    "tagline": "Innovation in fusing practical vocational skills with transparent cash draws",
+    "tagline": "Innovation in practical vocational skills education",
     "downloadApp": "Download the KNZiN App!",
     "downloadAppNotice": "KNZiN mobile app is coming soon. The platform is currently fully accessible via any web browser.",
     "appStore": "App Store",
@@ -310,7 +310,7 @@
   },
   "faq": {
     "heading": "Frequently Asked Questions & Transparency",
-    "subheading": "Clear and direct answers regarding the platform model, digital access, and draw integrity",
+    "subheading": "Clear and direct answers regarding the platform model, material access, and downloads.",
     "categoryModel": "Platform Model & Included Draw Tickets",
     "categoryDownloads": "Digital Course Access & Downloads",
     "categoryDraws": "Draw Integrity & YouTube Live",

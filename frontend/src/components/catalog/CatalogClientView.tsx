@@ -27,6 +27,7 @@ import { useCatalog } from '@/hooks/useCatalog';
 import { useLearnerDashboard } from '@/hooks/useLearnerDashboard';
 import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import { ContentUpdateNotification } from '@/components/common/ContentUpdateNotification';
 import { rankCoursesForCatalogSearch } from '@/lib/search/ground';
 import { getUserErrorMessage } from '@/lib/user-error';
@@ -98,6 +99,9 @@ interface CatalogClientViewProps {
 export default function CatalogClientView({ initialCourses }: CatalogClientViewProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
 
   const tCommon = useTranslations('common');
   const tCatalog = useTranslations('catalog');
@@ -235,30 +239,37 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         onDismiss={dismissUpdate}
       />
 
-      {/* 1. Hero 2-Column Showcase Grid:
+      {/* 1. Hero 2-Column Showcase Grid (collapses entirely while BOTH the last-3
+           winners strip and the landing draws-showcase are deactivated):
            - Mobile: Stacked (1. Last 3 Winners in compact small cards -> 2. 3 Draws Accordion with down arrow timer)
            - Desktop (lg): 2-Column Grid (Div 1: Last 3 Winners | Div 2: 3 Draws Accordion)
            - Directly underneath: All Courses (#catalog) */}
-      <div
-        data-testid="draws-and-winners-showcase"
-        className="my-2 pb-6 sm:pb-8 border-b border-border-subtle grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start"
-      >
+      {(featureFlags.last_three_winners || featureFlags.draws_showcase) && (
         <div
-          data-testid="showcase-winners-col"
-          dir={isAr ? 'rtl' : 'ltr'}
-          className="w-full min-w-0"
+          data-testid="draws-and-winners-showcase"
+          className="my-2 pb-6 sm:pb-8 border-b border-border-subtle grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start"
         >
-          <LatestThreeWinnersRow />
-        </div>
+          {featureFlags.last_three_winners && (
+            <div
+              data-testid="showcase-winners-col"
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="w-full min-w-0"
+            >
+              <LatestThreeWinnersRow />
+            </div>
+          )}
 
-        <div
-          data-testid="showcase-draw-card-col"
-          dir={isAr ? 'rtl' : 'ltr'}
-          className="w-full min-w-0"
-        >
-          <HeroGrandPrizeCountdown />
+          {featureFlags.draws_showcase && (
+            <div
+              data-testid="showcase-draw-card-col"
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="w-full min-w-0"
+            >
+              <HeroGrandPrizeCountdown />
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       {/* 2. Courses / Catalog Section (Starts with ResumeHeroCard for signed-in learners — Req 5) */}
       <section

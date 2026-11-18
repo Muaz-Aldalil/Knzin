@@ -25,6 +25,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { useAuth } from '@/hooks/useAuth';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import { shareOrCopyAffiliateUrl } from '@/lib/affiliate-share';
 import { parseVideoUrl } from '@/lib/video';
 import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
@@ -140,6 +141,9 @@ export default function CoursePartList({
   const t = useTranslations('catalog');
   const { user } = useAuth();
   const { isSaved, toggleSave } = useSavedCourses();
+  // Feature 042: course-attached ticket mentions hide while the flag is off.
+  const featureFlags = useFeatureFlags();
+  const showPartTickets = featureFlags.tickets_from_courses === true;
   const [sharedPartNum, setSharedPartNum] = useState<number | null>(null);
 
   const hasExplorerAccess = Boolean(
@@ -263,18 +267,28 @@ export default function CoursePartList({
                           {isRtl ? `الجزء ${part.part_number}` : `Part ${part.part_number}`}
                         </span>
 
-                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-brand-gold font-mono tabular-nums">
-                          <Ticket className="w-3.5 h-3.5 shrink-0" />
-                          <span>
-                            {part.part_price_cents === 0 || isFirstFree
-                              ? isRtl
-                                ? 'مجاني'
-                                : 'Free'
-                              : isRtl
+                        {showPartTickets && part.part_price_cents !== 0 && !isFirstFree ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-extrabold text-brand-gold font-mono tabular-nums">
+                            <Ticket className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {isRtl
                                 ? `(${partPriceFormatted} = ${part.part_promotional_tickets} تذكرة)`
                                 : `(${partPriceFormatted} = ${part.part_promotional_tickets} Ticket)`}
+                            </span>
                           </span>
-                        </span>
+                        ) : (
+                          <span className="inline-flex items-center text-xs font-extrabold text-brand-gold font-mono tabular-nums">
+                            <span>
+                              {part.part_price_cents === 0 || isFirstFree
+                                ? isRtl
+                                  ? 'مجاني'
+                                  : 'Free'
+                                : isRtl
+                                  ? `(${partPriceFormatted})`
+                                  : `(${partPriceFormatted})`}
+                            </span>
+                          </span>
+                        )}
 
                         {isPartAccessible ? (
                           <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold text-[11px]">
@@ -375,8 +389,12 @@ export default function CoursePartList({
                         className="font-bold text-xs rounded-lg font-mono tabular-nums"
                       >
                         {isRtl
-                          ? `شراء الجزء (${partPriceFormatted} = ${part.part_promotional_tickets} تذكرة)`
-                          : `Buy Part (${partPriceFormatted} = ${part.part_promotional_tickets} Ticket)`}
+                          ? showPartTickets
+                            ? `شراء الجزء (${partPriceFormatted} = ${part.part_promotional_tickets} تذكرة)`
+                            : `شراء الجزء (${partPriceFormatted})`
+                          : showPartTickets
+                            ? `Buy Part (${partPriceFormatted} = ${part.part_promotional_tickets} Ticket)`
+                            : `Buy Part (${partPriceFormatted})`}
                       </Button>
                     )}
                   </div>
@@ -541,8 +559,12 @@ export default function CoursePartList({
                           className="font-bold text-xs rounded-lg shrink-0 font-mono tabular-nums"
                         >
                           {isRtl
-                            ? `شراء هذا الجزء (${partPriceFormatted} = ${part.part_promotional_tickets} تذكرة)`
-                            : `Buy Part (${partPriceFormatted} = ${part.part_promotional_tickets} Ticket)`}
+                            ? showPartTickets
+                              ? `شراء هذا الجزء (${partPriceFormatted} = ${part.part_promotional_tickets} تذكرة)`
+                              : `شراء هذا الجزء (${partPriceFormatted})`
+                            : showPartTickets
+                              ? `Buy Part (${partPriceFormatted} = ${part.part_promotional_tickets} Ticket)`
+                              : `Buy Part (${partPriceFormatted})`}
                         </Button>
                       </div>
                     )}

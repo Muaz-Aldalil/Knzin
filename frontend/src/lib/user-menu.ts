@@ -7,6 +7,8 @@
  *  - /raffle     -> promotional raffle transparency
  * "Referral" deep-links to the existing referral card via a hash anchor, not a new route.
  */
+import type { FeatureTogglesSectionContent } from '@/types/cms';
+
 export type UserMenuItemId = 'learning-hub' | 'referral' | 'transparency' | 'affiliate';
 
 export interface UserMenuItem {
@@ -22,3 +24,19 @@ export const USER_MENU_ITEMS: UserMenuItem[] = [
   { id: 'transparency', href: '/raffle', labelAr: 'الشفافية', labelEn: 'Transparency' },
   { id: 'affiliate', href: '/affiliate', labelAr: 'شركاء الـ 40% (بوابة المسوّقين)', labelEn: 'Affiliate Portal' },
 ];
+
+/**
+ * Filter account-menu entries by the learner feature visibility switchboard
+ * (presentation-level; hidden-by-default). Draws-related items follow
+ * `draws_section`; referral/affiliate items follow `referral`.
+ */
+export function filterUserMenuItems(
+  items: UserMenuItem[],
+  flags: Pick<FeatureTogglesSectionContent, 'draws_section' | 'referral'>
+): UserMenuItem[] {
+  return items.filter((item) => {
+    if (item.id === 'transparency') return flags.draws_section;
+    if (item.id === 'referral' || item.id === 'affiliate') return flags.referral;
+    return true;
+  });
+}

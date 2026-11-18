@@ -10,6 +10,7 @@ import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import { Sparkles } from 'lucide-react';
 import { HairlineShieldIcon as ShieldCheck } from '@/components/ui/hairline-icons';
 import { resolveSocialLinks } from '@/lib/social-links';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 /* =========================================================================
    MAIN FOOTER COMPONENT
@@ -20,6 +21,9 @@ export default function Footer() {
   const t = useTranslations('footer');
   const { data: cmsData } = useSiteWideCms();
   const siteShell = cmsData?.sections?.site_shell;
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
 
   // How It Works modal state
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
@@ -82,12 +86,15 @@ export default function Footer() {
                   {isAr ? 'ترخيص مهني متوافق مع قوانين حماية المستهلك' : 'Licensed under Consumer Protection Laws'}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-slate-300">
-                <Sparkles className="w-4 h-4 text-accent shrink-0" />
-                <span className="text-[11px] font-medium">
-                  {isAr ? 'سحوبات علنية مباشرة بنزاهة رقمية وإثبات بذور' : 'Transparent public draws with cryptographic proof'}
-                </span>
-              </div>
+              {/* Draws trust-blurb: hidden while draws section is deactivated */}
+              {featureFlags.draws_section && (
+                <div className="flex items-center gap-2 text-slate-300">
+                  <Sparkles className="w-4 h-4 text-accent shrink-0" />
+                  <span className="text-[11px] font-medium">
+                    {isAr ? 'سحوبات علنية مباشرة بنزاهة رقمية وإثبات بذور' : 'Transparent public draws with cryptographic proof'}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -137,7 +144,12 @@ export default function Footer() {
           className="text-center space-y-1.5 text-xs text-slate-400"
         >
           <p className="font-semibold text-slate-200">{copyrightText}</p>
-          <p className="text-[11px] text-slate-400/90 max-w-2xl mx-auto">{disclaimerText}</p>
+          {/* Feature 042: the draw-ticket disclaimer is a legal notice about the
+              draw/ticket program — hidden while the draws section is deactivated
+              (FR-012). The copyright line itself stays. */}
+          {featureFlags.draws_section && (
+            <p className="text-[11px] text-slate-400/90 max-w-2xl mx-auto">{disclaimerText}</p>
+          )}
         </div>
 
         {/* =========================================================================

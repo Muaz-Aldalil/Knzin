@@ -28,6 +28,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
 import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { formatUsd } from '@/lib/admin/format';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import {
   buildReferralShareMessage,
   shareOrCopyReferralMessage,
@@ -44,6 +45,10 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
   const isAr = locale === 'ar';
   const t = useTranslations('catalog');
   const tCommon = useTranslations('common');
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
+
   const { data: cmsData } = useSiteWideCms();
   const courseDetail = cmsData?.sections?.course_detail;
   const affiliatePortalCms = cmsData?.sections?.affiliate_portal;
@@ -311,12 +316,15 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
                 {t('purchasedCount', { count: purchaseCount.toLocaleString() })}
               </span>
             )}
-            <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
-              <Ticket className="w-3.5 h-3.5" />
-              <span>
-                {course.bundle_promotional_tickets} {tCommon('ticket')}
+            {/* Ticket inclusion chip (hidden while tickets-from-courses is deactivated) */}
+            {featureFlags.tickets_from_courses && (
+              <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+                <Ticket className="w-3.5 h-3.5" />
+                <span>
+                  {course.bundle_promotional_tickets} {tCommon('ticket')}
+                </span>
               </span>
-            </span>
+            )}
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold text-content-primary tracking-tight leading-tight">
@@ -345,9 +353,12 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
                       ? 'أنت مشترك في الحقيبة الكاملة'
                       : 'Full Bundle Enrolled'}
               </span>
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold text-xs font-semibold tabular-nums">
-                {course.bundle_promotional_tickets} {tCommon('ticket')}
-              </span>
+              {/* Ticket count (hidden while tickets-from-courses is deactivated) */}
+              {featureFlags.tickets_from_courses && (
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold text-xs font-semibold tabular-nums">
+                  {course.bundle_promotional_tickets} {tCommon('ticket')}
+                </span>
+              )}
             </div>
 
             <div>
@@ -379,15 +390,18 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
                   <span>{courseSaved ? (isAr ? 'محفوظة' : 'Saved') : (isAr ? 'حفظ' : 'Save')}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => void handleShareCourse()}
-                  data-testid="course-detail-share-referral-btn"
-                  className="min-h-11 px-3.5 py-2.5 rounded-xl bg-surface-secondary hover:border-border border border-border-subtle text-content-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Share2 className="w-4 h-4 text-primary shrink-0" />
-                  <span>{isShared ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'مشاركة (40%)' : 'Share (40%)')}</span>
-                </button>
+                {/* Feature 042: referral share CTA hides while referral is deactivated */}
+                {featureFlags.referral && (
+                  <button
+                    type="button"
+                    onClick={() => void handleShareCourse()}
+                    data-testid="course-detail-share-referral-btn"
+                    className="min-h-11 px-3.5 py-2.5 rounded-xl bg-surface-secondary hover:border-border border border-border-subtle text-content-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4 text-primary shrink-0" />
+                    <span>{isShared ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'مشاركة (40%)' : 'Share (40%)')}</span>
+                  </button>
+                )}
               </div>
 
               {/* Line 2: Start / Continue Learning on a new full-width line */}
@@ -410,9 +424,12 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
               <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-bold text-primary">
                 {(isAr ? courseDetail?.bundle_promo_badge_ar : courseDetail?.bundle_promo_badge_en) || t('bundleOffer', { parts: effectivePartsCount })}
               </span>
-              <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold text-xs font-bold tabular-nums">
-                {course.bundle_promotional_tickets} {tCommon('ticket')}
-              </span>
+              {/* Ticket count (hidden while tickets-from-courses is deactivated) */}
+              {featureFlags.tickets_from_courses && (
+                <span className="inline-flex items-center bg-transparent border-0 p-0 text-brand-gold text-xs font-bold tabular-nums">
+                  {course.bundle_promotional_tickets} {tCommon('ticket')}
+                </span>
+              )}
             </div>
 
             <div>
@@ -426,14 +443,18 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
                   </bdi>
                 )}
               </div>
-              <p className="mt-1 text-xs text-emerald-400 font-medium">
-                {originalBundleCents != null && originalBundleCents > course.bundle_price_cents
-                  ? t('bundleSavings', {
-                      savings: formatUsd(originalBundleCents - course.bundle_price_cents),
-                      tickets: course.bundle_promotional_tickets,
-                    })
-                  : t('bundleTicketsNote', { tickets: course.bundle_promotional_tickets })}
-              </p>
+              {/* Savings/tickets note mentions included tickets — hidden while
+                  tickets-from-courses is deactivated */}
+              {featureFlags.tickets_from_courses && (
+                <p className="mt-1 text-xs text-emerald-400 font-medium">
+                  {originalBundleCents != null && originalBundleCents > course.bundle_price_cents
+                    ? t('bundleSavings', {
+                        savings: formatUsd(originalBundleCents - course.bundle_price_cents),
+                        tickets: course.bundle_promotional_tickets,
+                      })
+                    : t('bundleTicketsNote', { tickets: course.bundle_promotional_tickets })}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-2.5">
@@ -454,15 +475,18 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
                   <span>{courseSaved ? (isAr ? 'محفوظة' : 'Saved') : (isAr ? 'حفظ' : 'Save')}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => void handleShareCourse()}
-                  data-testid="course-detail-share-referral-btn"
-                  className="min-h-11 px-3.5 py-2.5 rounded-xl bg-surface-secondary hover:border-border border border-border-subtle text-content-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Share2 className="w-4 h-4 text-primary shrink-0" />
-                  <span>{isShared ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'مشاركة (40%)' : 'Share (40%)')}</span>
-                </button>
+                {/* Feature 042: referral share CTA hides while referral is deactivated */}
+                {featureFlags.referral && (
+                  <button
+                    type="button"
+                    onClick={() => void handleShareCourse()}
+                    data-testid="course-detail-share-referral-btn"
+                    className="min-h-11 px-3.5 py-2.5 rounded-xl bg-surface-secondary hover:border-border border border-border-subtle text-content-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4 text-primary shrink-0" />
+                    <span>{isShared ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'مشاركة (40%)' : 'Share (40%)')}</span>
+                  </button>
+                )}
               </div>
 
               {/* Line 2: Buy Package on a new full-width line */}
@@ -476,11 +500,15 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
               </button>
             </div>
 
-            <p className="text-[11px] text-content-muted text-center leading-relaxed">
-              {locale === 'ar'
-                ? `يشمل جميع الأجزاء الـ ${effectivePartsCount} كاملة + ${course.bundle_promotional_tickets} تذاكر سحب مرفقة في السحوبات الكبرى.`
-                : `Includes all ${effectivePartsCount} parts + ${course.bundle_promotional_tickets} included draw tickets.`}
-            </p>
+            {/* Bundle description mentions included draw tickets — hidden while
+                tickets-from-courses is deactivated */}
+            {featureFlags.tickets_from_courses && (
+              <p className="text-[11px] text-content-muted text-center leading-relaxed">
+                {locale === 'ar'
+                  ? `يشمل جميع الأجزاء الـ ${effectivePartsCount} كاملة + ${course.bundle_promotional_tickets} تذاكر سحب مرفقة في السحوبات الكبرى.`
+                  : `Includes all ${effectivePartsCount} parts + ${course.bundle_promotional_tickets} included draw tickets.`}
+              </p>
+            )}
           </div>
         )}
       </div>

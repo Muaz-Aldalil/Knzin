@@ -51,7 +51,7 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
     }
   });
 
-  it('T002: buildLanguageAlternates & buildLocalizedMetadata emit bilingual hreflang (ar, ar-IQ, en, x-default), OpenGraph, Twitter cards, and Iraq Geo-Regional tags', () => {
+  it('T002: buildLanguageAlternates & buildLocalizedMetadata emit bilingual hreflang (ar, en, x-default), OpenGraph, Twitter cards, and language meta tags — no regional binding', () => {
     const arMeta = buildLocalizedMetadata({
       locale: 'ar',
       pathname: '/courses/solar-pv',
@@ -68,18 +68,18 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
     assert.equal(arMeta.alternates?.canonical, 'https://knzin.com/ar/courses/solar-pv');
     const langs = arMeta.alternates?.languages as Record<string, string>;
     assert.equal(langs['ar'], 'https://knzin.com/ar/courses/solar-pv');
-    assert.equal(langs['ar-IQ'], 'https://knzin.com/ar/courses/solar-pv');
+    assert.equal(langs['ar-IQ'], undefined);
     assert.equal(langs['en'], 'https://knzin.com/en/courses/solar-pv');
     assert.equal(langs['x-default'], 'https://knzin.com/ar/courses/solar-pv');
 
-    assert.equal((arMeta.openGraph as any)?.locale, 'ar_IQ');
+    assert.equal((arMeta.openGraph as any)?.locale, 'ar');
     assert.equal((arMeta.openGraph as any)?.type, 'article');
     assert.equal((arMeta.twitter as any)?.card, 'summary_large_image');
 
     const otherMeta = arMeta.other as Record<string, string>;
-    assert.equal(otherMeta['geo.region'], 'IQ');
-    assert.equal(otherMeta['ICBM'], '33.3152, 44.3661');
-    assert.ok(otherMeta['content-language'].includes('ar-IQ'));
+    assert.equal(otherMeta['geo.region'], undefined);
+    assert.equal(otherMeta['ICBM'], undefined);
+    assert.equal(otherMeta['content-language'], 'ar');
 
     // Canonical override test (/draws -> /raffle)
     const drawsEnMeta = buildLocalizedMetadata({
@@ -106,8 +106,8 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
     const formattedDesc = formatSeoDescription(longDesc, 160);
     assert.ok(formattedDesc.length <= 160, `Expected description <= 160 chars, got ${formattedDesc.length}`);
 
-    assert.ok(DEFAULT_KEYWORDS_AR.length >= 15);
-    assert.ok(DEFAULT_KEYWORDS_EN.length >= 15);
+    assert.ok(DEFAULT_KEYWORDS_AR.length >= 10);
+    assert.ok(DEFAULT_KEYWORDS_EN.length >= 10);
 
     const kw = buildCourseKeywords({
       id: 'c1',
@@ -237,13 +237,15 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
 
     const llmsTxtSrc = readRepoFile('frontend/src/app/llms.txt/route.ts');
     assert.ok(llmsTxtSrc.includes('KNZiN (كنزين)'));
-    assert.ok(llmsTxtSrc.includes('40%'));
+    assert.ok(llmsTxtSrc.includes('Draws Arena'));
+    assert.equal(llmsTxtSrc.includes('40%'), false);
     assert.ok(llmsTxtSrc.includes('/llms-full.txt'));
 
     const llmsFullTxtSrc = readRepoFile('frontend/src/app/llms-full.txt/route.ts');
     assert.ok(llmsFullTxtSrc.includes('getCatalogCoursesServer'));
     assert.ok(llmsFullTxtSrc.includes('getAuthoritativeFaqItems'));
-    assert.ok(llmsFullTxtSrc.includes('60% Learner / 40% Referrer Co-Prize Split'));
+    assert.ok(llmsFullTxtSrc.includes('## 3. Complete Vocational Courses Directory'));
+    assert.equal(llmsFullTxtSrc.includes('40%'), false);
 
     const drawsPageSrc = readRepoFile('frontend/src/app/[locale]/draws/page.tsx');
     assert.ok(drawsPageSrc.includes("import RafflePage, { generateMetadata } from '../raffle/page'"));
@@ -263,5 +265,24 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
     const middlewareSrc = readRepoFile('frontend/src/middleware.ts');
     assert.ok(middlewareSrc.includes('isPrivateNoIndexPathname'));
     assert.ok(middlewareSrc.includes('response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive")'));
+  });
+
+  it('T008: getAuthoritativeFaqItems mirrors the feature-flag show-rule for crawler FAQ entries', () => {
+    const legacy = getAuthoritativeFaqItems('ar');
+    assert.equal(legacy.length, 6, 'omitted flags keep the legacy complete crawler set');
+
+    const allOff = getAuthoritativeFaqItems('ar', null);
+    assert.equal(allOff.length, 1, 'all flags off keeps only the downloads entry');
+    assert.ok(allOff[0].question.includes('الوصول'));
+
+    const allOn = getAuthoritativeFaqItems('ar', {
+      tickets: true,
+      draws_section: true,
+      referral: true,
+    });
+    assert.equal(allOn.length, 6, 'all flags on restores the complete set');
+
+    const ticketsOnly = getAuthoritativeFaqItems('ar', { tickets: true });
+    assert.equal(ticketsOnly.length, 1, 'tickets alone does not surface draws/kyc/referral entries');
   });
 });

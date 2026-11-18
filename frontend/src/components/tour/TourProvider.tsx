@@ -18,6 +18,8 @@ import {
 import { TourSpotlightOverlay } from './TourSpotlightOverlay';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
 import { useAuth } from '@/hooks/useAuth';
+import { deriveFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
+import type { FeatureTogglesSectionContent } from '@/types/cms';
 
 const TourContext = createContext<TourContextValue | null>(null);
 
@@ -29,7 +31,14 @@ export function useTour() {
   return context;
 }
 
-export function TourProvider({ children }: { children: React.ReactNode }) {
+export function TourProvider({
+  children,
+  featureFlags,
+}: {
+  children: React.ReactNode;
+  /** Server-fetched learner visibility flags (locale layout). `null` keeps everything hidden. */
+  featureFlags: FeatureTogglesSectionContent | null;
+}) {
   const pathname = usePathname();
   const { token } = useAuth();
   const { capabilities } = useAdminAccess(token);
@@ -40,15 +49,20 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const [isActive, setIsActive] = useState(false);
 
   // Active steps based on which tour is running
+  const flags = useMemo(() => deriveFeatureFlags(featureFlags), [featureFlags]);
   const activeSteps = useMemo<TourStep[]>(() => {
     if (activeTourId === 'admin') {
       return getFilteredAdminTourSteps(capabilities);
     }
     if (activeTourId === 'public') {
-      return PUBLIC_TOUR.steps;
+      // The tickets-ledger step targets the header ticket HUD — skip it when the
+      // tickets flag is off (its target is hidden, so the step would be broken anyway).
+      return flags.tickets
+        ? PUBLIC_TOUR.steps
+        : PUBLIC_TOUR.steps.filter((step) => step.id !== 'public-tickets');
     }
     return [];
-  }, [activeTourId, capabilities]);
+  }, [activeTourId, capabilities, flags]);
 
   const currentStep = activeSteps[currentStepIndex] || null;
 

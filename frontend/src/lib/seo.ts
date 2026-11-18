@@ -65,13 +65,17 @@ export function formatSeoTitle(rawTitle: string, locale: string, maxTotalChars =
   const cleaned = rawTitle.replace(/\s+/g, ' ').trim();
 
   if (!cleaned) {
-    return isAr
-      ? 'كنزين | دورات مهنية تطبيقية وجوائز ترويجية في العراق'
-      : 'KNZiN | Practical Vocational Courses & Prizes in Iraq';
+    return isAr ? 'كنزين | دورات مهنية تطبيقية' : 'KNZiN | Practical Vocational Courses';
   }
 
-  // If the caller already included the brand suffix
-  if (cleaned.endsWith('| كنزين') || cleaned.endsWith('| KNZiN')) {
+  // If the caller already included the brand (as a trailing suffix or a leading
+  // brand prefix — e.g. the approved platform titles), leave it untouched.
+  if (
+    cleaned.endsWith('| كنزين') ||
+    cleaned.endsWith('| KNZiN') ||
+    cleaned.startsWith('كنزين |') ||
+    cleaned.startsWith('KNZiN |')
+  ) {
     if (cleaned.length <= maxTotalChars) {
       return cleaned;
     }
@@ -107,7 +111,7 @@ export function formatSeoDescription(rawDescription: string, maxChars = 165): st
 }
 
 /**
- * Builds canonical and reciprocal hreflang language alternates (`ar`, `ar-IQ`, `en`, `x-default`)
+ * Builds canonical and reciprocal hreflang language alternates (`ar`, `en`, `x-default`)
  * per Google Search Central International SEO specifications.
  */
 export function buildLanguageAlternates(locale: string, canonicalPathname = '') {
@@ -123,7 +127,6 @@ export function buildLanguageAlternates(locale: string, canonicalPathname = '') 
     canonical: canonicalUrl,
     languages: {
       ar: arUrl,
-      'ar-IQ': arUrl,
       en: enUrl,
       'x-default': arUrl,
     },
@@ -146,49 +149,39 @@ export interface LocalizedMetadataInput {
 }
 
 /**
- * Comprehensive Arabic keywords covering KNZiN's brand, Iraqi/MENA market intent,
- * and all 8 core vocational course verticals.
+ * Comprehensive Arabic keywords covering KNZiN's brand and all core vocational
+ * course verticals — the platform is global, with no regional qualifiers.
  */
 export const DEFAULT_KEYWORDS_AR = [
   'كنزين',
-  'كنزين',
   'منصة كنزين',
-  'دورات مهنية في العراق',
   'تدريب مهني عملي',
-  'تعلم مهنة في العراق',
-  'دورات تدريبية بغداد',
   'صيانة الهواتف الذكية والميكروإلكترونيات',
-  'منظومات الطاقة الشمسية والإنفرتر في العراق',
+  'منظومات الطاقة الشمسية والإنفرتر',
   'نانو سيراميك وتلميع السيارات',
   'صيانة مكيفات الإنفرتر والتبريد',
   'تمديد كاميرات المراقبة IP CCTV',
   'تعلم الحلاقة الرجالية والتدريج',
   'دورة الباريستا والقهوة المختصة',
-  'تصميم الهويات البصرية والعمل الحر في العراق',
-  'تذاكر سحب ترويجية مجانية',
-  'برنامج الشركاء والتسويق بالعمولة 40%',
+  'تصميم الهويات البصرية والعمل الحر',
 ];
 
 /**
- * Comprehensive English keywords covering KNZiN's brand, Iraq/MENA vocational training,
- * and all 8 core vocational course verticals.
+ * Comprehensive English keywords covering KNZiN's brand and all core vocational
+ * course verticals — the platform is global, with no regional qualifiers.
  */
 export const DEFAULT_KEYWORDS_EN = [
   'KNZiN',
   'Knzin platform',
-  'vocational training Iraq',
-  'practical trade courses MENA',
-  'online vocational courses Baghdad',
+  'practical trade courses online',
   'smartphone microsoldering repair course',
-  'hybrid solar PV inverter installation Iraq',
+  'hybrid solar PV inverter installation',
   'auto detailing nano ceramic coating course',
   'inverter HVAC refrigeration servicing',
   'IP CCTV smart security installation',
   'modern barbering skin fade training',
   'specialty coffee barista espresso course',
-  'brand identity UI UX freelancing Iraq',
-  'complimentary promotional prize draws',
-  '40% affiliate partner program',
+  'brand identity UI UX freelancing',
 ];
 
 /**
@@ -202,14 +195,13 @@ export function buildCourseKeywords(course: DetailedCourse | CourseData): {
   const arSet = new Set<string>([
     course.title_ar,
     'كنزين',
-    'كنزين',
     'دورة مهنية عملية',
-    'تدريب مهني العراق',
+    'تدريب مهني',
   ]);
   const enSet = new Set<string>([
     course.title_en,
     'KNZiN',
-    'vocational course Iraq',
+    'vocational course',
     'hands-on trade training',
   ]);
 
@@ -237,16 +229,13 @@ export function buildCourseKeywords(course: DetailedCourse | CourseData): {
 }
 
 /**
- * Builds Geo-Regional SEO tags targeting Iraq (IQ) and MENA alongside global Arabic & English.
+ * Builds language + content-declaration meta tags. No geo/regional tags: KNZiN is a
+ * global platform and is not bound to any region.
  */
 export function buildGeoRegionalMeta(locale: string): Record<string, string> {
   const isAr = locale !== 'en';
   return {
-    'geo.region': 'IQ',
-    'geo.placename': isAr ? 'بغداد، العراق' : 'Baghdad, Iraq',
-    'geo.position': '33.3152;44.3661',
-    ICBM: '33.3152, 44.3661',
-    'content-language': isAr ? 'ar-IQ, ar' : 'en-US, en',
+    'content-language': isAr ? 'ar' : 'en',
     'ai-content-declaration': 'human-authored-vocational-platform',
   };
 }
@@ -292,8 +281,8 @@ export function buildLocalizedMetadata(input: LocalizedMetadataInput): Metadata 
       description: seoDescription,
       url: alternates.canonical,
       siteName,
-      locale: isAr ? 'ar_IQ' : 'en_US',
-      alternateLocale: isAr ? ['ar_AR', 'en_US'] : ['ar_IQ', 'ar_AR'],
+      locale: isAr ? 'ar' : 'en',
+      alternateLocale: isAr ? ['en'] : ['ar'],
       type: input.ogType ?? 'website',
       images: [
         {
@@ -336,36 +325,67 @@ export function buildLocalizedMetadata(input: LocalizedMetadataInput): Metadata 
   };
 }
 
+export interface FaqVisibilityFlags {
+  tickets?: boolean;
+  draws_section?: boolean;
+  referral?: boolean;
+}
+
 /**
- * Extracts localized authoritative FAQ pairs from translation messages for Schema.org FAQPage & GEO /llms-full.txt.
+ * Extracts localized authoritative FAQ pairs from translation messages for Schema.org FAQPage & /llms-full.txt.
+ *
+ * When `flags` is omitted the legacy complete set is returned (non-flag-aware callers and
+ * tests). Passing an explicit object — or `null` for "not yet known" — applies the same strict
+ * show-rule as the visible FAQ accordion, so crawler metadata never advertises a hidden surface.
  */
-export function getAuthoritativeFaqItems(locale: string): Array<{ question: string; answer: string }> {
+export function getAuthoritativeFaqItems(
+  locale: string,
+  flags?: FaqVisibilityFlags | null
+): Array<{ question: string; answer: string }> {
   const isAr = locale !== 'en';
   const faq = isAr ? arMessages.faq : enMessages.faq;
 
+  const showModel =
+    flags === undefined ||
+    (flags?.tickets === true && flags?.draws_section === true && flags?.referral === true);
+  const showDraws = flags === undefined || flags?.draws_section === true;
+  const showReferral = flags === undefined || flags?.referral === true;
+
   return [
-    { question: faq.q_model_1, answer: faq.a_model_1 },
-    { question: faq.q_model_2, answer: faq.a_model_2 },
+    ...(showModel
+      ? [
+          { question: faq.q_model_1, answer: faq.a_model_1 },
+          { question: faq.q_model_2, answer: faq.a_model_2 },
+        ]
+      : []),
     { question: faq.q_downloads_1, answer: faq.a_downloads_1 },
-    { question: faq.q_draws_1, answer: faq.a_draws_1 },
-    { question: faq.q_referral_1, answer: faq.a_referral_1 },
-    { question: faq.q_kyc_1, answer: faq.a_kyc_1 },
+    ...(showDraws
+      ? [
+          { question: faq.q_draws_1, answer: faq.a_draws_1 },
+          { question: faq.q_kyc_1, answer: faq.a_kyc_1 },
+        ]
+      : []),
+    ...(showReferral ? [{ question: faq.q_referral_1, answer: faq.a_referral_1 }] : []),
   ].filter((item) => Boolean(item.question && item.answer));
 }
 
 /**
  * Builds the Schema.org JSON-LD @graph for the KNZiN Home / Catalog page:
- * - EducationalOrganization (Geo-targeted to Iraq & MENA + worldwide Arabic/English learners)
+ * - EducationalOrganization (global platform; Arabic/English learners welcome everywhere)
  * - WebSite + SearchAction (deep-linking to /[locale]/search?q={search_term_string})
  * - ItemList (all active vocational courses with required name, description, provider, and USD Offer)
  * - FAQPage (authoritative platform Q&A for Google Rich Results and AI Search engines)
  */
-export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) {
+export function buildPlatformJsonLd(
+  locale: string,
+  courses: CourseData[] = [],
+  faqFlags?: FaqVisibilityFlags | null
+) {
   const isAr = locale !== 'en';
   const safeLocale = isAr ? 'ar' : 'en';
   const siteUrl = getSiteUrl();
   const localeHomeUrl = `${siteUrl}/${safeLocale}`;
-  const faqItems = getAuthoritativeFaqItems(safeLocale);
+  const faqItems = getAuthoritativeFaqItems(safeLocale, faqFlags);
 
   const organizationNode = {
     '@type': 'EducationalOrganization',
@@ -381,28 +401,17 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
       height: 512,
     },
     description: isAr
-      ? 'منصة كنزين للتدريب المهني التطبيقي واكتساب المهارات العملية في السوق العراقي والعربي مع تذاكر سحب ترويجية مجانية مرفقة ونظام شراكة بعمولة 40%.'
-      : 'KNZiN is a practical vocational training platform for Iraq and MENA offering hands-on trade courses in USD with complimentary promotional draw tickets and a 40% affiliate partner program.',
-    areaServed: [
-      {
-        '@type': 'Country',
-        name: 'Iraq',
-        identifier: 'IQ',
-      },
-      {
-        '@type': 'Place',
-        name: 'Middle East and North Africa (MENA)',
-      },
-    ],
-    knowsLanguage: ['ar', 'ar-IQ', 'en'],
+      ? 'منصة كنزين للتدريب المهني التطبيقي واكتساب المهارات العملية عبر دورات عملية بأجزاء مستقلة، متاحة للمتعلمين في كل مكان.'
+      : 'KNZiN is a practical vocational training platform offering hands-on trade courses in USD, open to learners everywhere.',
+    knowsLanguage: ['ar', 'en'],
   };
 
   const websiteNode = {
     '@type': 'WebSite',
     '@id': `${siteUrl}/#website`,
     url: localeHomeUrl,
-    name: isAr ? 'كنزين | منصة الدورات المهنية والجوائز الترويجية' : 'KNZiN | Vocational Courses & Promotional Prizes',
-    inLanguage: isAr ? 'ar-IQ' : 'en-US',
+    name: isAr ? 'كنزين | منصة الدورات المهنية' : 'KNZiN | Practical Vocational Courses',
+    inLanguage: isAr ? 'ar' : 'en',
     publisher: {
       '@id': `${siteUrl}/#organization`,
     },
@@ -442,7 +451,7 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
           courseCode: course.slug,
           url: courseUrl,
           image: toAbsoluteSiteUrl(course.cover_image_url),
-          inLanguage: isAr ? 'ar-IQ' : 'en',
+          inLanguage: isAr ? 'ar' : 'en',
           provider: {
             '@type': 'EducationalOrganization',
             '@id': `${siteUrl}/#organization`,
@@ -452,7 +461,7 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
           hasCourseInstance: {
             '@type': 'CourseInstance',
             courseMode: 'online',
-            inLanguage: isAr ? 'ar-IQ' : 'en',
+            inLanguage: isAr ? 'ar' : 'en',
           },
           offers: {
             '@type': 'Offer',
@@ -469,7 +478,7 @@ export function buildPlatformJsonLd(locale: string, courses: CourseData[] = []) 
   const faqNode = {
     '@type': 'FAQPage',
     '@id': `${localeHomeUrl}#faq`,
-    inLanguage: isAr ? 'ar-IQ' : 'en-US',
+    inLanguage: isAr ? 'ar' : 'en',
     mainEntity: faqItems.map((item) => ({
       '@type': 'Question',
       name: item.question,
@@ -513,7 +522,7 @@ export function buildCourseJsonLd(locale: string, course: DetailedCourse) {
     url: courseUrl,
     sku: course.slug,
     image: [toAbsoluteSiteUrl(course.cover_image_url)],
-    inLanguage: isAr ? 'ar-IQ' : 'en',
+    inLanguage: isAr ? 'ar' : 'en',
     provider: {
       '@type': 'EducationalOrganization',
       '@id': `${siteUrl}/#organization`,
@@ -529,7 +538,7 @@ export function buildCourseJsonLd(locale: string, course: DetailedCourse) {
     hasCourseInstance: {
       '@type': 'CourseInstance',
       courseMode: 'online',
-      inLanguage: isAr ? 'ar-IQ' : 'en',
+      inLanguage: isAr ? 'ar' : 'en',
     },
     offers: {
       '@type': 'Offer',
@@ -605,11 +614,11 @@ export function buildDrawsArenaJsonLd(locale: string) {
         '@type': 'WebPage',
         '@id': `${raffleUrl}#webpage`,
         url: raffleUrl,
-        name: isAr ? 'ساحة السحوبات والجوائز الترويجية | كنزين' : 'Promotional Draws & Prizes Arena | KNZiN',
+        name: isAr ? 'ساحة السحوبات | كنزين' : 'Draws Arena | KNZiN',
         description: isAr
-          ? 'تابع السحوبات الترويجية المباشرة (الساعية، اليومية، الأسبوعية، والجائزة الشهرية الكبرى) وسجل الفائزين الموثقين في منصة كنزين.'
-          : 'Follow live promotional prize draws (Hourly, Daily, Weekly, and Monthly Grand Prizes) and verified winners on KNZiN.',
-        inLanguage: isAr ? 'ar-IQ' : 'en-US',
+          ? 'تابع السحوبات المباشرة وسجل الفائزين في منصة كنزين.'
+          : 'Follow live draws and verified winners on KNZiN.',
+        inLanguage: isAr ? 'ar' : 'en',
         isPartOf: {
           '@id': `${siteUrl}/#website`,
         },
@@ -627,7 +636,7 @@ export function buildDrawsArenaJsonLd(locale: string) {
           {
             '@type': 'ListItem',
             position: 2,
-            name: isAr ? 'ساحة السحوبات والجوائز' : 'Draws & Prizes Arena',
+            name: isAr ? 'ساحة السحوبات' : 'Draws Arena',
             item: raffleUrl,
           },
         ],

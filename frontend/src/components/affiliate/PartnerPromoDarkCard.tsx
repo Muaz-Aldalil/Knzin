@@ -8,6 +8,7 @@ import { useAffiliateDashboard } from '@/hooks/useAffiliateDashboard';
 import { PayoutRequestModal } from './PayoutRequestModal';
 import { Copy, Check, Share2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 interface PartnerPromoDarkCardProps {
   onRequestPayoutClick?: () => void;
@@ -20,6 +21,9 @@ export function PartnerPromoDarkCard({
   onRequestPayout,
   variant = 'landing',
 }: PartnerPromoDarkCardProps) {
+  // Presentation-level visibility: the whole partner promo hides while referral
+  // is deactivated (covers landing + portal usages; portal page also redirects).
+  const featureFlags = useFeatureFlags();
   const externalPayoutTrigger = onRequestPayoutClick || onRequestPayout;
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -29,6 +33,10 @@ export function PartnerPromoDarkCard({
   const [showMinWithdrawTooltip, setShowMinWithdrawTooltip] = useState(false);
   const [isInternalModalOpen, setIsInternalModalOpen] = useState(false);
   const tooltipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  if (!featureFlags.referral) {
+    return null;
+  }
 
   const unpaidAvailableCents = kpis?.unpaid_available_cents ?? 0;
   const minimumPayoutCents = commissionPolicy?.minimum_payout_cents ?? 1500;

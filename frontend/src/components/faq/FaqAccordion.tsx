@@ -11,6 +11,7 @@ import {
 import { ShieldCheck, Download, Award, Users, FileCheck, HelpCircle } from 'lucide-react';
 import { WinnerKycCard } from '@/components/compliance/WinnerKycCard';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 export interface FaqAccordionProps {
   className?: string;
@@ -28,6 +29,9 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
   const { data: cmsData } = usePublicLandingCms();
   const faqCms = cmsData?.sections?.referral_faq;
   const legalCms = cmsData?.sections?.legal_compliance;
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
 
   // Visibility guard
   if (faqCms?.is_visible === false) {
@@ -50,26 +54,32 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
     (isAr ? faqCms?.subtitle_ar : faqCms?.subtitle_en) || t('subheading');
   const sectionBadge =
     (isAr ? faqCms?.badge_ar : faqCms?.badge_en) ||
-    (isAr ? 'الأسئلة الشائعة والضمانات القانونية' : 'FAQ & Legal Guarantees');
+    (isAr ? 'الأسئلة الشائعة' : 'FAQ');
 
   const categories = [
-    {
-      id: 'model',
-      title: t('categoryModel'),
-      icon: ShieldCheck,
-      items: [
-        {
-          id: 'faq-model-1',
-          question: t('q_model_1'),
-          answer: t('a_model_1'),
-        },
-        {
-          id: 'faq-model-2',
-          question: t('q_model_2'),
-          answer: t('a_model_2'),
-        },
-      ],
-    },
+    // Ticket/draw/referral economic model — visible only when all three are active
+    // (same composition rule as the How-It-Works helper, FR-013).
+    ...(featureFlags.tickets && featureFlags.draws_section && featureFlags.referral
+      ? [
+          {
+            id: 'model',
+            title: t('categoryModel'),
+            icon: ShieldCheck,
+            items: [
+              {
+                id: 'faq-model-1',
+                question: t('q_model_1'),
+                answer: t('a_model_1'),
+              },
+              {
+                id: 'faq-model-2',
+                question: t('q_model_2'),
+                answer: t('a_model_2'),
+              },
+            ],
+          },
+        ]
+      : []),
     {
       id: 'downloads',
       title: t('categoryDownloads'),
@@ -82,66 +92,79 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
         },
       ],
     },
-    {
-      id: 'draws',
-      title: t('categoryDraws'),
-      icon: Award,
-      items: [
-        {
-          id: 'faq-draws-1',
-          question: t('q_draws_1'),
-          answer: t('a_draws_1'),
-        },
-      ],
-    },
-    {
-      id: 'referral',
-      title: (isAr ? faqCms?.title_ar : faqCms?.title_en) || t('categoryReferral'),
-      icon: Users,
-      items:
-        faqCms?.items && faqCms.items.length > 0
-          ? faqCms.items.map((item) => ({
-              id: item.id,
-              question:
-                (isAr ? item.question_ar : item.question_en) ||
-                item.question_ar ||
-                item.question_en ||
-                '',
-              answer:
-                (isAr ? item.answer_ar : item.answer_en) ||
-                item.answer_ar ||
-                item.answer_en ||
-                '',
-            }))
-          : [
+    // Draws fairness FAQ — hidden while draws section is deactivated
+    ...(featureFlags.draws_section
+      ? [
+          {
+            id: 'draws',
+            title: t('categoryDraws'),
+            icon: Award,
+            items: [
               {
-                id: 'faq-referral-1',
-                question: t('q_referral_1'),
-                answer: t('a_referral_1'),
+                id: 'faq-draws-1',
+                question: t('q_draws_1'),
+                answer: t('a_draws_1'),
               },
             ],
-    },
-    {
-      id: 'kyc',
-      title: t('categoryKyc'),
-      icon: FileCheck,
-      items: [
-        {
-          id: 'faq-kyc-1',
-          question: t('q_kyc_1'),
-          answer: t('a_kyc_1'),
-        },
-      ],
-    },
+          },
+        ]
+      : []),
+    // Referral program FAQ (CMS `referral_faq`) — hidden while referral is deactivated
+    ...(featureFlags.referral
+      ? [
+          {
+            id: 'referral',
+            title: (isAr ? faqCms?.title_ar : faqCms?.title_en) || t('categoryReferral'),
+            icon: Users,
+            items:
+              faqCms?.items && faqCms.items.length > 0
+                ? faqCms.items.map((item) => ({
+                    id: item.id,
+                    question:
+                      (isAr ? item.question_ar : item.question_en) ||
+                      item.question_ar ||
+                      item.question_en ||
+                      '',
+                    answer:
+                      (isAr ? item.answer_ar : item.answer_en) ||
+                      item.answer_ar ||
+                      item.answer_en ||
+                      '',
+                  }))
+                : [
+                    {
+                      id: 'faq-referral-1',
+                      question: t('q_referral_1'),
+                      answer: t('a_referral_1'),
+                    },
+                  ],
+          },
+        ]
+      : []),
+    // Prize-delivery / identity verification terms — only meaningful while the
+    // draws feature is active. The embedded WinnerKycCard renders inside this
+    // category, so gating the category hides both.
+    ...(featureFlags.draws_section
+      ? [
+          {
+            id: 'kyc',
+            title: t('categoryKyc'),
+            icon: FileCheck,
+            items: [
+              {
+                id: 'faq-kyc-1',
+                question: t('q_kyc_1'),
+                answer: t('a_kyc_1'),
+              },
+            ],
+          },
+        ]
+      : []),
   ];
 
-  const defaultValues = [
-    'faq-model-1',
-    'faq-downloads-1',
-    'faq-draws-1',
-    'faq-referral-1',
-    'faq-kyc-1',
-  ];
+  const defaultValues = categories.flatMap((category) =>
+    category.items.map((item) => item.id)
+  );
 
   return (
     <section
@@ -220,8 +243,10 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
           })}
         </Accordion>
 
-        {/* Legal & Compliance Disclosure Card (CMS-Controlled) */}
-        {legalCms && legalCms.is_visible !== false && (
+        {/* Legal & Compliance Disclosure Card (CMS-Controlled)
+            — every field in this card mentions draw tickets/prizes, so the whole
+            card hides while draws are deactivated (locked owner decision 5) */}
+        {featureFlags.draws_section && legalCms && legalCms.is_visible !== false && (
           <div
             id="legal"
             data-testid="legal-compliance-card"

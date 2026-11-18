@@ -21,12 +21,12 @@ export async function generateMetadata({
   return buildLocalizedMetadata({
     locale,
     pathname: '',
-    titleAr: 'كنزين | منصة الدورات المهنية والجوائز الترويجية في العراق',
-    titleEn: 'KNZiN | Practical Vocational Courses & Promotional Prizes in Iraq & MENA',
+    titleAr: 'كنزين | منصة الدورات المهنية',
+    titleEn: 'KNZiN | Practical Vocational Courses',
     descriptionAr:
-      'تعلم مهناً عملية مطلوبة في السوق العراقي والعربي عبر دورات تطبيقية مركزة (بنظام الأجزاء المستقلة أو الباقة الكاملة) واحصل تلقائياً على تذاكر سحب ترويجية مجانية وعمولة شراكة 40%.',
+      'تعلم مهناً عملية مطلوبة في سوق العمل عبر دورات تطبيقية مركزة (بنظام الأجزاء المستقلة أو الباقة الكاملة)، متاحة للمتعلمين في كل مكان.',
     descriptionEn:
-      'Learn high-demand practical trades in Iraq and MENA through modular courses (individual parts or full bundles) with complimentary promotional prize draw tickets and 40% partner commissions.',
+      'Learn high-demand practical trades through modular courses (individual parts or full bundles), open to learners everywhere.',
   });
 }
 
@@ -62,7 +62,12 @@ export default async function CatalogPage({
     queryClient.setQueryData(['draws', 'concluded'], concludedDraws);
   }
 
-  const jsonLd = buildPlatformJsonLd(locale, courses);
+  // FAQ crawler entries follow the same visibility rule as the FAQ accordion.
+  const jsonLd = buildPlatformJsonLd(
+    locale,
+    courses,
+    siteWideCms?.sections?.feature_toggles ?? null
+  );
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

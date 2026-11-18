@@ -6,6 +6,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { Button } from '@/components/ui/button';
 import { Sparkles, PlayCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 interface CourseProgressBarProps {
   courseTitle: string;
@@ -36,6 +37,10 @@ export function CourseProgressBar({
 }: CourseProgressBarProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
+
   const learnHref = `/courses/${courseSlug || 'course'}/learn?part=${resumePartNumber || 1}`;
   const hasPartialParts = !isEnrolled && ownedPartsCount > 0;
 
@@ -116,9 +121,12 @@ export function CourseProgressBar({
               <div className="text-start sm:text-end">
                 <div className="flex items-center gap-2 text-xs font-bold text-content-primary tabular-nums">
                   <bdi dir="ltr">${bundlePriceUsd.toFixed(2)}</bdi>
-                  <span className="inline-flex items-center bg-transparent border-0 p-0 text-accent text-[11px] font-bold">
-                    <span>{promotionalTickets} {isAr ? 'تذكرة' : 'Tickets'}</span>
-                  </span>
+                  {/* Ticket count (hidden while tickets-from-courses is deactivated) */}
+                  {featureFlags.tickets_from_courses && (
+                    <span className="inline-flex items-center bg-transparent border-0 p-0 text-accent text-[11px] font-bold">
+                      <span>{promotionalTickets} {isAr ? 'تذكرة' : 'Tickets'}</span>
+                    </span>
+                  )}
                 </div>
                 <span className="text-[11px] text-success font-semibold hidden sm:inline">
                   {isAr ? 'وفر 17% مع الحقيبة الكاملة' : 'Save 17% with Full Bundle'}

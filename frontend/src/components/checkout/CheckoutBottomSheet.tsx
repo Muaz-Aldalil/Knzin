@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { getPreferredLoginPath } from '@/lib/admin/device';
 import { apiClient } from '@/lib/api-client';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 export interface CheckoutItemData {
   courseId: string;
@@ -44,6 +45,10 @@ export default function CheckoutBottomSheet({
   const locale = useLocale();
   const isRtl = locale === 'ar';
   const router = useRouter();
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
+
   const { shouldRender, dataState } = useAnimatedPresence(isOpen, 200);
 
   const { user, isLoggedIn } = useAuth();
@@ -281,7 +286,8 @@ export default function CheckoutBottomSheet({
               </div>
             )}
 
-            {/* USD-Only Price & Borderless Ticket Incentive (Law 1: NO-TEXT-BADGES) */}
+            {/* USD-Only Price & Borderless Ticket Incentive (Law 1: NO-TEXT-BADGES).
+                Ticket incentive hides while tickets-from-courses is deactivated. */}
             <div className="mt-3 pt-3 border-t border-border-subtle flex items-center justify-between text-xs">
               <div className="tabular-nums">
                 <span className="text-content-secondary">{t('totalUsd')} </span>
@@ -289,10 +295,12 @@ export default function CheckoutBottomSheet({
                   ${(item.priceCents / 100).toFixed(2)} USD
                 </bdi>
               </div>
-              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
-                <Ticket className="w-3.5 h-3.5" />
-                <span>{item.promotionalTickets} {tCommon('ticket')}</span>
-              </span>
+              {featureFlags.tickets_from_courses && (
+                <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+                  <Ticket className="w-3.5 h-3.5" />
+                  <span>{item.promotionalTickets} {tCommon('ticket')}</span>
+                </span>
+              )}
             </div>
           </div>
 

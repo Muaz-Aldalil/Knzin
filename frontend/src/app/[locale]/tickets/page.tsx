@@ -1,6 +1,8 @@
 import { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
+import { redirect } from 'next/navigation';
 import { TicketsPageView } from '@/components/tickets/TicketsPageView';
+import { getSiteWideCmsServer } from '@/lib/server-catalog';
 
 interface TicketsPageProps {
   params: Promise<{ locale: string }>;
@@ -21,6 +23,13 @@ export async function generateMetadata({ params }: TicketsPageProps): Promise<Me
 export default async function TicketsPage({ params }: TicketsPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+
+  // Feature 042: the tickets ledger is hidden unless the admin switch is
+  // exactly true (null/failure CMS state → hidden by default).
+  const siteWideCms = await getSiteWideCmsServer();
+  if (siteWideCms?.sections?.feature_toggles?.tickets !== true) {
+    redirect('/');
+  }
 
   return (
     <main className="min-h-[80vh]">

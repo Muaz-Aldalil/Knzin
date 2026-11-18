@@ -12,12 +12,12 @@ export const PUBLIC_TOUR: TourDefinition = {
       titleAr: 'مرحباً بك في كنزين (KNZiN)',
       titleEn: 'Welcome to KNZiN',
       descAr:
-        'المنصة الرائدة للتدريب المهني العملي. نعلّمك مهارات العمل الحر المطلوبة في السوق، وتحصل مع كل اشتراك على تذاكر سحب ترويجية مجانية لفرصة ربح تمويل مشروعك.',
+        'المنصة الرائدة للتدريب المهني العملي. نعلّمك مهارات العمل الحر المطلوبة في سوق العمل من خلال دورات تطبيقية مركزة.',
       descEn:
-        'The premier practical vocational training platform. Learn high-demand freelance and trade skills, and receive complimentary promotional draw tickets with every purchase.',
+        'The premier practical vocational training platform. Learn high-demand freelance and trade skills through focused hands-on courses.',
       placement: 'bottom',
-      hintAr: 'تعليم مهني معتمد • تذاكر ترويجية مجانية',
-      hintEn: 'Accredited Training • Free Promotional Tickets',
+      hintAr: 'تعليم مهني عملي • دورات بأجزاء مستقلة',
+      hintEn: 'Practical Training • Modular Courses',
     },
     {
       id: 'public-catalog',
@@ -25,9 +25,9 @@ export const PUBLIC_TOUR: TourDefinition = {
       titleAr: 'الدورات المهنية ونظام الأجزاء',
       titleEn: 'Vocational Courses & Modular Units',
       descAr:
-        'اختر المساق الذي يناسب طموحك. يمكنك شراء جزء تدريبي مستقل مع تذكرة سحب مجانية، أو اقتناء الحقيبة الشاملة والحصول على كامل تذاكر السحب المرفقة!',
+        'اختر المساق الذي يناسب طموحك. يمكنك شراء جزء تدريبي مستقل، أو اقتناء الحقيبة الشاملة للوصول إلى كامل أجزاء الدورة!',
       descEn:
-        'Choose your desired curriculum. Enroll in individual parts with an included draw ticket or unlock the complete comprehensive bundle with all its promotional draw tickets!',
+        'Choose your desired curriculum. Enroll in individual parts or unlock the complete comprehensive bundle with all its modules!',
       placement: 'top',
       hintAr: 'جزء مستقل أو الحقيبة الكاملة',
       hintEn: 'Individual part or full bundle',

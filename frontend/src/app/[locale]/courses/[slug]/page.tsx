@@ -30,11 +30,11 @@ export async function generateMetadata({
   const descriptionAr =
     course.description_ar ||
     course.description_en ||
-    'دورة تدريبية مهنية تطبيقية على منصة كنزين مع تذاكر سحب ترويجية مجانية مرفقة.';
+    'دورة تدريبية مهنية تطبيقية على منصة كنزين.';
   const descriptionEn =
     course.description_en ||
     course.description_ar ||
-    'Practical vocational training course on KNZiN with complimentary promotional draw tickets.';
+    'Practical vocational training course on KNZiN.';
 
   const { keywordsAr, keywordsEn } = buildCourseKeywords(course);
 

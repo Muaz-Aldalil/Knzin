@@ -8,6 +8,7 @@ import {
 } from '@/hooks/useActivityFeed';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { ActivityEventType, ActivityEvent } from '@/types/activity';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 export function countryCodeToFlagEmoji(code?: string | null): string {
   if (!code || typeof code !== 'string' || code.trim().length !== 2) {
@@ -77,6 +78,10 @@ export function ActivityTicker({ variant = 'default' }: ActivityTickerProps = {}
   const { data: cmsData } = useSiteWideCms();
   const siteShell = cmsData?.sections?.site_shell;
 
+  // News-belt dual control: visible only when BOTH the switchboard flag is on
+  // AND the legacy site-shell control is not explicitly off. Either off hides it.
+  const featureFlags = useFeatureFlags();
+
   const displayEvents = useMemo(() => {
     const rawAnnouncements =
       siteShell?.ticker_announcements && siteShell.ticker_announcements.length > 0
@@ -111,6 +116,10 @@ export function ActivityTicker({ variant = 'default' }: ActivityTickerProps = {}
 
     return merged.length > 0 ? merged : customCmsEvents;
   }, [siteShell?.ticker_announcements, siteShell?.ticker_include_live_feed, events, isAr]);
+
+  if (!featureFlags.news_belt) {
+    return null;
+  }
 
   if (siteShell && siteShell.ticker_enabled === false) {
     return null;

@@ -32,9 +32,10 @@ import {
 } from '@/components/ui/hairline-icons';
 import { usePwa } from '@/components/pwa/PwaProvider';
 import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
-import { USER_MENU_ITEMS, UserMenuItemId } from '@/lib/user-menu';
+import { USER_MENU_ITEMS, UserMenuItemId, filterUserMenuItems } from '@/lib/user-menu';
 import { AdminCapability } from '@/types/admin';
 import { resolveAvatarUrl } from '@/lib/api/profile';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 const USER_MENU_ICONS: Record<UserMenuItemId, { icon: React.ElementType; className: string }> = {
   'learning-hub': { icon: UserIcon, className: 'text-primary' },
@@ -110,6 +111,9 @@ export default function MobileNavSheet({
   const isRaffleActive = pathname.startsWith('/raffle');
   const isAffiliateActive = pathname.startsWith('/affiliate');
 
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -166,34 +170,38 @@ export default function MobileNavSheet({
               {isCoursesActive && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
             </Link>
 
-            <Link
-              href="/raffle"
-              onClick={close}
-              className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors ${
-                isRaffleActive
-                  ? 'bg-surface-secondary text-primary font-semibold'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60'
-              }`}
-            >
-              <span>{t('raffle')}</span>
-              {isRaffleActive && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
-            </Link>
+            {(featureFlags.draws_section && (
+              <Link
+                href="/raffle"
+                onClick={close}
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors ${
+                  isRaffleActive
+                    ? 'bg-surface-secondary text-primary font-semibold'
+                    : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60'
+                }`}
+              >
+                <span>{t('raffle')}</span>
+                {isRaffleActive && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
+              </Link>
+            ))}
 
-            <Link
-              href="/affiliate"
-              onClick={close}
-              className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors ${
-                isAffiliateActive
-                  ? 'bg-surface-secondary text-primary font-semibold'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-emerald-500" />
-                <span>{isRtl ? 'شركاء الـ 40%' : '40% Partners'}</span>
-              </div>
-              {isAffiliateActive && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
-            </Link>
+            {(featureFlags.referral && (
+              <Link
+                href="/affiliate"
+                onClick={close}
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors ${
+                  isAffiliateActive
+                    ? 'bg-surface-secondary text-primary font-semibold'
+                    : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/60'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-emerald-500" />
+                  <span>{isRtl ? 'شركاء الـ 40%' : '40% Partners'}</span>
+                </div>
+                {isAffiliateActive && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
+              </Link>
+            ))}
 
             {!isStandalone && (
               <button
@@ -227,36 +235,40 @@ export default function MobileNavSheet({
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  onOpenTickets?.();
-                }}
-                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary transition-colors text-start cursor-pointer"
-              >
-                <Ticket className="w-4 h-4 text-accent shrink-0" />
-                <div className="truncate">
-                  <span className="font-bold text-content-primary block tabular-nums">
-                    <bdi dir="ltr">{totalTickets}</bdi>
-                  </span>
-                  <span className="text-[10px] text-content-muted">{tCommon('tickets')}</span>
-                </div>
-              </button>
+              {featureFlags.tickets && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    onOpenTickets?.();
+                  }}
+                  className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary transition-colors text-start cursor-pointer"
+                >
+                  <Ticket className="w-4 h-4 text-accent shrink-0" />
+                  <div className="truncate">
+                    <span className="font-bold text-content-primary block tabular-nums">
+                      <bdi dir="ltr">{totalTickets}</bdi>
+                    </span>
+                    <span className="text-[10px] text-content-muted">{tCommon('tickets')}</span>
+                  </div>
+                </button>
+              )}
 
-              <Link
-                href="/affiliate"
-                onClick={close}
-                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary transition-colors"
-              >
-                <Wallet className="w-4 h-4 text-emerald-500 shrink-0" />
-                <div className="truncate">
-                  <span className="font-bold text-content-primary block tabular-nums">
-                    <bdi dir="ltr">$0.00</bdi>
-                  </span>
-                  <span className="text-[10px] text-content-muted">USD</span>
-                </div>
-              </Link>
+              {(featureFlags.referral && (
+                <Link
+                  href="/affiliate"
+                  onClick={close}
+                  className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary transition-colors"
+                >
+                  <Wallet className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <div className="truncate">
+                    <span className="font-bold text-content-primary block tabular-nums">
+                      <bdi dir="ltr">$0.00</bdi>
+                    </span>
+                    <span className="text-[10px] text-content-muted">USD</span>
+                  </div>
+                </Link>
+              ))}
             </div>
 
             {user ? (
@@ -307,7 +319,7 @@ export default function MobileNavSheet({
                   className="space-y-0.5"
                   data-testid="mobile-user-menu"
                 >
-                  {USER_MENU_ITEMS.map((item) => {
+                  {filterUserMenuItems(USER_MENU_ITEMS, featureFlags).map((item) => {
                     const { icon: ItemIcon, className } = USER_MENU_ICONS[item.id];
                     return (
                       <Link

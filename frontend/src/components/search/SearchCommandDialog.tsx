@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SearchResponse } from '@/lib/search/types';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 const POPULAR_SUGGESTIONS = [
   { ar: 'علاج خدوش الصبغ بالنانو', en: 'Nano scratch removal' },
@@ -45,6 +46,10 @@ export function SearchCommandDialog({
   const t = useTranslations('nav');
   const isRtl = locale === 'ar';
   const router = useRouter();
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
+
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -601,10 +606,13 @@ export function SearchCommandDialog({
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 text-[10px] font-extrabold">
-                          <Ticket className="w-3 h-3" />
-                          <bdi dir="ltr">+{course.ticketsCount}</bdi>
-                        </span>
+                        {/* Ticket incentive chip (hidden while tickets-from-courses is deactivated) */}
+                        {featureFlags.tickets_from_courses && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 text-[10px] font-extrabold">
+                            <Ticket className="w-3 h-3" />
+                            <bdi dir="ltr">+{course.ticketsCount}</bdi>
+                          </span>
+                        )}
                         <span className="text-xs font-black text-emerald-400">
                           <bdi dir="ltr">{course.bundlePriceUsd}</bdi>
                         </span>

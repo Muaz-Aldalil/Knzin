@@ -16,7 +16,7 @@ class PublicLandingCmsController extends ApiController
     /**
      * Get published CMS content for public visitor pages.
      * Default returns legacy landing sections (count 11).
-     * With ?scope=all, returns all 20 site-wide application sections.
+     * With ?scope=all, returns all 21 site-wide application sections.
      */
     public function index(Request $request): JsonResponse
     {

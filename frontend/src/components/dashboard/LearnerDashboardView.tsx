@@ -23,6 +23,7 @@ import { FirstPurchaseInterestModal } from '@/components/checkout/FirstPurchaseI
 import { TicketLedgerDrawer } from '@/components/layout/TicketLedgerDrawer';
 import { formatUsd } from '@/lib/admin/format';
 import { getUserErrorMessage } from '@/lib/user-error';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 export function LearnerDashboardView() {
   const locale = useLocale();
@@ -31,6 +32,9 @@ export function LearnerDashboardView() {
 
   const { data: cmsData } = useSiteWideCms();
   const learnerCms = cmsData?.sections?.learner_dashboard;
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
 
   const {
     summary,
@@ -270,8 +274,8 @@ export function LearnerDashboardView() {
         </Link>
       </div>
 
-      {/* Metrics Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Metrics Summary Strip (ticket metric hides with the switchboard) */}
+      <div className={`grid grid-cols-1 ${featureFlags.tickets ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
         {/* Metric 1: Enrolled Courses */}
         <div className="p-5 rounded-2xl bg-surface border border-border-subtle shadow-2xs flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-surface-secondary text-primary flex items-center justify-center shrink-0">
@@ -302,29 +306,32 @@ export function LearnerDashboardView() {
           </div>
         </div>
 
-        {/* Metric 3: Total Tickets (Interactive — Opens TicketLedgerDrawer) */}
-        <button
-          type="button"
-          onClick={() => setIsTicketsDrawerOpen(true)}
-          className="w-full p-5 rounded-2xl bg-surface hover:bg-surface-secondary/70 border border-border-subtle shadow-2xs flex items-center justify-between gap-4 text-start transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-surface-secondary text-accent flex items-center justify-center shrink-0">
-              <Ticket className="w-6 h-6" />
+        {/* Metric 3: Total Tickets (Interactive — Opens TicketLedgerDrawer)
+            (hidden while the tickets ledger is deactivated) */}
+        {featureFlags.tickets && (
+          <button
+            type="button"
+            onClick={() => setIsTicketsDrawerOpen(true)}
+            className="w-full p-5 rounded-2xl bg-surface hover:bg-surface-secondary/70 border border-border-subtle shadow-2xs flex items-center justify-between gap-4 text-start transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-12 h-12 rounded-xl bg-surface-secondary text-accent flex items-center justify-center shrink-0">
+                <Ticket className="w-6 h-6" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-2xl font-black text-content-primary block leading-none tabular-nums">
+                  <bdi dir="ltr">{summary.total_tickets_count}</bdi>
+                </span>
+                <span className="text-xs text-content-muted font-medium mt-1 block truncate">
+                  {isRtl ? 'تذاكر سحب ترويجية نشطة' : 'Active Raffle Tickets'}
+                </span>
+              </div>
             </div>
-            <div className="min-w-0">
-              <span className="text-2xl font-black text-content-primary block leading-none tabular-nums">
-                <bdi dir="ltr">{summary.total_tickets_count}</bdi>
-              </span>
-              <span className="text-xs text-content-muted font-medium mt-1 block truncate">
-                {isRtl ? 'تذاكر سحب ترويجية نشطة' : 'Active Raffle Tickets'}
-              </span>
-            </div>
-          </div>
-          <span className="text-xs font-semibold text-content-secondary group-hover:text-primary transition-colors shrink-0">
-            {isRtl ? 'عرض التذاكر' : 'View Tickets'}
-          </span>
-        </button>
+            <span className="text-xs font-semibold text-content-secondary group-hover:text-primary transition-colors shrink-0">
+              {isRtl ? 'عرض التذاكر' : 'View Tickets'}
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Jump Back In Continuation Hero */}

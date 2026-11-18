@@ -11,6 +11,10 @@ import NavigationProgressBar from '@/components/layout/NavigationProgressBar';
 import { AnalyticsTracker } from '@/components/analytics/AnalyticsTracker';
 import { TourProvider } from '@/components/tour/TourProvider';
 import { SiteFrame } from '@/components/layout/SiteFrame';
+import {
+  FeatureFlagsProvider,
+} from '@/components/layout/FeatureFlagsProvider';
+import { getSiteWideCmsServer } from '@/lib/server-catalog';
 import { Toaster } from '@/components/ui/sonner';
 import { PwaProvider, PWA_FEATURE_ENABLED } from '@/components/pwa/PwaProvider';
 import { InstallPwaModal } from '@/components/pwa/InstallPwaModal';
@@ -41,12 +45,12 @@ export async function generateMetadata({
   const baseMeta = buildLocalizedMetadata({
     locale,
     pathname: '',
-    titleAr: 'كنزين | منصة الدورات المهنية والجوائز الترويجية',
-    titleEn: 'KNZiN | Practical Vocational Courses & Promotional Prizes',
+    titleAr: 'كنزين | منصة الدورات المهنية',
+    titleEn: 'KNZiN | Practical Vocational Courses',
     descriptionAr:
-      'منصة كنزين للتدريب المهني التطبيقي واكتساب المهارات العملية في السوق العراقي والعربي مع تذاكر سحب ترويجية مجانية مرفقة.',
+      'منصة كنزين للتدريب المهني التطبيقي واكتساب المهارات العملية عبر دورات مركزة بأجزاء مستقلة، متاحة للمتعلمين في كل مكان.',
     descriptionEn:
-      'KNZiN practical vocational training platform: master real-world trade & digital skills in Iraq and MENA with complimentary promotional prize draw tickets.',
+      'KNZiN practical vocational training platform: master real-world trade & digital skills through focused modular courses, open to learners everywhere.',
   });
 
   return {
@@ -93,6 +97,11 @@ export default async function LocaleLayout({
   const messages = await getMessages();
   const isRtl = locale === 'ar';
 
+  // Presentation-level feature visibility flags. `null` on fetch failure keeps
+  // the strict hidden-by-default rule (every gated surface stays hidden).
+  const siteWideCms = await getSiteWideCmsServer();
+  const featureFlags = siteWideCms?.sections?.feature_toggles ?? null;
+
   return (
     <html lang={locale} dir={isRtl ? 'rtl' : 'ltr'} className={tajawal.variable} suppressHydrationWarning>
       <head>
@@ -123,15 +132,17 @@ export default async function LocaleLayout({
           <ThemeProvider>
             <QueryProvider>
               <PwaProvider>
-                <TourProvider>
+                <TourProvider featureFlags={featureFlags}>
                   <NavigationProgressBar />
                   <AnalyticsTracker />
                   <Toaster dir={isRtl ? 'rtl' : 'ltr'} position="top-center" />
                   <TopInstallPromptBanner />
                   <InstallPwaModal />
-                  <SiteFrame>
-                    {children}
-                  </SiteFrame>
+                  <FeatureFlagsProvider flags={featureFlags}>
+                    <SiteFrame>
+                      {children}
+                    </SiteFrame>
+                  </FeatureFlagsProvider>
                 </TourProvider>
               </PwaProvider>
             </QueryProvider>

@@ -1,7 +1,9 @@
 import { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
+import { redirect } from 'next/navigation';
 import { AffiliateDashboardView } from '@/components/affiliate/AffiliateDashboardView';
 import { buildLocalizedMetadata } from '@/lib/seo';
+import { getSiteWideCmsServer } from '@/lib/server-catalog';
 
 interface AffiliatePageProps {
   params: Promise<{ locale: string }>;
@@ -25,6 +27,13 @@ export async function generateMetadata({ params }: AffiliatePageProps): Promise<
 export default async function AffiliatePage({ params }: AffiliatePageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+
+  // Feature 042: the referral/affiliate surface is hidden unless the admin
+  // switch is exactly true (null/failure CMS state → hidden by default).
+  const siteWideCms = await getSiteWideCmsServer();
+  if (siteWideCms?.sections?.feature_toggles?.referral !== true) {
+    redirect('/');
+  }
 
   return (
     <main className="min-h-[80vh]">

@@ -8,6 +8,7 @@ import { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
 import { EnrolledCourseItem } from '@/hooks/useLearnerDashboard';
 import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { formatUsd } from '@/lib/admin/format';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import { buildAffiliateShareUrl } from '@/lib/affiliate-share';
 import { toast } from 'sonner';
 
@@ -44,6 +45,9 @@ interface CourseCardProps {
 export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: CourseCardProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
   const t = useTranslations('catalog');
   const tCommon = useTranslations('common');
 
@@ -146,10 +150,13 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
             )}
 
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
-                <Ticket className="w-3.5 h-3.5 shrink-0" />
-                <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
-              </span>
+              {/* Ticket inclusion chip (hidden while tickets-from-courses is deactivated) */}
+              {featureFlags.tickets_from_courses && (
+                <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+                  <Ticket className="w-3.5 h-3.5 shrink-0" />
+                  <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
+                </span>
+              )}
 
               <button
                 type="button"
@@ -261,15 +268,19 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
                   </div>
                 </div>
 
-                <div className="text-start sm:text-end text-[11px] font-semibold text-emerald-400">
-                  {originalBundleCents != null && originalBundleCents > course.bundle_price_cents
-                    ? t('bundleValueWithOriginal', {
-                        price: formatUsd(course.bundle_price_cents),
-                        originalPrice: formatUsd(originalBundleCents),
-                        tickets: course.bundle_promotional_tickets,
-                      })
-                    : t('bundleValueNote', { tickets: course.bundle_promotional_tickets })}
-                </div>
+                {/* Bundle value note mentions included tickets — hidden while
+                    tickets-from-courses is deactivated */}
+                {featureFlags.tickets_from_courses && (
+                  <div className="text-start sm:text-end text-[11px] font-semibold text-emerald-400">
+                    {originalBundleCents != null && originalBundleCents > course.bundle_price_cents
+                      ? t('bundleValueWithOriginal', {
+                          price: formatUsd(course.bundle_price_cents),
+                          originalPrice: formatUsd(originalBundleCents),
+                          tickets: course.bundle_promotional_tickets,
+                        })
+                      : t('bundleValueNote', { tickets: course.bundle_promotional_tickets })}
+                  </div>
+                )}
               </div>
 
               {/* Polymarket-Style Dual Action Buttons */}

@@ -52,10 +52,16 @@ describe('Feature 016 — Mobile Social-Media Bottom Navigation Invariants', () 
     assert.equal(headerHud.includes('<div className="hidden lg:flex">'), true);
     assert.match(headerHud, /href="\/auth\/login"[\s\S]*?className="hidden lg:inline-flex/);
 
-    // 5-tab sticky solid capsule bottom navigation bar (< 1024px) without top border/indicator bar above icons
+    // 5-tab sticky solid capsule bottom navigation bar (< 1024px) without top border/indicator bar above icons.
+    // Feature 042: the tab count is flag-aware — Draws tab (5) only when draws_section is active, else 4 tabs.
     assert.equal(headerHud.includes('data-testid="mobile-bottom-capsule-nav"'), true);
     assert.equal(headerHud.includes('rounded-full bg-surface border border-border-subtle'), true);
-    assert.equal(headerHud.includes('grid-cols-5 h-16'), true);
+    assert.equal(
+      headerHud.includes("'grid-cols-5' : 'grid-cols-4'"),
+      true,
+      'bottom nav must switch between 5 tabs (draws on) and 4 tabs (draws off)'
+    );
+    assert.equal(headerHud.includes('} h-16 max-w-lg mx-auto'), true);
     assert.equal(headerHud.includes('h-0.5 w-6 rounded-full bg-primary'), false);
     assert.equal(headerHud.includes("'text-primary font-semibold'"), true);
 

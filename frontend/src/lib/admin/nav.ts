@@ -100,6 +100,13 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: 'ScrollText',
     requiredCapabilities: ['manage_admin_capabilities'],
   },
+  {
+    id: 'features',
+    path: '/admin/features',
+    labelKey: 'admin.nav.features',
+    icon: 'ToggleRight',
+    requiredCapabilities: ['manage_platform_settings'],
+  },
 ];
 
 export const ADMIN_NAV_LABELS: Record<string, { ar: string; en: string }> = {
@@ -116,6 +123,7 @@ export const ADMIN_NAV_LABELS: Record<string, { ar: string; en: string }> = {
   broadcasts: { ar: 'الإشعارات والقائمة البريدية', en: 'Broadcasts & Email Subscribers' },
   users: { ar: 'المستخدمون والصلاحيات', en: 'Users & Capabilities' },
   audit: { ar: 'سجل العمليات والرقابة', en: 'Audit Logs' },
+  features: { ar: 'إظهار الميزات', en: 'Feature Visibility' },
 };
 
 export function getAdminNavLabel(id: string, locale: string): string {
@@ -384,6 +392,14 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
     icon: 'ScrollText',
     path: '/admin/audit',
     requiredCapabilities: ['manage_admin_capabilities'],
+  },
+  {
+    id: 'features',
+    labelAr: 'إظهار الميزات',
+    labelEn: 'Feature Visibility',
+    icon: 'ToggleRight',
+    path: '/admin/features',
+    requiredCapabilities: ['manage_platform_settings'],
   },
 ];
 

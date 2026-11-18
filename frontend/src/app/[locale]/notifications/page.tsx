@@ -21,6 +21,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAdminAccess } from '@/hooks/admin/useAdminAccess';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
 import { NotificationPreferencesModal } from '@/components/notifications/NotificationPreferencesModal';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import type { NotificationScope } from '@/types/notification';
 
 export default function NotificationsPage() {
@@ -67,6 +68,13 @@ export default function NotificationsPage() {
     markAllAsRead,
     isMarkingAllRead,
   } = useNotifications(page, 15, filter, true, true, currentScope);
+
+  // Presentation-level visibility switchboard: prize-draw promo items hide
+  // while the draws section is deactivated (backend keeps dispatching).
+  const featureFlags = useFeatureFlags();
+  const visibleNotifications = featureFlags.draws_section
+    ? notifications
+    : notifications.filter((n) => n.category !== 'prize_draw_promotions');
 
   // If Admin opens /notifications and only has unread admin sales/ops alerts, auto-select Admin tab
   useEffect(() => {
@@ -242,7 +250,7 @@ export default function NotificationsPage() {
               {isRtl ? 'جاري تحميل الإشعارات...' : 'Loading notifications...'}
             </span>
           </div>
-        ) : notifications.length === 0 ? (
+        ) : visibleNotifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
             <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground mb-4">
               <BellOff className="w-7 h-7" />
@@ -272,7 +280,7 @@ export default function NotificationsPage() {
           </div>
         ) : (
           <div className="divide-y divide-border">
-            {notifications.map((item) => (
+            {visibleNotifications.map((item) => (
               <div
                 key={item.id}
                 className={

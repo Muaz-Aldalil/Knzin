@@ -4,12 +4,19 @@ import { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { HelpCircle, X } from 'lucide-react';
 import { HowItWorksModal } from './HowItWorksModal';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 const STORAGE_KEY = 'knzin_how_it_works_bar_dismissed_v1';
 
 export function HowItWorksBottomBar() {
   const locale = useLocale();
   const isAr = locale === 'ar';
+
+  // Presentation-level visibility switchboard: the helper bar (and its modal
+  // steps) hide entirely only when tickets, draws, AND referral are ALL off —
+  // the course step keeps the bar meaningful otherwise (FR-013).
+  const featureFlags = useFeatureFlags();
+
   const [isDismissed, setIsDismissed] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -33,6 +40,11 @@ export function HowItWorksBottomBar() {
   };
 
   if (isDismissed) {
+    return null;
+  }
+
+  // All three promotional features off → nothing left to explain except courses.
+  if (!featureFlags.tickets && !featureFlags.draws_section && !featureFlags.referral) {
     return null;
   }
 

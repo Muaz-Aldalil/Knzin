@@ -14,6 +14,7 @@ import {
 } from '@/lib/admin/device';
 import { useLearnerTickets } from '@/hooks/useLearnerTickets';
 import { getUserErrorMessage } from '@/lib/user-error';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import {
   resolveAvatarUrl,
   updateProfileName,
@@ -76,6 +77,10 @@ export default function ProfilePage() {
   const { user, token, isLoading, logout, updateUser } = useAuth();
   const { isAdmin } = useAdminAccess(token);
   const { totalTickets } = useLearnerTickets();
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
+
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isAdminDevice, setIsAdminDevice] = useState(false);
   const ChevronIcon = isRtl ? ChevronLeft : ChevronRight;
@@ -980,66 +985,71 @@ export default function ProfilePage() {
           )}
         </section>
 
-        {/* Authenticated-Only Compact 2-Card Row: My Tickets (TicketLedgerDrawer) & 40% Partners (/affiliate) — Desktop only (>= 1024px); on mobile these live in "More" */}
-        {user && (
+        {/* Authenticated-Only Compact 2-Card Row: My Tickets (TicketLedgerDrawer) & 40% Partners (/affiliate) — Desktop only (>= 1024px); on mobile these live in "More".
+            Each card hides with its switchboard flag; the whole row collapses when both are hidden. */}
+        {user && (featureFlags.tickets || featureFlags.referral) && (
           <section
             data-testid="profile-authenticated-quick-cards"
             aria-label={isRtl ? 'التذاكر وبوابة الشركاء' : 'Tickets and Partner Portal'}
-            className="hidden lg:grid lg:grid-cols-2 gap-3.5"
+            className={`hidden lg:grid gap-3.5 ${featureFlags.tickets && featureFlags.referral ? 'lg:grid-cols-2' : 'lg:grid-cols-1'}`}
           >
             {/* Card 1: Promotional Draw Tickets — opens TicketLedgerDrawer bottom sheet */}
-            <button
-              type="button"
-              onClick={handleOpenTicketsDrawer}
-              data-testid="profile-tickets-drawer-btn"
-              className="w-full p-4 rounded-2xl bg-surface hover:bg-surface-secondary/80 border border-border-subtle shadow-xs flex items-center justify-between gap-3 text-start transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border-subtle flex items-center justify-center shrink-0 text-accent">
-                  <Ticket className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-content-primary group-hover:text-primary transition-colors truncate">
-                      {tCommon('tickets')}
-                    </span>
-                    <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-extrabold text-accent tabular-nums">
-                      <bdi dir="ltr">({totalTickets})</bdi>
-                    </span>
+            {featureFlags.tickets && (
+              <button
+                type="button"
+                onClick={handleOpenTicketsDrawer}
+                data-testid="profile-tickets-drawer-btn"
+                className="w-full p-4 rounded-2xl bg-surface hover:bg-surface-secondary/80 border border-border-subtle shadow-xs flex items-center justify-between gap-3 text-start transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border-subtle flex items-center justify-center shrink-0 text-accent">
+                    <Ticket className="w-5 h-5" />
                   </div>
-                  <p className="text-xs text-content-muted truncate mt-0.5">
-                    {isRtl
-                      ? 'استعرض أرقام تذاكرك والسحوبات النشطة'
-                      : 'View your ticket serials & active draws'}
-                  </p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-content-primary group-hover:text-primary transition-colors truncate">
+                        {tCommon('tickets')}
+                      </span>
+                      <span className="inline-flex items-center bg-transparent border-0 p-0 text-xs font-extrabold text-accent tabular-nums">
+                        <bdi dir="ltr">({totalTickets})</bdi>
+                      </span>
+                    </div>
+                    <p className="text-xs text-content-muted truncate mt-0.5">
+                      {isRtl
+                        ? 'استعرض أرقام تذاكرك والسحوبات النشطة'
+                        : 'View your ticket serials & active draws'}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <ChevronIcon className="w-4 h-4 text-content-muted group-hover:text-primary transition-colors shrink-0" />
-            </button>
+                <ChevronIcon className="w-4 h-4 text-content-muted group-hover:text-primary transition-colors shrink-0" />
+              </button>
+            )}
 
             {/* Card 2: 40% Partners Portal (/affiliate) */}
-            <Link
-              href="/affiliate"
-              data-testid="profile-affiliate-partner-link"
-              className="w-full p-4 rounded-2xl bg-surface hover:bg-surface-secondary/80 border border-border-subtle shadow-xs flex items-center justify-between gap-3 text-start transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border-subtle flex items-center justify-center shrink-0 text-emerald-500">
-                  <Users className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-content-primary group-hover:text-primary transition-colors truncate">
-                    {tNav('referral')}
+            {featureFlags.referral && (
+              <Link
+                href="/affiliate"
+                data-testid="profile-affiliate-partner-link"
+                className="w-full p-4 rounded-2xl bg-surface hover:bg-surface-secondary/80 border border-border-subtle shadow-xs flex items-center justify-between gap-3 text-start transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border-subtle flex items-center justify-center shrink-0 text-emerald-500">
+                    <Users className="w-5 h-5" />
                   </div>
-                  <p className="text-xs text-content-muted truncate mt-0.5">
-                    {isRtl
-                      ? 'بوابة الشركاء ورابط الإحالة والمحفظة'
-                      : 'Partner portal, referral link & wallet'}
-                  </p>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-content-primary group-hover:text-primary transition-colors truncate">
+                      {tNav('referral')}
+                    </div>
+                    <p className="text-xs text-content-muted truncate mt-0.5">
+                      {isRtl
+                        ? 'بوابة الشركاء ورابط الإحالة والمحفظة'
+                        : 'Partner portal, referral link & wallet'}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <ChevronIcon className="w-4 h-4 text-content-muted group-hover:text-primary transition-colors shrink-0" />
-            </Link>
+                <ChevronIcon className="w-4 h-4 text-content-muted group-hover:text-primary transition-colors shrink-0" />
+              </Link>
+            )}
           </section>
         )}
 

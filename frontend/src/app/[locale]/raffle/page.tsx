@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
 import { setRequestLocale } from 'next-intl/server';
+import { redirect } from 'next/navigation';
 import { DrawsArena } from '@/components/draws/DrawsArena';
 import { JsonLdScript } from '@/components/seo/JsonLdScript';
 import {
@@ -43,6 +44,12 @@ export default async function RafflePage({
     getConcludedDrawsServer(),
     getSiteWideCmsServer(),
   ]);
+
+  // Feature 042: the entire draws section is hidden unless the admin switch
+  // is exactly true (null/failure CMS state → hidden by default).
+  if (siteWideCms?.sections?.feature_toggles?.draws_section !== true) {
+    redirect('/');
+  }
 
   const queryClient = new QueryClient();
   if (activeDraws && Array.isArray(activeDraws.draws) && activeDraws.draws.length > 0) {

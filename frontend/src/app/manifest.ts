@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/ar',
     name: 'كنزين | KNZiN',
     short_name: 'كنزين',
-    description: 'منصة كنزين للتدريب المهني التطبيقي والجوائز الموثقة',
+    description: 'منصة كنزين للتدريب المهني التطبيقي — دورات مهنية عملية للجميع.',
     start_url: '/ar?source=pwa',
     scope: '/',
     display: 'standalone',

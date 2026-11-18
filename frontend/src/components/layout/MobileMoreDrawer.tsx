@@ -20,6 +20,7 @@ import {
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { resolveSocialLinks, resolveSupportEmail } from '@/lib/social-links';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 interface MobileMoreDrawerProps {
   isOpen: boolean;
@@ -64,6 +65,9 @@ export function MobileMoreDrawer({
 
   const { data: cmsData } = useSiteWideCms();
   const siteShell = cmsData?.sections?.site_shell;
+
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
 
   const [mounted, setMounted] = useState(false);
   const { shouldRender, dataState } = useAnimatedPresence(isOpen, 340);
@@ -154,33 +158,43 @@ export function MobileMoreDrawer({
         onOpenSettings();
       },
     },
-    {
-      id: 'tickets',
-      testId: 'mobile-more-item-tickets',
-      title: tCommon('tickets'),
-      subtitle: isRtl
-        ? 'استعرض أرقام تذاكرك والسحوبات النشطة'
-        : 'View your ticket serials & active draws',
-      icon: Ticket,
-      iconColorClass: 'text-accent',
-      badgeText: totalTickets,
-      badgeColorClass: 'text-accent',
-      onSelect: () => {
-        onClose();
-        onOpenTickets();
-      },
-    },
-    {
-      id: 'affiliate',
-      testId: 'mobile-more-item-affiliate',
-      title: tNav('referral'),
-      subtitle: isRtl
-        ? 'بوابة الشركاء ورابط الإحالة والمحفظة'
-        : 'Partner portal, referral link & wallet',
-      icon: Users,
-      iconColorClass: 'text-emerald-500',
-      href: '/affiliate',
-    },
+    // Tickets item: hidden while the tickets ledger is deactivated
+    ...(featureFlags.tickets
+      ? [
+          {
+            id: 'tickets' as const,
+            testId: 'mobile-more-item-tickets',
+            title: tCommon('tickets'),
+            subtitle: isRtl
+              ? 'استعرض أرقام تذاكرك والسحوبات النشطة'
+              : 'View your ticket serials & active draws',
+            icon: Ticket,
+            iconColorClass: 'text-accent',
+            badgeText: totalTickets,
+            badgeColorClass: 'text-accent',
+            onSelect: () => {
+              onClose();
+              onOpenTickets();
+            },
+          },
+        ]
+      : []),
+    // 40% Partners item: hidden while referral is deactivated
+    ...(featureFlags.referral
+      ? [
+          {
+            id: 'affiliate' as const,
+            testId: 'mobile-more-item-affiliate',
+            title: tNav('referral'),
+            subtitle: isRtl
+              ? 'بوابة الشركاء ورابط الإحالة والمحفظة'
+              : 'Partner portal, referral link & wallet',
+            icon: Users,
+            iconColorClass: 'text-emerald-500',
+            href: '/affiliate' as const,
+          },
+        ]
+      : []),
   ];
 
   const handleFaqClick = () => {

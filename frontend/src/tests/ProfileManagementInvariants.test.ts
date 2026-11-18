@@ -120,8 +120,16 @@ describe('Profile Management & Profile Page Cleanup Invariants', () => {
     assert.ok(profileSrc.includes('toggleLanguage'));
     assert.ok(profileSrc.includes('handleLogout'));
 
-    // Mobile (< 1024px) hides Tickets/40% Partners quick cards and Theme/Language rows on /profile (since they live in "More" on mobile), while keeping Sign Out visible on all screens
-    assert.ok(profileSrc.includes('hidden lg:grid lg:grid-cols-2'));
+    // Mobile (< 1024px) hides Tickets/40% Partners quick cards and Theme/Language rows on /profile (since they live in "More" on mobile), while keeping Sign Out visible on all screens.
+    // Feature 042: the quick-cards row is flag-aware — 2 columns when tickets+referral are active, collapsing to 1 otherwise.
+    assert.ok(
+      profileSrc.includes('hidden lg:grid gap-3.5'),
+      'quick-cards row must remain a desktop-only grid'
+    );
+    assert.ok(
+      profileSrc.includes("'lg:grid-cols-2' : 'lg:grid-cols-1'"),
+      'quick-cards row must collapse from 2 columns to 1 while flags are off'
+    );
     assert.match(profileSrc, /data-testid="profile-theme-toggle-btn"[\s\S]*?className="hidden lg:flex/);
     assert.match(profileSrc, /data-testid="profile-language-toggle-btn"[\s\S]*?className="hidden lg:flex/);
     assert.match(profileSrc, /data-testid="profile-logout-btn"[\s\S]*?className="w-full flex/);

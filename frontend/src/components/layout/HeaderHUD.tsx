@@ -37,6 +37,7 @@ import dynamic from 'next/dynamic';
 import { SearchCommandDialog } from '@/components/search/SearchCommandDialog';
 import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 const MobileNavSheet = dynamic(() => import('./MobileNavSheet'), { ssr: false });
 const MobileMoreDrawer = dynamic(
@@ -65,7 +66,7 @@ import {
   isRegisteredAdminDevice,
   markAsAdminDevice,
 } from '@/lib/admin/device';
-import { USER_MENU_ITEMS, UserMenuItemId } from '@/lib/user-menu';
+import { USER_MENU_ITEMS, UserMenuItemId, filterUserMenuItems } from '@/lib/user-menu';
 import { resolveAvatarUrl } from '@/lib/api/profile';
 
 const USER_MENU_ICONS: Record<UserMenuItemId, { icon: React.ElementType; className: string }> = {
@@ -336,6 +337,9 @@ export default function HeaderHUD() {
   const isRaffleActive = pathname.startsWith('/raffle');
   const isReferralActive = pathname.startsWith('/affiliate');
 
+  // Presentation-level visibility switchboard (hidden-by-default; strict === true).
+  const featureFlags = useFeatureFlags();
+
   const firstName = user ? getFirstName(user.displayName || user.email) : '';
 
   const closeMobileDrawers = () => {
@@ -429,29 +433,33 @@ export default function HeaderHUD() {
               {t('courses')}
             </Link>
 
-            {/* 2. Promotional */}
-            <Link
-              href="/raffle"
-              className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
-                isRaffleActive
-                  ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/70'
-              }`}
-            >
-              {t('raffle')}
-            </Link>
+            {/* 2. Promotional (hidden while draws section is deactivated) */}
+            {featureFlags.draws_section && (
+              <Link
+                href="/raffle"
+                className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
+                  isRaffleActive
+                    ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
+                    : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/70'
+                }`}
+              >
+                {t('raffle')}
+              </Link>
+            )}
 
-            {/* 3. Unified 40% Partners Link (شركاء الـ 40%) */}
-            <Link
-              href="/affiliate"
-              className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
-                isReferralActive
-                  ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/70'
-              }`}
-            >
-              {t('referral')}
-            </Link>
+            {/* 3. Unified 40% Partners Link (شركاء الـ 40%) (hidden while referral is deactivated) */}
+            {featureFlags.referral && (
+              <Link
+                href="/affiliate"
+                className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
+                  isReferralActive
+                    ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
+                    : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/70'
+                }`}
+              >
+                {t('referral')}
+              </Link>
+            )}
 
             {/* 5. Global Inline Search & Anchored Dropdown (Desktop >= 1024px) */}
             <SearchCommandDialog
@@ -499,18 +507,21 @@ export default function HeaderHUD() {
             </Link>
           )}
 
-          {/* Ticket Counter HUD: opens TicketLedgerDrawer without navigating (Desktop >= 1024px) */}
-          <button
-            type="button"
-            data-tour="header-tickets"
-            onClick={() => setIsTicketsDrawerOpen(true)}
-            className="hidden lg:flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary text-xs font-medium transition-colors cursor-pointer shrink-0"
-            title={isRtl ? 'دفتر تذاكر السحب الترويجية' : 'Promotional Raffle Tickets Ledger'}
-            aria-label={isRtl ? 'دفتر تذاكر السحب الترويجية' : 'Promotional Raffle Tickets Ledger'}
-          >
-            <Ticket className="w-3.5 h-3.5 text-accent shrink-0" />
-            <span>{totalTickets} <span className="hidden xl:inline text-content-muted">{tCommon('ticket')}</span></span>
-          </button>
+          {/* Ticket Counter HUD: opens TicketLedgerDrawer without navigating (Desktop >= 1024px)
+              (hidden while the tickets ledger is deactivated) */}
+          {featureFlags.tickets && (
+            <button
+              type="button"
+              data-tour="header-tickets"
+              onClick={() => setIsTicketsDrawerOpen(true)}
+              className="hidden lg:flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary text-xs font-medium transition-colors cursor-pointer shrink-0"
+              title={isRtl ? 'دفتر تذاكر السحب الترويجية' : 'Promotional Raffle Tickets Ledger'}
+              aria-label={isRtl ? 'دفتر تذاكر السحب الترويجية' : 'Promotional Raffle Tickets Ledger'}
+            >
+              <Ticket className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span>{totalTickets} <span className="hidden xl:inline text-content-muted">{tCommon('ticket')}</span></span>
+            </button>
+          )}
 
           {/* Notifications HUD Bell (Desktop >= 1024px; mobile uses Bottom Bar Tab 4) */}
           {user && (
@@ -666,7 +677,7 @@ export default function HeaderHUD() {
                     )}
 
                     <div data-testid="header-user-menu">
-                      {USER_MENU_ITEMS.map((item) => {
+                      {filterUserMenuItems(USER_MENU_ITEMS, featureFlags).map((item) => {
                         const { icon: ItemIcon, className } = USER_MENU_ICONS[item.id];
                         return (
                           <DropdownMenuItem asChild key={item.id}>
@@ -775,7 +786,7 @@ export default function HeaderHUD() {
       aria-label={isRtl ? 'شريط التنقل السفلي للهاتف' : 'Mobile bottom navigation'}
       className="fixed bottom-[calc(0.65rem+env(safe-area-inset-bottom))] inset-x-3 sm:inset-x-6 z-[45] lg:hidden max-w-md sm:max-w-lg mx-auto rounded-full bg-surface border border-border-subtle shadow-[0_8px_32px_rgba(0,0,0,0.45)] transition-[transform,opacity,background-color,border-color,box-shadow] duration-300"
     >
-      <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-2 items-center">
+      <div className={`grid ${featureFlags.draws_section ? 'grid-cols-5' : 'grid-cols-4'} h-16 max-w-lg mx-auto px-2 items-center`}>
         {/* Tab 1: Home (1 word) */}
         <Link
           href="/"
@@ -793,23 +804,25 @@ export default function HeaderHUD() {
           </span>
         </Link>
 
-        {/* Tab 2: Draws (1 word) */}
-        <Link
-          href="/raffle"
-          onClick={() => handleRouteTabClick('/raffle')}
-          data-tour="nav-draws"
-          aria-current={isDrawsTabActive ? 'page' : undefined}
-          className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-colors active:scale-[0.95] cursor-pointer select-none ${
-            isDrawsTabActive
-              ? 'text-primary font-semibold'
-              : 'text-content-muted hover:text-content-primary font-medium'
-          }`}
-        >
-          <Trophy className="w-5 h-5 shrink-0" />
-          <span className="text-[10px] leading-tight truncate max-w-full px-1">
-            {isRtl ? 'السحوبات' : 'Draws'}
-          </span>
-        </Link>
+        {/* Tab 2: Draws (1 word) (hidden while draws section is deactivated) */}
+        {featureFlags.draws_section && (
+          <Link
+            href="/raffle"
+            onClick={() => handleRouteTabClick('/raffle')}
+            data-tour="nav-draws"
+            aria-current={isDrawsTabActive ? 'page' : undefined}
+            className={`relative flex flex-col items-center justify-center gap-1 min-h-12 transition-colors active:scale-[0.95] cursor-pointer select-none ${
+              isDrawsTabActive
+                ? 'text-primary font-semibold'
+                : 'text-content-muted hover:text-content-primary font-medium'
+            }`}
+          >
+            <Trophy className="w-5 h-5 shrink-0" />
+            <span className="text-[10px] leading-tight truncate max-w-full px-1">
+              {isRtl ? 'السحوبات' : 'Draws'}
+            </span>
+          </Link>
+        )}
 
         {/* Tab 3: Learning (1 word) */}
         <Link

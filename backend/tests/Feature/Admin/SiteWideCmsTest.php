@@ -32,14 +32,14 @@ class SiteWideCmsTest extends TestCase
         return [$admin, ['Authorization' => "Bearer {$token}"]];
     }
 
-    public function test_public_site_wide_endpoint_returns_all_20_sections(): void
+    public function test_public_site_wide_endpoint_returns_all_21_sections(): void
     {
         $response = $this->getJson('/api/v1/content/site-wide');
 
         $response->assertStatus(200);
         $sections = $response->json('data.sections');
         $this->assertIsArray($sections);
-        $this->assertCount(20, $sections);
+        $this->assertCount(21, $sections);
 
         // Verify key site-wide sections exist
         $this->assertArrayHasKey('site_shell', $sections);
@@ -51,6 +51,7 @@ class SiteWideCmsTest extends TestCase
         $this->assertArrayHasKey('checkout_cart', $sections);
         $this->assertArrayHasKey('search_page', $sections);
         $this->assertArrayHasKey('system_notices', $sections);
+        $this->assertArrayHasKey('feature_toggles', $sections);
 
         // Check defaults
         $this->assertTrue($sections['site_shell']['ticker_enabled']);
@@ -78,13 +79,13 @@ class SiteWideCmsTest extends TestCase
         $this->assertEquals('This Lesson Part Is Locked', $sections['lesson_player']['paywall_headline_en']);
     }
 
-    public function test_public_landing_endpoint_with_scope_all_returns_all_20_sections(): void
+    public function test_public_landing_endpoint_with_scope_all_returns_all_21_sections(): void
     {
         $response = $this->getJson('/api/v1/content/landing?scope=all');
 
         $response->assertStatus(200);
         $sections = $response->json('data.sections');
-        $this->assertCount(20, $sections);
+        $this->assertCount(21, $sections);
     }
 
     public function test_admin_can_read_all_site_wide_sections_with_scope_all(): void
@@ -94,7 +95,7 @@ class SiteWideCmsTest extends TestCase
         $response = $this->withHeaders($headers)->getJson('/api/v1/admin/cms/landing?scope=all');
         $response->assertStatus(200);
         $sections = $response->json('data.sections');
-        $this->assertCount(20, $sections);
+        $this->assertCount(21, $sections);
     }
 
     public function test_admin_can_update_site_shell_and_checkout_cart_sections(): void

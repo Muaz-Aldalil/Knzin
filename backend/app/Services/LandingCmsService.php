@@ -39,6 +39,7 @@ class LandingCmsService
         'checkout_cart',
         'search_page',
         'system_notices',
+        'feature_toggles',
     ];
 
     public const ALL_SECTIONS = [
@@ -62,6 +63,7 @@ class LandingCmsService
         'checkout_cart',
         'search_page',
         'system_notices',
+        'feature_toggles',
     ];
 
     /**
@@ -184,7 +186,7 @@ class LandingCmsService
     }
 
     /**
-     * Get all 20 site-wide CMS sections covering the entire application.
+     * Get all 21 site-wide CMS sections covering the entire application.
      */
     public function getAllCmsSections(): array
     {
@@ -552,12 +554,12 @@ class LandingCmsService
                 'section_badge_en' => 'Certified Training Curricula',
                 'section_title_ar' => 'المناهج والدورات التدريبية المعتمدة',
                 'section_title_en' => 'Certified Curricula & Courses',
-                'section_subtitle_ar' => 'اختر الدورة المهنية التي تناسب طموحك — الجزء بـ $2 (تذكرة سحب واحدة) أو الكورس كامل 6 أجزاء بـ $10 (12 تذكرة سحب).',
-                'section_subtitle_en' => 'Choose the course that fits your ambition — $2 per part (1 draw ticket) or $10 for the full 6-part bundle (12 draw tickets).',
+                'section_subtitle_ar' => 'اختر الدورة المهنية التي تناسب طموحك — الجزء بـ $2 أو الكورس كامل 6 أجزاء بـ $10.',
+                'section_subtitle_en' => 'Choose the course that fits your ambition — $2 per part or $10 for the full 6-part bundle.',
                 'featured_course_id' => null,
                 'show_bundle_discount_badge' => true,
-                'bundle_badge_text_ar' => 'الكورس كامل 6 أجزاء بـ $10 + 12 تذكرة سحب',
-                'bundle_badge_text_en' => 'Full 6-Part Course for $10 + 12 Draw Tickets',
+                'bundle_badge_text_ar' => 'الكورس كامل 6 أجزاء بـ $10',
+                'bundle_badge_text_en' => 'Full 6-Part Course for $10',
                 'show_category_filter' => true,
                 'all_filter_label_ar' => 'جميع الدورات',
                 'all_filter_label_en' => 'All Courses',
@@ -615,12 +617,12 @@ class LandingCmsService
             ],
             'referral_faq' => [
                 'is_visible' => true,
-                'badge_ar' => 'الأسئلة الشائعة والضمانات القانونية',
-                'badge_en' => 'FAQ & Legal Guarantees',
-                'title_ar' => 'الأسئلة الشائعة حول كنزين ونظام الجوائز',
-                'title_en' => 'Frequently Asked Questions About KNZiN & Rewards',
-                'subtitle_ar' => 'نوضح لك طبيعة المنصة التعليمية، وكيفية عمل السحوبات الترويجية المرخصة، وضمانات تسليم الجوائز.',
-                'subtitle_en' => 'Understand our educational model, licensed promotional draws, and verified prize delivery.',
+                'badge_ar' => 'الأسئلة الشائعة',
+                'badge_en' => 'FAQ',
+                'title_ar' => 'الأسئلة الشائعة حول كنزين',
+                'title_en' => 'Frequently Asked Questions About KNZiN',
+                'subtitle_ar' => 'إجابات واضحة حول المنصة التعليمية، والوصول للمواد، والتحميل.',
+                'subtitle_en' => 'Clear answers about the learning platform, material access, and downloads.',
                 'items' => [
                     [
                         'id' => 'faq-1',
@@ -1185,6 +1187,20 @@ class LandingCmsService
                 'error_home_btn_ar' => 'الرئيسية',
                 'error_home_btn_en' => 'Go Home',
                 'is_visible' => true,
+            ],
+
+            // Learner-facing feature visibility switchboard (presentation-only).
+            // All flags default false: sections stay hidden until explicitly activated
+            // from the admin Features page. Backend machinery is unaffected.
+            'feature_toggles' => [
+                'draws_section' => false,
+                'draws_showcase' => false,
+                'last_three_winners' => false,
+                'last_ten_winners' => false,
+                'referral' => false,
+                'tickets' => false,
+                'tickets_from_courses' => false,
+                'news_belt' => false,
             ],
 
             default => [],

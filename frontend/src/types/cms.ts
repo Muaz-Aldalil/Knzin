@@ -472,13 +472,25 @@ export type CmsSectionName =
   | 'learner_dashboard'
   | 'checkout_cart'
   | 'search_page'
-  | 'system_notices';
+  | 'system_notices'
+  | 'feature_toggles';
 
 export interface CmsSectionEnvelope<T = unknown> {
   section: string;
   content: T;
   updated_at: string | null;
   updated_by_user_id: string | null;
+}
+
+export interface FeatureTogglesSectionContent {
+  draws_section: boolean;
+  draws_showcase: boolean;
+  last_three_winners: boolean;
+  last_ten_winners: boolean;
+  referral: boolean;
+  tickets: boolean;
+  tickets_from_courses: boolean;
+  news_belt: boolean;
 }
 
 export interface PublicLandingCmsData {
@@ -503,6 +515,7 @@ export interface PublicLandingCmsData {
     checkout_cart?: CheckoutCartSectionContent;
     search_page?: SearchPageSectionContent;
     system_notices?: SystemNoticesSectionContent;
+    feature_toggles?: FeatureTogglesSectionContent;
   };
 }
 
@@ -528,5 +541,6 @@ export interface SiteWideCmsData {
     checkout_cart: CheckoutCartSectionContent;
     search_page: SearchPageSectionContent;
     system_notices: SystemNoticesSectionContent;
+    feature_toggles: FeatureTogglesSectionContent;
   };
 }

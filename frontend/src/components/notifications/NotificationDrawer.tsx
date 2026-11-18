@@ -20,6 +20,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { NotificationItem } from './NotificationItem';
 import { NotificationPreferencesModal } from './NotificationPreferencesModal';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import type { NotificationScope } from '@/types/notification';
 
 interface NotificationDrawerProps {
@@ -90,6 +91,13 @@ export function NotificationDrawer({
     markAllAsRead,
     isMarkingAllRead,
   } = useNotifications(1, 15, filter, true, isOpen, currentScope);
+
+  // Presentation-level visibility switchboard: prize-draw promo items hide
+  // while the draws section is deactivated (backend keeps dispatching).
+  const featureFlags = useFeatureFlags();
+  const visibleNotifications = featureFlags.draws_section
+    ? notifications
+    : notifications.filter((n) => n.category !== 'prize_draw_promotions');
 
   useEffect(() => {
     if (adminUnreadCount > 0 && !hasAdminUnread) {
@@ -308,7 +316,7 @@ export function NotificationDrawer({
                   {isRtl ? 'جاري تحميل الإشعارات...' : 'Loading notifications...'}
                 </span>
               </div>
-            ) : notifications.length === 0 ? (
+            ) : visibleNotifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
                 <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground mb-3">
                   <BellOff className="w-6 h-6" />
@@ -337,7 +345,7 @@ export function NotificationDrawer({
                 </p>
               </div>
             ) : (
-              notifications.map((item) => (
+              visibleNotifications.map((item) => (
                 <NotificationItem
                   key={item.id}
                   notification={item}

@@ -2,8 +2,18 @@
 
 import { useLocale } from 'next-intl';
 import { ShieldCheck, AlertCircle } from 'lucide-react';
+import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 export const CANONICAL_LEGAL_SHIELD = "أوافق على الشروط والأحكام وسياسة الخصوصية، وأقر بأنني أقوم بشراء محتوى رقمي تعليمي، وأن تذكرة السحب المرفقة هي هدية ترويجية مجانية غير مستردة أو قابلة للتبديل";
+
+/**
+ * Feature 042 display variant: identical digital-goods consent without the
+ * draw-ticket clause. Shown only while course-attached tickets are deactivated.
+ * IMPORTANT: this is presentation-only — the order payload (useCheckout) always
+ * submits CANONICAL_LEGAL_SHIELD, which the backend CreateOrderRequest validates
+ * verbatim and stores as the legal declaration on every order.
+ */
+const DIGITAL_GOODS_LEGAL_SHIELD_AR = "أوافق على الشروط والأحكام وسياسة الخصوصية، وأقر بأنني أقوم بشراء محتوى رقمي تعليمي";
 
 interface LegalShieldCheckboxProps {
   checked: boolean;
@@ -17,6 +27,10 @@ export default function LegalShieldCheckbox({
   error,
 }: LegalShieldCheckboxProps) {
   const locale = useLocale();
+  // Feature 042: ticket clause hides from the displayed acknowledgment while
+  // course-attached tickets are deactivated; the submitted text stays canonical.
+  const featureFlags = useFeatureFlags();
+  const showTicketClause = featureFlags.tickets_from_courses === true;
 
   return (
     <div className={`p-4 rounded-xl border transition-colors ${
@@ -51,14 +65,16 @@ export default function LegalShieldCheckbox({
           </div>
           <p className="text-xs leading-relaxed text-content-secondary font-medium">
             {locale === 'ar' ? (
-              CANONICAL_LEGAL_SHIELD
-            ) : (
+              showTicketClause ? CANONICAL_LEGAL_SHIELD : DIGITAL_GOODS_LEGAL_SHIELD_AR
+            ) : showTicketClause ? (
               <>
                 <span>I agree to the Terms & Conditions and Privacy Policy, and acknowledge that I am purchasing educational digital content, and that any included promotional raffle ticket is a complimentary free gift that is non-refundable and non-exchangeable.</span>
                 <span className="block mt-1 text-[11px] text-content-muted font-normal">
                   (Iraqi Legal Declaration: « {CANONICAL_LEGAL_SHIELD} »)
                 </span>
               </>
+            ) : (
+              <span>I agree to the Terms & Conditions and Privacy Policy, and acknowledge that I am purchasing educational digital content.</span>
             )}
           </p>
         </div>
