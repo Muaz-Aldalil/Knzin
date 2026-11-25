@@ -42,6 +42,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:15,1');
     Route::post('/auth/otp/send', [AuthController::class, 'sendOtp'])->middleware('throttle:10,1');
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:15,1');
+    Route::get('/auth/google/config', [AuthController::class, 'googleConfig'])->middleware('throttle:120,1');
     Route::get('/auth/google/redirect', [AuthController::class, 'googleRedirect'])->middleware('throttle:30,1');
     Route::get('/auth/google/callback', [AuthController::class, 'googleCallback'])->middleware('throttle:30,1');
     Route::post('/auth/google/verify', [AuthController::class, 'googleVerifyToken'])->middleware('throttle:30,1');
@@ -182,6 +183,11 @@ Route::prefix('v1')->group(function () {
         Route::middleware('admin.capability:manage_platform_settings')->group(function () {
             Route::get('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'show']);
             Route::patch('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'update']);
+
+            // Protected-Owner-only Encrypted Stripe API Key Vault (strict owner email + security question + rate limit)
+            Route::get('/settings/payment-gateway', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'show']);
+            Route::put('/settings/payment-gateway', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'update'])
+                ->middleware('throttle:5,15');
 
             // Dedicated Financial, Course, Ticket, Draw & Traffic Analytics (Feature 030)
             Route::get('/analytics', [\App\Http\Controllers\Admin\AdminAnalyticsController::class, 'index']);

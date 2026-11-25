@@ -109,7 +109,7 @@ export default function HeaderHUD() {
   const { totalTickets } = useLearnerTickets({ summaryOnly: true });
 
   const router = useRouter();
-  const { user: authUser, token, logout, verifyGoogleCredential } = useAuth();
+  const { user: authUser, token, logout } = useAuth();
   const { isAdmin, capabilities } = useAdminAccess(token);
 
   const user = React.useMemo<AuthUser | null>(
@@ -209,11 +209,12 @@ export default function HeaderHUD() {
     setIsTicketsDrawerOpen(false);
   }, [pathname]);
 
-  // Handle Google OAuth 2.0 id_token redirect landing on http://localhost:3000/#id_token=...
+  // Handle Google OAuth 2.0 id_token redirect landing on root origin (/#id_token=...)
   useEffect(() => {
     if (
       typeof window === 'undefined' ||
       pathname.includes('/auth/login') ||
+      pathname.includes('/admin/login') ||
       !window.location.hash.includes('id_token=')
     ) {
       return;
@@ -247,26 +248,37 @@ export default function HeaderHUD() {
       return;
     }
 
-    // Same-window redirect: if initiated from a trusted origin, forward back to that origin's login handler
+    // Same-window redirect: always forward back to the originating learner/admin login handler
+    // so admin security-question challenges, error states, and post-login redirects are preserved.
     try {
-      if (rawState) {
-        const parsed = JSON.parse(rawState);
-        if (parsed?.origin && parsed.origin !== window.location.origin && isTrustedOAuthOrigin(parsed.origin)) {
-          const safeOrigin = new URL(parsed.origin).origin;
-          const targetLocale = parsed.locale === 'en' ? 'en' : 'ar';
-          const redirectQuery = parsed.redirect ? `?redirect=${encodeURIComponent(parsed.redirect)}` : '';
-          window.location.replace(
-            `${safeOrigin}/${targetLocale}/auth/login${redirectQuery}#id_token=${encodeURIComponent(idToken)}`
-          );
-          return;
-        }
+      const parsed = rawState ? JSON.parse(rawState) : null;
+      const targetLocale = parsed?.locale === 'en' ? 'en' : locale === 'en' ? 'en' : 'ar';
+      const safeReturnPath =
+        typeof parsed?.returnPath === 'string' && /^\/(ar|en)\/(auth|admin)\/login$/.test(parsed.returnPath)
+          ? parsed.returnPath
+          : `/${targetLocale}/auth/login`;
+      const redirectQuery =
+        typeof parsed?.redirect === 'string' && parsed.redirect.startsWith('/') && !parsed.redirect.startsWith('//')
+          ? `?redirect=${encodeURIComponent(parsed.redirect)}`
+          : '';
+      const candidateOrigin = typeof parsed?.origin === 'string' ? parsed.origin : window.location.origin;
+
+      if (isTrustedOAuthOrigin(candidateOrigin)) {
+        const safeOrigin = new URL(candidateOrigin).origin;
+        window.location.replace(
+          `${safeOrigin}${safeReturnPath}${redirectQuery}#id_token=${encodeURIComponent(idToken)}`
+        );
+        return;
       }
     } catch {
-      // Ignore state parse errors and verify directly
+      // Ignore state parse errors and fall back to local login handler
     }
 
-    void verifyGoogleCredential(idToken);
-  }, [locale, pathname, verifyGoogleCredential]);
+    const fallbackLocale = locale === 'en' ? 'en' : 'ar';
+    window.location.replace(
+      `${window.location.origin}/${fallbackLocale}/auth/login#id_token=${encodeURIComponent(idToken)}`
+    );
+  }, [locale, pathname]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;

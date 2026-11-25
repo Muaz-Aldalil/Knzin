@@ -39,6 +39,7 @@ class AdminSessionController extends Controller
                     'status' => $user->status,
                     'is_admin' => true,
                     'isAdmin' => true,
+                    'is_protected_owner' => $user->isProtectedOwner(),
                     'security_questions_count' => $user->adminSecurityQuestions()->count(),
                     'has_security_questions' => $user->adminSecurityQuestions()->count() >= 3,
                 ],

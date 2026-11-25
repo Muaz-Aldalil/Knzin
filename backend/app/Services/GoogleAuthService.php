@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Http\Middleware\SetApiLocale;
 use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -205,24 +208,65 @@ class GoogleAuthService
             $providerId = 'mock_sub_' . md5($email);
             $avatarUrl = 'https://ui-avatars.com/api/?name=' . urlencode($name);
         } else {
+            $isAr = SetApiLocale::isArabic(request());
+            $expectedClientId = trim((string) config('services.google.client_id', ''));
+
+            // Fail closed whenever real Google verification is invoked without a configured Client ID
+            if ($expectedClientId === '') {
+                Log::error('Google Sign-In failed: GOOGLE_CLIENT_ID is empty in backend configuration.');
+                $this->failGoogleNotConfigured();
+            }
+
             // 2. Real Google token verification via Google's tokeninfo endpoint
-            $response = Http::timeout(10)->get('https://oauth2.googleapis.com/tokeninfo', [
-                'id_token' => $idToken,
-            ]);
+            try {
+                $response = Http::timeout(10)->get('https://oauth2.googleapis.com/tokeninfo', [
+                    'id_token' => $idToken,
+                ]);
+            } catch (ConnectionException $e) {
+                Log::error('Google tokeninfo verification network/TLS error.', [
+                    'error' => $e->getMessage(),
+                ]);
+
+                throw new HttpResponseException(response()->json([
+                    'status' => 'fail',
+                    'code' => 'ERR_GOOGLE_AUTH_UNAVAILABLE',
+                    'message' => $isAr
+                        ? 'تعذّر الاتصال بخوادم Google للتحقق من حسابك حالياً. يرجى المحاولة مرة أخرى بعد لحظات.'
+                        : 'Unable to reach Google servers to verify your account right now. Please try again shortly.',
+                ], 503));
+            }
 
             if ($response->failed()) {
+                Log::warning('Google tokeninfo rejected ID token.', [
+                    'status' => $response->status(),
+                    'error' => $response->json('error'),
+                    'error_description' => $response->json('error_description'),
+                ]);
+
                 throw ValidationException::withMessages([
-                    'credential' => ['رمز المصادقة من Google غير صالح أو منتهي الصلاحية.'],
+                    'credential' => [
+                        $isAr
+                            ? 'رمز المصادقة من Google غير صالح أو منتهي الصلاحية.'
+                            : 'Google sign-in token is invalid or expired. Please try again.',
+                    ],
                 ]);
             }
 
             $payload = $response->json();
-            $expectedClientId = config('services.google.client_id');
 
-            // Verify audience matches our Client ID
-            if (!empty($expectedClientId) && ($payload['aud'] ?? '') !== $expectedClientId) {
+            // Verify audience strictly matches our configured backend Client ID
+            if (!is_array($payload) || ($payload['aud'] ?? '') !== $expectedClientId) {
+                Log::warning('Google ID token audience mismatch.', [
+                    'received_aud' => is_array($payload) ? ($payload['aud'] ?? null) : null,
+                    'expected_aud' => $expectedClientId,
+                ]);
+
                 throw ValidationException::withMessages([
-                    'credential' => ['معرّف تطبيق Google غير متطابق.'],
+                    'credential' => [
+                        $isAr
+                            ? 'معرّف تطبيق Google غير متطابق.'
+                            : 'Google application Client ID does not match server configuration.',
+                    ],
                 ]);
             }
 
@@ -230,7 +274,11 @@ class GoogleAuthService
             $iss = $payload['iss'] ?? '';
             if (!in_array($iss, ['accounts.google.com', 'https://accounts.google.com'], true)) {
                 throw ValidationException::withMessages([
-                    'credential' => ['جهة إصدار الرمز غير معتمدة من Google.'],
+                    'credential' => [
+                        $isAr
+                            ? 'جهة إصدار الرمز غير معتمدة من Google.'
+                            : 'Google token issuer is not trusted.',
+                    ],
                 ]);
             }
 
@@ -238,7 +286,11 @@ class GoogleAuthService
             $emailVerified = filter_var($payload['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
             if (!$emailVerified) {
                 throw ValidationException::withMessages([
-                    'credential' => ['البريد الإلكتروني لحساب Google غير مؤكد.'],
+                    'credential' => [
+                        $isAr
+                            ? 'البريد الإلكتروني لحساب Google غير مؤكد.'
+                            : 'Your Google account email address is not verified.',
+                    ],
                 ]);
             }
 

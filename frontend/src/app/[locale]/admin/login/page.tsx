@@ -122,6 +122,7 @@ function AdminLoginContent() {
   const [otpCode, setOtpCode] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleAvailable, setIsGoogleAvailable] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -863,14 +864,16 @@ function AdminLoginContent() {
               )}
             </button>
 
-            <div className="relative my-5 text-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border-subtle" />
+            {isGoogleAvailable && (
+              <div className="relative my-5 text-center">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-border-subtle" />
+                </div>
+                <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
+                  {isRtl ? 'أو دخول المشرفين عبر Google' : 'OR ADMIN SIGN IN WITH GOOGLE'}
+                </span>
               </div>
-              <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
-                {isRtl ? 'أو دخول المشرفين عبر Google' : 'OR ADMIN SIGN IN WITH GOOGLE'}
-              </span>
-            </div>
+            )}
 
             <GoogleIdentityButton
               onAdminChallenge={handleAdminGoogleChallenge}
@@ -880,6 +883,7 @@ function AdminLoginContent() {
                 }
               }}
               onError={(err) => setError(err)}
+              onAvailabilityChange={setIsGoogleAvailable}
             />
           </form>
         )}

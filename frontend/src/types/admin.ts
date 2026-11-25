@@ -18,6 +18,7 @@ export interface AdminUser {
   avatar_url?: string | null;
   avatarUrl?: string | null;
   status: 'active' | 'suspended';
+  is_protected_owner?: boolean;
 }
 
 export interface AdminSessionTelemetry {

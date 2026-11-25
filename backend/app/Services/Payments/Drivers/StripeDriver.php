@@ -7,19 +7,30 @@ namespace App\Services\Payments\Drivers;
 use App\Contracts\PaymentGatewayInterface;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
+use App\Services\Payments\StripeKeyVaultService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class StripeDriver implements PaymentGatewayInterface
 {
+    public function __construct(
+        private readonly ?StripeKeyVaultService $keyVault = null
+    ) {
+    }
+
+    private function vault(): StripeKeyVaultService
+    {
+        return $this->keyVault ?? app(StripeKeyVaultService::class);
+    }
+
     /**
      * Initialize a payment session with Stripe Checkout Sessions API.
      */
     public function initiatePayment(Order $order, PaymentTransaction $transaction, string $locale = 'ar'): array
     {
         $config = config('payments.gateways.stripe');
-        $secret = $config['secret'] ?? null;
+        $secret = $this->vault()->resolveSecretKey();
         $checkoutSessionUrl = $config['checkout_session_url'] ?? 'https://api.stripe.com/v1/checkout/sessions';
 
         if (empty($secret)) {
@@ -119,7 +130,7 @@ class StripeDriver implements PaymentGatewayInterface
     {
         $rawPayload = $request->getContent();
         $signatureHeader = (string) $request->header('Stripe-Signature', '');
-        $webhookSecret = config('payments.gateways.stripe.webhook_secret');
+        $webhookSecret = $this->vault()->resolveWebhookSecret();
 
         if (!is_string($webhookSecret) || trim($webhookSecret) === '') {
             return [
@@ -245,7 +256,7 @@ class StripeDriver implements PaymentGatewayInterface
     public function checkStatus(PaymentTransaction $transaction): string
     {
         $config = config('payments.gateways.stripe');
-        $secret = $config['secret'] ?? null;
+        $secret = $this->vault()->resolveSecretKey();
 
         if (empty($secret) || empty($transaction->gateway_transaction_id)) {
             return 'failed';

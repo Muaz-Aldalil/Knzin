@@ -2,15 +2,19 @@
 
 import { useLocale } from 'next-intl';
 import { useAdminSettings } from '@/hooks/admin/useAdminSettings';
+import { useAdminSession } from '@/hooks/admin/useAdminSession';
 import { SettingsForm } from '@/components/admin/SettingsForm';
+import { StripeKeyVaultCard } from '@/components/admin/StripeKeyVaultCard';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { getUserErrorMessage } from '@/lib/user-error';
 import { Loader2, Settings as SettingsIcon } from 'lucide-react';
 
 export default function AdminSettingsPage() {
   const { settings, isLoading, isError, error } = useAdminSettings();
+  const { user } = useAdminSession();
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const isProtectedOwner = user?.is_protected_owner === true;
 
   return (
     <AdminGuard requiredCapability="manage_platform_settings">
@@ -39,7 +43,10 @@ export default function AdminSettingsPage() {
             {getUserErrorMessage(error, locale, 'تعذّر تحميل الإعدادات حالياً. يرجى المحاولة مرة أخرى.', 'Failed to load settings. Please try again.', 'load')}
           </div>
         ) : settings ? (
-          <SettingsForm settings={settings} />
+          <div className="space-y-8">
+            <SettingsForm settings={settings} />
+            {isProtectedOwner && <StripeKeyVaultCard />}
+          </div>
         ) : null}
       </div>
     </AdminGuard>

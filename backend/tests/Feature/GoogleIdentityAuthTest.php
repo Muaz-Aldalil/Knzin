@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -221,5 +222,90 @@ class GoogleIdentityAuthTest extends TestCase
             ->assertJsonPath('data.requires_admin_questions', true)
             ->assertJsonPath('data.step', 'security_questions')
             ->assertJsonCount(3, 'data.questions');
+    }
+
+    public function test_google_config_exposes_runtime_client_id_without_leaking_secret(): void
+    {
+        config([
+            'services.google.client_id' => $this->clientId,
+            'services.google.client_secret' => 'super_secret_should_never_leak',
+        ]);
+
+        $response = $this->getJson('/api/v1/auth/google/config');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.enabled', true)
+            ->assertJsonPath('data.client_id', $this->clientId)
+            ->assertJsonMissing(['client_secret' => 'super_secret_should_never_leak']);
+
+        config(['services.google.client_id' => '']);
+
+        $disabledRes = $this->getJson('/api/v1/auth/google/config');
+
+        $disabledRes->assertStatus(200)
+            ->assertJsonPath('data.enabled', false)
+            ->assertJsonPath('data.client_id', null);
+    }
+
+    public function test_google_verify_fails_closed_when_backend_client_id_is_empty(): void
+    {
+        config(['services.google.client_id' => '']);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'iss' => 'https://accounts.google.com',
+                'aud' => $this->clientId,
+                'sub' => 'google_sub_999',
+                'email' => 'attacker@gmail.com',
+                'email_verified' => 'true',
+            ], 200),
+        ]);
+
+        $response = $this->withHeader('X-Locale', 'en')
+            ->postJson('/api/v1/auth/google/verify', [
+                'credential' => 'valid_signed_google_jwt_token',
+            ]);
+
+        $response->assertStatus(503)
+            ->assertJsonPath('status', 'fail')
+            ->assertJsonPath('code', 'ERR_GOOGLE_AUTH_UNAVAILABLE');
+
+        Http::assertNothingSent();
+        $this->assertNull(User::where('email', 'attacker@gmail.com')->first());
+    }
+
+    public function test_google_verify_returns_bilingual_errors_for_audience_mismatch_and_network_failure(): void
+    {
+        Http::fake([
+            'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'iss' => 'https://accounts.google.com',
+                'aud' => 'wrong_client_id.apps.googleusercontent.com',
+                'sub' => 'google_sub_123',
+                'email' => 'mismatch@gmail.com',
+                'email_verified' => 'true',
+            ], 200),
+        ]);
+
+        $mismatchRes = $this->withHeader('X-Locale', 'en')
+            ->postJson('/api/v1/auth/google/verify', [
+                'credential' => 'token_from_wrong_client',
+            ]);
+
+        $mismatchRes->assertStatus(422)
+            ->assertJsonPath('errors.credential.0', 'Google application Client ID does not match server configuration.');
+
+        Http::fake(static function () {
+            throw new ConnectionException('cURL error 28: Connection timed out');
+        });
+
+        $networkRes = $this->withHeader('X-Locale', 'en')
+            ->postJson('/api/v1/auth/google/verify', [
+                'credential' => 'token_when_google_unreachable',
+            ]);
+
+        $networkRes->assertStatus(503)
+            ->assertJsonPath('status', 'fail')
+            ->assertJsonPath('code', 'ERR_GOOGLE_AUTH_UNAVAILABLE');
     }
 }

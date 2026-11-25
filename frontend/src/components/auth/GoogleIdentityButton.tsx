@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocale } from 'next-intl';
 import { useAuth, type VerifyOtpResult } from '@/hooks/useAuth';
-import { ApiError, getApiBaseUrl } from '@/lib/api-client';
+import { apiClient, getApiBaseUrl } from '@/lib/api-client';
 import { getUserErrorMessage } from '@/lib/user-error';
 import { isTrustedOAuthOrigin } from '@/lib/safe-url';
 import { Loader2 } from 'lucide-react';
@@ -14,6 +14,7 @@ interface GoogleIdentityButtonProps {
   onSuccess?: (result?: VerifyOtpResult) => void;
   onAdminChallenge?: (challenge: VerifyOtpResult) => void;
   onError?: (errorMessage: string) => void;
+  onAvailabilityChange?: (available: boolean) => void;
   mockEmail?: string;
 }
 
@@ -49,7 +50,44 @@ declare global {
   }
 }
 
-const DEFAULT_CLIENT_ID = '118096304294-3vikmbr2diolhadj2q6lbo4647umueav.apps.googleusercontent.com';
+interface GoogleAuthRuntimeConfig {
+  enabled: boolean;
+  client_id: string | null;
+}
+
+let cachedGoogleClientIdPromise: Promise<string | null> | null = null;
+
+/**
+ * Resolve the authoritative Google OAuth Client ID from the backend runtime config
+ * (`backend/.env` GOOGLE_CLIENT_ID), falling back only to build-time NEXT_PUBLIC_GOOGLE_CLIENT_ID
+ * if the config request transiently fails. Never falls back to a hardcoded staging Client ID.
+ */
+function resolveRuntimeGoogleClientId(): Promise<string | null> {
+  const buildTimeClientId = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim() || null;
+
+  if (typeof window === 'undefined') {
+    return Promise.resolve(buildTimeClientId);
+  }
+
+  if (!cachedGoogleClientIdPromise) {
+    cachedGoogleClientIdPromise = apiClient<GoogleAuthRuntimeConfig>('/auth/google/config')
+      .then((res) => {
+        if (res && typeof res.client_id === 'string' && res.client_id.trim()) {
+          return res.client_id.trim();
+        }
+        if (res && res.enabled === false) {
+          return null;
+        }
+        return buildTimeClientId;
+      })
+      .catch(() => {
+        cachedGoogleClientIdPromise = null;
+        return buildTimeClientId;
+      });
+  }
+
+  return cachedGoogleClientIdPromise;
+}
 
 export default function GoogleIdentityButton({
   className = '',
@@ -57,6 +95,7 @@ export default function GoogleIdentityButton({
   onSuccess,
   onAdminChallenge,
   onError,
+  onAvailabilityChange,
   mockEmail,
 }: GoogleIdentityButtonProps) {
   const locale = useLocale();
@@ -65,12 +104,32 @@ export default function GoogleIdentityButton({
 
   const [isLoading, setIsLoading] = useState(false);
   const [isGsiLoaded, setIsGsiLoaded] = useState(false);
+  const [clientId, setClientId] = useState<string | null>(null);
+  const [isConfigResolved, setIsConfigResolved] = useState<boolean>(Boolean(mockEmail));
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const initializedRef = useRef(false);
+  const initializedClientIdRef = useRef<string | null>(null);
   const lastWidthRef = useRef<number>(0);
 
-  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
+  useEffect(() => {
+    if (mockEmail) {
+      setIsConfigResolved(true);
+      onAvailabilityChange?.(true);
+      return;
+    }
+
+    let cancelled = false;
+    void resolveRuntimeGoogleClientId().then((resolved) => {
+      if (cancelled) return;
+      setClientId(resolved);
+      setIsConfigResolved(true);
+      onAvailabilityChange?.(Boolean(resolved));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mockEmail, onAvailabilityChange]);
 
   const handleCredentialResponse = useCallback(
     async (response: { credential: string }) => {
@@ -101,7 +160,7 @@ export default function GoogleIdentityButton({
         setIsLoading(false);
       }
     },
-    [isRtl, onAdminChallenge, onError, onSuccess, verifyGoogleCredential]
+    [locale, onAdminChallenge, onError, onSuccess, verifyGoogleCredential]
   );
 
   const renderGoogleButton = useCallback(() => {
@@ -134,9 +193,10 @@ export default function GoogleIdentityButton({
     setIsGsiLoaded(true);
   }, [locale]);
 
-  // Initialize Google Identity Services (skip iframe on local/tunnel origins where redirect_uri OAuth2 flow is used)
+  // Initialize Google Identity Services once the authoritative backend Client ID is resolved
+  // (skip iframe on local/tunnel origins where redirect_uri OAuth2 flow is used)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !isConfigResolved || !clientId) return;
     const host = window.location.hostname;
     if (
       host === 'localhost' ||
@@ -149,8 +209,8 @@ export default function GoogleIdentityButton({
     const setupGsi = () => {
       if (!window.google?.accounts?.id || !containerRef.current) return;
 
-      if (!initializedRef.current) {
-        initializedRef.current = true;
+      if (initializedClientIdRef.current !== clientId) {
+        initializedClientIdRef.current = clientId;
         window.google.accounts.id.initialize({
           client_id: clientId,
           callback: handleCredentialResponse,
@@ -187,7 +247,7 @@ export default function GoogleIdentityButton({
         script.removeEventListener('load', setupGsi);
       }
     };
-  }, [clientId, handleCredentialResponse, renderGoogleButton]);
+  }, [clientId, isConfigResolved, handleCredentialResponse, renderGoogleButton]);
 
   // Handle container resize (orientation change, window resize)
   useEffect(() => {
@@ -312,6 +372,15 @@ export default function GoogleIdentityButton({
 
     if (typeof window === 'undefined') return;
 
+    if (!clientId) {
+      onError?.(
+        isRtl
+          ? 'تسجيل الدخول عبر Google غير متاح حالياً. يرجى تسجيل الدخول بالبريد الإلكتروني.'
+          : 'Google sign-in is currently unavailable. Please sign in with your email.'
+      );
+      return;
+    }
+
     const host = window.location.hostname;
     const isLocalOrTunnel =
       host === 'localhost' ||
@@ -322,10 +391,16 @@ export default function GoogleIdentityButton({
       ? 'http://localhost:3000'
       : window.location.origin;
 
+    const currentPath = window.location.pathname || '';
+    const returnPath = currentPath.includes('/admin/login')
+      ? `/${locale}/admin/login`
+      : `/${locale}/auth/login`;
+
     const nonce = `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
     const statePayload = JSON.stringify({
       origin: window.location.origin,
       locale,
+      returnPath,
       redirect: redirectUrl || '',
     });
 
@@ -343,6 +418,10 @@ export default function GoogleIdentityButton({
     setIsLoading(true);
     window.location.href = oauthUrl;
   };
+
+  if (isConfigResolved && !clientId && !mockEmail) {
+    return null;
+  }
 
   return (
     <div
@@ -366,12 +445,12 @@ export default function GoogleIdentityButton({
         }`}
       />
 
-      {/* Beautiful Fallback Button while script loads or if blocked by ad-blocker */}
+      {/* Fallback Button while script loads, during runtime config resolution, or if GSI is blocked */}
       {!isGsiLoaded && (
         <button
           type="button"
           onClick={handleFallbackClick}
-          disabled={isLoading}
+          disabled={isLoading || (!isConfigResolved && !mockEmail)}
           className="w-full py-3 px-4 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary font-semibold text-sm transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">

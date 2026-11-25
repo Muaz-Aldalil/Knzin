@@ -408,6 +408,22 @@ class AuthController extends ApiController
     }
 
     /**
+     * Expose public Google Identity Services client configuration so the frontend
+     * always matches backend GOOGLE_CLIENT_ID without hardcoded build-time fallbacks.
+     */
+    public function googleConfig(): JsonResponse
+    {
+        $clientId = trim((string) config('services.google.client_id', ''));
+
+        return $this->successResponse([
+            'enabled' => $clientId !== '',
+            'client_id' => $clientId !== '' ? $clientId : null,
+        ], Response::HTTP_OK, [
+            'Cache-Control' => 'public, max-age=60, stale-while-revalidate=300',
+        ]);
+    }
+
+    /**
      * Redirect to Google OAuth consent screen or local mock callback.
      */
     public function googleRedirect(Request $request): RedirectResponse
@@ -480,10 +496,12 @@ class AuthController extends ApiController
         $token = $validated['credential'] ?? $validated['id_token'] ?? null;
 
         if (!$token) {
+            $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
+
             return $this->failResponse(
                 'VALIDATION_ERROR',
-                'رمز التحقق من Google مطلوب.',
-                ['credential' => ['The credential field is required.']],
+                $isAr ? 'رمز التحقق من Google مطلوب.' : 'Google verification credential is required.',
+                ['credential' => [$isAr ? 'حقل رمز التحقق من Google مطلوب.' : 'The credential field is required.']],
                 Response::HTTP_UNPROCESSABLE_ENTITY
             );
         }

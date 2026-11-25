@@ -202,4 +202,41 @@ describe('Authentication Flow & Invariants', () => {
       'Learner auth login page must redirect registered Admin devices to /admin/login unless ?mode=learner is passed'
     );
   });
+
+  it('GoogleIdentityButton uses runtime /auth/google/config without hardcoded Render Client ID, preserves admin fallback redirects, and VPS deploy templates use valid knzin.com GSI origins', () => {
+    const googleIdentityBtn = fs.readFileSync(path.resolve(__dirname, '../components/auth/GoogleIdentityButton.tsx'), 'utf8');
+    const headerHud = fs.readFileSync(path.resolve(__dirname, '../components/layout/HeaderHUD.tsx'), 'utf8');
+    const hostingerDoc = fs.readFileSync(path.resolve(__dirname, '../../../HOSTINGER_DEPLOYMENT.md'), 'utf8');
+    const backendEnvExample = fs.readFileSync(path.resolve(__dirname, '../../../backend/.env.example'), 'utf8');
+    const frontendEnvExample = fs.readFileSync(path.resolve(__dirname, '../../../frontend/.env.example'), 'utf8');
+
+    assert.ok(
+      !googleIdentityBtn.includes('DEFAULT_CLIENT_ID') &&
+        !googleIdentityBtn.includes('118096304294-3vikmbr2diolhadj2q6lbo4647umueav'),
+      'GoogleIdentityButton must not hardcode the Render staging Client ID fallback'
+    );
+    assert.ok(
+      googleIdentityBtn.includes("'/auth/google/config'") &&
+        googleIdentityBtn.includes('returnPath'),
+      'GoogleIdentityButton must resolve authoritative Client ID from /auth/google/config and include returnPath in fallback OAuth state'
+    );
+    assert.ok(
+      headerHud.includes("pathname.includes('/admin/login')") &&
+        headerHud.includes('safeReturnPath'),
+      'HeaderHUD must ignore /admin/login #id_token hashes and forward root fallback redirects back to the originating learner or admin login route'
+    );
+    assert.ok(
+      !hostingerDoc.includes('GOOGLE_REDIRECT_URI="${FRONTEND_URL}/api/auth/callback/google"') &&
+        !hostingerDoc.includes('https://yourdomain.com/api/auth/callback/google') &&
+        !backendEnvExample.includes('/api/auth/callback/google'),
+      'HOSTINGER_DEPLOYMENT.md and backend/.env.example must not configure the non-existent /api/auth/callback/google route'
+    );
+    assert.ok(
+      hostingerDoc.includes('https://knzin.com') &&
+        hostingerDoc.includes('https://www.knzin.com') &&
+        backendEnvExample.includes('https://knzin.com') &&
+        frontendEnvExample.includes('NEXT_PUBLIC_SITE_URL=https://knzin.com'),
+      'Deployment templates and Hostinger guide must align with https://knzin.com'
+    );
+  });
 });

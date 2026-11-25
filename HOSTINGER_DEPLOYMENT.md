@@ -21,15 +21,15 @@ APP_DEBUG=false
 APP_TIMEZONE=UTC
 
 # --- Domain Mode ---
-# If using Subdomain (api.yourdomain.com for Backend + yourdomain.com for Frontend):
-APP_URL=https://api.yourdomain.com
-FRONTEND_URL=https://yourdomain.com
-CORS_ALLOWED_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+# Single-Domain on Hostinger VPS where Nginx proxies /api & /storage (Recommended — zero CORS):
+APP_URL=https://knzin.com
+FRONTEND_URL=https://knzin.com
+CORS_ALLOWED_ORIGINS=https://knzin.com,https://www.knzin.com
 
-# (Or if using Single-Domain on Hostinger VPS where Nginx proxies /api & /storage):
-# APP_URL=https://yourdomain.com
-# FRONTEND_URL=https://yourdomain.com
-# CORS_ALLOWED_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+# (Or if using a dedicated API Subdomain — api.knzin.com for Backend + knzin.com for Frontend):
+# APP_URL=https://api.knzin.com
+# FRONTEND_URL=https://knzin.com
+# CORS_ALLOWED_ORIGINS=https://knzin.com,https://www.knzin.com
 
 # --- Hostinger MySQL Database ---
 DB_CONNECTION=mysql
@@ -45,11 +45,11 @@ DB_PASSWORD=YOUR_STRONG_MYSQL_PASSWORD
 QUEUE_CONNECTION=database
 QUEUE_WORK_VIA_SCHEDULER=false
 
-# --- Google Auth (Untouched) ---
+# --- Google Auth (Single Runtime Source of Truth via GET /api/v1/auth/google/config) ---
 GOOGLE_AUTH_MOCK=false
 GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_CLIENT_SECRET
-GOOGLE_REDIRECT_URI="${FRONTEND_URL}/api/auth/callback/google"
+GOOGLE_REDIRECT_URI="${FRONTEND_URL}"
 
 # --- Gmail / Google Workspace SMTP ---
 MAIL_MAILER=smtp
@@ -75,17 +75,18 @@ STRIPE_CURRENCY=usd
 Create `frontend/.env.production` before running `npm run build`:
 
 ```ini
-NEXT_PUBLIC_SITE_URL=https://yourdomain.com
+NEXT_PUBLIC_SITE_URL=https://knzin.com
 
-# Subdomain Mode (when Backend is at https://api.yourdomain.com):
-NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api/v1
-BACKEND_API_URL=https://api.yourdomain.com
+# Single-Domain Mode on Hostinger VPS where Nginx proxies /api/v1 & /storage (Recommended — zero CORS):
+NEXT_PUBLIC_API_URL=/api/v1
+BACKEND_API_URL=http://127.0.0.1:8000
 
-# (Or Single-Domain Mode on Hostinger VPS where Nginx proxies /api/v1 & /storage):
-# NEXT_PUBLIC_API_URL=/api/v1
-# BACKEND_API_URL=http://127.0.0.1:8000
+# (Or Subdomain Mode when Backend is at https://api.knzin.com):
+# NEXT_PUBLIC_API_URL=https://api.knzin.com/api/v1
+# BACKEND_API_URL=https://api.knzin.com
 
-# Google OAuth Client ID (must match backend GOOGLE_CLIENT_ID)
+# Google OAuth (Frontend reads authoritative GOOGLE_CLIENT_ID at runtime from /api/v1/auth/google/config)
+NEXT_PUBLIC_ENABLE_GOOGLE_AUTH=true
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com
 ```
 
@@ -142,13 +143,13 @@ sudo chmod -R 775 /var/www/knzin/backend/storage /var/www/knzin/backend/bootstra
 ```bash
 # 1. Nginx
 sudo cp /var/www/knzin/deploy/hostinger/nginx-knzin.conf /etc/nginx/sites-available/knzin.conf
-# Replace yourdomain.com in /etc/nginx/sites-available/knzin.conf with your actual domain
+# Verify server_name matches knzin.com www.knzin.com in /etc/nginx/sites-available/knzin.conf
 sudo ln -sf /etc/nginx/sites-available/knzin.conf /etc/nginx/sites-enabled/knzin.conf
 sudo nginx -t && sudo systemctl reload nginx
 
-# 2. Free SSL via Certbot
+# 2. Free SSL via Certbot (Mandatory for Google Sign-In)
 sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com -d api.yourdomain.com
+sudo certbot --nginx -d knzin.com -d www.knzin.com
 
 # 3. Supervisor Queue Worker
 sudo cp /var/www/knzin/deploy/hostinger/supervisor-knzin-worker.conf /etc/supervisor/conf.d/knzin-worker.conf
@@ -192,8 +193,21 @@ sudo supervisorctl start knzin-worker:*
 
 ---
 
-## 4. Google OAuth Authorized Redirect URIs Check (Untouched Code, New Domain)
+## 4. Google OAuth Console Checklist (`knzin.com` — Mandatory Before Testing Google Sign-In)
 
-When moving to your new Hostinger domain, remember to add your new domain in **Google Cloud Console -> APIs & Services -> Credentials -> OAuth 2.0 Client ID**:
-- **Authorized JavaScript origins**: `https://yourdomain.com`
-- **Authorized redirect URIs**: `https://yourdomain.com/api/auth/callback/google`
+KNZiN uses **Google Identity Services (GSI)** verified server-side at `POST /api/v1/auth/google/verify` (with runtime Client ID sync via `GET /api/v1/auth/google/config`). It does **not** use `/api/auth/callback/google`.
+
+In **Google Cloud Console -> APIs & Services -> Credentials -> Your OAuth 2.0 Client ID**:
+1. **Authorized JavaScript origins** *(exact origins, HTTPS only, no trailing slash)*:
+   - `https://knzin.com`
+   - `https://www.knzin.com`
+   - *(Keep `https://knzin-test.onrender.com` if you still use the Render test deployment)*
+2. **Authorized redirect URIs** *(used by the fallback Google button when GSI is blocked)*:
+   - `https://knzin.com`
+   - `https://www.knzin.com`
+3. **OAuth consent screen -> Publishing status**:
+   - Set to **In production** (otherwise only emails listed under Test users can sign in).
+4. **Refresh Laravel Config Cache on the VPS after editing `backend/.env`**:
+   ```bash
+   cd /var/www/knzin/backend && php artisan config:clear && php artisan config:cache
+   ```
