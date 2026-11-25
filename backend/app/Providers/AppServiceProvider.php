@@ -69,6 +69,13 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Shared 5-attempts-per-15-minute brute-force budget across Stripe key rotation & gateway pause/resume
+        RateLimiter::for('stripe-vault-mutation', function ($request) {
+            $ownerKey = $request->user()?->id ?: $request->ip();
+
+            return Limit::perMinutes(15, 5)->by('stripe_vault:' . $ownerKey);
+        });
+
         \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(function ($accessToken, bool $isValid): bool {
             if (!$isValid) {
                 return false;

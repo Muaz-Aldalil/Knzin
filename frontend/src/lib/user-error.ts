@@ -343,6 +343,12 @@ const KNOWN_CODE_COPY: Record<string, { ar: string; en: string; category: UserEr
     ar: 'تسجيل الدخول عبر Google غير متاح حالياً. يرجى تسجيل الدخول عبر رمز التحقق بالبريد الإلكتروني.',
     en: 'Google sign-in is currently unavailable. Please sign in with your email verification code.',
   },
+  ERR_PAYMENTS_PAUSED: {
+    category: 'system',
+    retryable: false,
+    ar: 'بوابة الدفع متوقفة مؤقتاً للصيانة. يرجى المحاولة لاحقاً.',
+    en: 'Payments are temporarily paused for maintenance. Please try again later.',
+  },
   ERR_PAYLOAD_TOO_LARGE: {
     category: 'payload_too_large',
     retryable: false,

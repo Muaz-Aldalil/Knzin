@@ -4,23 +4,46 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\SetApiLocale;
 use App\Http\Requests\CreateOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Services\OrderService;
+use App\Services\Payments\StripeKeyVaultService;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckoutController extends ApiController
 {
     public function __construct(
-        protected OrderService $orderService
+        protected OrderService $orderService,
+        protected ?StripeKeyVaultService $keyVault = null
     ) {}
+
+    protected function vault(): StripeKeyVaultService
+    {
+        return $this->keyVault ?? app(StripeKeyVaultService::class);
+    }
 
     /**
      * Create a new pending order or replay existing idempotent order.
      */
     public function store(CreateOrderRequest $request): JsonResponse
     {
+        // Authoritative fresh DB check: block new order creation while Stripe gateway is paused
+        if ($this->vault()->isStripePaused(fresh: true)) {
+            $isAr = SetApiLocale::isArabic($request);
+            $msgAr = 'بوابة الدفع متوقفة مؤقتاً للصيانة. يرجى المحاولة لاحقاً.';
+            $msgEn = 'Payments are temporarily paused for maintenance. Please try again later.';
+
+            return response()->json([
+                'status' => 'fail',
+                'code' => 'ERR_PAYMENTS_PAUSED',
+                'message' => $isAr ? $msgAr : $msgEn,
+                'message_ar' => $msgAr,
+                'message_en' => $msgEn,
+            ], Response::HTTP_SERVICE_UNAVAILABLE);
+        }
+
         $data = $request->validated();
 
         // Authoritative server-side identity: if user is authenticated via Sanctum, use their verified email

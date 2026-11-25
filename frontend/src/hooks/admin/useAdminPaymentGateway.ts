@@ -21,6 +21,8 @@ export interface PaymentGatewayVaultStatus {
   mode: 'live' | 'test' | null;
   key_type: 'restricted' | 'standard' | null;
   key_last4: string | null;
+  is_paused: boolean;
+  paused_at: string | null;
   webhook_configured: boolean;
   webhook_url: string;
   last_verified_at: string | null;
@@ -33,6 +35,12 @@ export interface RotateStripeKeyPayload {
   question_index: number;
   security_answer: string;
   stripe_api_key: string;
+}
+
+export interface ToggleStripePausePayload {
+  question_index: number;
+  security_answer: string;
+  paused: boolean;
 }
 
 const VAULT_QUERY_KEY = ['admin', 'settings', 'payment-gateway'] as const;
@@ -48,7 +56,7 @@ export function useAdminPaymentGateway(enabled: boolean) {
     retry: false,
   });
 
-  const mutation = useMutation<PaymentGatewayVaultStatus, ApiError, RotateStripeKeyPayload>({
+  const rotateMutation = useMutation<PaymentGatewayVaultStatus, ApiError, RotateStripeKeyPayload>({
     mutationFn: (payload) =>
       apiClient<PaymentGatewayVaultStatus>('/admin/settings/payment-gateway', {
         method: 'PUT',
@@ -56,6 +64,19 @@ export function useAdminPaymentGateway(enabled: boolean) {
       }),
     onSuccess: (nextStatus) => {
       queryClient.setQueryData(VAULT_QUERY_KEY, nextStatus);
+      queryClient.invalidateQueries({ queryKey: ['payments', 'availability'] });
+    },
+  });
+
+  const pauseMutation = useMutation<PaymentGatewayVaultStatus, ApiError, ToggleStripePausePayload>({
+    mutationFn: (payload) =>
+      apiClient<PaymentGatewayVaultStatus>('/admin/settings/payment-gateway/pause', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (nextStatus) => {
+      queryClient.setQueryData(VAULT_QUERY_KEY, nextStatus);
+      queryClient.invalidateQueries({ queryKey: ['payments', 'availability'] });
     },
   });
 
@@ -65,7 +86,9 @@ export function useAdminPaymentGateway(enabled: boolean) {
     isError: query.isError,
     error: query.error,
     refetch: query.refetch,
-    rotateStripeKey: mutation.mutateAsync,
-    isRotating: mutation.isPending,
+    rotateStripeKey: rotateMutation.mutateAsync,
+    isRotating: rotateMutation.isPending,
+    toggleStripePause: pauseMutation.mutateAsync,
+    isTogglingPause: pauseMutation.isPending,
   };
 }

@@ -27,6 +27,9 @@ class PaymentGatewayCredential extends Model
         'webhook_secret_encrypted',
         'webhook_secret_last4',
         'is_active',
+        'is_paused',
+        'paused_at',
+        'paused_by_user_id',
         'last_verified_at',
         'updated_by_user_id',
     ];
@@ -40,6 +43,8 @@ class PaymentGatewayCredential extends Model
     {
         return [
             'is_active' => 'boolean',
+            'is_paused' => 'boolean',
+            'paused_at' => 'datetime',
             'last_verified_at' => 'datetime',
         ];
     }
@@ -47,5 +52,10 @@ class PaymentGatewayCredential extends Model
     public function updatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by_user_id');
+    }
+
+    public function pausedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'paused_by_user_id');
     }
 }

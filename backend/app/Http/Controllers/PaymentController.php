@@ -6,6 +6,7 @@ use App\Models\CourseEntitlement;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Services\Payments\PaymentGatewayManager;
+use App\Services\Payments\StripeKeyVaultService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -18,8 +19,26 @@ class PaymentController extends ApiController
 {
     public function __construct(
         protected PaymentGatewayManager $paymentManager,
-        protected \App\Services\OrderService $orderService
+        protected \App\Services\OrderService $orderService,
+        protected ?StripeKeyVaultService $keyVault = null
     ) {}
+
+    protected function vault(): StripeKeyVaultService
+    {
+        return $this->keyVault ?? app(StripeKeyVaultService::class);
+    }
+
+    /**
+     * Lightweight public payment pause indicator (zero key/configuration disclosure).
+     */
+    public function availability(): JsonResponse
+    {
+        $paused = $this->vault()->isStripePaused(fresh: false);
+
+        return $this->successResponse([
+            'payments_paused' => $paused,
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
 
     /**
      * Initiate a payment session with a supported gateway.
@@ -46,6 +65,25 @@ class PaymentController extends ApiController
 
         $gateway = $request->input('gateway');
         $locale = $request->input('locale', 'ar');
+
+        if ($gateway === 'stripe' && $this->vault()->isStripePaused(fresh: true)) {
+            $msgAr = 'بوابة الدفع متوقفة مؤقتاً للصيانة. يرجى المحاولة لاحقاً.';
+            $msgEn = 'Payments are temporarily paused for maintenance. Please try again later.';
+
+            return response()->json([
+                'success' => false,
+                'status' => 'fail',
+                'code' => 'ERR_PAYMENTS_PAUSED',
+                'message' => $locale === 'en' ? $msgEn : $msgAr,
+                'message_ar' => $msgAr,
+                'message_en' => $msgEn,
+                'error' => [
+                    'code' => 'ERR_PAYMENTS_PAUSED',
+                    'message' => $msgAr,
+                    'message_en' => $msgEn,
+                ],
+            ], Response::HTTP_SERVICE_UNAVAILABLE);
+        }
 
         if ($gateway === 'simulator' && (app()->isProduction() || !app()->environment('local', 'testing') || !config('payments.simulator_enabled', false))) {
             return response()->json([

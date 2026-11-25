@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
 use App\Http\Middleware\SetApiLocale;
+use App\Http\Requests\Admin\ToggleStripePauseRequest;
 use App\Http\Requests\Admin\UpdateStripeKeyRequest;
 use App\Services\Payments\StripeKeyVaultService;
 use App\Support\AdminCapabilities;
@@ -56,6 +57,31 @@ class AdminPaymentGatewayController extends ApiController
             questionIndex: (int) $request->input('question_index'),
             securityAnswer: (string) $request->input('security_answer'),
             rawApiKey: (string) $request->input('stripe_api_key'),
+            auditContext: $auditContext,
+            isAr: $isAr,
+            actorIp: $request->ip()
+        );
+
+        return $this->successResponse($status);
+    }
+
+    /**
+     * Pause or resume new Stripe checkout initiations behind Protected Owner + Security Question verification.
+     */
+    public function togglePause(ToggleStripePauseRequest $request): JsonResponse
+    {
+        if ($denied = $this->denyUnlessProtectedOwner($request)) {
+            return $denied;
+        }
+
+        $isAr = SetApiLocale::isArabic($request);
+        $auditContext = $request->auditContext(AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
+
+        $status = $this->keyVault->setStripePaused(
+            owner: $request->user(),
+            paused: (bool) $request->boolean('paused'),
+            questionIndex: (int) $request->input('question_index'),
+            securityAnswer: (string) $request->input('security_answer'),
             auditContext: $auditContext,
             isAr: $isAr,
             actorIp: $request->ip()

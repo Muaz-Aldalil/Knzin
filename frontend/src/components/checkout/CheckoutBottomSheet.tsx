@@ -2,16 +2,18 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from '@/i18n/routing';
-import { X, Ticket, Loader2 } from 'lucide-react';
+import { X, Ticket, Loader2, PauseCircle } from 'lucide-react';
 import LegalShieldCheckbox from './LegalShieldCheckbox';
 import { QuizAnswers } from './AntiPiracyQuizModal';
 import { PaymentGatewayType } from './PaymentGatewaySelector';
 import { useCheckout } from '@/hooks/useCheckout';
 import { useAuth } from '@/hooks/useAuth';
 import { getPreferredLoginPath } from '@/lib/admin/device';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, ApiError } from '@/lib/api-client';
+import { getUserErrorMessage } from '@/lib/user-error';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
@@ -58,6 +60,7 @@ export default function CheckoutBottomSheet({
 
   const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayType>('stripe');
   const [isInitiatingPayment, setIsInitiatingPayment] = useState(false);
+  const [paymentPausedError, setPaymentPausedError] = useState<string | null>(null);
   const isSubmittingRef = useRef<boolean>(false);
   const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState<string>(() => {
     return typeof crypto !== 'undefined' && crypto.randomUUID
@@ -68,6 +71,17 @@ export default function CheckoutBottomSheet({
   const { createOrder, isLoading, error: apiError } = useCheckout();
   const [mounted, setMounted] = useState(false);
 
+  const { data: availability } = useQuery<{ payments_paused: boolean }>({
+    queryKey: ['payments', 'availability'],
+    queryFn: () => apiClient<{ payments_paused: boolean }>('/payments/availability'),
+    enabled: isOpen,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
+  });
+
+  const paymentsPaused = availability?.payments_paused === true;
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -76,6 +90,7 @@ export default function CheckoutBottomSheet({
   useEffect(() => {
     if (isOpen) {
       isSubmittingRef.current = false;
+      setPaymentPausedError(null);
       setCheckoutIdempotencyKey(
         typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
@@ -187,7 +202,20 @@ export default function CheckoutBottomSheet({
           window.location.href = checkoutUrl;
           return;
         }
-      } catch (payErr) {
+      } catch (payErr: unknown) {
+        const apiErr = payErr instanceof ApiError ? payErr : null;
+        if (apiErr?.code === 'ERR_PAYMENTS_PAUSED') {
+          setPaymentPausedError(
+            getUserErrorMessage(
+              apiErr,
+              locale,
+              'بوابة الدفع متوقفة مؤقتاً للصيانة. يرجى المحاولة لاحقاً.',
+              'Payments are temporarily paused for maintenance. Please try again later.',
+              'checkout'
+            )
+          );
+          return;
+        }
         console.error('Failed to initiate payment gateway, navigating to summary:', payErr);
       } finally {
         setIsInitiatingPayment(false);
@@ -208,10 +236,11 @@ export default function CheckoutBottomSheet({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmittingRef.current || isLoading || isInitiatingPayment) {
+    if (isSubmittingRef.current || isLoading || isInitiatingPayment || paymentsPaused) {
       return;
     }
     setLegalError(null);
+    setPaymentPausedError(null);
 
     if (alreadyEntitled) {
       setLegalError(
@@ -313,10 +342,25 @@ export default function CheckoutBottomSheet({
             />
           </div>
 
+          {/* Paused Gateway Maintenance Notice */}
+          {paymentsPaused && (
+            <div
+              data-testid="checkout-payments-paused-notice"
+              className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle flex items-start gap-2.5 text-xs text-content-primary leading-relaxed"
+            >
+              <PauseCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <span>
+                {isRtl
+                  ? 'بوابة الدفع متوقفة مؤقتاً للصيانة. يرجى المحاولة لاحقاً.'
+                  : 'Payments are temporarily paused for maintenance. Please try again later.'}
+              </span>
+            </div>
+          )}
+
           {/* Global API Error */}
-          {apiError && (
+          {(paymentPausedError || apiError) && (
             <div className="p-3 rounded-xl bg-surface-secondary text-danger text-xs font-medium">
-              {apiError || t('checkoutFailed')}
+              {paymentPausedError || apiError || t('checkoutFailed')}
             </div>
           )}
 
@@ -324,10 +368,12 @@ export default function CheckoutBottomSheet({
           <button
             type="submit"
             data-testid="checkout-submit-button"
-            disabled={isLoading || isInitiatingPayment}
-            className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold text-sm transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+            disabled={isLoading || isInitiatingPayment || paymentsPaused}
+            className="w-full py-3.5 px-4 min-h-11 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold text-sm transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
           >
-            {isLoading || isInitiatingPayment ? (
+            {paymentsPaused ? (
+              <span>{isRtl ? 'الدفع متوقف مؤقتاً' : 'Payments Temporarily Paused'}</span>
+            ) : isLoading || isInitiatingPayment ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>

@@ -82,6 +82,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/referrals/resolve/{codeOrSlug}', [ReferralController::class, 'resolve'])->middleware('throttle:60,1');
 
     // Checkout Endpoints (US1) - Throttled 60 req/min (DEF-02G, PROD-029)
+    Route::get('/payments/availability', [PaymentController::class, 'availability'])->middleware('throttle:120,1');
     Route::post('/checkout/orders', [CheckoutController::class, 'store'])->middleware('throttle:60,1');
     Route::get('/checkout/orders/{orderNumber}', [CheckoutController::class, 'show'])->middleware('throttle:60,1');
     Route::post('/checkout/orders/{orderNumber}/pay', [PaymentController::class, 'pay'])->middleware('throttle:60,1');
@@ -184,10 +185,12 @@ Route::prefix('v1')->group(function () {
             Route::get('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'show']);
             Route::patch('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'update']);
 
-            // Protected-Owner-only Encrypted Stripe API Key Vault (strict owner email + security question + rate limit)
+            // Protected-Owner-only Encrypted Stripe API Key Vault (strict owner email + security question + shared rate limit)
             Route::get('/settings/payment-gateway', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'show']);
             Route::put('/settings/payment-gateway', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'update'])
-                ->middleware('throttle:5,15');
+                ->middleware('throttle:stripe-vault-mutation');
+            Route::patch('/settings/payment-gateway/pause', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'togglePause'])
+                ->middleware('throttle:stripe-vault-mutation');
 
             // Dedicated Financial, Course, Ticket, Draw & Traffic Analytics (Feature 030)
             Route::get('/analytics', [\App\Http\Controllers\Admin\AdminAnalyticsController::class, 'index']);
