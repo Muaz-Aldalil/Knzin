@@ -56,10 +56,30 @@ describe('Promotional Draws & Countdown Invariants (Feature 003)', () => {
         assert.ok(draw.prize.title.includes('$'), 'Prize title must display USD amount');
         if (draw.execution_type === 'automated_electronic') {
           assert.ok(draw.badge_label !== null && draw.badge_label.length > 0, 'Automated electronic draw must have trust label');
+        } else {
+          assert.equal(draw.badge_label, null, 'Live broadcast draw must emit null badge_label per DEC-022');
         }
         assert.ok(draw.starts_at, 'Draw must have start timestamp');
         assert.ok(draw.ends_at, 'Draw must have end timestamp');
+        assert.equal(
+          draw.prize.image_url,
+          `/images/prizes/cash-${draw.tier}.webp`,
+          `Draw tier ${draw.tier} must point to bundled local WebP asset`
+        );
       }
+    });
+
+    it('bundles all 4 local WebP prize images on disk with zero missing iphone16.svg references', () => {
+      const prizesDir = path.resolve(__dirname, '../../public/images/prizes');
+      for (const tier of ['monthly', 'weekly', 'daily', 'hourly']) {
+        const assetPath = path.join(prizesDir, `cash-${tier}.webp`);
+        assert.ok(fs.existsSync(assetPath), `Missing prize asset: ${assetPath}`);
+        const stat = fs.statSync(assetPath);
+        assert.ok(stat.size > 5_000 && stat.size < 250_000, `Prize asset ${assetPath} must be optimized (${stat.size} bytes)`);
+      }
+
+      const mockDrawsSrc = fs.readFileSync(path.resolve(__dirname, '../data/mock-draws.ts'), 'utf8');
+      assert.ok(!mockDrawsSrc.includes('iphone16.svg'), 'mock-draws.ts must not reference missing iphone16.svg');
     });
 
     it('MOCK_CONCLUDED_DRAWS contains valid winner records with #KNZ- serials', () => {

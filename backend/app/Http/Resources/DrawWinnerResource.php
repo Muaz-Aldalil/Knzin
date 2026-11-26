@@ -77,7 +77,9 @@ class DrawWinnerResource extends JsonResource
                     : ($isEn ? "{$usdLabel} Cash" : "{$usdLabel} كاش"),
                 'valuation_usd' => $prizeUsd,
                 'display_iqd_label' => ($prize && !empty($prize->display_iqd_label)) ? (string) $prize->display_iqd_label : $usdLabel,
-                'image_url' => ($prize && !empty($prize->image_url)) ? (string) $prize->image_url : '/images/prizes/iphone16.svg',
+                'image_url' => ($prize && !empty($prize->image_url) && trim((string) $prize->image_url) !== '/images/prizes/iphone16.svg')
+                    ? (string) $prize->image_url
+                    : DrawLifecycleService::defaultImageUrlForTier((string) $this->tier),
             ],
             'winner' => $winner ? [
                 'winning_ticket_serial' => $normalizedSerial,

@@ -160,7 +160,7 @@ export default function Footer() {
           className="pt-6 flex flex-col items-center justify-center border-t border-slate-700/40 dark:border-slate-800/60"
         >
           <DeveloperAttribution
-            logoSize={64}
+            logoSize={44}
             textColor="text-slate-100 dark:text-slate-100 hover:text-white"
             className="opacity-95 hover:opacity-100 transition-opacity"
           />

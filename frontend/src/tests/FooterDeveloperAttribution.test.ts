@@ -80,6 +80,34 @@ describe('Developer Attribution Invariants (Footer & Login Dialog)', () => {
     assert.ok(content.includes('<DeveloperAttribution'), 'Footer must mount DeveloperAttribution');
   });
 
+  it('keeps DigAge logo visually close to attribution text with trimmed WebP asset and tight gap', () => {
+    const componentPath = path.resolve(process.cwd(), 'src/components/layout/DeveloperAttribution.tsx');
+    const footerPath = path.resolve(process.cwd(), 'src/components/layout/Footer.tsx');
+    const webpLogoPath = path.resolve(process.cwd(), 'public', 'images', 'digage-logo.webp');
+
+    const componentContent = fs.readFileSync(componentPath, 'utf8');
+    const footerContent = fs.readFileSync(footerPath, 'utf8');
+
+    assert.ok(fs.existsSync(webpLogoPath), 'public/images/digage-logo.webp must exist');
+    const webpStat = fs.statSync(webpLogoPath);
+    assert.ok(webpStat.size > 0 && webpStat.size < 100_000, 'digage-logo.webp must be optimized (<100KB)');
+
+    // Tight vertical spacing between logo and text (prevents wide visual gap)
+    assert.ok(
+      /\bgap-(?:0\.5|1|1\.5)\b/.test(componentContent) && !componentContent.includes('gap-2.5'),
+      'DeveloperAttribution must use tight vertical gap (gap-1 / gap-1.5) instead of gap-2.5'
+    );
+
+    // Footer renders trimmed logo at a compact, touch-friendly size (<= 48px)
+    const sizeMatch = footerContent.match(/<DeveloperAttribution[\s\S]*?logoSize=\{(\d+)\}/);
+    assert.ok(sizeMatch, 'Footer must pass explicit numeric logoSize to DeveloperAttribution');
+    const footerLogoSize = Number(sizeMatch[1]);
+    assert.ok(
+      footerLogoSize >= 36 && footerLogoSize <= 48,
+      `Footer logoSize for trimmed logo must be 36..48px, got ${footerLogoSize}`
+    );
+  });
+
   it('LoginPages omit DeveloperAttribution logo while SiteFrame suppresses Footer on auth routes', () => {
     const loginPagePath = path.resolve(process.cwd(), 'src/app/[locale]/auth/login/page.tsx');
     const adminLoginPagePath = path.resolve(process.cwd(), 'src/app/[locale]/admin/login/page.tsx');

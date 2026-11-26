@@ -297,6 +297,19 @@ class DrawLifecycleService
     }
 
     /**
+     * Return canonical bundled local WebP prize image path for a draw tier.
+     */
+    public static function defaultImageUrlForTier(?string $tier): string
+    {
+        return match (strtolower((string) $tier)) {
+            'monthly' => '/images/prizes/cash-monthly.webp',
+            'weekly' => '/images/prizes/cash-weekly.webp',
+            'hourly' => '/images/prizes/cash-hourly.webp',
+            default => '/images/prizes/cash-daily.webp',
+        };
+    }
+
+    /**
      * Create a new draw in private draft state (or immediately active if activate_immediately is true).
      */
     public function createDraft(array $data, User $actor, ?AdminAuditContext $auditContext = null): Draw
@@ -381,7 +394,7 @@ class DrawLifecycleService
                     'category' => $data['prize_category'] ?? 'cash',
                     'valuation_usd_cents' => $effectiveCents,
                     'display_iqd_label' => $usdFormatted,
-                    'image_url' => !empty($data['prize_image_url']) ? $data['prize_image_url'] : '/images/prizes/iphone16.svg',
+                    'image_url' => !empty($data['prize_image_url']) ? $data['prize_image_url'] : self::defaultImageUrlForTier($draw->tier),
                 ]);
             }
 
@@ -1420,7 +1433,7 @@ class DrawLifecycleService
                     'category' => 'cash',
                     'valuation_usd_cents' => $fallbackCents,
                     'display_iqd_label' => "{$usdFormatted} USD",
-                    'image_url' => '/images/prizes/cash-daily.webp',
+                    'image_url' => self::defaultImageUrlForTier($effectiveTier),
                 ]);
             } else {
                 $snapshotPrize->update([
@@ -1815,7 +1828,7 @@ class DrawLifecycleService
                 'category' => 'cash',
                 'valuation_usd_cents' => $valuationCents,
                 'display_iqd_label' => "{$usdFormatted} USD",
-                'image_url' => !empty($data['image_url']) ? $data['image_url'] : '/images/prizes/iphone16.svg',
+                'image_url' => !empty($data['image_url']) ? $data['image_url'] : self::defaultImageUrlForTier($tier),
             ]);
 
             $rawMode = $data['selection_mode'] ?? 'targeted';

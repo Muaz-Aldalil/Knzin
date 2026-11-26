@@ -7,142 +7,65 @@ namespace Database\Seeders;
 use App\Models\Draw;
 use App\Models\DrawWinner;
 use App\Models\Prize;
+use App\Services\Admin\DrawLifecycleService;
+use App\Services\Admin\DrawSeedService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
 class PromotionalDrawSeeder extends Seeder
 {
     /**
-     * Run the promotional draws seeder with deterministic idempotent USD cash-only records.
+     * Run the promotional draws seeder with deterministic idempotent USD cash-only records
+     * (4 canonical active draws + 10 concluded Hall-of-Fame draws).
      */
     public function run(): void
     {
-        $now = Carbon::now();
+        $now = Carbon::now('UTC');
+        $seedService = app(DrawSeedService::class);
 
-        // 1. Active Monthly Grand Cash Draw ($100,000)
-        $monthlyGrand = Draw::updateOrCreate(
-            ['id' => '33333333-3333-3333-3333-333333333333'],
-            [
-                'tier' => 'monthly',
-                'execution_type' => 'live_broadcast',
-                'title_ar' => 'السحب الشهري الكبير — $100,000 كاش',
-                'title_en' => 'Monthly Grand Draw — $100,000 Cash',
-                'status' => 'active',
-                'starts_at' => $now->copy()->subDays(2),
-                'ends_at' => $now->copy()->addDays(28)->addHours(6),
-                'broadcast_url' => 'https://youtube.com/live/knzin-grand-draw',
-                'total_eligible_tickets' => 18920,
-            ]
-        );
+        // 1–4. Canonical 4 Active Draws (Monthly $100k, Weekly $30k, Daily $6k, Hourly $100)
+        foreach (DrawShowcaseSeeder::canonicalDraws($now) as $cfg) {
+            $draw = Draw::updateOrCreate(
+                ['id' => $cfg['id']],
+                [
+                    'tier' => $cfg['tier'],
+                    'execution_type' => $cfg['execution_type'],
+                    'title_ar' => $cfg['title_ar'],
+                    'title_en' => $cfg['title_en'],
+                    'status' => 'active',
+                    'is_published' => true,
+                    'published_at' => $cfg['starts_at'],
+                    'starts_at' => $cfg['starts_at'],
+                    'ends_at' => $cfg['ends_at'],
+                    'broadcast_url' => $cfg['broadcast_url'],
+                    'total_eligible_tickets' => $cfg['total_eligible_tickets'],
+                ]
+            );
 
-        Prize::updateOrCreate(
-            ['draw_id' => $monthlyGrand->id],
-            [
-                'id' => 'cccc3333-3333-3333-3333-333333333333',
-                'title_ar' => '$100,000 جائزة نقدية كبرى لتمويل مشروعك الشخصي',
-                'title_en' => '$100,000 Grand Cash Prize to Fund Your Venture',
-                'description_ar' => 'جائزة نقدية كبرى بقيمة 100,000 دولار أمريكي تُسلّم للفائز عبر البث المباشر الرسمي.',
-                'description_en' => '$100,000 USD grand cash award certified during the official live broadcast.',
-                'category' => 'cash',
-                'valuation_usd_cents' => 10000000,
-                'display_iqd_label' => '$100,000 USD',
-                'image_url' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=1200',
-            ]
-        );
+            if ($draw->server_seed_hash === null) {
+                $commitment = $seedService->generateAndCommit($draw);
+                $draw->update([
+                    'server_seed_hash' => $commitment['hash'],
+                    'server_seed_encrypted' => $commitment['encrypted'],
+                    'seed_committed_at' => $commitment['committed_at'],
+                ]);
+            }
 
-        // 2. Active Weekly Cash Draw ($30,000)
-        $weeklyActive = Draw::updateOrCreate(
-            ['id' => '22222222-2222-2222-2222-222222222221'],
-            [
-                'tier' => 'weekly',
-                'execution_type' => 'live_broadcast',
-                'title_ar' => 'السحب الأسبوعي المباشر — $30,000 كاش',
-                'title_en' => 'Weekly Live Draw — $30,000 Cash',
-                'status' => 'active',
-                'starts_at' => $now->copy()->subDays(3),
-                'ends_at' => $now->copy()->addDays(4)->addHours(4),
-                'broadcast_url' => 'https://youtube.com/live/knzin-weekly-draw',
-                'total_eligible_tickets' => 7420,
-            ]
-        );
-
-        Prize::updateOrCreate(
-            ['draw_id' => $weeklyActive->id],
-            [
-                'id' => 'bbbb2222-2222-2222-2222-222222222221',
-                'title_ar' => '$30,000 جائزة نقدية أسبوعية',
-                'title_en' => '$30,000 Weekly Cash Award',
-                'description_ar' => 'جائزة نقدية أسبوعية بقيمة 30,000 دولار أمريكي لكل حاملي تذاكر السحب الفعالة.',
-                'description_en' => '$30,000 USD weekly cash prize open to all active draw ticket holders.',
-                'category' => 'cash',
-                'valuation_usd_cents' => 3000000,
-                'display_iqd_label' => '$30,000 USD',
-                'image_url' => 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&q=80&w=800',
-            ]
-        );
-
-        // 3. Active Daily Cash Draw ($6,000)
-        $dailyActive = Draw::updateOrCreate(
-            ['id' => '22222222-2222-2222-2222-222222222222'],
-            [
-                'tier' => 'daily',
-                'execution_type' => 'automated_electronic',
-                'title_ar' => 'السحب اليومي السريع — $6,000 كاش',
-                'title_en' => 'Daily Cash Draw — $6,000 Cash',
-                'status' => 'active',
-                'starts_at' => $now->copy()->subHours(20),
-                'ends_at' => $now->copy()->addHours(4),
-                'broadcast_url' => 'https://youtube.com/live/knzin-daily-draw',
-                'total_eligible_tickets' => 2450,
-            ]
-        );
-
-        Prize::updateOrCreate(
-            ['draw_id' => $dailyActive->id],
-            [
-                'id' => 'bbbb2222-2222-2222-2222-222222222222',
-                'title_ar' => '$6,000 جائزة نقدية يومية',
-                'title_en' => '$6,000 Daily Cash Award',
-                'description_ar' => 'جائزة نقدية يومية بقيمة 6,000 دولار أمريكي تُسحب يومياً لحاملي التذاكر الفعالة.',
-                'description_en' => '$6,000 USD daily cash award drawn every 24 hours for active ticket holders.',
-                'category' => 'cash',
-                'valuation_usd_cents' => 600000,
-                'display_iqd_label' => '$6,000 USD',
-                'image_url' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=800',
-            ]
-        );
-
-        // 4. Active Hourly Cash Draw ($100 USD)
-        $hourlyActive = Draw::updateOrCreate(
-            ['id' => '11111111-1111-1111-1111-111111111111'],
-            [
-                'tier' => 'hourly',
-                'execution_type' => 'automated_electronic',
-                'title_ar' => 'السحب الساعي السريع ($100 كاش)',
-                'title_en' => 'Hourly Micro-Draw ($100 Instant Cash)',
-                'status' => 'active',
-                'is_published' => true,
-                'starts_at' => $now->copy()->subMinutes(25),
-                'ends_at' => $now->copy()->addMinutes(35),
-                'broadcast_url' => null,
-                'total_eligible_tickets' => 420,
-            ]
-        );
-
-        Prize::updateOrCreate(
-            ['draw_id' => $hourlyActive->id],
-            [
-                'id' => 'aaaa1111-1111-1111-1111-111111111111',
-                'title_ar' => 'مبلغ $100 نقداً يُسلّم فورياً',
-                'title_en' => '$100 Instant Cash Award',
-                'description_ar' => 'جائزة نقدية فورية بقيمة 100 دولار أمريكي تُسلّم إلى الفائز فور توثيق السحب الساعي.',
-                'description_en' => '$100 USD instant cash award transferred directly upon hourly draw certification.',
-                'category' => 'cash',
-                'valuation_usd_cents' => 10000,
-                'display_iqd_label' => '$100 USD',
-                'image_url' => '/images/prizes/iphone16.svg',
-            ]
-        );
+            Prize::updateOrCreate(
+                ['draw_id' => $draw->id],
+                [
+                    'id' => $cfg['prize_id'],
+                    'title_ar' => $cfg['prize_title_ar'],
+                    'title_en' => $cfg['prize_title_en'],
+                    'description_ar' => $cfg['prize_desc_ar'],
+                    'description_en' => $cfg['prize_desc_en'],
+                    'category' => $cfg['category'],
+                    'valuation_usd_cents' => $cfg['valuation_usd_cents'],
+                    'display_iqd_label' => $cfg['display_iqd_label'],
+                    'image_url' => $cfg['image_url'],
+                ]
+            );
+        }
 
         // 5. Concluded Past Monthly Draw (Hall of Fame — USD Cash, Zero Country Names)
         $pastMonthly = Draw::updateOrCreate(
@@ -153,6 +76,7 @@ class PromotionalDrawSeeder extends Seeder
                 'title_ar' => 'السحب الشهري الكبير السابق ($100,000 كاش)',
                 'title_en' => 'Previous Monthly Grand Draw ($100,000 Cash)',
                 'status' => 'completed',
+                'is_published' => true,
                 'starts_at' => $now->copy()->subDays(45),
                 'ends_at' => $now->copy()->subDays(15),
                 'broadcast_url' => 'https://youtube.com/watch?v=knzin-m01-replay',
@@ -171,7 +95,7 @@ class PromotionalDrawSeeder extends Seeder
                 'category' => 'cash',
                 'valuation_usd_cents' => 10000000,
                 'display_iqd_label' => '$100,000 USD',
-                'image_url' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=800',
+                'image_url' => DrawLifecycleService::defaultImageUrlForTier('monthly'),
             ]
         );
 
@@ -199,6 +123,7 @@ class PromotionalDrawSeeder extends Seeder
                 'title_ar' => 'السحب الأسبوعي السابق ($30,000 كاش)',
                 'title_en' => 'Previous Weekly Draw ($30,000 Cash)',
                 'status' => 'completed',
+                'is_published' => true,
                 'starts_at' => $now->copy()->subDays(10),
                 'ends_at' => $now->copy()->subDays(3),
                 'broadcast_url' => null,
@@ -217,7 +142,7 @@ class PromotionalDrawSeeder extends Seeder
                 'category' => 'cash',
                 'valuation_usd_cents' => 3000000,
                 'display_iqd_label' => '$30,000 USD',
-                'image_url' => 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&q=80&w=800',
+                'image_url' => DrawLifecycleService::defaultImageUrlForTier('weekly'),
             ]
         );
 
@@ -245,6 +170,7 @@ class PromotionalDrawSeeder extends Seeder
                 'title_ar' => 'السحب اليومي السابق ($6,000 كاش)',
                 'title_en' => 'Previous Daily Draw ($6,000 Cash)',
                 'status' => 'completed',
+                'is_published' => true,
                 'starts_at' => $now->copy()->subDays(2),
                 'ends_at' => $now->copy()->subDays(1),
                 'broadcast_url' => null,
@@ -263,7 +189,7 @@ class PromotionalDrawSeeder extends Seeder
                 'category' => 'cash',
                 'valuation_usd_cents' => 600000,
                 'display_iqd_label' => '$6,000 USD',
-                'image_url' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=800',
+                'image_url' => DrawLifecycleService::defaultImageUrlForTier('daily'),
             ]
         );
 
@@ -303,6 +229,7 @@ class PromotionalDrawSeeder extends Seeder
                     'title_ar' => $w['tier'] === 'weekly' ? "السحب الأسبوعي ({$w['title_ar']})" : "السحب اليومي ({$w['title_ar']})",
                     'title_en' => $w['tier'] === 'weekly' ? "Weekly Draw ({$w['title_en']})" : "Daily Draw ({$w['title_en']})",
                     'status' => 'completed',
+                    'is_published' => true,
                     'starts_at' => $now->copy()->subDays($w['days_ago'] + 1),
                     'ends_at' => $now->copy()->subDays($w['days_ago']),
                     'broadcast_url' => null,
@@ -321,7 +248,7 @@ class PromotionalDrawSeeder extends Seeder
                     'category' => 'cash',
                     'valuation_usd_cents' => $w['cents'],
                     'display_iqd_label' => $w['label'],
-                    'image_url' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=800',
+                    'image_url' => DrawLifecycleService::defaultImageUrlForTier($w['tier']),
                 ]
             );
 

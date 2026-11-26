@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\Admin\DrawLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -48,19 +49,15 @@ class DrawResource extends JsonResource
         $concludedAt = $this->seed_revealed_at ?? ($exposeTargetSerial ? $winner?->drawn_at : null);
         $disappearsAt = $concludedAt ? $concludedAt->copy()->addMinutes(5) : null;
 
-        $defaultImage = match ($tierStr) {
-            'monthly' => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=1200',
-            'weekly' => 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&q=80&w=800',
-            'hourly' => '/images/prizes/iphone16.svg',
-            default => 'https://images.unsplash.com/photo-1580519542036-c47de6196ba5?auto=format&fit=crop&q=80&w=800',
-        };
+        $defaultImage = DrawLifecycleService::defaultImageUrlForTier($tierStr);
         $rawLabel = trim((string) ($prize?->display_iqd_label ?? ''));
         $usdFormatted = '$' . number_format((int) round($valuationUsd)) . ' USD';
         $displayUsdLabel = ($rawLabel === '' || str_contains($rawLabel, 'د.ع') || stripos($rawLabel, 'IQD') !== false)
             ? $usdFormatted
             : $rawLabel;
-        $imageUrl = trim((string) ($prize?->image_url ?? '')) !== ''
-            ? (string) $prize->image_url
+        $rawImageUrl = trim((string) ($prize?->image_url ?? ''));
+        $imageUrl = ($rawImageUrl !== '' && $rawImageUrl !== '/images/prizes/iphone16.svg')
+            ? $rawImageUrl
             : $defaultImage;
 
         return [

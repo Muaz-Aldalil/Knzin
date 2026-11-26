@@ -36,7 +36,7 @@ class PrizeService
                 'description_ar' => $data['description_ar'] ?? null,
                 'description_en' => $data['description_en'] ?? null,
                 'display_iqd_label' => !empty($data['display_iqd_label']) ? $data['display_iqd_label'] : $defaultIqdLabel,
-                'image_url' => !empty($data['image_url']) ? $data['image_url'] : '/images/prizes/iphone16.svg',
+                'image_url' => !empty($data['image_url']) ? $data['image_url'] : DrawLifecycleService::defaultImageUrlForTier($lockedDraw->tier),
                 'valuation_usd_cents' => $valuationCents,
                 'category' => in_array($data['category'] ?? '', ['cash', 'merchandise'], true) ? $data['category'] : 'merchandise',
             ]);

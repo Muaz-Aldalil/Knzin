@@ -22,7 +22,7 @@ export function DeveloperAttribution({
   const companyUrl = 'https://digagesolutions.com/';
 
   return (
-    <div className={`flex flex-col items-center justify-center gap-2.5 ${className}`}>
+    <div className={`flex flex-col items-center justify-center gap-1 ${className}`}>
       {/* Logo Link (individual link, not wrapping whole box) */}
       <a
         href={companyUrl}
