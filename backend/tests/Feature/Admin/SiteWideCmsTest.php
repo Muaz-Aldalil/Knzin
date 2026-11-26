@@ -298,4 +298,45 @@ class SiteWideCmsTest extends TestCase
             $raffleArena['hero_description_ar']
         );
     }
+
+    public function test_legacy_ninety_day_affiliate_cms_copy_auto_upgrades_to_permanent_code_and_cookie_copy_while_preserving_custom_edits(): void
+    {
+        PlatformSetting::create([
+            'key' => 'landing.affiliate_portal',
+            'value' => [
+                'badge_ar' => 'شارة مخصصة للإدارة',
+                'banner_subtitle_ar' => 'شارك المعرفة التطبيقية واكسب 40% من قيمة كل دورة أو جزء يشتريه متابعوك مع حفظ الكود لمدة 90 يوماً.',
+                'banner_subtitle_en' => 'Share applied skills and earn 40% of every course or part purchased by your audience with 90-day referral persistence.',
+                'coprize_rules_title_ar' => 'ضمان الكوكيز الذكي لمدة 90 يوماً',
+                'coprize_rules_title_en' => '90-Day Smart Cookie Guarantee',
+                'coprize_rules_desc_ar' => 'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يحفظ النظام كودك في متصفحه لمدة 90 يوماً ويربطه بحسابه عند التسجيل لضمان حصولك على نسبة الـ 40% حتى لو اشترى بعد أسابيع!',
+                'coprize_rules_desc_en' => 'When a visitor lands via your referral link, your code is stored for 90 days and bound to their account on signup/login so you always earn your 40% commission even if they buy weeks later!',
+                'onboarding_points_ar' => [
+                    'عمولة نقدية مباشرة 40% ($4.00 عن كل باقة $10 و $0.80 عن كل جزء $2)',
+                    'كوكيز ذكي محفوظ لمدة 90 يوماً يضمن نسبتك حتى لو اشترى الزائر لاحقاً',
+                ],
+                'onboarding_points_en' => [
+                    'Direct 40% USD cash commission ($4.00 per $10 bundle, $0.80 per $2 part)',
+                    '90-day smart referral cookie guarantees your commission on delayed purchases',
+                ],
+            ],
+            'description' => 'Site-Wide CMS section: affiliate_portal',
+        ]);
+
+        $response = $this->getJson('/api/v1/content/site-wide');
+        $response->assertStatus(200);
+
+        $portal = $response->json('data.sections.affiliate_portal');
+        $this->assertEquals('شارة مخصصة للإدارة', $portal['badge_ar']);
+        $this->assertStringContainsString('حفظ دائم للكود والكوكيز', $portal['banner_subtitle_ar']);
+        $this->assertStringNotContainsString('90 يوماً', $portal['banner_subtitle_ar']);
+        $this->assertStringNotContainsString('90-day', strtolower($portal['banner_subtitle_en']));
+        $this->assertEquals('ضمان الحفظ الدائم للكود والكوكيز', $portal['coprize_rules_title_ar']);
+        $this->assertEquals('Permanent Code & Cookie Guarantee', $portal['coprize_rules_title_en']);
+        $this->assertStringContainsString('حفظ دائم للكود والكوكيز', $portal['coprize_rules_desc_ar']);
+        $this->assertStringNotContainsString('90 يوماً', $portal['coprize_rules_desc_ar']);
+        $this->assertStringNotContainsString('90 days', strtolower($portal['coprize_rules_desc_en']));
+        $this->assertStringContainsString('حفظ دائم للكود والكوكيز', $portal['onboarding_points_ar'][1]);
+        $this->assertStringNotContainsString('90-day', strtolower($portal['onboarding_points_en'][1]));
+    }
 }

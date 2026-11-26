@@ -18,7 +18,7 @@
 - **Concrete Examples**:
   - **Hero & Section Kickers (`سحوبات نقدية مرافقة للتعلم التطبيقي`, `جلسة إدارية مشفرة ومراقبة`)**: Pure text (`text-xs font-bold tracking-wide text-primary bg-transparent border-0 p-0`) — **no leading icon, no pill border, no background**.
   - **Ticket Inclusion (`12 تذكرة سحب مرفقة` / `1 تذكرة سحب مرفقة`)**: Pure `tabular-nums` text (`text-xs font-semibold text-accent tabular-nums bg-transparent border-0 p-0`).
-  - **400-Day Smart Cookie Notice (`كوكيز ذكي محفوظ لمدة 400 يوم + ربط دائم بالحساب`)**: Pure inline muted/secondary text — **no badge wrapper, no icon**.
+  - **Permanent Smart Cookie Notice (`حفظ دائم للكود والكوكيز + ربط مدى الحياة بالحساب`)**: Pure inline muted/secondary text — **no badge wrapper, no icon**.
 
 ### Law 2 — Zero Same-Color Background + Text/Icon Tinting (`NO-MONOCHROME-TINT-SOUP`)
 - **Rule**: Icons and text must **NEVER** sit inside a background of the same color family (e.g., blue text on light-blue background, emerald text on light-emerald background, gold text on light-gold background).
@@ -94,9 +94,9 @@ All tokens map directly to `frontend/src/app/globals.css`:
 4. **Inline "Last 10 Winners (`آخر 10 فائزين`)" Section**:
    - Rendered directly below the 3-Track Arena on `/[locale]/draws`, showing the latest 10 winners (`winning_ticket_serial`, `winner_display_name`, `$` prize won, draw cadence, and date).
 
-### Screen 3 (`/[locale]/affiliate`) — `شركاء الـ 40%` & 400-Day Persistent Referral Cookie (`022` Req 8)
-1. **400-Day Persistent Referral Cookie (`middleware.ts`, `referral-cookie.ts`, `SiteFrame.tsx`, `OrderService.php`)**:
-   - Auto-captures `?ref=CODE` on any page entry into a **400-day persistent cookie (`knzin_ref`, `Max-Age=34560000`, RFC 6265bis browser persistent cookie ceiling) + `localStorage` (`knzin_ref_backup`)**, performs rolling 400-day renewal on returning visits, preserves last-click override on new valid `?ref=` visits, binds `users.referred_by_user_id` on signup/login, and guarantees the `40%` promoter commission (`$4.00` on `$10` bundle / `$0.80` on `$2` part) with immutable per-order `referral_attributions`.
+### Screen 3 (`/[locale]/affiliate`) — `شركاء الـ 40%` & Permanent First-Click Code & Cookie Lock (`022` Req 8 + `DEC-030`)
+1. **Permanent First-Click Referral Code & Cookie Lock (`middleware.ts`, `referral-cookie.ts`, `SiteFrame.tsx`, `OrderService.php`, `AffiliateAttributionService.php`)**:
+   - Auto-captures `?ref=CODE` on first page entry into a **10-year persistent cookie (`knzin_ref`, `Max-Age=315360000`, rolling server-side HTTP renewal on every visit) + `localStorage` (`knzin_ref_backup`) with bidirectional self-healing**, enforces **First-Click Permanent Lock** (later clicks on another partner's link never overwrite the locked partner pre-signup or post-signup), binds `users.referred_by_user_id` + `locked_commission_rate_bps` permanently on signup/login/purchase (and across paid guest→Google merges), and guarantees the `40%` promoter commission (`$4.00` on `$10` bundle / `$0.80` on `$2` part) with immutable per-order `referral_attributions`.
 2. **Manual Transfer / Western Union Payout Request (`PayoutRequestModal.tsx`)**:
    - Simple request form where the promoter enters their Full Legal Name, WhatsApp/Phone Number, and Transfer Note (`ويسترن يونيون / تواصل يدوي من الإدارة`).
 

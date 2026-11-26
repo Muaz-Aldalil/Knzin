@@ -66,6 +66,25 @@ class AccountMergeService
             $guestUsers = $lockedUsers->whereIn('id', $guestUserIds);
 
             foreach ($guestUsers as $guestUser) {
+                // 0. Carry over permanent referral lock from a paid guest account before re-attributing orders (DEC-030)
+                // Guarded by paid/completed order check to prevent unverified unpaid pre-registration referral poisoning.
+                $guestHasPaidOrder = Order::where('user_id', $guestUser->id)
+                    ->whereIn('status', ['completed', 'paid'])
+                    ->exists();
+                if (
+                    $guestHasPaidOrder
+                    && empty($lockedGoogleUser->referred_by_user_id)
+                    && !empty($guestUser->referred_by_user_id)
+                ) {
+                    app(AffiliateAttributionService::class)->lockReferralOnUser(
+                        $lockedGoogleUser,
+                        $guestUser->referred_by_user_id,
+                        $guestUser->locked_commission_rate_bps !== null
+                            ? (int) $guestUser->locked_commission_rate_bps
+                            : null
+                    );
+                }
+
                 // 1. Re-attribute all orders placed by this guest user to the verified Google account
                 $mergedOrders = Order::where('user_id', $guestUser->id)
                     ->update(['user_id' => $googleUser->id]);
@@ -194,6 +213,8 @@ class AccountMergeService
 
                 $totalDeactivatedGuests++;
             }
+
+            $googleUser->refresh();
 
             return [
                 'merged_orders_count' => $totalMergedOrders,

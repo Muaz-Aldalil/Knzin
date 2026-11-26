@@ -104,30 +104,78 @@ class AffiliateAttributionService
     }
 
     /**
-     * Record referral attribution server-side against an authoritative order.
+     * Resolve a buyer's permanently locked referrer (following merged accounts if deactivated).
+     * Never returns the buyer themselves (anti-self-referral invariant).
      */
-    public function recordAttribution(
-        Order $order,
-        string $codeOrSlug,
-        ?string $campaignTag = null,
-        ?string $ip = null,
-        ?string $userAgent = null
-    ): ?ReferralAttribution {
-        $resolved = $this->resolveReferralCode($codeOrSlug);
-        if ($resolved === null) {
+    public function resolveLockedReferrerForBuyer(?User $buyer): ?User
+    {
+        if ($buyer === null || empty($buyer->referred_by_user_id)) {
             return null;
         }
 
-        $referrer = User::find($resolved['referrer_id']);
+        $referrer = User::find($buyer->referred_by_user_id);
+        if ($referrer && $referrer->status === 'deactivated' && !empty($referrer->merged_into_user_id)) {
+            $referrer = User::where('id', $referrer->merged_into_user_id)
+                ->where('status', 'active')
+                ->first();
+        } elseif ($referrer && $referrer->status !== 'active') {
+            $referrer = null;
+        }
+
         if ($referrer === null) {
             return null;
         }
 
-        // Anti-self-referral check
+        if ($this->isSelfReferral($referrer, $buyer->id, $buyer->email)) {
+            return null;
+        }
+
+        return $referrer;
+    }
+
+    /**
+     * Record referral attribution server-side against an authoritative order.
+     * Enforces First-Click Permanent Lock (DEC-030): if the buyer already has a permanently
+     * locked referrer on users.referred_by_user_id, that referrer always wins regardless of
+     * any newer referral code passed in the request/cookie.
+     */
+    public function recordAttribution(
+        Order $order,
+        ?string $codeOrSlug = null,
+        ?string $campaignTag = null,
+        ?string $ip = null,
+        ?string $userAgent = null
+    ): ?ReferralAttribution {
         $buyerUser = $order->user ?? User::find($order->user_id);
         $buyerEmail = $buyerUser?->email;
-        if ($this->isSelfReferral($referrer, $order->user_id, $buyerEmail)) {
-            return null;
+
+        // 1. Authoritative First-Click Permanent Account Lock takes absolute priority
+        $lockedReferrer = $this->resolveLockedReferrerForBuyer($buyerUser);
+        if ($lockedReferrer !== null) {
+            $referrer = $lockedReferrer;
+            $resolvedReferralCode = $lockedReferrer->learner_code ?: trim((string) $codeOrSlug);
+        } else {
+            $normalizedCode = trim((string) $codeOrSlug);
+            if ($normalizedCode === '') {
+                return null;
+            }
+
+            $resolved = $this->resolveReferralCode($normalizedCode);
+            if ($resolved === null) {
+                return null;
+            }
+
+            $referrer = User::find($resolved['referrer_id']);
+            if ($referrer === null) {
+                return null;
+            }
+
+            // Anti-self-referral check
+            if ($this->isSelfReferral($referrer, $order->user_id, $buyerEmail)) {
+                return null;
+            }
+
+            $resolvedReferralCode = $resolved['referral_code'];
         }
 
         $salt = (string) config('app.key', 'knzin-affiliate-salt');
@@ -135,10 +183,10 @@ class AffiliateAttributionService
         $uaHash = $userAgent ? hash('sha256', $userAgent . $salt) : null;
 
         // Resolve immutable locked commission rate:
-        // 1. Buyer's permanently locked rate from initial attribution/signup (if same referrer)
+        // 1. Buyer's permanently locked rate from initial attribution/signup (if same referrer or merged target)
         // 2. Referrer's custom rate (e.g., Influencer/Partner locked rate)
         // 3. Current platform default rate (4000 bps = 40%)
-        $lockedBuyerRate = ($buyerUser && $buyerUser->referred_by_user_id === $referrer->id && $buyerUser->locked_commission_rate_bps !== null)
+        $lockedBuyerRate = ($buyerUser && $lockedReferrer !== null && $buyerUser->locked_commission_rate_bps !== null)
             ? (int) $buyerUser->locked_commission_rate_bps
             : null;
 
@@ -150,7 +198,7 @@ class AffiliateAttributionService
             'order_id' => $order->id,
             'referrer_user_id' => $referrer->id,
             'buyer_user_id' => $order->user_id,
-            'referral_code' => $resolved['referral_code'],
+            'referral_code' => $resolvedReferralCode,
             'campaign_tag' => $campaignTag,
             'commission_rate_bps' => $commissionRateBps,
             'attribution_type' => 'cookie',

@@ -106,9 +106,46 @@ class OrderService
                 }
             }
 
-            // 3c. Deduplicate active non-expired pending Order for same (user_id, course_id, item_type, course_part_id)
-            $requestedRefCode = !empty($data['referral_code']) && is_string($data['referral_code'])
-                ? strtoupper(trim($data['referral_code']))
+            // 3c. Resolve authoritative First-Click Permanent Referral Code before deduplicating pending orders (DEC-030):
+            // Layer 1 (Highest Priority): Permanent account-level $user->referred_by_user_id (never overridden by later links/cookies)
+            // Layer 2 (Unreferred buyers): Explicit $data['referral_code'] -> 'knzin_ref' browser cookie -> 'X-Referral-Code' header
+            $attributionService = app(AffiliateAttributionService::class);
+            $effectiveReferralCode = null;
+
+            $lockedReferrer = $attributionService->resolveLockedReferrerForBuyer($user);
+            if ($lockedReferrer !== null && !empty($lockedReferrer->learner_code)) {
+                $effectiveReferralCode = $lockedReferrer->learner_code;
+            } else {
+                $candidateCodes = [];
+                if (!empty($data['referral_code']) && is_string($data['referral_code'])) {
+                    $candidateCodes[] = trim($data['referral_code']);
+                }
+                if (function_exists('request') && request()) {
+                    $cookieRef = request()->cookie('knzin_ref');
+                    if (is_string($cookieRef) && trim($cookieRef) !== '') {
+                        $candidateCodes[] = trim($cookieRef);
+                    }
+                    $headerRef = request()->header('X-Referral-Code');
+                    if (is_string($headerRef) && trim($headerRef) !== '') {
+                        $candidateCodes[] = trim($headerRef);
+                    }
+                }
+
+                foreach ($candidateCodes as $candidate) {
+                    $resolvedCandidate = $attributionService->resolveReferralCode($candidate);
+                    if (
+                        $resolvedCandidate !== null
+                        && !$attributionService->isSelfReferral($resolvedCandidate['referrer_id'], $user->id, $user->email)
+                    ) {
+                        $effectiveReferralCode = $resolvedCandidate['referral_code'];
+                        break;
+                    }
+                }
+            }
+
+            // 3d. Deduplicate active non-expired pending Order for same (user_id, course_id, item_type, course_part_id)
+            $requestedRefCode = $effectiveReferralCode !== null
+                ? strtoupper(trim($effectiveReferralCode))
                 : null;
 
             $existingPendingOrder = Order::with(['items', 'user', 'referralAttribution'])
@@ -202,32 +239,9 @@ class OrderService
                 'promotional_tickets_granted' => $promotionalTickets,
             ]);
 
-            // 5. 3-Layer Delayed-Purchase Referral Attribution Chain:
-            // Layer 1: Explicit $data['referral_code'] payload
-            // Layer 2: First-party 'knzin_ref' browser cookie or 'X-Referral-Code' header
-            // Layer 3: Permanent account-level $user->referred_by_user_id (when buyer registered earlier via referral link and buys days/weeks later)
-            $effectiveReferralCode = !empty($data['referral_code']) && is_string($data['referral_code'])
-                ? trim($data['referral_code'])
-                : null;
-
-            if (($effectiveReferralCode === null || $effectiveReferralCode === '') && function_exists('request') && request()) {
-                $cookieOrHeaderRef = request()->cookie('knzin_ref') ?? request()->header('X-Referral-Code');
-                if (is_string($cookieOrHeaderRef) && trim($cookieOrHeaderRef) !== '') {
-                    $effectiveReferralCode = trim($cookieOrHeaderRef);
-                }
-            }
-
-            if (($effectiveReferralCode === null || $effectiveReferralCode === '') && !empty($user->referred_by_user_id)) {
-                $savedReferrer = User::where('id', $user->referred_by_user_id)
-                    ->where('status', 'active')
-                    ->first();
-                if ($savedReferrer && !empty($savedReferrer->learner_code)) {
-                    $effectiveReferralCode = $savedReferrer->learner_code;
-                }
-            }
-
+            // 5. Record server-side referral attribution using resolved First-Click Permanent Referral Chain (DEC-030)
             if (!empty($effectiveReferralCode)) {
-                $attribution = app(AffiliateAttributionService::class)->recordAttribution(
+                $attribution = $attributionService->recordAttribution(
                     $order,
                     $effectiveReferralCode,
                     $data['campaign_tag'] ?? null,
@@ -245,7 +259,7 @@ class OrderService
                     && !empty($attribution->referrer_user_id)
                     && $attribution->referrer_user_id !== $user->id
                 ) {
-                    app(AffiliateAttributionService::class)->lockReferralOnUser(
+                    $attributionService->lockReferralOnUser(
                         $user,
                         $attribution->referrer_user_id,
                         (int) $attribution->commission_rate_bps

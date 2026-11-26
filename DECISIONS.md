@@ -533,3 +533,24 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
     - Mounted the **"Non-Real Winner Profiles Pool & Name Formatting Studio"** inside `/[locale]/admin/draws/hall-of-fame` (persisted in `landing.draw_content` as `virtual_winner_profiles` and `winner_name_format`) plus quick-pick / auto-pick and format controls inside `WinnerMetadataForm.tsx`.
     - Provided 5 selectable formatting modes (`first_and_starred_rest`, `first_and_starred_last`, `first_only`, `first_and_initials`, `exact`) with live Arabic (`أحمد محمد علي` → `أحمد م*** ع***`) and English (`Ahmed Mohammed Ali` → `Ahmed M*** A***`) visual examples.
 
+---
+
+## [DEC-030] Permanent First-Click Affiliate Code & Cookie Lock (`حفظ دائم للكود والكوكيز`) and 90-Day CMS Copy Purge (2026-11-26)
+- **Status**: `IMPLEMENTED`
+- **Owner Approved Choices**:
+  - **A1 (First-Click Permanent Lock)**: Once a visitor enters via Partner A's referral link, Partner A's code is locked permanently — both pre-signup in the browser (later clicks on Partner B's link never overwrite Partner A) and post-signup/purchase in MySQL (`users.referred_by_user_id` + `users.locked_commission_rate_bps` take absolute priority over any future `?ref=` link, cookie, or request payload, guaranteeing Partner A's 40% commission even 1+ year later across devices).
+  - **A2 (Bilingual Permanent Copy — `حفظ دائم للكود والكوكيز`)**: Replace all legacy `"90 يوماً"` / `"90-day"` / `"90 days"` strings across `affiliate_portal` (`/[locale]/affiliate` header subtitle, Smart Cookie Guarantee card title & description, onboarding bullets), `promotional_referral`, and `affiliate_referral` with permanent code & cookie copy (`حفظ دائم للكود والكوكيز` / `Permanent Code & Cookie Persistence`), while auto-upgrading untouched legacy `"90 يوماً"` rows in `platform_settings` without overwriting custom Admin edits.
+- **Architectural & Implementation Decisions**:
+  1. **Frontend First-Click Permanent Browser Persistence (`referral-cookie.ts`, `middleware.ts`, `api-client.ts`)**:
+     - Enforced First-Click Permanent Lock in `setReferralCookies()` (never overwrites an already-locked partner code unless `{ force: true }`) and bidirectional `cookie <-> localStorage` self-healing in `getReferralData()` with 10-year `max-age` (`3650` days / `315,360,000`s) and HTTPS `secure` flag.
+     - Upgraded `middleware.ts` to enforce First-Click Permanent Lock (`effectiveRef = existingRef || incomingRef`) AND perform rolling server-side HTTP `Set-Cookie` renewal on every returning visit (extending browser cookie persistence across Chrome's RFC 6265bis 400-day cap and strengthening Safari ITP longevity).
+     - Wired `api-client.ts` to resolve `X-Referral-Code` through `getStoredReferralCode()` instead of raw `localStorage`.
+  2. **Backend Authoritative Permanent Account Lock & Merge Preservation (`AffiliateAttributionService.php`, `OrderService.php`, `AffiliateCommissionService.php`, `AccountMergeService.php`, `config/knzin.php`)**:
+     - Added `AffiliateAttributionService::resolveLockedReferrerForBuyer()` (following merged referrer accounts and enforcing anti-self-referral) and promoted permanent account lock (`users.referred_by_user_id` + `locked_commission_rate_bps`) to **Layer 1 (highest priority)** in both `OrderService::createOrder()` and `AffiliateAttributionService::recordAttribution()`.
+     - Fixed `AccountMergeService::mergeGuestIntoGoogle()` to carry over `referred_by_user_id` and `locked_commission_rate_bps` from paid guest accounts onto the surviving Google account (guarded by `$guestHasPaidOrder` to block unpaid pre-registration poisoning).
+     - Updated `config/knzin.php` `affiliate.cookie_duration_days` default from `30` to `3650`.
+  3. **CMS Auto-Upgrade & Idempotent Migration (`LandingCmsService.php`, `2026_11_26_000002_upgrade_legacy_90_day_affiliate_cms_copy.php`)**:
+     - Upgraded all 14 legacy 90-day CMS defaults across `affiliate_portal`, `promotional_referral`, and `affiliate_referral`, added exact legacy string auto-upgrade rules (including `onboarding_points_ar/en`) in `LandingCmsService`, and added an idempotent DB migration to upgrade persisted untouched rows and flush CMS caches on deploy.
+  4. **Honest Browser Constraint Note**:
+     - Database account binding (`users.referred_by_user_id` + `locked_commission_rate_bps`) is strictly permanent forever across all devices. Pre-signup anonymous browser storage is maximized to the platform ceiling (rolling HTTP `Set-Cookie` + `localStorage` backup covering 1+ year on Chrome/Edge/Firefox), while Safari/iOS ITP or manual browser-data clearing can still clear anonymous pre-signup storage if a visitor never registers or revisits.
+

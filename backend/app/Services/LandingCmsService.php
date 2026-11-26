@@ -105,7 +105,53 @@ class LandingCmsService
             'order_ticket_reassurance_ar' => ['يمكنك معاينة تذاكرك ومراقبتها في مسارات السحب الثلاثة في أي وقت.'],
             'order_ticket_reassurance_en' => ['You can view and track your minted tickets across the 3 Draw Tracks anytime.'],
         ],
+        'promotional_referral' => [
+            'description_ar' => [
+                'شارك رابط إحالتك واكسب 40% عمولة نقدية فورية بالدولار ($4.00 عن كل باقة $10 و $0.80 عن كل جزء $2) مع كوكيز ذكي محفوظ لمدة 90 يوماً!',
+            ],
+            'description_en' => [
+                'Share your referral link and earn 40% instant USD cash commission ($4.00 per $10 bundle and $0.80 per $2 part) backed by a 90-day persistent cookie!',
+            ],
+            'coprize_badge_ar' => [
+                'كوكيز ذكي محفوظ لمدة 90 يوماً',
+            ],
+            'coprize_badge_en' => [
+                '90-Day Smart Referral Persistence',
+            ],
+        ],
+        'affiliate_referral' => [
+            'hero_subtitle_ar' => [
+                'اربح عمولة نقدية مباشرة 40% عن كل مشترك يشتري عبر رابطك — حتى لو اشترى بعد أيام أو أسابيع بفضل الكوكيز الذكي المحفوظ لمدة 90 يوماً.',
+            ],
+            'hero_subtitle_en' => [
+                'Earn 40% direct USD cash commission on every learner who buys via your link — even days or weeks later thanks to our 90-day smart referral cookie.',
+            ],
+            'how_it_works_ar' => [
+                '1. انسخ رابطك الفريد. 2. يزور المشترك الموقع ويُحفظ الكود لمدة 90 يوماً. 3. تستلم 40% عمولة نقدية فورية عند شرائه.',
+            ],
+            'how_it_works_en' => [
+                '1. Copy your unique link. 2. Visitor lands and cookie persists for 90 days. 3. Earn 40% instant USD commission when they buy.',
+            ],
+        ],
         'affiliate_portal' => [
+            'banner_subtitle_ar' => [
+                'شارك المعرفة التطبيقية واكسب 40% من قيمة كل دورة أو جزء يشتريه متابعوك مع حفظ الكود لمدة 90 يوماً.',
+            ],
+            'banner_subtitle_en' => [
+                'Share applied skills and earn 40% of every course or part purchased by your audience with 90-day referral persistence.',
+            ],
+            'coprize_rules_title_ar' => [
+                'ضمان الكوكيز الذكي لمدة 90 يوماً',
+            ],
+            'coprize_rules_title_en' => [
+                '90-Day Smart Cookie Guarantee',
+            ],
+            'coprize_rules_desc_ar' => [
+                'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يحفظ النظام كودك في متصفحه لمدة 90 يوماً ويربطه بحسابه عند التسجيل لضمان حصولك على نسبة الـ 40% حتى لو اشترى بعد أسابيع!',
+            ],
+            'coprize_rules_desc_en' => [
+                'When a visitor lands via your referral link, your code is stored for 90 days and bound to their account on signup/login so you always earn your 40% commission even if they buy weeks later!',
+            ],
             'bonus_progress_hint_ar' => [
                 'تحصل تلقائياً على تذكرة سحب إضافية مجانية عند تسجيل 5 أصدقاء عبر رابطك.',
                 'تحصل تلقائياً على تذكرة سحب إضافية مجانية عند تسجيل 3 أصدقاء عبر رابطك.',
@@ -382,6 +428,25 @@ class LandingCmsService
             }
         }
 
+        if ($section === 'affiliate_portal') {
+            if (isset($merged['onboarding_points_ar']) && is_array($merged['onboarding_points_ar'])) {
+                foreach ($merged['onboarding_points_ar'] as $idx => $point) {
+                    if ($point === 'كوكيز ذكي محفوظ لمدة 90 يوماً يضمن نسبتك حتى لو اشترى الزائر لاحقاً') {
+                        $merged['onboarding_points_ar'][$idx] = $default['onboarding_points_ar'][1]
+                            ?? 'حفظ دائم للكود والكوكيز وربط مدى الحياة بالحساب يضمن نسبتك حتى لو اشترى الزائر بعد سنة أو أكثر';
+                    }
+                }
+            }
+            if (isset($merged['onboarding_points_en']) && is_array($merged['onboarding_points_en'])) {
+                foreach ($merged['onboarding_points_en'] as $idx => $point) {
+                    if ($point === '90-day smart referral cookie guarantees your commission on delayed purchases') {
+                        $merged['onboarding_points_en'][$idx] = $default['onboarding_points_en'][1]
+                            ?? 'Permanent code & cookie persistence with lifetime account lock guarantees your commission even a year or more later';
+                    }
+                }
+            }
+        }
+
         return $merged;
     }
 
@@ -587,12 +652,12 @@ class LandingCmsService
                 'is_visible' => true,
                 'title_ar' => 'شركاء الـ 40% — برنامج الإحالة الترويجي',
                 'title_en' => '40% Partners — Promotional Referral Program',
-                'description_ar' => 'شارك رابط إحالتك واكسب 40% عمولة نقدية فورية بالدولار ($4.00 عن كل باقة $10 و $0.80 عن كل جزء $2) مع كوكيز ذكي محفوظ لمدة 90 يوماً!',
-                'description_en' => 'Share your referral link and earn 40% instant USD cash commission ($4.00 per $10 bundle and $0.80 per $2 part) backed by a 90-day persistent cookie!',
+                'description_ar' => 'شارك رابط إحالتك واكسب 40% عمولة نقدية فورية بالدولار ($4.00 عن كل باقة $10 و $0.80 عن كل جزء $2) مع حفظ دائم للكود والكوكيز!',
+                'description_en' => 'Share your referral link and earn 40% instant USD cash commission ($4.00 per $10 bundle and $0.80 per $2 part) backed by permanent code & cookie persistence!',
                 'commission_badge_ar' => '40% عمولة نقدية فورية',
                 'commission_badge_en' => '40% Instant Cash Commission',
-                'coprize_badge_ar' => 'كوكيز ذكي محفوظ لمدة 90 يوماً',
-                'coprize_badge_en' => '90-Day Smart Referral Persistence',
+                'coprize_badge_ar' => 'حفظ دائم للكود والكوكيز',
+                'coprize_badge_en' => 'Permanent Code & Cookie Persistence',
                 'cta_label_ar' => 'انضم إلى شركاء الـ 40%',
                 'cta_label_en' => 'Join 40% Partners',
                 'cta_url' => '/affiliate',
@@ -661,10 +726,10 @@ class LandingCmsService
             'affiliate_referral' => [
                 'hero_title_ar' => 'شركاء الـ 40%: شارك المعرفة واكسب بالدولار',
                 'hero_title_en' => '40% Partners: Share Knowledge & Earn in USD',
-                'hero_subtitle_ar' => 'اربح عمولة نقدية مباشرة 40% عن كل مشترك يشتري عبر رابطك — حتى لو اشترى بعد أيام أو أسابيع بفضل الكوكيز الذكي المحفوظ لمدة 90 يوماً.',
-                'hero_subtitle_en' => 'Earn 40% direct USD cash commission on every learner who buys via your link — even days or weeks later thanks to our 90-day smart referral cookie.',
-                'how_it_works_ar' => '1. انسخ رابطك الفريد. 2. يزور المشترك الموقع ويُحفظ الكود لمدة 90 يوماً. 3. تستلم 40% عمولة نقدية فورية عند شرائه.',
-                'how_it_works_en' => '1. Copy your unique link. 2. Visitor lands and cookie persists for 90 days. 3. Earn 40% instant USD commission when they buy.',
+                'hero_subtitle_ar' => 'اربح عمولة نقدية مباشرة 40% عن كل مشترك يشتري عبر رابطك — حتى لو اشترى بعد سنة أو أكثر بفضل الحفظ الدائم للكود والكوكيز والربط مدى الحياة.',
+                'hero_subtitle_en' => 'Earn 40% direct USD cash commission on every learner who buys via your link — even a year or more later thanks to permanent code & cookie persistence and lifetime account locking.',
+                'how_it_works_ar' => '1. انسخ رابطك الفريد. 2. يزور المشترك الموقع ويُحفظ الكود والكوكيز بشكل دائم ويرتبط بحسابه مدى الحياة. 3. تستلم 40% عمولة نقدية فورية عند شرائه حتى لو بعد سنة.',
+                'how_it_works_en' => '1. Copy your unique link. 2. Visitor lands and your code & cookie are saved permanently and locked to their account for life. 3. Earn 40% instant USD commission whenever they buy, even a year later.',
             ],
             'draw_content' => [
                 'is_visible' => true,
@@ -1054,18 +1119,18 @@ class LandingCmsService
                 'onboarding_desc_en' => 'Sign in to get your unique referral link and earn 40% instant USD cash commission on every purchase made through your link.',
                 'onboarding_points_ar' => [
                     'عمولة نقدية مباشرة 40% ($4.00 عن كل باقة $10 و $0.80 عن كل جزء $2)',
-                    'كوكيز ذكي محفوظ لمدة 90 يوماً يضمن نسبتك حتى لو اشترى الزائر لاحقاً',
+                    'حفظ دائم للكود والكوكيز وربط مدى الحياة بالحساب يضمن نسبتك حتى لو اشترى الزائر بعد سنة أو أكثر',
                     'سحب أرباح ميسر عبر ويسترن يونيون والتواصل المباشر عند بلوغ $15',
                 ],
                 'onboarding_points_en' => [
                     'Direct 40% USD cash commission ($4.00 per $10 bundle, $0.80 per $2 part)',
-                    '90-day smart referral cookie guarantees your commission on delayed purchases',
+                    'Permanent code & cookie persistence with lifetime account lock guarantees your commission even a year or more later',
                     'Easy manual payouts via Western Union / direct contact starting at $15',
                 ],
                 'banner_title_ar' => 'برنامج شركاء الـ 40% الرسمي',
                 'banner_title_en' => 'Official 40% Partner Program',
-                'banner_subtitle_ar' => 'شارك المعرفة التطبيقية واكسب 40% من قيمة كل دورة أو جزء يشتريه متابعوك مع حفظ الكود لمدة 90 يوماً.',
-                'banner_subtitle_en' => 'Share applied skills and earn 40% of every course or part purchased by your audience with 90-day referral persistence.',
+                'banner_subtitle_ar' => 'شارك المعرفة التطبيقية واكسب 40% من قيمة كل دورة أو جزء يشتريه متابعوك مع حفظ دائم للكود والكوكيز مدى الحياة.',
+                'banner_subtitle_en' => 'Share applied skills and earn 40% of every course or part purchased by your audience with permanent code & cookie persistence.',
                 'referral_card_title_ar' => 'رابط الإحالة الخاص بك',
                 'referral_card_title_en' => 'Your Referral Link',
                 'referral_card_subtitle_ar' => 'شارك هذا الرابط لتحصل على عمولة نقدية 40% ومكافآت التذاكر',
@@ -1078,10 +1143,10 @@ class LandingCmsService
                 'policy_notice_title_en' => 'Manual Withdrawal Policy (Western Union)',
                 'policy_notice_text_ar' => 'الحد الأدنى لطلب السحب هو $15.00. يتم التحويل يدوياً عبر ويسترن يونيون أو التواصل المباشر وتصفير الرصيد فور التحويل.',
                 'policy_notice_text_en' => 'The minimum payout threshold is $15.00. Transfers are settled manually via Western Union or direct contact.',
-                'coprize_rules_title_ar' => 'ضمان الكوكيز الذكي لمدة 90 يوماً',
-                'coprize_rules_title_en' => '90-Day Smart Cookie Guarantee',
-                'coprize_rules_desc_ar' => 'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يحفظ النظام كودك في متصفحه لمدة 90 يوماً ويربطه بحسابه عند التسجيل لضمان حصولك على نسبة الـ 40% حتى لو اشترى بعد أسابيع!',
-                'coprize_rules_desc_en' => 'When a visitor lands via your referral link, your code is stored for 90 days and bound to their account on signup/login so you always earn your 40% commission even if they buy weeks later!',
+                'coprize_rules_title_ar' => 'ضمان الحفظ الدائم للكود والكوكيز',
+                'coprize_rules_title_en' => 'Permanent Code & Cookie Guarantee',
+                'coprize_rules_desc_ar' => 'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يتم حفظ دائم للكود والكوكيز في متصفحه وربطه بحسابه مدى الحياة عند التسجيل أو الشراء لضمان حصولك على نسبة الـ 40% حتى لو اشترى بعد سنة أو أكثر!',
+                'coprize_rules_desc_en' => 'When a visitor lands via your referral link, your code and cookie are saved permanently in their browser and locked to their account for life on signup or purchase so you earn your 40% commission even if they buy a year or more later!',
                 'share_message_template_ar' => "صديقي، لا تفوت هذه الفرصة! منصة \"كَنزَين\" فتحت أبوابها لتقدم لك كنزين حقيقيين: \"كنز المعرفة\" لتأسيس مشروعك من الصفر، و\"كنز الجائزة\" لتربح تمويلاً لمشروعك بقيمة 100,000 دولار!\nاحصل على الكورس وتذكرة السحب المجانية الآن عبر هذا الرابط:\n[رابط_الإحالة_هنا]",
                 'share_message_template_en' => "My friend, don't miss this opportunity! The \"KNZiN\" platform has opened its doors to offer you two real treasures: the \"Treasure of Knowledge\" to build your business from scratch, and the \"Treasure of the Prize\" to win $100,000 in funding for your project!\nGet the course and your free draw ticket now via this link:\n[رابط_الإحالة_هنا]",
                 'is_visible' => true,

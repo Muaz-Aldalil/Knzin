@@ -24,10 +24,10 @@ return [
     |--------------------------------------------------------------------------
     |
     | Centralized financial and attribution constants:
-    | - commission_rate_bps: 2500 (25.00% direct course sales commission)
-    | - payout_min_cents: 5000 ($50.00 default baseline minimum withdrawal)
-    | - maturation_hours: 24 (24-hour maturation hold for sales commissions)
-    | - cookie_duration_days: 30 (30-day last-click attribution window)
+    | - commission_rate_bps: 4000 (40.00% direct course sales commission)
+    | - payout_min_cents: 1500 ($15.00 default baseline minimum withdrawal)
+    | - maturation_hours: 0 (instant available maturation for sales commissions)
+    | - cookie_duration_days: 3650 (10-year permanent first-click cookie + lifetime account lock)
     | - co_prize_rate_bps: 4000 (40.00% marketing pool grand-prize co-share)
     |
     */
@@ -35,7 +35,7 @@ return [
         'commission_rate_bps' => (int) env('KNZIN_AFFILIATE_COMMISSION_RATE_BPS', 4000),
         'payout_min_cents' => (int) env('KNZIN_AFFILIATE_PAYOUT_MIN_CENTS', 1500),
         'maturation_hours' => (int) env('KNZIN_AFFILIATE_MATURATION_HOURS', 0),
-        'cookie_duration_days' => (int) env('KNZIN_AFFILIATE_COOKIE_DURATION_DAYS', 30),
+        'cookie_duration_days' => (int) env('KNZIN_AFFILIATE_COOKIE_DURATION_DAYS', 3650),
         'co_prize_rate_bps' => (int) env('KNZIN_AFFILIATE_CO_PRIZE_RATE_BPS', 4000),
         'signup_ticket_threshold' => (int) env('KNZIN_AFFILIATE_SIGNUP_TICKET_THRESHOLD', 3),
         'payout_methods' => ['mastercard', 'western_union', 'usdt', 'zain_cash', 'asia_hawala'],

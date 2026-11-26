@@ -5,6 +5,10 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  REFERRAL_COOKIE_MAX_AGE_DAYS,
+  REFERRAL_COOKIE_MAX_AGE_SECONDS,
+} from '../lib/referral-cookie.js';
 
 describe('Buyer Benefit Preservation Invariants (Feature 006)', () => {
   it('canonical ticket grants are strictly preserved: $2 part = 1 ticket, $10 bundle = 12 tickets', () => {
@@ -36,8 +40,12 @@ describe('Buyer Benefit Preservation Invariants (Feature 006)', () => {
     );
   });
 
-  it('referral cookies use strict 30-day max age and Lax samesite policy', () => {
-    const maxAgeSeconds = 30 * 24 * 60 * 60; // 2592000
-    assert.equal(maxAgeSeconds, 2592000, 'Referral cookie must persist for exactly 30 days in seconds');
+  it('referral cookies use permanent 10-year max age (3650 days) and Lax samesite policy', () => {
+    assert.equal(REFERRAL_COOKIE_MAX_AGE_DAYS, 3650, 'Referral cookie must persist for 3650 days (10 years)');
+    assert.equal(
+      REFERRAL_COOKIE_MAX_AGE_SECONDS,
+      315360000,
+      'Referral cookie max-age must equal 315,360,000 seconds'
+    );
   });
 });

@@ -10,6 +10,7 @@ import {
   resolveUserFacingError,
   type UserErrorAction,
 } from './user-error';
+import { getStoredReferralCode } from './referral-cookie';
 
 export interface JSendSuccess<T = any> {
   status: 'success';
@@ -109,9 +110,9 @@ export async function apiClient<T = any>(
     }
 
     try {
-      const refBackup = localStorage.getItem('knzin_ref_backup');
-      if (refBackup && !headers['X-Referral-Code']) {
-        headers['X-Referral-Code'] = refBackup;
+      const refCode = getStoredReferralCode();
+      if (refCode && !headers['X-Referral-Code']) {
+        headers['X-Referral-Code'] = refCode;
       }
     } catch {
       // Ignore storage access errors

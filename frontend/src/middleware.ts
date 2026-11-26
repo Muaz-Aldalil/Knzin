@@ -2,7 +2,11 @@ import createMiddleware from "next-intl/middleware";
 import { NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
 
-import { REFERRAL_COOKIE_MAX_AGE_SECONDS } from "./lib/referral-cookie";
+import {
+  CAMPAIGN_COOKIE_NAME,
+  REFERRAL_COOKIE_MAX_AGE_SECONDS,
+  REFERRAL_COOKIE_NAME,
+} from "./lib/referral-cookie";
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -20,12 +24,20 @@ export default function middleware(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
 
-  const ref =
+  // First-Click Permanent Lock + Rolling Server-Side HTTP Cookie Renewal (DEC-030):
+  // Once knzin_ref is locked in the visitor's browser, never overwrite it with a later
+  // partner's ?ref= link; instead re-stamp the original first-click cookie on every visit.
+  const existingRef = request.cookies.get(REFERRAL_COOKIE_NAME)?.value?.trim() || "";
+  const incomingRef = (
     request.nextUrl.searchParams.get("ref") ||
     request.nextUrl.searchParams.get("referral") ||
-    request.nextUrl.searchParams.get("referral_code");
-  if (ref && ref.trim()) {
-    response.cookies.set("knzin_ref", ref.trim(), {
+    request.nextUrl.searchParams.get("referral_code") ||
+    ""
+  ).trim();
+  const effectiveRef = existingRef || incomingRef;
+
+  if (effectiveRef) {
+    response.cookies.set(REFERRAL_COOKIE_NAME, effectiveRef, {
       maxAge: REFERRAL_COOKIE_MAX_AGE_SECONDS,
       path: "/",
       sameSite: "lax",
@@ -33,11 +45,17 @@ export default function middleware(request: NextRequest) {
     });
   }
 
-  const campaign =
+  const existingCampaign = request.cookies.get(CAMPAIGN_COOKIE_NAME)?.value?.trim() || "";
+  const incomingCampaign = (
     request.nextUrl.searchParams.get("campaign") ||
-    request.nextUrl.searchParams.get("utm_campaign");
-  if (campaign && campaign.trim()) {
-    response.cookies.set("knzin_campaign", campaign.trim(), {
+    request.nextUrl.searchParams.get("utm_campaign") ||
+    ""
+  ).trim();
+  const effectiveCampaign =
+    existingCampaign || (!existingRef ? incomingCampaign : "");
+
+  if (effectiveCampaign) {
+    response.cookies.set(CAMPAIGN_COOKIE_NAME, effectiveCampaign, {
       maxAge: REFERRAL_COOKIE_MAX_AGE_SECONDS,
       path: "/",
       sameSite: "lax",
