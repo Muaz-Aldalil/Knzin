@@ -64,6 +64,7 @@ class AdminDrawWinnerController extends ApiController
     {
         $draw = Draw::findOrFailByIdOrAlias($drawId, ['prize', 'winner.ticket.user']);
         $payload = $request->validate([
+            'spin_id' => ['nullable', 'string', 'max:100'],
             'winning_ticket_serial' => ['nullable', 'string', 'max:64'],
             'target_ticket_serial' => ['nullable', 'string', 'max:64'],
             'selection_mode' => ['nullable', 'string', 'in:targeted,random_real,admin_reserve'],
@@ -102,30 +103,63 @@ class AdminDrawWinnerController extends ApiController
             landingIndex: 64,
             actor: $request->user()
         );
-        $tickets = $pool['tickets'] ?? [];
-        $tickets[64] = $winningSerial;
+        $tickets = array_values($pool['belt_tickets'] ?? $pool['tickets'] ?? []);
+        if (isset($tickets[64])) {
+            $tickets[64] = $winningSerial;
+        }
 
-        $spinId = (string) ($request->input('spin_id') ?: \Illuminate\Support\Str::uuid());
+        $existingState = \Illuminate\Support\Facades\Cache::get('knzin_live_belt_spin');
+        $existingSpinId = (is_array($existingState) && ($existingState['draw_id'] ?? null) === (string) $draw->id && !empty($existingState['spin_id']))
+            ? (string) $existingState['spin_id']
+            : null;
+        $spinId = (string) ($payload['spin_id'] ?? $existingSpinId ?? \Illuminate\Support\Str::uuid());
 
+        $maskedName = (string) ($resolved['winner']['masked_name'] ?? $concludedDraw->winner?->winner_masked_name ?? '');
+        $governorate = (string) ($resolved['winner']['governorate'] ?? $concludedDraw->winner?->winner_governorate ?? '');
+        $countryCode = (string) ($resolved['winner']['country_code'] ?? DrawLifecycleService::resolveCountryCode($governorate));
+        $effectiveUsd = (float) ($concludedDraw->prize?->valuation_usd ?? DrawLifecycleService::defaultValuationUsdForTier((string) $concludedDraw->tier));
+        $prizeTitleAr = (string) ($concludedDraw->prize?->title_ar ?? $concludedDraw->title_ar);
+        $prizeTitleEn = (string) ($concludedDraw->prize?->title_en ?? $concludedDraw->title_en);
+        $spinSeconds = max(3, min(120, (int) ($concludedDraw->winner?->belt_spin_seconds ?? 12)));
+
+        // Mark the live-belt cache as 'settled' (never 'spinning') after execution finishes so public viewers
+        // and LiveDrawImminentNotifier do not restart a second spin or fall back to a placeholder ticket.
         \Illuminate\Support\Facades\Cache::put('knzin_live_belt_spin', [
-            'status' => 'spinning',
+            'status' => 'settled',
             'spin_id' => $spinId,
-            'draw_id' => (string) $concludedDraw->id,
+            'draw_id' => (string) $draw->id,
+            'concluded_draw_id' => (string) $concludedDraw->id,
             'tier' => (string) ($concludedDraw->tier ?: ($payload['tier'] ?? 'daily')),
             'winning_ticket_serial' => $winningSerial,
-            'winner_masked_name' => (string) ($resolved['winner']['masked_name'] ?? $concludedDraw->winner?->winner_masked_name ?? ''),
-            'winner_governorate' => (string) ($resolved['winner']['governorate'] ?? $concludedDraw->winner?->winner_governorate ?? ''),
-            'prize_title_ar' => (string) ($concludedDraw->prize?->title_ar ?? '$500 كاش'),
-            'prize_title_en' => (string) ($concludedDraw->prize?->title_en ?? '$500 Cash'),
-            'valuation_usd' => (float) ($concludedDraw->prize?->valuation_usd ?? 500),
+            'winner_masked_name' => $maskedName,
+            'winner_governorate' => $governorate,
+            'prize_title_ar' => $prizeTitleAr,
+            'prize_title_en' => $prizeTitleEn,
+            'valuation_usd' => $effectiveUsd,
+            'prize_valuation_usd' => $effectiveUsd,
+            'belt_spin_seconds' => $spinSeconds,
             'landing_index' => 64,
-            'tickets' => array_values($tickets),
+            'tickets' => $tickets,
+            'belt_tickets' => $tickets,
+            'winner' => [
+                'winning_ticket_serial' => $winningSerial,
+                'selection_mode' => (string) ($concludedDraw->winner?->selection_mode ?? 'targeted'),
+                'masked_name' => $maskedName,
+                'governorate' => $governorate,
+                'country_code' => $countryCode,
+                'belt_spin_seconds' => $spinSeconds,
+                'prize_valuation_usd' => $effectiveUsd,
+                'prize_title_ar' => $prizeTitleAr,
+                'prize_title_en' => $prizeTitleEn,
+            ],
             'concluded_draw' => $resolved,
-            'started_at' => now('UTC')->toIso8601String(),
-        ], now()->addMinutes(5));
+            'started_at' => (is_array($existingState) && !empty($existingState['started_at']))
+                ? (string) $existingState['started_at']
+                : now('UTC')->toIso8601String(),
+            'settled_at' => now('UTC')->toIso8601String(),
+        ], now()->addSeconds(60));
 
         \App\Http\Controllers\DrawController::flushPublicDrawCaches();
-        $this->dispatchLiveBeltSpinNotifications($concludedDraw, $spinId);
 
         return $this->successResponse([
             'concluded_draw' => $resolved,
@@ -163,10 +197,35 @@ class AdminDrawWinnerController extends ApiController
             return $this->successResponse(['live_spin' => ['status' => 'idle', 'spin_id' => null]]);
         }
 
+        $targetDraw = !empty($validated['draw_id'])
+            ? Draw::with(['prize', 'winner'])->find($validated['draw_id'])
+            : null;
+
+        // Refuse to re-broadcast an already-concluded draw as 'spinning'
+        if ($status === 'spinning' && $targetDraw && ($targetDraw->status === 'completed' || $targetDraw->seed_revealed_at !== null)) {
+            $concludedSerial = $targetDraw->winner
+                ? DrawLifecycleService::normalizeTicketSerial((string) $targetDraw->winner->winning_ticket_serial)
+                : DrawLifecycleService::normalizeTicketSerial((string) ($validated['winning_ticket_serial'] ?? ''));
+
+            return $this->successResponse([
+                'live_spin' => [
+                    'status' => 'settled',
+                    'spin_id' => null,
+                    'draw_id' => (string) $targetDraw->id,
+                    'tier' => (string) $targetDraw->tier,
+                    'winning_ticket_serial' => $concludedSerial,
+                ],
+                'already_concluded' => true,
+            ]);
+        }
+
         $existing = \Illuminate\Support\Facades\Cache::get('knzin_live_belt_spin', []);
-        $winningSerial = isset($validated['winning_ticket_serial'])
-            ? DrawLifecycleService::normalizeTicketSerial((string) $validated['winning_ticket_serial'])
-            : ($existing['winning_ticket_serial'] ?? '#KNZ-9042');
+        $authoritativeWinner = $targetDraw?->winner;
+        $winningSerial = $authoritativeWinner
+            ? DrawLifecycleService::normalizeTicketSerial((string) $authoritativeWinner->winning_ticket_serial)
+            : (isset($validated['winning_ticket_serial'])
+                ? DrawLifecycleService::normalizeTicketSerial((string) $validated['winning_ticket_serial'])
+                : ($existing['winning_ticket_serial'] ?? '#KNZ-9042'));
         $effectiveUsd = isset($validated['prize_valuation_usd'])
             ? (float) $validated['prize_valuation_usd']
             : (isset($validated['valuation_usd']) ? (float) $validated['valuation_usd'] : ($existing['valuation_usd'] ?? 500));
@@ -195,10 +254,10 @@ class AdminDrawWinnerController extends ApiController
             'belt_tickets' => $effectiveTickets,
             'winner' => [
                 'winning_ticket_serial' => $winningSerial,
-                'selection_mode' => 'targeted',
+                'selection_mode' => (string) ($authoritativeWinner?->selection_mode ?? 'targeted'),
                 'masked_name' => $maskedName,
                 'governorate' => $governorate,
-                'country_code' => 'SD',
+                'country_code' => DrawLifecycleService::resolveCountryCode($governorate),
                 'belt_spin_seconds' => $spinSeconds,
                 'prize_valuation_usd' => $effectiveUsd,
                 'prize_title_ar' => $prizeTitleAr,
@@ -207,17 +266,18 @@ class AdminDrawWinnerController extends ApiController
             'started_at' => now('UTC')->toIso8601String(),
         ]);
 
-        \Illuminate\Support\Facades\Cache::put('knzin_live_belt_spin', $state, now()->addMinutes(5));
+        $ttlSeconds = $status === 'spinning' ? max(30, $spinSeconds + 30) : 60;
+        \Illuminate\Support\Facades\Cache::put('knzin_live_belt_spin', $state, now()->addSeconds($ttlSeconds));
 
         if ($status === 'spinning') {
-            $targetDraw = !empty($state['draw_id'])
-                ? Draw::find($state['draw_id'])
-                : Draw::where('is_published', true)
-                    ->where('tier', $state['tier'] ?? 'daily')
-                    ->orderBy('ends_at', 'asc')
-                    ->first();
-            if ($targetDraw) {
-                $this->dispatchLiveBeltSpinNotifications($targetDraw, (string) $state['spin_id']);
+            $notifyDraw = $targetDraw ?: Draw::where('is_published', true)
+                ->where('tier', $state['tier'] ?? 'daily')
+                ->where('status', '!=', 'completed')
+                ->whereNull('seed_revealed_at')
+                ->orderBy('ends_at', 'asc')
+                ->first();
+            if ($notifyDraw) {
+                $this->dispatchLiveBeltSpinNotifications($notifyDraw, (string) $state['spin_id']);
             }
         }
 

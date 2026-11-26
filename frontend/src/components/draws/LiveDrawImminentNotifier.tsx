@@ -189,6 +189,18 @@ export function LiveDrawImminentNotifier() {
       isLiveSpinning?: boolean;
     }) => {
       if (hasBeenAlerted(options.dedupeKey)) return;
+      // Avoid redundant "jump to Draw page" toast when user is already viewing /draws or /raffle
+      const currentPath = (pathname || '').toLowerCase();
+      if (
+        currentPath === '/draws' ||
+        currentPath.startsWith('/draws/') ||
+        currentPath.endsWith('/draws') ||
+        currentPath === '/raffle' ||
+        currentPath.startsWith('/raffle/') ||
+        currentPath.endsWith('/raffle')
+      ) {
+        return;
+      }
       markAsAlerted(options.dedupeKey);
 
       // Refresh bell notifications count for authenticated users
@@ -254,7 +266,7 @@ export function LiveDrawImminentNotifier() {
         { duration: 12000 }
       );
     },
-    [isAr, navigateAndFocusMovingBelt, queryClient]
+    [isAr, navigateAndFocusMovingBelt, pathname, queryClient]
   );
 
   const [hasActiveLiveSpin, setHasActiveLiveSpin] = useState(false);

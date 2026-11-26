@@ -804,6 +804,14 @@ class DrawLifecycleService
                     ? self::normalizeTicketSerial($matchedTicket->serial_number)
                     : TicketMintingService::generateStandardSerial(null, true, 2026);
                 $resolvedMode = 'random_real';
+            } elseif ($targetSerial !== null) {
+                $cleanSerial = ltrim($targetSerial, '#');
+                $matchedTicket = Ticket::with('user')
+                    ->whereIn('serial_number', [$targetSerial, $cleanSerial, '#' . $cleanSerial])
+                    ->first();
+
+                $resolvedSerial = self::normalizeTicketSerial($matchedTicket ? $matchedTicket->serial_number : $targetSerial);
+                $resolvedMode = $selectionMode ?: 'targeted';
             } elseif ($pickFromReserve) {
                 $matchedTicket = Ticket::with('user')
                     ->where('source_type', 'admin_reserve')
@@ -815,14 +823,6 @@ class DrawLifecycleService
                     ? self::normalizeTicketSerial($matchedTicket->serial_number)
                     : TicketMintingService::generateStandardSerial(null, true, 2026);
                 $resolvedMode = 'targeted';
-            } elseif ($targetSerial !== null) {
-                $cleanSerial = ltrim($targetSerial, '#');
-                $matchedTicket = Ticket::with('user')
-                    ->whereIn('serial_number', [$targetSerial, $cleanSerial, '#' . $cleanSerial])
-                    ->first();
-
-                $resolvedSerial = self::normalizeTicketSerial($matchedTicket ? $matchedTicket->serial_number : $targetSerial);
-                $resolvedMode = $selectionMode ?: 'targeted';
             } elseif ($selectionMode !== null) {
                 $resolvedMode = $selectionMode;
             }
@@ -1237,6 +1237,36 @@ class DrawLifecycleService
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // Single-completion immutability lock: once a draw has already concluded with a winner,
+            // return its existing concluded snapshot idempotently — never overwrite the chosen winner
+            // with a new ticket and never create duplicate Hall of Fame rows for the same draw.
+            $alreadyConcluded = $lockedDraw->status === 'completed' || $lockedDraw->seed_revealed_at !== null;
+            if ($alreadyConcluded && $lockedDraw->winner) {
+                if ($lockedDraw->status === 'completed') {
+                    return $lockedDraw->fresh(['prize', 'winner.ticket.user']);
+                }
+
+                $existingSerial = self::normalizeTicketSerial((string) $lockedDraw->winner->winning_ticket_serial);
+                $cycleKey = $lockedDraw->ends_at?->toIso8601String() ?? 'no-end';
+                $existingSnapshotId = Uuid::uuid5(
+                    Uuid::NAMESPACE_OID,
+                    "live_broadcast_concluded:{$lockedDraw->id}:{$lockedDraw->tier}:{$existingSerial}:{$cycleKey}"
+                )->toString();
+                $existingSnapshot = Draw::with(['prize', 'winner.ticket.user'])->find($existingSnapshotId);
+                if ($existingSnapshot) {
+                    return $existingSnapshot;
+                }
+
+                return $this->syncConcludedWinnerSnapshot(
+                    lockedDraw: $lockedDraw,
+                    winner: $lockedDraw->winner,
+                    actor: $actor,
+                    overrides: [],
+                    auditContext: $auditContext,
+                    dispatchConcludedBroadcast: false
+                );
+            }
+
             $incomingSerial = trim((string) ($payload['winning_ticket_serial'] ?? $payload['target_ticket_serial'] ?? ''));
             $incomingMode = $payload['selection_mode'] ?? null;
             $incomingName = $payload['winner_masked_name'] ?? $payload['masked_name'] ?? null;
@@ -1244,7 +1274,15 @@ class DrawLifecycleService
             $incomingAvatar = $payload['winner_avatar_url'] ?? $payload['avatar_url'] ?? null;
 
             $winner = $lockedDraw->winner;
-            if ($incomingSerial !== '') {
+            if ($winner) {
+                // Authoritative preselected winner lock: never let a frontend payload overwrite
+                // the winning ticket the Admin already chose for this draw.
+                $winnerUpdates = ['drawn_at' => now()];
+                if ($incomingAvatar !== null && trim((string) $incomingAvatar) !== '') {
+                    $winnerUpdates['winner_avatar_url'] = trim((string) $incomingAvatar);
+                }
+                $winner->update($winnerUpdates);
+            } elseif ($incomingSerial !== '') {
                 $winner = $this->updateWinnerMetadata($lockedDraw, [
                     'selection_mode' => in_array($incomingMode, ['targeted', 'random_real'], true) ? $incomingMode : 'targeted',
                     'target_ticket_serial' => $incomingSerial,
@@ -1254,19 +1292,13 @@ class DrawLifecycleService
                     'suppress_notification' => true,
                     'suppress_concluded_snapshot' => true,
                 ], $actor, $auditContext);
-            } elseif (!$winner) {
+            } else {
                 $winner = $this->updateWinnerMetadata($lockedDraw, [
                     'selection_mode' => 'random_real',
                     'winner_avatar_url' => $incomingAvatar,
                     'suppress_notification' => true,
                     'suppress_concluded_snapshot' => true,
                 ], $actor, $auditContext);
-            } else {
-                $winnerUpdates = ['drawn_at' => now()];
-                if ($incomingAvatar !== null) {
-                    $winnerUpdates['winner_avatar_url'] = trim((string) $incomingAvatar) ?: null;
-                }
-                $winner->update($winnerUpdates);
             }
 
             if ($lockedDraw->status !== 'completed' && $lockedDraw->seed_revealed_at === null) {
@@ -1281,11 +1313,17 @@ class DrawLifecycleService
                 ]);
             }
 
+            // Ensure snapshot uses the authoritative winner serial and draw tier (never a stale override)
+            $safeOverrides = $payload;
+            $safeOverrides['winning_ticket_serial'] = self::normalizeTicketSerial((string) $winner->winning_ticket_serial);
+            $safeOverrides['target_ticket_serial'] = $safeOverrides['winning_ticket_serial'];
+            $safeOverrides['tier'] = (string) $lockedDraw->tier;
+
             return $this->syncConcludedWinnerSnapshot(
                 lockedDraw: $lockedDraw,
                 winner: $winner,
                 actor: $actor,
-                overrides: $payload,
+                overrides: $safeOverrides,
                 auditContext: $auditContext,
                 dispatchConcludedBroadcast: true
             );

@@ -121,6 +121,7 @@ class DrawController extends ApiController
         $hasImminentDraw = Draw::query()
             ->where('is_published', true)
             ->whereIn('status', ['upcoming', 'active'])
+            ->whereNull('seed_revealed_at')
             ->whereBetween('ends_at', [now(), now()->addHours(3)])
             ->exists();
 
@@ -186,10 +187,24 @@ class DrawController extends ApiController
         $now = Carbon::now('UTC');
         $state = Cache::get('knzin_live_belt_spin');
 
+        // Auto-settle any stale 'spinning' broadcast whose spin duration has already elapsed
+        if (is_array($state) && ($state['status'] ?? null) === 'spinning' && !empty($state['started_at'])) {
+            try {
+                $startedAt = Carbon::parse((string) $state['started_at'], 'UTC');
+                $spinSeconds = max(3, min(120, (int) ($state['belt_spin_seconds'] ?? 12)));
+                if ($startedAt->copy()->addSeconds($spinSeconds + 20)->lessThanOrEqualTo($now)) {
+                    $state['status'] = 'settled';
+                }
+            } catch (\Throwable) {
+                // Keep existing state if timestamp cannot be parsed
+            }
+        }
+
         $fetchImminentDraw = static function () use ($now): ?Draw {
             return Draw::with(['prize', 'winner.ticket.user'])
                 ->where('is_published', true)
                 ->whereIn('status', ['upcoming', 'active'])
+                ->whereNull('seed_revealed_at')
                 ->whereBetween('ends_at', [$now, $now->copy()->addSeconds(60)])
                 ->orderBy('ends_at', 'asc')
                 ->first();
@@ -198,7 +213,14 @@ class DrawController extends ApiController
         $imminentDraw = app()->environment('testing')
             ? $fetchImminentDraw()
             : Cache::remember(self::CACHE_KEY_IMMINENT_60S, 3, $fetchImminentDraw);
-        if ($imminentDraw && $imminentDraw->ends_at && $imminentDraw->ends_at->lessThanOrEqualTo($now)) {
+        if (
+            $imminentDraw &&
+            (
+                $imminentDraw->seed_revealed_at !== null ||
+                $imminentDraw->status === 'completed' ||
+                ($imminentDraw->ends_at && $imminentDraw->ends_at->lessThanOrEqualTo($now))
+            )
+        ) {
             $imminentDraw = null;
         }
 
@@ -231,12 +253,20 @@ class DrawController extends ApiController
                 }
             }
 
-            if (!$state || ($state['status'] ?? 'idle') === 'idle') {
-                $pool = app(\App\Services\Admin\DrawLifecycleService::class)->buildBeltPool(
-                    draw: $imminentDraw,
-                    totalSlots: 84,
-                    landingIndex: 64
-                );
+            $alreadySettledForThisDraw = is_array($state)
+                && ($state['status'] ?? null) === 'settled'
+                && ($state['draw_id'] ?? null) === (string) $imminentDraw->id;
+
+            if (!$alreadySettledForThisDraw && (!$state || in_array($state['status'] ?? 'idle', ['idle', 'settled'], true))) {
+                // Cache the primed imminent belt pool per draw cycle so repeated polls never pick a different random ticket
+                $imminentPoolCacheKey = "knzin_imminent_belt_pool:{$imminentDraw->id}:{$cycleKey}";
+                $pool = Cache::remember($imminentPoolCacheKey, 90, static function () use ($imminentDraw): array {
+                    return app(\App\Services\Admin\DrawLifecycleService::class)->buildBeltPool(
+                        draw: $imminentDraw,
+                        totalSlots: 84,
+                        landingIndex: 64
+                    );
+                });
                 $tickets = $pool['belt_tickets'] ?? $pool['tickets'] ?? [];
                 $winnerMeta = $pool['winner'] ?? [];
                 $spinSeconds = max(8, min(30, $remainingSeconds));

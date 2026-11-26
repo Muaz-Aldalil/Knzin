@@ -392,8 +392,45 @@ class AdminMovingBeltDrawTest extends TestCase
         $publishedInBelt = $activityAfterExecution->first(fn ($e) => str_contains((string) ($e['text_en'] ?? ''), '#KNZ-26-9P1V-4GXG'));
         $this->assertNotNull($publishedInBelt, 'Completed draw winner must appear in the Live News Belt after execution.');
 
-        // 3. Spinning a new distinct ticket on the Moving Belt adds it at #1 while keeping the previous winner in Last 10 Winners
-        $this->withHeaders($headers)->postJson("/api/v1/admin/draws/{$draw->id}/execute-live", [
+        // 3. Re-executing the SAME already-concluded draw with a different ticket serial MUST NOT overwrite its chosen winner or add a duplicate winner row
+        $reexecRes = $this->withHeaders($headers)->postJson("/api/v1/admin/draws/{$draw->id}/execute-live", [
+            'winning_ticket_serial' => '#KNZ-26-8M2K-3R9W',
+            'winner_masked_name' => 'عمر س***',
+            'winner_governorate' => 'الخرطوم',
+            'selection_mode' => 'targeted',
+            'tier' => 'hourly',
+            'prize_valuation_usd' => 100,
+        ])->assertStatus(200);
+        $this->assertSame('#KNZ-26-9P1V-4GXG', $reexecRes->json('data.concluded_draw.winner.winning_ticket_serial'));
+
+        $concludedAfterSameDrawRetry = $this->getJson('/api/v1/draws/concluded')->assertStatus(200)->json('data.draws');
+        $this->assertCount(1, $concludedAfterSameDrawRetry, 'Re-executing the exact same concluded draw must never create a second winning ticket.');
+
+        // 4. Executing a SEPARATE active draw (Hourly tier) adds its winning ticket at #1 while keeping the previous winner in Last 10 Winners
+        $hourlyDraw = Draw::create([
+            'id' => (string) Str::uuid(),
+            'title_ar' => 'سحب ساعي مباشر',
+            'title_en' => 'Hourly Live Draw',
+            'tier' => 'hourly',
+            'execution_type' => 'live_broadcast',
+            'status' => 'active',
+            'is_published' => true,
+            'starts_at' => now()->subMinutes(15),
+            'ends_at' => now()->addMinutes(45),
+            'total_eligible_tickets' => 150,
+        ]);
+        Prize::create([
+            'id' => (string) Str::uuid(),
+            'draw_id' => $hourlyDraw->id,
+            'title_ar' => '$100 كاش',
+            'title_en' => '$100 Cash',
+            'category' => 'cash',
+            'valuation_usd_cents' => 10000,
+            'display_iqd_label' => '$100 USD',
+            'image_url' => '/images/prizes/cash-hourly.webp',
+        ]);
+
+        $this->withHeaders($headers)->postJson("/api/v1/admin/draws/{$hourlyDraw->id}/execute-live", [
             'winning_ticket_serial' => '#KNZ-26-8M2K-3R9W',
             'winner_masked_name' => 'عمر س***',
             'winner_governorate' => 'الخرطوم',
@@ -407,5 +444,93 @@ class AdminMovingBeltDrawTest extends TestCase
         $serials = collect($concluded2)->pluck('winner.winning_ticket_serial')->all();
         $this->assertContains('#KNZ-26-8M2K-3R9W', $serials);
         $this->assertContains('#KNZ-26-9P1V-4GXG', $serials);
+    }
+
+    public function test_execute_live_settles_live_belt_cache_blocks_re_broadcast_and_excludes_concluded_draw_from_imminent_alerts(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        [, $headers] = $this->createAdminWithSettingsCapability();
+
+        $draw = Draw::create([
+            'id' => (string) Str::uuid(),
+            'title_ar' => 'السحب الساعي المحدد',
+            'title_en' => 'Targeted Hourly Draw',
+            'tier' => 'hourly',
+            'execution_type' => 'live_broadcast',
+            'status' => 'active',
+            'is_published' => true,
+            'starts_at' => now()->subMinutes(10),
+            'ends_at' => now()->addSeconds(30),
+            'total_eligible_tickets' => 250,
+        ]);
+
+        Prize::create([
+            'id' => (string) Str::uuid(),
+            'draw_id' => $draw->id,
+            'title_ar' => '$100 كاش',
+            'title_en' => '$100 Cash',
+            'category' => 'cash',
+            'valuation_usd_cents' => 10000,
+            'display_iqd_label' => '$100 USD',
+            'image_url' => '/images/prizes/cash-hourly.webp',
+        ]);
+
+        // Preselect an explicit ticket even if pick_from_admin_reserve is passed true: explicit serial must win
+        $chosenSerial = '#KNZ-26-LOCK-5555';
+        $this->withHeaders($headers)->patchJson("/api/v1/admin/draws/{$draw->id}/winner", [
+            'selection_mode' => 'targeted',
+            'target_ticket_serial' => $chosenSerial,
+            'pick_from_admin_reserve' => true,
+            'winner_masked_name' => 'أحمد م***',
+            'winner_governorate' => 'بغداد',
+        ])->assertStatus(200)
+            ->assertJsonPath('data.winning_ticket_serial', $chosenSerial);
+
+        $spinId = 'spin-regression-hourly-001';
+
+        // 1. Admin broadcasts start of spin
+        $this->withHeaders($headers)->postJson('/api/v1/admin/draws/live-belt/broadcast', [
+            'spin_id' => $spinId,
+            'draw_id' => $draw->id,
+            'tier' => 'hourly',
+            'winning_ticket_serial' => $chosenSerial,
+            'winner_masked_name' => 'أحمد م***',
+            'winner_governorate' => 'بغداد',
+            'prize_valuation_usd' => 100,
+            'belt_spin_seconds' => 12,
+        ])->assertStatus(200);
+
+        // 2. Admin finishes spin -> execute-live MUST mark live_spin as 'settled' (never 'spinning') with same spin_id & full winner object
+        $this->withHeaders($headers)->postJson("/api/v1/admin/draws/{$draw->id}/execute-live", [
+            'spin_id' => $spinId,
+            'winning_ticket_serial' => '#KNZ-26-FAKE-9999', // must be ignored in favor of the chosen preselected ticket
+        ])->assertStatus(200)
+            ->assertJsonPath('data.concluded_draw.winner.winning_ticket_serial', $chosenSerial);
+
+        $liveBeltAfter = $this->getJson('/api/v1/draws/live-belt')->assertStatus(200);
+        $liveBeltAfter
+            ->assertJsonPath('data.imminent_draw', null)
+            ->assertJsonPath('data.live_spin.status', 'settled')
+            ->assertJsonPath('data.live_spin.spin_id', $spinId)
+            ->assertJsonPath('data.live_spin.winner.winning_ticket_serial', $chosenSerial);
+        $this->assertCount(84, $liveBeltAfter->json('data.live_spin.belt_tickets'));
+
+        // 3. Re-broadcasting the same already-concluded draw must NOT put 'spinning' back into cache
+        $this->withHeaders($headers)->postJson('/api/v1/admin/draws/live-belt/broadcast', [
+            'draw_id' => $draw->id,
+            'tier' => 'hourly',
+            'winning_ticket_serial' => '#KNZ-26-FAKE-9999',
+        ])->assertStatus(200)
+            ->assertJsonPath('data.already_concluded', true)
+            ->assertJsonPath('data.live_spin.status', 'settled');
+
+        $this->getJson('/api/v1/draws/live-belt')
+            ->assertStatus(200)
+            ->assertJsonPath('data.live_spin.status', 'settled');
+
+        // 4. Imminent draw alert evaluator must skip already-concluded draws even when ends_at is still 30s in the future
+        \Illuminate\Support\Facades\Notification::fake();
+        $this->artisan('notifications:evaluate-draw-alerts')->assertExitCode(0);
+        \Illuminate\Support\Facades\Notification::assertNothingSent();
     }
 }

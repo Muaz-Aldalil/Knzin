@@ -115,7 +115,7 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
     const formattedSerial = generateStandardTicketSerial();
     setSelectionMode('targeted');
     setTargetTicketSerial(formattedSerial);
-    setPickFromAdminReserve(true);
+    setPickFromAdminReserve(false);
 
     if (virtualPool.length > 0 && !maskedName.trim()) {
       const randomProfile = virtualPool[Math.floor(Math.random() * virtualPool.length)];

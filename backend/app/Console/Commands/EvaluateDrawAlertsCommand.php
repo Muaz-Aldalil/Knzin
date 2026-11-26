@@ -38,10 +38,11 @@ class EvaluateDrawAlertsCommand extends Command
         $now = Carbon::now();
         $windowEnd = Carbon::now()->addHours(3);
 
-        // Find published draws ending within the [now, now + 3h] window
+        // Find published draws ending within the [now, now + 3h] window that have not already concluded
         $draws = Draw::query()
             ->where('is_published', true)
             ->whereIn('status', ['upcoming', 'active'])
+            ->whereNull('seed_revealed_at')
             ->whereBetween('ends_at', [$now, $windowEnd])
             ->get();
 

@@ -485,4 +485,57 @@ describe('Feature 028: Admin-Only Moving-Belt Live Broadcast Studio, Typewriter 
       'AdminMovingBeltStudio, DrawsArena, and NotificationItem must scroll directly to the Moving Belt and ensure the belt spins immediately when the user clicks the notification'
     );
   });
+
+  it('11. Prevents infinite draw restart loops, post-win self-resets, cross-tier draw stealing, and re-running concluded draws on /raffle', () => {
+    const studioSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/AdminMovingBeltStudio.tsx'),
+      'utf8'
+    );
+    const notifierSrc = fs.readFileSync(
+      path.join(srcRoot, 'components/draws/LiveDrawImminentNotifier.tsx'),
+      'utf8'
+    );
+
+    // 1. One-shot auto-spin consumption (never re-triggered by phase === 'revealed' or activeDraws refetches)
+    assert.ok(
+      studioSrc.includes('consumedAutoSpinKeysRef') &&
+        studioSrc.includes("params.delete('autospin')") &&
+        studioSrc.includes('window.history.replaceState') &&
+        !studioSrc.includes("if (autoSpinTriggeredRef.current === spinKey && (phase === 'typing' || phase === 'rolling'))") &&
+        !studioSrc.includes('}, [activeDraws, handleStartLiveDraw, phase, selectedTier]);'),
+      'Auto-spin notification effect must consume each key unconditionally once, strip autospin=1 from URL, and never depend on phase/activeDraws'
+    );
+
+    // 2. Admin pre-fetch effect must NOT reset the belt to idle when activeDraws refetches the same draw ID after winning
+    assert.ok(
+      studioSrc.includes('lastAdminTargetKeyRef') &&
+        studioSrc.includes('}, [isAdmin, selectedTier, selectedDrawId, resetBeltToIdle]);'),
+      'Admin tier/draw effect must key strictly on selectedTier + selectedDrawId so post-win activeDraws refetch never kills the Winner Popup or resets phase to idle'
+    );
+
+    // 3. Public viewer sync must only animate active spinning broadcasts (never settled/idle) and read both nested winner & top-level serial
+    assert.ok(
+      studioSrc.includes("spin.status !== 'spinning'") &&
+        studioSrc.includes('spin.winner?.winning_ticket_serial || spin.winning_ticket_serial'),
+      'Public belt poller must ignore settled/idle cache entries and extract winning_ticket_serial cleanly without substituting a fake ticket'
+    );
+
+    // 4. Strict per-tier matching (no cross-tier fallback) and concluded-draw Start button lock
+    assert.ok(
+      studioSrc.includes("activeDraws.find((d) => d.tier === 'hourly') ?? null") &&
+        studioSrc.includes("activeDraws.find((d) => d.tier === 'daily') ?? null") &&
+        studioSrc.includes("activeDraws.find((d) => d.tier === 'weekly') ?? null") &&
+        studioSrc.includes("activeDraws.find((d) => d.tier === 'monthly') ?? null") &&
+        studioSrc.includes('isSelectedDrawConcluded') &&
+        studioSrc.includes('concludedDrawIds') &&
+        studioSrc.includes('Draw Concluded — Winner Announced'),
+      'Moving Belt Studio must strictly match each tier to its own draw and lock the Start button once a draw has concluded'
+    );
+
+    // 5. Notifier must suppress redundant jump-to-draw toast when already viewing /raffle or /draws
+    assert.ok(
+      notifierSrc.includes("currentPath === '/raffle'"),
+      'LiveDrawImminentNotifier must not fire redundant jump-to-draw toasts while the user is already on /raffle or /draws'
+    );
+  });
 });

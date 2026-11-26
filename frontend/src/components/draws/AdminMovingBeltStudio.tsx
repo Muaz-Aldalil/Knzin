@@ -14,7 +14,7 @@ import {
 import {
   Ticket,
   Play,
-  RotateCcw,
+  CheckCircle2,
   Volume2,
   VolumeX,
   X,
@@ -152,7 +152,13 @@ export function AdminMovingBeltStudio({
 }: AdminMovingBeltStudioProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
-  const { isAuthenticated, isUnauthenticated, isForbidden, can } = useAdminSession();
+  const {
+    isAuthenticated,
+    isUnauthenticated,
+    isForbidden,
+    isLoading: isAdminSessionLoading,
+    can,
+  } = useAdminSession();
 
   const isAdmin =
     isAuthenticated &&
@@ -171,6 +177,7 @@ export function AdminMovingBeltStudio({
   const [winnerPayload, setWinnerPayload] = useState<AdminBeltWinnerPayload | null>(null);
   const [activeCenterSlotIndex, setActiveCenterSlotIndex] = useState<number>(4);
   const [showWinnerOverlay, setShowWinnerOverlay] = useState<boolean>(false);
+  const [concludedDrawIds, setConcludedDrawIds] = useState<Record<string, boolean>>({});
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
@@ -178,21 +185,28 @@ export function AdminMovingBeltStudio({
   const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const lastTickTimeRef = useRef<number>(0);
+  const phaseRef = useRef<BeltPhase>('idle');
+  phaseRef.current = phase;
+  const isStartingRef = useRef<boolean>(false);
+  const activeSpinIdRef = useRef<string | null>(null);
+  const activeDrawsRef = useRef<DrawItem[]>(activeDraws);
+  activeDrawsRef.current = activeDraws;
 
+  // Strict per-tier matching: never fall back to another tier's draw when a tier has concluded/disappeared
   const hourlyDraw = useMemo(
-    () => activeDraws.find((d) => d.tier === 'hourly') ?? activeDraws[3] ?? activeDraws[0] ?? null,
+    () => activeDraws.find((d) => d.tier === 'hourly') ?? null,
     [activeDraws]
   );
   const dailyDraw = useMemo(
-    () => activeDraws.find((d) => d.tier === 'daily') ?? activeDraws[2] ?? activeDraws[0] ?? null,
+    () => activeDraws.find((d) => d.tier === 'daily') ?? null,
     [activeDraws]
   );
   const weeklyDraw = useMemo(
-    () => activeDraws.find((d) => d.tier === 'weekly') ?? activeDraws[1] ?? activeDraws[0] ?? null,
+    () => activeDraws.find((d) => d.tier === 'weekly') ?? null,
     [activeDraws]
   );
   const monthlyDraw = useMemo(
-    () => activeDraws.find((d) => d.tier === 'monthly') ?? activeDraws[0] ?? null,
+    () => activeDraws.find((d) => d.tier === 'monthly') ?? null,
     [activeDraws]
   );
 
@@ -204,6 +218,19 @@ export function AdminMovingBeltStudio({
         : selectedTier === 'hourly'
           ? hourlyDraw
           : dailyDraw;
+
+  const selectedDrawId = selectedDraw?.id ?? null;
+  const isSelectedDrawConcluded = Boolean(
+    selectedDraw &&
+      (selectedDraw.status === 'completed' ||
+        Boolean(selectedDraw.concluded_at) ||
+        Boolean(concludedDrawIds[selectedDraw.id]))
+  );
+
+  const selectedDrawRef = useRef<DrawItem | null>(selectedDraw);
+  selectedDrawRef.current = selectedDraw;
+  const selectedTierRef = useRef<'hourly' | 'daily' | 'weekly' | 'monthly'>(selectedTier);
+  selectedTierRef.current = selectedTier;
 
   const tierValuationUsd =
     selectedDraw?.prize?.valuation_usd ??
@@ -328,28 +355,31 @@ export function AdminMovingBeltStudio({
     }
   }, [stopAnimations]);
 
+  const tierValuationUsdRef = useRef<number>(tierValuationUsd);
+  tierValuationUsdRef.current = tierValuationUsd;
+
   // Pre-fetch the draw's belt pool when Admin switches tiers or mounts
   const fetchBeltPoolForSelectedDraw = useCallback(async (): Promise<{
     tickets: string[];
     winner: AdminBeltWinnerPayload;
-  }> => {
-    const fallbackSerial = '#KNZ-26-7K4M-9P2X';
-    const fallbackWinner: AdminBeltWinnerPayload = {
-      winning_ticket_serial: fallbackSerial,
-      selection_mode: 'targeted',
-      masked_name: isAr ? 'أحمد م***' : 'Ahmed M***',
-      governorate: isAr ? 'بغداد' : 'Baghdad',
-      country_code: 'IQ',
-      belt_spin_seconds: 12,
-      prize_valuation_usd: tierValuationUsd,
-      prize_title_ar: selectedDraw?.prize?.title || 'جائزة نقدية كبرى',
-      prize_title_en: selectedDraw?.prize?.title || 'Grand Cash Prize',
-    };
+  } | null> => {
+    const currentDraw = selectedDrawRef.current;
+    const currentValuationUsd = tierValuationUsdRef.current;
 
     if (!isAdmin) {
       try {
         const publicRes = await apiClient<{
           live_spin?: {
+            status?: string;
+            spin_id?: string | null;
+            tier?: 'hourly' | 'daily' | 'weekly' | 'monthly';
+            winning_ticket_serial?: string;
+            winner_masked_name?: string;
+            winner_governorate?: string;
+            prize_title_ar?: string;
+            prize_title_en?: string;
+            prize_valuation_usd?: number;
+            valuation_usd?: number;
             belt_tickets?: string[];
             tickets?: string[];
             belt_spin_seconds?: number;
@@ -357,11 +387,16 @@ export function AdminMovingBeltStudio({
           } | null;
         }>('/draws/live-belt');
         const spin = publicRes?.live_spin;
-        const rawTickets = spin?.belt_tickets || spin?.tickets || [];
-        const normalizedWinnerSerial = sanitizeBeltTicketSerial(
-          spin?.winner?.winning_ticket_serial || fallbackSerial,
-          7749
-        );
+        if (!spin || spin.status !== 'spinning' || !spin.spin_id) {
+          return null;
+        }
+        const rawWinningSerial =
+          spin.winner?.winning_ticket_serial || spin.winning_ticket_serial || '';
+        if (!rawWinningSerial.trim()) {
+          return null;
+        }
+        const rawTickets = spin.belt_tickets || spin.tickets || [];
+        const normalizedWinnerSerial = sanitizeBeltTicketSerial(rawWinningSerial, 7749);
         const uniqueTickets = ensureUniqueBeltSerials(
           rawTickets,
           normalizedWinnerSerial,
@@ -370,52 +405,53 @@ export function AdminMovingBeltStudio({
         );
         const spinSeconds = Math.max(
           3,
-          Math.min(120, Number(spin?.belt_spin_seconds ?? spin?.winner?.belt_spin_seconds ?? 12) || 12)
+          Math.min(120, Number(spin.belt_spin_seconds ?? spin.winner?.belt_spin_seconds ?? 12) || 12)
         );
-        const resolvedPublicWinner: AdminBeltWinnerPayload = spin?.winner
-          ? {
-              ...spin.winner,
-              winning_ticket_serial: normalizedWinnerSerial,
-              belt_spin_seconds: spinSeconds,
-            }
-          : fallbackWinner;
+        const resolvedPublicWinner: AdminBeltWinnerPayload = {
+          winning_ticket_serial: normalizedWinnerSerial,
+          selection_mode: spin.winner?.selection_mode || 'targeted',
+          masked_name:
+            spin.winner?.masked_name ||
+            spin.winner_masked_name ||
+            (isAr ? 'أحمد م***' : 'Ahmed M***'),
+          governorate:
+            spin.winner?.governorate ||
+            spin.winner_governorate ||
+            (isAr ? 'بغداد' : 'Baghdad'),
+          country_code: spin.winner?.country_code || 'SD',
+          belt_spin_seconds: spinSeconds,
+          prize_valuation_usd:
+            spin.winner?.prize_valuation_usd ||
+            spin.prize_valuation_usd ||
+            spin.valuation_usd ||
+            currentValuationUsd,
+          prize_title_ar:
+            spin.winner?.prize_title_ar || spin.prize_title_ar || 'جائزة نقدية كبرى',
+          prize_title_en:
+            spin.winner?.prize_title_en || spin.prize_title_en || 'Grand Cash Prize',
+        };
         setBeltTickets(uniqueTickets);
         setWinnerPayload(resolvedPublicWinner);
         setTimeoutSeconds(spinSeconds);
         return { tickets: uniqueTickets, winner: resolvedPublicWinner };
       } catch {
-        const uniqueTickets = ensureUniqueBeltSerials(
-          [],
-          fallbackSerial,
-          TOTAL_BELT_SLOTS,
-          LANDING_INDEX
-        );
-        setBeltTickets(uniqueTickets);
-        setWinnerPayload(fallbackWinner);
-        setTimeoutSeconds(12);
-        return { tickets: uniqueTickets, winner: fallbackWinner };
+        return null;
       }
     }
 
-    if (!selectedDraw?.id) {
-      const uniqueTickets = ensureUniqueBeltSerials(
-        [],
-        fallbackSerial,
-        TOTAL_BELT_SLOTS,
-        LANDING_INDEX
-      );
-      setBeltTickets(uniqueTickets);
-      setWinnerPayload(fallbackWinner);
-      setTimeoutSeconds(12);
-      return { tickets: uniqueTickets, winner: fallbackWinner };
+    if (!currentDraw?.id) {
+      return null;
     }
 
     try {
       const pool = await apiClient<AdminBeltPoolData>(
-        `/admin/draws/${selectedDraw.id}/belt-pool`
+        `/admin/draws/${currentDraw.id}/belt-pool`
       );
+      if (!pool.winner?.winning_ticket_serial) {
+        return null;
+      }
       const normalizedWinnerSerial = sanitizeBeltTicketSerial(
-        pool.winner?.winning_ticket_serial || fallbackSerial,
+        pool.winner.winning_ticket_serial,
         7749
       );
       const uniqueTickets = ensureUniqueBeltSerials(
@@ -424,12 +460,10 @@ export function AdminMovingBeltStudio({
         TOTAL_BELT_SLOTS,
         LANDING_INDEX
       );
-      const resolvedWinner: AdminBeltWinnerPayload = pool.winner
-        ? {
-            ...pool.winner,
-            winning_ticket_serial: normalizedWinnerSerial,
-          }
-        : fallbackWinner;
+      const resolvedWinner: AdminBeltWinnerPayload = {
+        ...pool.winner,
+        winning_ticket_serial: normalizedWinnerSerial,
+      };
       const configuredSpinSeconds = Math.max(
         3,
         Math.min(120, Number(resolvedWinner.belt_spin_seconds ?? 12) || 12)
@@ -439,23 +473,34 @@ export function AdminMovingBeltStudio({
       setTimeoutSeconds(configuredSpinSeconds);
       return { tickets: uniqueTickets, winner: resolvedWinner };
     } catch {
-      const uniqueTickets = ensureUniqueBeltSerials(
-        [],
-        fallbackSerial,
-        TOTAL_BELT_SLOTS,
-        LANDING_INDEX
-      );
-      setBeltTickets(uniqueTickets);
-      setWinnerPayload(fallbackWinner);
-      setTimeoutSeconds(12);
-      return { tickets: uniqueTickets, winner: fallbackWinner };
+      return null;
     }
-  }, [isAdmin, isAr, selectedDraw, tierValuationUsd]);
+  }, [isAdmin, isAr]);
 
+  const fetchBeltPoolRef = useRef(fetchBeltPoolForSelectedDraw);
+  fetchBeltPoolRef.current = fetchBeltPoolForSelectedDraw;
+  const lastAdminTargetKeyRef = useRef<string | null>(null);
+
+  // Only reset & pre-fetch when the Admin explicitly changes tier or switches to a different draw ID.
+  // Never reset to idle when React Query refetches updated status for the exact same draw ID after winning.
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin) {
+      lastAdminTargetKeyRef.current = null;
+      return;
+    }
+    const targetKey = `${selectedTier}:${selectedDrawId ?? 'none'}`;
+    if (lastAdminTargetKeyRef.current === targetKey) {
+      return;
+    }
+    lastAdminTargetKeyRef.current = targetKey;
     resetBeltToIdle();
-    fetchBeltPoolForSelectedDraw();
+    if (selectedDrawId) {
+      void fetchBeltPoolRef.current();
+    }
+  }, [isAdmin, selectedTier, selectedDrawId, resetBeltToIdle]);
+
+  // Clean up timers & audio strictly on component unmount (never mid-spin during activeDraws refetch)
+  useEffect(() => {
     return () => {
       stopAnimations();
       if (audioCtxRef.current) {
@@ -463,39 +508,46 @@ export function AdminMovingBeltStudio({
         audioCtxRef.current = null;
       }
     };
-  }, [isAdmin, selectedTier, selectedDraw?.id, resetBeltToIdle, fetchBeltPoolForSelectedDraw, stopAnimations]);
+  }, [stopAnimations]);
 
   const publishLiveWinnerToHallOfFame = useCallback(
-    async (winner: AdminBeltWinnerPayload) => {
-      const effectiveUsd = winner.prize_valuation_usd || tierValuationUsd;
+    async (
+      winner: AdminBeltWinnerPayload,
+      drawSnapshot: DrawItem | null,
+      tierSnapshot: 'hourly' | 'daily' | 'weekly' | 'monthly',
+      spinId: string | null
+    ) => {
+      const effectiveUsd = winner.prize_valuation_usd || tierValuationUsdRef.current;
       const defaultTitleAr =
-        selectedTier === 'monthly'
+        tierSnapshot === 'monthly'
           ? 'السحب الشهري الكبير ($100,000 كاش)'
-          : selectedTier === 'weekly'
+          : tierSnapshot === 'weekly'
             ? 'السحب الأسبوعي ($30,000 كاش)'
-            : selectedTier === 'hourly'
+            : tierSnapshot === 'hourly'
               ? 'السحب الساعي ($100 كاش)'
               : 'السحب اليومي ($6,000 كاش)';
       const defaultTitleEn =
-        selectedTier === 'monthly'
+        tierSnapshot === 'monthly'
           ? 'Monthly Grand Draw ($100,000 Cash)'
-          : selectedTier === 'weekly'
+          : tierSnapshot === 'weekly'
             ? 'Weekly Draw ($30,000 Cash)'
-            : selectedTier === 'hourly'
+            : tierSnapshot === 'hourly'
               ? 'Hourly Draw ($100 Cash)'
               : 'Daily Draw ($6,000 Cash)';
 
       const optimisticConcluded: ConcludedDrawItem = {
-        id: selectedDraw ? `live-${selectedDraw.id}-${winner.winning_ticket_serial}` : `live-${selectedTier}-${winner.winning_ticket_serial}`,
-        tier: selectedTier as DrawTier,
-        title: selectedDraw?.title || (isAr ? defaultTitleAr : defaultTitleEn),
+        id: drawSnapshot
+          ? `live-${drawSnapshot.id}-${winner.winning_ticket_serial}`
+          : `live-${tierSnapshot}-${winner.winning_ticket_serial}`,
+        tier: tierSnapshot as DrawTier,
+        title: drawSnapshot?.title || (isAr ? defaultTitleAr : defaultTitleEn),
         concluded_at: new Date().toISOString(),
-        broadcast_replay_url: selectedDraw?.broadcast_url ?? null,
+        broadcast_replay_url: drawSnapshot?.broadcast_url ?? null,
         prize: {
           title: isAr ? winner.prize_title_ar : winner.prize_title_en,
           valuation_usd: effectiveUsd,
           display_iqd_label: `$${effectiveUsd.toLocaleString()} USD`,
-          image_url: selectedDraw?.prize?.image_url || '/images/prizes/cash-daily.webp',
+          image_url: drawSnapshot?.prize?.image_url || '/images/prizes/cash-daily.webp',
         },
         winner: {
           winning_ticket_serial: winner.winning_ticket_serial,
@@ -507,54 +559,48 @@ export function AdminMovingBeltStudio({
         },
       };
 
+      if (drawSnapshot?.id) {
+        setConcludedDrawIds((prev) =>
+          prev[drawSnapshot.id] ? prev : { ...prev, [drawSnapshot.id]: true }
+        );
+      }
+
       // Immediately update UI table #1
       onWinnerPublished?.(optimisticConcluded);
 
-      if (!isAdmin) {
+      if (!isAdmin || !drawSnapshot?.id) {
         return;
       }
 
       const requestPayload = JSON.stringify({
+        spin_id: spinId ?? undefined,
         winning_ticket_serial: winner.winning_ticket_serial,
         winner_masked_name: winner.masked_name,
         winner_governorate: winner.governorate,
         country_code: winner.country_code || 'SD',
         selection_mode: winner.selection_mode,
-        tier: selectedTier,
+        tier: tierSnapshot,
         prize_valuation_usd: effectiveUsd,
         prize_title_ar: winner.prize_title_ar,
         prize_title_en: winner.prize_title_en,
       });
 
       try {
-        if (selectedDraw?.id) {
-          const res = await apiClient<{ concluded_draw: ConcludedDrawItem }>(
-            `/admin/draws/${selectedDraw.id}/execute-live`,
-            {
-              method: 'POST',
-              body: requestPayload,
-            }
-          );
-          if (res?.concluded_draw) {
-            onWinnerPublished?.(res.concluded_draw);
+        const res = await apiClient<{ concluded_draw: ConcludedDrawItem }>(
+          `/admin/draws/${drawSnapshot.id}/execute-live`,
+          {
+            method: 'POST',
+            body: requestPayload,
           }
-        } else {
-          const res = await apiClient<{ concluded_draw: ConcludedDrawItem }>(
-            '/admin/draws/winners',
-            {
-              method: 'POST',
-              body: requestPayload,
-            }
-          );
-          if (res?.concluded_draw) {
-            onWinnerPublished?.(res.concluded_draw);
-          }
+        );
+        if (res?.concluded_draw) {
+          onWinnerPublished?.(res.concluded_draw);
         }
       } catch {
         // Optimistic update already applied at #1
       }
     },
-    [isAdmin, isAr, onWinnerPublished, selectedDraw, selectedTier, tierValuationUsd]
+    [isAdmin, isAr, onWinnerPublished]
   );
 
   /**
@@ -565,7 +611,12 @@ export function AdminMovingBeltStudio({
    * until `LANDING_INDEX = 64` stops dead-center under the pointer needle (`▼` / `▲`).
    */
   const startStep2MovingBeltRoll = useCallback(
-    (winner: AdminBeltWinnerPayload) => {
+    (
+      winner: AdminBeltWinnerPayload,
+      drawSnapshot: DrawItem | null,
+      tierSnapshot: 'hourly' | 'daily' | 'weekly' | 'monthly',
+      spinId: string | null
+    ) => {
       setPhase('rolling');
       const viewportWidth = viewportRef.current?.clientWidth || 960;
       const spinDurationSec = Math.max(
@@ -617,7 +668,7 @@ export function AdminMovingBeltStudio({
           setPhase('revealed');
           setShowWinnerOverlay(true);
           playWinnerFanfare();
-          publishLiveWinnerToHallOfFame(winner);
+          void publishLiveWinnerToHallOfFame(winner, drawSnapshot, tierSnapshot, spinId);
         }
       };
 
@@ -627,7 +678,13 @@ export function AdminMovingBeltStudio({
   );
 
   const triggerThreeStepSpinWithPool = useCallback(
-    (tickets: string[], winner: AdminBeltWinnerPayload) => {
+    (
+      tickets: string[],
+      winner: AdminBeltWinnerPayload,
+      drawSnapshot: DrawItem | null = null,
+      tierSnapshot: 'hourly' | 'daily' | 'weekly' | 'monthly' = selectedTierRef.current,
+      spinId: string | null = null
+    ) => {
       stopAnimations();
       setShowWinnerOverlay(false);
       if (stripRef.current) {
@@ -652,126 +709,185 @@ export function AdminMovingBeltStudio({
             typingIntervalRef.current = null;
           }
           // Immediately transition from Step 1 (Typewriter) into Step 2 (Moving Belt Roll)
-          startStep2MovingBeltRoll(winner);
+          startStep2MovingBeltRoll(winner, drawSnapshot, tierSnapshot, spinId);
         }
       }, 95);
     },
     [playTypewriterClick, startStep2MovingBeltRoll, stopAnimations]
   );
 
+  const triggerSpinRef = useRef(triggerThreeStepSpinWithPool);
+  triggerSpinRef.current = triggerThreeStepSpinWithPool;
+
   /**
-   * Trigger the 3-Step Spin Sequence:
+   * Trigger the 3-Step Spin Sequence (Admin manual start only):
    * Step 1 (Typewriter serial reveal across all cards) -> Step 2 (Left-to-Right Moving Belt Roll) -> Step 3 (3D Flipping Winner Card Overlay)
    */
   const handleStartLiveDraw = useCallback(async () => {
-    if (phase === 'typing' || phase === 'rolling') return;
+    const currentDraw = selectedDrawRef.current;
+    const currentTier = selectedTierRef.current;
 
-    const { tickets, winner } = await fetchBeltPoolForSelectedDraw();
+    if (
+      !isAdmin ||
+      isStartingRef.current ||
+      phaseRef.current === 'typing' ||
+      phaseRef.current === 'rolling' ||
+      !currentDraw?.id ||
+      currentDraw.status === 'completed' ||
+      Boolean(currentDraw.concluded_at) ||
+      Boolean(concludedDrawIds[currentDraw.id])
+    ) {
+      return;
+    }
 
-    if (isAdmin) {
+    isStartingRef.current = true;
+    try {
+      const pool = await fetchBeltPoolRef.current();
+      if (!pool) {
+        return;
+      }
+
+      const { tickets, winner } = pool;
+      const spinId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `spin-${currentDraw.id}-${Date.now()}`;
+      activeSpinIdRef.current = spinId;
+
       void apiClient('/admin/draws/live-belt/broadcast', {
         method: 'POST',
         body: JSON.stringify({
-          draw_id: selectedDraw?.id ?? null,
-          tier: selectedTier,
+          spin_id: spinId,
+          draw_id: currentDraw.id,
+          tier: currentTier,
           winning_ticket_serial: winner.winning_ticket_serial,
           winner_masked_name: winner.masked_name,
           winner_governorate: winner.governorate,
-          prize_valuation_usd: winner.prize_valuation_usd || tierValuationUsd,
+          prize_valuation_usd: winner.prize_valuation_usd || tierValuationUsdRef.current,
           prize_title_ar: winner.prize_title_ar,
           prize_title_en: winner.prize_title_en,
           belt_spin_seconds: winner.belt_spin_seconds || timeoutSeconds,
           belt_tickets: tickets,
         }),
       }).catch(() => {});
+
+      triggerSpinRef.current(tickets, winner, currentDraw, currentTier, spinId);
+    } finally {
+      isStartingRef.current = false;
     }
+  }, [concludedDrawIds, isAdmin, timeoutSeconds]);
 
-    triggerThreeStepSpinWithPool(tickets, winner);
-  }, [
-    fetchBeltPoolForSelectedDraw,
-    isAdmin,
-    phase,
-    selectedDraw?.id,
-    selectedTier,
-    tierValuationUsd,
-    timeoutSeconds,
-    triggerThreeStepSpinWithPool,
-  ]);
-
-  // Public Live Belt Sync for non-admin viewers on /draws
+  // Public Live Belt Sync for non-admin viewers on /draws & /raffle
   const lastSeenSpinIdRef = useRef<string | null>(null);
+  const pollPublicLiveBeltOnce = useCallback(async () => {
+    try {
+      const res = await apiClient<{
+        live_spin: {
+          status?: string;
+          spin_id?: string | null;
+          draw_id?: string | null;
+          tier?: 'hourly' | 'daily' | 'weekly' | 'monthly';
+          winning_ticket_serial?: string;
+          winner_masked_name?: string;
+          winner_governorate?: string;
+          prize_title_ar?: string;
+          prize_title_en?: string;
+          prize_valuation_usd?: number;
+          valuation_usd?: number;
+          belt_spin_seconds?: number;
+          belt_tickets?: string[];
+          tickets?: string[];
+          winner?: AdminBeltWinnerPayload;
+        } | null;
+      }>('/draws/live-belt');
+
+      const spin = res?.live_spin;
+      // Only animate while a broadcast is actively 'spinning' with a new unseen spin_id
+      if (!spin?.spin_id || spin.status !== 'spinning') return;
+      if (lastSeenSpinIdRef.current === spin.spin_id) return;
+
+      const rawWinningSerial =
+        spin.winner?.winning_ticket_serial || spin.winning_ticket_serial || '';
+      if (!rawWinningSerial.trim()) return;
+
+      lastSeenSpinIdRef.current = spin.spin_id;
+
+      const resolvedTier = spin.tier || selectedTierRef.current;
+      if (spin.tier) {
+        setSelectedTier(spin.tier);
+      }
+
+      const normalizedWinnerSerial = sanitizeBeltTicketSerial(rawWinningSerial, 7749);
+      const uniqueTickets = ensureUniqueBeltSerials(
+        spin.belt_tickets || spin.tickets || [],
+        normalizedWinnerSerial,
+        TOTAL_BELT_SLOTS,
+        LANDING_INDEX
+      );
+      const spinSeconds = Math.max(
+        3,
+        Math.min(120, Number(spin.belt_spin_seconds ?? spin.winner?.belt_spin_seconds ?? 12) || 12)
+      );
+      const resolvedPublicWinner: AdminBeltWinnerPayload = {
+        winning_ticket_serial: normalizedWinnerSerial,
+        selection_mode: spin.winner?.selection_mode || 'targeted',
+        masked_name:
+          spin.winner?.masked_name ||
+          spin.winner_masked_name ||
+          (isAr ? 'أحمد م***' : 'Ahmed M***'),
+        governorate:
+          spin.winner?.governorate ||
+          spin.winner_governorate ||
+          (isAr ? 'الخرطوم' : 'Khartoum'),
+        country_code: spin.winner?.country_code || 'SD',
+        belt_spin_seconds: spinSeconds,
+        prize_valuation_usd:
+          spin.winner?.prize_valuation_usd ||
+          spin.prize_valuation_usd ||
+          spin.valuation_usd ||
+          tierValuationUsdRef.current,
+        prize_title_ar:
+          spin.winner?.prize_title_ar || spin.prize_title_ar || 'جائزة نقدية كبرى',
+        prize_title_en:
+          spin.winner?.prize_title_en || spin.prize_title_en || 'Grand Cash Prize',
+      };
+
+      setBeltTickets(uniqueTickets);
+      setWinnerPayload(resolvedPublicWinner);
+      setTimeoutSeconds(spinSeconds);
+      triggerSpinRef.current(uniqueTickets, resolvedPublicWinner, null, resolvedTier, spin.spin_id);
+    } catch {
+      // Ignore transient polling errors
+    }
+  }, [isAr]);
+
+  const pollPublicLiveBeltRef = useRef(pollPublicLiveBeltOnce);
+  pollPublicLiveBeltRef.current = pollPublicLiveBeltOnce;
+
   useEffect(() => {
-    if (isAdmin) return;
+    if (isAdmin || isAdminSessionLoading) return;
 
     let isCancelled = false;
-    const pollPublicLiveBelt = async () => {
-      try {
-        const res = await apiClient<{
-          live_spin: {
-            spin_id: string;
-            tier?: 'hourly' | 'daily' | 'weekly' | 'monthly';
-            belt_spin_seconds?: number;
-            belt_tickets?: string[];
-            winner?: AdminBeltWinnerPayload;
-          } | null;
-        }>('/draws/live-belt');
-
-        if (isCancelled || !res?.live_spin?.spin_id) return;
-        if (lastSeenSpinIdRef.current === res.live_spin.spin_id) return;
-        lastSeenSpinIdRef.current = res.live_spin.spin_id;
-
-        const spin = res.live_spin;
-        if (spin.tier) {
-          setSelectedTier(spin.tier);
-        }
-
-        const normalizedWinnerSerial = sanitizeBeltTicketSerial(
-          spin.winner?.winning_ticket_serial || '#KNZ-26-7K4M-9P2X',
-          7749
-        );
-        const uniqueTickets = ensureUniqueBeltSerials(
-          spin.belt_tickets || [],
-          normalizedWinnerSerial,
-          TOTAL_BELT_SLOTS,
-          LANDING_INDEX
-        );
-        const spinSeconds = Math.max(
-          3,
-          Math.min(120, Number(spin.belt_spin_seconds ?? spin.winner?.belt_spin_seconds ?? 12) || 12)
-        );
-        const resolvedPublicWinner: AdminBeltWinnerPayload = {
-          winning_ticket_serial: normalizedWinnerSerial,
-          selection_mode: spin.winner?.selection_mode || 'targeted',
-          masked_name: spin.winner?.masked_name || (isAr ? 'أحمد م***' : 'Ahmed M***'),
-          governorate: spin.winner?.governorate || (isAr ? 'الخرطوم' : 'Khartoum'),
-          country_code: spin.winner?.country_code || 'SD',
-          belt_spin_seconds: spinSeconds,
-          prize_valuation_usd: spin.winner?.prize_valuation_usd || tierValuationUsd,
-          prize_title_ar: spin.winner?.prize_title_ar || 'جائزة نقدية كبرى',
-          prize_title_en: spin.winner?.prize_title_en || 'Grand Cash Prize',
-        };
-
-        setBeltTickets(uniqueTickets);
-        setWinnerPayload(resolvedPublicWinner);
-        setTimeoutSeconds(spinSeconds);
-        triggerThreeStepSpinWithPool(uniqueTickets, resolvedPublicWinner);
-      } catch {
-        // Ignore transient polling errors
-      }
+    const runPoll = async () => {
+      if (isCancelled) return;
+      await pollPublicLiveBeltRef.current();
     };
 
-    void pollPublicLiveBelt();
-    const intervalId = setInterval(pollPublicLiveBelt, 3000);
+    void runPoll();
+    const intervalId = setInterval(() => {
+      void runPoll();
+    }, 3000);
     return () => {
       isCancelled = true;
       clearInterval(intervalId);
     };
-  }, [isAdmin, isAr, tierValuationUsd, triggerThreeStepSpinWithPool]);
+  }, [isAdmin, isAdminSessionLoading]);
 
-  // Auto-focus & auto-spin Moving Belt when user arrives from an Imminent / Live Draw Notification (?autospin=1 or #admin-moving-belt-studio or knzin:focus-moving-belt)
-  const autoSpinTriggeredRef = useRef<string | null>(null);
+  // One-shot focus & sync when arriving from an Imminent / Live Draw Notification (?autospin=1 or #admin-moving-belt-studio or knzin:focus-moving-belt).
+  // Strictly consumed once per notification key and never re-triggered by phase transitions or activeDraws refetches.
+  const consumedAutoSpinKeysRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || isAdminSessionLoading) return;
 
     const activateBeltFromNotification = (customDetail?: {
       drawId?: string | null;
@@ -782,25 +898,39 @@ export function AdminMovingBeltStudio({
       const hash = window.location.hash;
       const tierParam = (customDetail?.tier || params.get('tier') || '') as DrawTier;
       const drawParam = customDetail?.drawId || params.get('draw') || '';
-      const shouldAutoSpin =
-        customDetail?.autospin === true ||
+      const hasUrlAutoSpin =
         params.get('autospin') === '1' ||
         hash === '#admin-moving-belt-studio' ||
         hash === '#moving-belt';
+      const shouldAutoSpin = customDetail?.autospin === true || hasUrlAutoSpin;
 
       if (
         tierParam &&
         (['hourly', 'daily', 'weekly', 'monthly'] as DrawTier[]).includes(tierParam)
       ) {
         setSelectedTier(tierParam);
-      } else if (drawParam && activeDraws.length > 0) {
-        const matched = activeDraws.find((d) => d.id === drawParam);
+      } else if (drawParam && activeDrawsRef.current.length > 0) {
+        const matched = activeDrawsRef.current.find((d) => d.id === drawParam);
         if (matched) {
           setSelectedTier(matched.tier);
         }
       }
 
       if (!shouldAutoSpin) return;
+
+      // Clean one-shot autospin query param & belt hash so re-renders or refreshes never replay a draw
+      if (hasUrlAutoSpin) {
+        params.delete('autospin');
+        const nextSearch = params.toString();
+        const nextHash =
+          hash === '#admin-moving-belt-studio' || hash === '#moving-belt' ? '' : hash;
+        const cleanedUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${nextHash}`;
+        try {
+          window.history.replaceState(null, '', cleanedUrl);
+        } catch {
+          // Ignore restricted history API environments
+        }
+      }
 
       requestAnimationFrame(() => {
         const beltEl =
@@ -812,22 +942,20 @@ export function AdminMovingBeltStudio({
         }
       });
 
-      const spinKey = `${drawParam || 'any'}:${tierParam || selectedTier}`;
-      if (autoSpinTriggeredRef.current === spinKey && (phase === 'typing' || phase === 'rolling')) {
+      const spinKey = `${drawParam || 'any'}:${tierParam || selectedTierRef.current}`;
+      if (consumedAutoSpinKeysRef.current.has(spinKey)) {
         return;
       }
-      autoSpinTriggeredRef.current = spinKey;
+      consumedAutoSpinKeysRef.current.add(spinKey);
 
-      const timer = setTimeout(() => {
-        if (phase !== 'typing' && phase !== 'rolling') {
-          void handleStartLiveDraw();
-        }
-      }, 280);
-
-      return () => clearTimeout(timer);
+      // Admins always trigger live draws intentionally via the Start button (never auto-executed in a loop).
+      // Non-admin public viewers perform a single immediate sync with /draws/live-belt if a live spin is active.
+      if (!isAdmin && phaseRef.current !== 'typing' && phaseRef.current !== 'rolling') {
+        void pollPublicLiveBeltRef.current();
+      }
     };
 
-    const cleanup = activateBeltFromNotification();
+    activateBeltFromNotification();
 
     const handleCustomFocus = (ev: Event) => {
       const customEv = ev as CustomEvent<{
@@ -840,10 +968,9 @@ export function AdminMovingBeltStudio({
 
     window.addEventListener('knzin:focus-moving-belt', handleCustomFocus);
     return () => {
-      if (typeof cleanup === 'function') cleanup();
       window.removeEventListener('knzin:focus-moving-belt', handleCustomFocus);
     };
-  }, [activeDraws, handleStartLiveDraw, phase, selectedTier]);
+  }, [isAdmin, isAdminSessionLoading]);
 
   const resolvedWinner: AdminBeltWinnerPayload = winnerPayload ?? {
     winning_ticket_serial: beltTickets[LANDING_INDEX] || '#KNZ-26-7K4M-9P2X',
@@ -944,12 +1071,17 @@ export function AdminMovingBeltStudio({
               <button
                 type="button"
                 onClick={handleStartLiveDraw}
-                disabled={phase === 'typing' || phase === 'rolling'}
+                disabled={
+                  phase === 'typing' ||
+                  phase === 'rolling' ||
+                  !selectedDraw ||
+                  isSelectedDrawConcluded
+                }
                 data-testid="belt-start-live-draw-btn"
-                className="flex-1 sm:flex-initial min-h-11 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 shadow-sm"
+                className="flex-1 sm:flex-initial min-h-11 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
               >
-                {phase === 'revealed' ? (
-                  <RotateCcw className="w-4 h-4 shrink-0" />
+                {isSelectedDrawConcluded ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
                 ) : (
                   <Play className="w-4 h-4 fill-current shrink-0" />
                 )}
@@ -962,13 +1094,17 @@ export function AdminMovingBeltStudio({
                       ? isAr
                         ? 'جاري دوران شريط السحب المباشر...'
                         : 'Rolling Live Draw Belt...'
-                      : phase === 'revealed'
+                      : isSelectedDrawConcluded
                         ? isAr
-                          ? 'إعادة السحب (Spin Again)'
-                          : 'Spin Again'
-                        : isAr
-                          ? 'بدء السحب المباشر ▼'
-                          : 'Start Live Draw ▼'}
+                          ? 'تم إنهاء السحب وإعلان الفائز'
+                          : 'Draw Concluded — Winner Announced'
+                        : !selectedDraw
+                          ? isAr
+                            ? 'لا يوجد سحب نشط لهذه الفئة'
+                            : 'No Active Draw for Tier'
+                          : isAr
+                            ? 'بدء السحب المباشر ▼'
+                            : 'Start Live Draw ▼'}
                 </span>
               </button>
             </div>
