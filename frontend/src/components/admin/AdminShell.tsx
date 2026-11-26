@@ -10,6 +10,7 @@ import { useTheme } from '@/components/providers/ThemeProvider';
 import { AdminNav } from './AdminNav';
 import { AdminSessionTimeoutModal } from './AdminSessionTimeoutModal';
 import { DraftRestoreBanner } from './DraftRestoreBanner';
+import { AdminSectionSummary } from './AdminSectionSummary';
 import { saveCurrentPageDraft } from '@/lib/admin/draft-preservation';
 import { markAsAdminDevice } from '@/lib/admin/device';
 import { AdminFeedbackProvider } from './AdminFeedbackContext';
@@ -465,6 +466,7 @@ export function AdminShell({ children }: AdminShellProps) {
         {/* Page Inner Content */}
         <main className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto">
           <DraftRestoreBanner />
+          <AdminSectionSummary />
           {children}
         </main>
       </div>
