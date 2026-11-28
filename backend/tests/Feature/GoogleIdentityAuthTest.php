@@ -246,6 +246,11 @@ class GoogleIdentityAuthTest extends TestCase
         $disabledRes->assertStatus(200)
             ->assertJsonPath('data.enabled', false)
             ->assertJsonPath('data.client_id', null);
+        $this->assertStringContainsString(
+            'no-store',
+            strtolower((string) $disabledRes->headers->get('Cache-Control')),
+            'Disabled Google config response must never be cached by browsers or proxies'
+        );
     }
 
     public function test_google_verify_fails_closed_when_backend_client_id_is_empty(): void

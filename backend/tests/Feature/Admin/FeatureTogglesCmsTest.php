@@ -196,4 +196,15 @@ class FeatureTogglesCmsTest extends TestCase
             'key' => 'landing.hero',
         ]);
     }
+
+    public function test_site_wide_endpoint_prevents_stale_proxy_caching_and_exposes_revalidate_secret_config(): void
+    {
+        $response = $this->getJson('/api/v1/content/site-wide');
+        $response->assertStatus(200);
+
+        $cacheControl = strtolower((string) $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-cache', $cacheControl);
+        $this->assertStringContainsString('max-age=0', $cacheControl);
+        $this->assertArrayHasKey('revalidate_secret', config('knzin'));
+    }
 }

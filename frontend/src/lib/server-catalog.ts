@@ -1,6 +1,6 @@
 import { CourseData } from '@/components/catalog/CourseCard';
 import { DetailedCourse } from '@/hooks/useCatalog';
-import type { SiteWideCmsData } from '@/types/cms';
+import type { FeatureTogglesSectionContent, SiteWideCmsData } from '@/types/cms';
 import type { ActiveDrawsData, ConcludedDrawsData } from '@/types/draws';
 
 const rawPublicApiUrl = process.env.NEXT_PUBLIC_API_URL || '';
@@ -11,6 +11,28 @@ const API_BASE_URL = rawPublicApiUrl.startsWith('http')
   ? rawPublicApiUrl
   : `${internalBackendOrigin}${rawPublicApiUrl.startsWith('/') ? rawPublicApiUrl : '/api/v1'}`;
 
+const publicSiteOrigin = (process.env.NEXT_PUBLIC_SITE_URL || '').trim().replace(/\/+$/, '');
+const FALLBACK_SITE_API_BASE_URL =
+  process.env.NODE_ENV === 'production' &&
+  /^https?:\/\//i.test(publicSiteOrigin) &&
+  publicSiteOrigin !== internalBackendOrigin
+    ? `${publicSiteOrigin}${rawPublicApiUrl.startsWith('/') ? rawPublicApiUrl : '/api/v1'}`
+    : null;
+
+async function fetchBackendWithFallback(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, init);
+  } catch (primaryError) {
+    if (FALLBACK_SITE_API_BASE_URL && FALLBACK_SITE_API_BASE_URL !== API_BASE_URL) {
+      return fetch(`${FALLBACK_SITE_API_BASE_URL}${path}`, {
+        ...init,
+        signal: AbortSignal.timeout(4000),
+      });
+    }
+    throw primaryError;
+  }
+}
+
 /**
  * Fetch catalog courses on the server with Next.js Data Cache (revalidate every 5 mins).
  * Returns real courses if available, or an empty list if empty or unreachable.
@@ -18,7 +40,7 @@ const API_BASE_URL = rawPublicApiUrl.startsWith('http')
  */
 export async function getCatalogCoursesServer(): Promise<CourseData[]> {
   try {
-    const res = await fetch(`${API_BASE_URL}/catalog/courses`, {
+    const res = await fetchBackendWithFallback('/catalog/courses', {
       next: { revalidate: 60, tags: ['courses'] },
       signal: AbortSignal.timeout(3000),
       headers: {
@@ -80,8 +102,8 @@ export async function getCourseDetailServer(slug: string): Promise<DetailedCours
  */
 export async function getSiteWideCmsServer(): Promise<SiteWideCmsData | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/content/site-wide`, {
-      next: { revalidate: 60, tags: ['cms'] },
+    const res = await fetchBackendWithFallback('/content/site-wide', {
+      next: { revalidate: 15, tags: ['cms'] },
       signal: AbortSignal.timeout(3000),
       headers: {
         'Accept': 'application/json',
@@ -104,11 +126,41 @@ export async function getSiteWideCmsServer(): Promise<SiteWideCmsData | null> {
 }
 
 /**
+ * Fetch uncached (`no-store`) feature visibility toggles on the server for route
+ * admission gates (`/raffle`, `/draws`, `/affiliate`, `/tickets`) so toggling a
+ * feature in `/admin/features` takes effect immediately without 60s stale redirects.
+ */
+export async function getFeatureTogglesFreshServer(): Promise<FeatureTogglesSectionContent | null> {
+  try {
+    const res = await fetchBackendWithFallback('/content/site-wide', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3000),
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const json = await res.json();
+    if (json?.status === 'success' && json?.data?.sections?.feature_toggles) {
+      return json.data.sections.feature_toggles as FeatureTogglesSectionContent;
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetch active promotional draws on the server for zero-waterfall SSR hydration.
  */
 export async function getActiveDrawsServer(): Promise<ActiveDrawsData | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/draws/active`, {
+    const res = await fetchBackendWithFallback('/draws/active', {
       next: { revalidate: 15, tags: ['draws'] },
       signal: AbortSignal.timeout(3000),
       headers: {

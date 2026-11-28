@@ -108,6 +108,24 @@ describe('Developer Attribution Invariants (Footer & Login Dialog)', () => {
     );
   });
 
+  it('aligns DigAge logo directly over ديجتال (AR) / Dig (EN) without physical directional classes', () => {
+    const componentPath = path.resolve(process.cwd(), 'src/components/layout/DeveloperAttribution.tsx');
+    const content = fs.readFileSync(componentPath, 'utf8');
+
+    assert.ok(
+      content.includes('data-testid="digage-logo-alignment-track"'),
+      'Must render logo alignment track matching attribution typography'
+    );
+    assert.ok(
+      content.includes('aria-hidden="true"'),
+      'Alignment mirror spans must be aria-hidden to avoid screen-reader duplication'
+    );
+    assert.ok(
+      !/\b(pl-|pr-|ml-|mr-|left-|right-|text-left|text-right|border-l-|border-r-|rounded-l-|rounded-r-)/.test(content),
+      'Must not introduce forbidden physical directional Tailwind classes'
+    );
+  });
+
   it('LoginPages omit DeveloperAttribution logo while SiteFrame suppresses Footer on auth routes', () => {
     const loginPagePath = path.resolve(process.cwd(), 'src/app/[locale]/auth/login/page.tsx');
     const adminLoginPagePath = path.resolve(process.cwd(), 'src/app/[locale]/admin/login/page.tsx');

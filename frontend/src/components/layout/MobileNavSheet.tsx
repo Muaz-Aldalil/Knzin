@@ -173,6 +173,7 @@ export default function MobileNavSheet({
             {(featureFlags.draws_section && (
               <Link
                 href="/raffle"
+                prefetch={false}
                 onClick={close}
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors ${
                   isRaffleActive
@@ -188,6 +189,7 @@ export default function MobileNavSheet({
             {(featureFlags.referral && (
               <Link
                 href="/affiliate"
+                prefetch={false}
                 onClick={close}
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors ${
                   isAffiliateActive
@@ -257,6 +259,7 @@ export default function MobileNavSheet({
               {(featureFlags.referral && (
                 <Link
                   href="/affiliate"
+                  prefetch={false}
                   onClick={close}
                   className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-secondary/80 hover:bg-surface-secondary transition-colors"
                 >

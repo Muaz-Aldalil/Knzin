@@ -1,7 +1,9 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
-import type { FeatureTogglesSectionContent } from '@/types/cms';
+import { QueryClientContext, useQuery } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api-client';
+import type { FeatureTogglesSectionContent, SiteWideCmsData } from '@/types/cms';
 
 /**
  * Strict show-rule derivation (pure, testable without a renderer):
@@ -25,12 +27,31 @@ export function deriveFeatureFlags(
 }
 
 /**
- * Presentation-level learner feature visibility. Flags come from the site-wide
- * CMS (`feature_toggles` section) fetched server-side in the locale layout.
+ * Presentation-level learner feature visibility. Flags start from the server-fetched
+ * site-wide CMS (`feature_toggles` section) and stay live-synced with React Query's
+ * `['public', 'site-wide', 'cms']` cache so Admin toggles update the navbar immediately.
  * `null` means not-yet-known (loading or fetch failure) — strict show-rule
  * treats every flag as off, consistent with the hidden-by-default product rule.
  */
 const FeatureFlagsContext = createContext<FeatureTogglesSectionContent | null>(null);
+
+function FeatureFlagsLiveSync({
+  initialFlags,
+  children,
+}: {
+  initialFlags: FeatureTogglesSectionContent | null;
+  children: ReactNode;
+}) {
+  const { data } = useQuery<SiteWideCmsData>({
+    queryKey: ['public', 'site-wide', 'cms'],
+    queryFn: () => apiClient<SiteWideCmsData>('/content/site-wide'),
+    staleTime: 15 * 1000,
+    refetchOnWindowFocus: true,
+  });
+
+  const resolvedFlags = data?.sections?.feature_toggles ?? initialFlags;
+  return <FeatureFlagsContext.Provider value={resolvedFlags}>{children}</FeatureFlagsContext.Provider>;
+}
 
 export function FeatureFlagsProvider({
   flags,
@@ -39,6 +60,10 @@ export function FeatureFlagsProvider({
   flags: FeatureTogglesSectionContent | null;
   children: ReactNode;
 }) {
+  const queryClient = useContext(QueryClientContext);
+  if (queryClient) {
+    return <FeatureFlagsLiveSync initialFlags={flags}>{children}</FeatureFlagsLiveSync>;
+  }
   return <FeatureFlagsContext.Provider value={flags}>{children}</FeatureFlagsContext.Provider>;
 }
 

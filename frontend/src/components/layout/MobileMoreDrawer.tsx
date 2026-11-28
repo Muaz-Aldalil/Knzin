@@ -299,6 +299,7 @@ export function MobileMoreDrawer({
                 <Link
                   key={item.id}
                   href={item.href}
+                  prefetch={false}
                   data-testid={item.testId}
                   onClick={onClose}
                   className={cardClassName}

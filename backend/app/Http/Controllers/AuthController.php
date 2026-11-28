@@ -415,11 +415,15 @@ class AuthController extends ApiController
     {
         $clientId = trim((string) config('services.google.client_id', ''));
 
+        $isEnabled = $clientId !== '';
+
         return $this->successResponse([
-            'enabled' => $clientId !== '',
-            'client_id' => $clientId !== '' ? $clientId : null,
+            'enabled' => $isEnabled,
+            'client_id' => $isEnabled ? $clientId : null,
         ], Response::HTTP_OK, [
-            'Cache-Control' => 'public, max-age=60, stale-while-revalidate=300',
+            'Cache-Control' => $isEnabled
+                ? 'public, max-age=30, stale-while-revalidate=60'
+                : 'no-store, no-cache, must-revalidate, max-age=0',
         ]);
     }
 

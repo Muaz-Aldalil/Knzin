@@ -420,7 +420,7 @@ export default function HeaderHUD() {
       {/* Main Navigation Bar */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2.5 sm:gap-4">
         {/* Logical Start: Logo & Main Navigation */}
-        <div className="flex items-center gap-3 lg:gap-6 min-w-0 shrink-0">
+        <div className="flex items-center gap-3 lg:gap-5 min-w-0 flex-1">
           <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group focus:outline-none shrink-0">
             <KnzinTreasureIcon className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
             <div className="flex items-baseline gap-1.5">
@@ -432,11 +432,11 @@ export default function HeaderHUD() {
 
 
           {/* Full Desktop Navigation (>= 1024px) */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 text-xs font-medium text-content-secondary">
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 min-w-0 flex-1 text-xs font-medium text-content-secondary">
             {/* 1. Vocational Course */}
             <Link
               href="/"
-              className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
+              className={`relative z-10 inline-flex items-center min-h-9 px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
                 isCoursesActive
                   ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
                   : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/70'
@@ -449,7 +449,8 @@ export default function HeaderHUD() {
             {featureFlags.draws_section && (
               <Link
                 href="/raffle"
-                className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
+                prefetch={false}
+                className={`relative z-10 inline-flex items-center min-h-9 px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
                   isRaffleActive
                     ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
                     : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/70'
@@ -463,7 +464,8 @@ export default function HeaderHUD() {
             {featureFlags.referral && (
               <Link
                 href="/affiliate"
-                className={`px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${
+                prefetch={false}
+                className={`relative z-10 inline-flex items-center min-h-9 px-2.5 xl:px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
                   isReferralActive
                     ? 'bg-surface-secondary text-primary font-bold shadow-2xs'
                     : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary/70'
@@ -499,7 +501,8 @@ export default function HeaderHUD() {
           {/* Mobile / Tablet (< 1024px): Wallet chip when signed in; Sign-In button (no icon, primary color) when signed out */}
           {user ? (
             <Link
-              href="/affiliate"
+              href={featureFlags.referral ? '/affiliate' : '/profile'}
+              prefetch={false}
               data-testid="mobile-top-wallet-chip"
               className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle hover:border-border text-content-primary text-xs font-medium transition-colors shrink-0"
               title={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
@@ -695,6 +698,7 @@ export default function HeaderHUD() {
                           <DropdownMenuItem asChild key={item.id}>
                             <Link
                               href={item.href as any}
+                              prefetch={false}
                               data-testid={`header-user-link-${item.id}`}
                               className="flex items-center gap-2 w-full"
                             >
@@ -820,6 +824,7 @@ export default function HeaderHUD() {
         {featureFlags.draws_section && (
           <Link
             href="/raffle"
+            prefetch={false}
             onClick={() => handleRouteTabClick('/raffle')}
             data-tour="nav-draws"
             aria-current={isDrawsTabActive ? 'page' : undefined}

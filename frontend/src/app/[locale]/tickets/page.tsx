@@ -2,7 +2,9 @@ import { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { TicketsPageView } from '@/components/tickets/TicketsPageView';
-import { getSiteWideCmsServer } from '@/lib/server-catalog';
+import { getFeatureTogglesFreshServer, getSiteWideCmsServer } from '@/lib/server-catalog';
+
+export const dynamic = 'force-dynamic';
 
 interface TicketsPageProps {
   params: Promise<{ locale: string }>;
@@ -26,9 +28,13 @@ export default async function TicketsPage({ params }: TicketsPageProps) {
 
   // Feature 042: the tickets ledger is hidden unless the admin switch is
   // exactly true (null/failure CMS state → hidden by default).
-  const siteWideCms = await getSiteWideCmsServer();
-  if (siteWideCms?.sections?.feature_toggles?.tickets !== true) {
-    redirect('/');
+  const [freshToggles, siteWideCms] = await Promise.all([
+    getFeatureTogglesFreshServer(),
+    getSiteWideCmsServer(),
+  ]);
+  const effectiveToggles = freshToggles ?? siteWideCms?.sections?.feature_toggles ?? null;
+  if (effectiveToggles?.tickets !== true) {
+    redirect(`/${locale}`);
   }
 
   return (

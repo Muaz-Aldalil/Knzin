@@ -3,7 +3,9 @@ import { setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { AffiliateDashboardView } from '@/components/affiliate/AffiliateDashboardView';
 import { buildLocalizedMetadata } from '@/lib/seo';
-import { getSiteWideCmsServer } from '@/lib/server-catalog';
+import { getFeatureTogglesFreshServer, getSiteWideCmsServer } from '@/lib/server-catalog';
+
+export const dynamic = 'force-dynamic';
 
 interface AffiliatePageProps {
   params: Promise<{ locale: string }>;
@@ -30,9 +32,13 @@ export default async function AffiliatePage({ params }: AffiliatePageProps) {
 
   // Feature 042: the referral/affiliate surface is hidden unless the admin
   // switch is exactly true (null/failure CMS state → hidden by default).
-  const siteWideCms = await getSiteWideCmsServer();
-  if (siteWideCms?.sections?.feature_toggles?.referral !== true) {
-    redirect('/');
+  const [freshToggles, siteWideCms] = await Promise.all([
+    getFeatureTogglesFreshServer(),
+    getSiteWideCmsServer(),
+  ]);
+  const effectiveToggles = freshToggles ?? siteWideCms?.sections?.feature_toggles ?? null;
+  if (effectiveToggles?.referral !== true) {
+    redirect(`/${locale}`);
   }
 
   return (

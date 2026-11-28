@@ -241,7 +241,7 @@ export function SearchCommandDialog({
       className={
         variant === 'mobile'
           ? 'static sm:relative w-full'
-          : 'relative ms-1.5 hidden lg:block w-56 xl:w-72 2xl:w-80 shrink-0'
+          : 'relative ms-1.5 hidden lg:block w-44 xl:w-64 2xl:w-80 min-w-[140px] shrink'
       }
     >
       {/* Search Input Box inside the Top Navbar (Desktop, Tablet & Mobile) */}
@@ -306,7 +306,7 @@ export function SearchCommandDialog({
           className={`absolute top-full mt-1.5 z-50 rounded-xl bg-surface border border-border-subtle shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150 ${
             variant === 'mobile'
               ? 'start-0 w-full'
-              : '-start-[15%] w-[508px] xl:w-[628px] max-w-[calc(100vw-2rem)]'
+              : 'start-0 w-[508px] xl:w-[628px] max-w-[calc(100vw-2rem)]'
           }`}
         >
           {/* Filter Pills when search results exist */}

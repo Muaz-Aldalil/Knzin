@@ -117,6 +117,13 @@ export function useSiteWideCms() {
     const currentJson = JSON.stringify(displayedData.sections);
     const newJson = JSON.stringify(query.data.sections);
     if (currentJson !== newJson) {
+      const prevToggles = JSON.stringify(displayedData.sections?.feature_toggles ?? null);
+      const nextToggles = JSON.stringify(query.data.sections?.feature_toggles ?? null);
+      if (prevToggles !== nextToggles) {
+        setDisplayedData(query.data);
+        setHasUpdate(false);
+        return;
+      }
       setHasUpdate(true);
     }
   }, [query.data, displayedData]);

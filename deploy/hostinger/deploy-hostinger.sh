@@ -18,6 +18,10 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+if ! grep -Eq '^GOOGLE_CLIENT_ID=.+' .env; then
+  echo "WARNING: GOOGLE_CLIENT_ID is empty in backend/.env — Google Sign-In buttons will stay hidden until set and config:cache is re-run."
+fi
+
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
 echo "==> [2/6] Running Database Migrations & Linking Storage..."

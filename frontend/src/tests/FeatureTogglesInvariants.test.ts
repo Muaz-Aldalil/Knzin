@@ -242,4 +242,50 @@ describe('Feature Toggles Invariants', () => {
       'HowItWorksBottomBar must keep the course step when features are enabled'
     );
   });
+
+  it('keeps navbar draws/partners links immediately clickable after toggling without stale prefetch or SSR cache bounces', () => {
+    const provider = readSrc('components/layout/FeatureFlagsProvider.tsx');
+    assert.ok(
+      provider.includes("['public', 'site-wide', 'cms']") && provider.includes('QueryClientContext'),
+      'FeatureFlagsProvider must live-sync from React Query site-wide CMS cache safely'
+    );
+
+    const headerHud = readSrc('components/layout/HeaderHUD.tsx');
+    assert.ok(
+      headerHud.includes('href="/raffle"') &&
+        headerHud.includes('href="/affiliate"') &&
+        headerHud.includes('prefetch={false}'),
+      'HeaderHUD must disable stale Next.js prefetch caching on feature-gated /raffle and /affiliate links'
+    );
+    assert.ok(
+      headerHud.includes('min-h-9') && headerHud.includes('whitespace-nowrap'),
+      'HeaderHUD desktop nav links must preserve clean single-line click targets'
+    );
+
+    const adminFeatures = readSrc('app/[locale]/admin/features/page.tsx');
+    assert.ok(
+      adminFeatures.includes('router.refresh()'),
+      'AdminFeatureTogglesPage must call router.refresh() after saving toggles'
+    );
+
+    for (const rel of [
+      'app/[locale]/raffle/page.tsx',
+      'app/[locale]/affiliate/page.tsx',
+      'app/[locale]/tickets/page.tsx',
+    ]) {
+      const pageSrc = readSrc(rel);
+      assert.ok(
+        pageSrc.includes("export const dynamic = 'force-dynamic'") &&
+          pageSrc.includes('getFeatureTogglesFreshServer()') &&
+          pageSrc.includes('redirect(`/${locale}`)'),
+        `${rel} must enforce force-dynamic fresh toggle checks and locale-preserving redirects`
+      );
+    }
+
+    const vpsNginx = fs.readFileSync(path.resolve(srcDir, '../../deploy/hostinger/nginx-knzin.conf'), 'utf8');
+    assert.ok(
+      vpsNginx.includes('listen 127.0.0.1:8000;'),
+      'Hostinger VPS nginx-knzin.conf must listen on 127.0.0.1:8000 for internal Next.js SSR fetches'
+    );
+  });
 });

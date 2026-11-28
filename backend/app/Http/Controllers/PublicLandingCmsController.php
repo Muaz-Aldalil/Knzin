@@ -52,7 +52,7 @@ class PublicLandingCmsController extends ApiController
         return $this->successResponse(
             ['sections' => $contentMap],
             \Symfony\Component\HttpFoundation\Response::HTTP_OK,
-            ['Cache-Control' => 'public, max-age=60, s-maxage=300, stale-while-revalidate=600']
+            ['Cache-Control' => 'no-cache, max-age=0, must-revalidate']
         );
     }
 }

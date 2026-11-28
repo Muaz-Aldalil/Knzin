@@ -7,9 +7,12 @@ import { JsonLdScript } from '@/components/seo/JsonLdScript';
 import {
   getActiveDrawsServer,
   getConcludedDrawsServer,
+  getFeatureTogglesFreshServer,
   getSiteWideCmsServer,
 } from '@/lib/server-catalog';
 import { buildDrawsArenaJsonLd, buildLocalizedMetadata } from '@/lib/seo';
+
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,
@@ -39,16 +42,19 @@ export default async function RafflePage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const [activeDraws, concludedDraws, siteWideCms] = await Promise.all([
+  const [activeDraws, concludedDraws, siteWideCms, freshToggles] = await Promise.all([
     getActiveDrawsServer(),
     getConcludedDrawsServer(),
     getSiteWideCmsServer(),
+    getFeatureTogglesFreshServer(),
   ]);
+
+  const effectiveToggles = freshToggles ?? siteWideCms?.sections?.feature_toggles ?? null;
 
   // Feature 042: the entire draws section is hidden unless the admin switch
   // is exactly true (null/failure CMS state → hidden by default).
-  if (siteWideCms?.sections?.feature_toggles?.draws_section !== true) {
-    redirect('/');
+  if (effectiveToggles?.draws_section !== true) {
+    redirect(`/${locale}`);
   }
 
   const queryClient = new QueryClient();

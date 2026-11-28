@@ -238,5 +238,11 @@ describe('Authentication Flow & Invariants', () => {
         frontendEnvExample.includes('NEXT_PUBLIC_SITE_URL=https://knzin.com'),
       'Deployment templates and Hostinger guide must align with https://knzin.com'
     );
+    assert.ok(
+      googleIdentityBtn.includes('new AbortController()') &&
+        googleIdentityBtn.includes('hasVisibleGsiIframe') &&
+        googleIdentityBtn.includes("window.location.protocol !== 'https:'"),
+      'GoogleIdentityButton must enforce a config fetch timeout, verify a visible GSI iframe before hiding fallback, and skip GSI on plain HTTP origins'
+    );
   });
 });

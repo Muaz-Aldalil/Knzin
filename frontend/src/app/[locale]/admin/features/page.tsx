@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { toast } from 'sonner';
 import { AdminGuard } from '@/components/admin/AdminGuard';
@@ -82,6 +83,7 @@ const FLAG_DEFS: Array<{
 
 export default function AdminFeatureTogglesPage() {
   const locale = useLocale();
+  const router = useRouter();
   const isAr = locale === 'ar';
 
   const { content, isLoading, isError, error, isUpdating, isSuccess, updateError, updateContent, sectionData, refetch } =
@@ -103,6 +105,7 @@ export default function AdminFeatureTogglesPage() {
     if (!formData) return;
     try {
       await updateContent(formData);
+      router.refresh();
       toast.success(
         isAr
           ? 'تم حفظ إعدادات إظهار الميزات. الصفحات العامة تتحدث فوراً.'

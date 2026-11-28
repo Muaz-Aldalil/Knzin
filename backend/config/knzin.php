@@ -82,5 +82,16 @@ return [
         'compliance_kyc_secret' => env('KNZIN_COMPLIANCE_KYC_SECRET', env('APP_ENV') === 'production' ? null : 'knzin-kyc-subsystem-auth-secret-default'),
         'draw_audit_secret' => env('KNZIN_DRAW_AUDIT_SECRET', env('APP_ENV') === 'production' ? null : 'knzin-draw-audit-subsystem-auth-secret-default'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | On-Demand Next.js Cache Revalidation Bridge
+    |--------------------------------------------------------------------------
+    |
+    | Cached in config so php artisan config:cache never drops REVALIDATE_SECRET
+    | when flushing Next.js Data Cache tags after Admin CMS / feature-toggle saves.
+    |
+    */
+    'revalidate_secret' => env('REVALIDATE_SECRET', ''),
 ];
 

@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     for (const item of rawTags) {
       if (typeof item === 'string' && item.trim() !== '') {
         const cleanTag = item.trim().slice(0, 120);
-        revalidateTag(cleanTag, 'max');
+        revalidateTag(cleanTag, { expire: 0 });
         revalidated.push(cleanTag);
       }
     }

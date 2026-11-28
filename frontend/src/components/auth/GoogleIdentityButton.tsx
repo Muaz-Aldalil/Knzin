@@ -55,38 +55,57 @@ interface GoogleAuthRuntimeConfig {
   client_id: string | null;
 }
 
-let cachedGoogleClientIdPromise: Promise<string | null> | null = null;
+let cachedGoogleClientId: string | null = null;
+let inFlightGoogleClientIdPromise: Promise<string | null> | null = null;
+
+function getBuildTimeGoogleClientId(): string | null {
+  return (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim() || null;
+}
 
 /**
  * Resolve the authoritative Google OAuth Client ID from the backend runtime config
  * (`backend/.env` GOOGLE_CLIENT_ID), falling back only to build-time NEXT_PUBLIC_GOOGLE_CLIENT_ID
- * if the config request transiently fails. Never falls back to a hardcoded staging Client ID.
+ * if the config request transiently fails or times out. Never falls back to a hardcoded staging
+ * Client ID, and never permanently caches an empty/failed response.
  */
 function resolveRuntimeGoogleClientId(): Promise<string | null> {
-  const buildTimeClientId = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim() || null;
+  const buildTimeClientId = getBuildTimeGoogleClientId();
 
   if (typeof window === 'undefined') {
     return Promise.resolve(buildTimeClientId);
   }
 
-  if (!cachedGoogleClientIdPromise) {
-    cachedGoogleClientIdPromise = apiClient<GoogleAuthRuntimeConfig>('/auth/google/config')
+  if (cachedGoogleClientId) {
+    return Promise.resolve(cachedGoogleClientId);
+  }
+
+  if (!inFlightGoogleClientIdPromise) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? window.setTimeout(() => controller.abort(), 5000) : null;
+
+    inFlightGoogleClientIdPromise = apiClient<GoogleAuthRuntimeConfig>('/auth/google/config', {
+      signal: controller?.signal,
+    })
       .then((res) => {
         if (res && typeof res.client_id === 'string' && res.client_id.trim()) {
-          return res.client_id.trim();
+          cachedGoogleClientId = res.client_id.trim();
+          return cachedGoogleClientId;
         }
         if (res && res.enabled === false) {
           return null;
         }
         return buildTimeClientId;
       })
-      .catch(() => {
-        cachedGoogleClientIdPromise = null;
-        return buildTimeClientId;
+      .catch(() => buildTimeClientId)
+      .finally(() => {
+        if (timeoutId !== null) {
+          window.clearTimeout(timeoutId);
+        }
+        inFlightGoogleClientIdPromise = null;
       });
   }
 
-  return cachedGoogleClientIdPromise;
+  return inFlightGoogleClientIdPromise;
 }
 
 export default function GoogleIdentityButton({
@@ -102,14 +121,19 @@ export default function GoogleIdentityButton({
   const isRtl = locale === 'ar';
   const { verifyGoogleCredential } = useAuth();
 
+  const buildTimeClientId = getBuildTimeGoogleClientId();
   const [isLoading, setIsLoading] = useState(false);
   const [isGsiLoaded, setIsGsiLoaded] = useState(false);
-  const [clientId, setClientId] = useState<string | null>(null);
-  const [isConfigResolved, setIsConfigResolved] = useState<boolean>(Boolean(mockEmail));
+  const [clientId, setClientId] = useState<string | null>(() => cachedGoogleClientId ?? buildTimeClientId);
+  const [isConfigResolved, setIsConfigResolved] = useState<boolean>(
+    Boolean(mockEmail || cachedGoogleClientId || buildTimeClientId)
+  );
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const initializedClientIdRef = useRef<string | null>(null);
   const lastWidthRef = useRef<number>(0);
+  const gsiMountObserverRef = useRef<MutationObserver | null>(null);
+  const gsiVerifyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (mockEmail) {
@@ -166,6 +190,15 @@ export default function GoogleIdentityButton({
   const renderGoogleButton = useCallback(() => {
     if (!window.google?.accounts?.id || !containerRef.current) return;
 
+    if (gsiMountObserverRef.current) {
+      gsiMountObserverRef.current.disconnect();
+      gsiMountObserverRef.current = null;
+    }
+    if (gsiVerifyTimerRef.current !== null) {
+      window.clearTimeout(gsiVerifyTimerRef.current);
+      gsiVerifyTimerRef.current = null;
+    }
+
     const measuredWidth =
       containerRef.current.clientWidth ||
       wrapperRef.current?.clientWidth ||
@@ -176,10 +209,11 @@ export default function GoogleIdentityButton({
     const targetWidth = Math.max(200, Math.min(Math.floor(measuredWidth), 400));
     lastWidthRef.current = targetWidth;
 
-    containerRef.current.innerHTML = '';
+    const container = containerRef.current;
+    container.innerHTML = '';
     const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 
-    window.google.accounts.id.renderButton(containerRef.current, {
+    window.google.accounts.id.renderButton(container, {
       type: 'standard',
       theme: isDark ? 'filled_black' : 'outline',
       size: 'large',
@@ -190,18 +224,54 @@ export default function GoogleIdentityButton({
       locale: locale,
     });
 
-    setIsGsiLoaded(true);
+    // Swap out the clickable fallback only after Google mounts a visible iframe
+    const hasVisibleGsiIframe = (): boolean => {
+      const iframe = container.querySelector('iframe');
+      if (!iframe) return false;
+      return iframe.offsetHeight > 0 || iframe.getBoundingClientRect().height > 0;
+    };
+
+    const clearVerification = () => {
+      gsiMountObserverRef.current?.disconnect();
+      gsiMountObserverRef.current = null;
+      if (gsiVerifyTimerRef.current !== null) {
+        window.clearTimeout(gsiVerifyTimerRef.current);
+        gsiVerifyTimerRef.current = null;
+      }
+    };
+
+    if (hasVisibleGsiIframe()) {
+      setIsGsiLoaded(true);
+      return;
+    }
+
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(() => {
+        if (hasVisibleGsiIframe()) {
+          setIsGsiLoaded(true);
+          clearVerification();
+        }
+      });
+      observer.observe(container, { childList: true, subtree: true, attributes: true });
+      gsiMountObserverRef.current = observer;
+    }
+
+    gsiVerifyTimerRef.current = window.setTimeout(() => {
+      setIsGsiLoaded(hasVisibleGsiIframe());
+      clearVerification();
+    }, 1500);
   }, [locale]);
 
   // Initialize Google Identity Services once the authoritative backend Client ID is resolved
-  // (skip iframe on local/tunnel origins where redirect_uri OAuth2 flow is used)
+  // (skip iframe on local/tunnel or plain HTTP origins where GIS iframe cannot authorize)
   useEffect(() => {
     if (typeof window === 'undefined' || !isConfigResolved || !clientId) return;
     const host = window.location.hostname;
     if (
       host === 'localhost' ||
       host === '127.0.0.1' ||
-      host.endsWith('.trycloudflare.com')
+      host.endsWith('.trycloudflare.com') ||
+      window.location.protocol !== 'https:'
     ) {
       return;
     }
@@ -245,6 +315,14 @@ export default function GoogleIdentityButton({
     return () => {
       if (script) {
         script.removeEventListener('load', setupGsi);
+      }
+      if (gsiMountObserverRef.current) {
+        gsiMountObserverRef.current.disconnect();
+        gsiMountObserverRef.current = null;
+      }
+      if (gsiVerifyTimerRef.current !== null) {
+        window.clearTimeout(gsiVerifyTimerRef.current);
+        gsiVerifyTimerRef.current = null;
       }
     };
   }, [clientId, isConfigResolved, handleCredentialResponse, renderGoogleButton]);
@@ -451,26 +529,31 @@ export default function GoogleIdentityButton({
           type="button"
           onClick={handleFallbackClick}
           disabled={isLoading || (!isConfigResolved && !mockEmail)}
-          className="w-full py-3 px-4 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary font-semibold text-sm transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50"
+          aria-busy={!isConfigResolved && !mockEmail}
+          className="w-full py-3 px-4 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary font-semibold text-sm transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-75 disabled:cursor-wait"
         >
-          <svg className="w-5 h-5" viewBox="0 0 24 24">
-            <path
-              fill="#4285F4"
-              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-            />
-          </svg>
+          {!isConfigResolved && !mockEmail ? (
+            <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
+          ) : (
+            <svg className="w-5 h-5" viewBox="0 0 24 24">
+              <path
+                fill="#4285F4"
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+              />
+            </svg>
+          )}
           <span>{isRtl ? 'المتابعة باستخدام Google' : 'Continue with Google'}</span>
         </button>
       )}
