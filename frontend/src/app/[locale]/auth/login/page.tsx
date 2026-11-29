@@ -932,22 +932,6 @@ function LoginContent() {
 
   return (
     <div className="min-h-[calc(100dvh-4rem)] flex flex-col items-center justify-center px-4 py-6 sm:py-10 sm:px-6 lg:px-8">
-      {/* Top Tab Button: Back to the main page (No HeaderHUD navbar on /auth/login) */}
-      <div className="w-full max-w-md mb-4 flex items-center justify-start">
-        <Link
-          href={`/${locale}`}
-          data-testid="auth-back-to-home"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-surface hover:bg-surface-secondary border border-border-subtle text-xs sm:text-sm font-bold text-content-secondary hover:text-content-primary shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
-        >
-          {isRtl ? (
-            <ArrowRight className="w-4 h-4 text-primary shrink-0" />
-          ) : (
-            <ArrowLeft className="w-4 h-4 text-primary shrink-0" />
-          )}
-          <span>{isRtl ? 'العودة إلى الصفحة الرئيسية' : 'Back to the main page'}</span>
-        </Link>
-      </div>
-
       <div className="w-full max-w-md bg-surface border border-border-subtle rounded-3xl p-6 sm:p-8 shadow-sm overflow-hidden">
         {/* Brand Header */}
         <div className="text-center mb-6">
@@ -1139,6 +1123,40 @@ function LoginContent() {
               : undefined
           }
         >
+          {/* Primary Google Identity Services Button First (Sign In & Sign Up) */}
+          {isGoogleAuthEnabled && (mode === 'signin' || mode === 'signup') && (
+            <div className={isGoogleAvailable ? 'pb-1' : 'hidden'}>
+              <GoogleIdentityButton
+                redirectUrl={requestedRedirect || undefined}
+                onSuccess={handleGoogleLogin}
+                onAdminChallenge={(challenge) => activateAdminChallenge(challenge)}
+                onError={(err) => setError(err)}
+                onAvailabilityChange={setIsGoogleAvailable}
+              />
+
+              {isGoogleAvailable && (
+                <div className="relative my-5 text-center">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-border-subtle" />
+                  </div>
+                  <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
+                    {showRememberedAccountsView
+                      ? isRtl
+                        ? 'أو اختر حساباً محفوظاً'
+                        : 'OR USE A SAVED ACCOUNT'
+                      : mode === 'signup'
+                      ? isRtl
+                        ? 'أو التسجيل بالبريد الإلكتروني'
+                        : 'OR SIGN UP WITH EMAIL'
+                      : isRtl
+                      ? 'أو الدخول بالبريد الإلكتروني'
+                      : 'OR CONTINUE WITH EMAIL'}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* MODE 1A: 1-CLICK REMEMBERED ACCOUNT PICKER (WHEN USER LOGGED OUT AFTER "REMEMBER ME") */}
           {showRememberedAccountsView && (
             <div data-testid="remembered-accounts-section" className="space-y-3">
@@ -1526,30 +1544,6 @@ function LoginContent() {
                 )}
               </button>
             </form>
-          )}
-
-          {/* Shared Social Divider & Google Identity Services Button (Sign In & Sign Up) */}
-          {isGoogleAuthEnabled && (mode === 'signin' || mode === 'signup') && (
-            <div className={isGoogleAvailable ? 'pt-2' : 'hidden'}>
-              {isGoogleAvailable && (
-                <div className="relative my-6 text-center">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-border-subtle" />
-                  </div>
-                  <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
-                    {isRtl ? 'أو الدخول عبر' : 'OR CONTINUE WITH'}
-                  </span>
-                </div>
-              )}
-
-              <GoogleIdentityButton
-                redirectUrl={requestedRedirect || undefined}
-                onSuccess={handleGoogleLogin}
-                onAdminChallenge={(challenge) => activateAdminChallenge(challenge)}
-                onError={(err) => setError(err)}
-                onAvailabilityChange={setIsGoogleAvailable}
-              />
-            </div>
           )}
 
           {/* MODE 3: FORGOT / RESTORE PASSWORD (EMAIL STEP) */}
@@ -2070,6 +2064,22 @@ function LoginContent() {
             </form>
           )}
         </div>
+      </div>
+
+      {/* Bottom Link: Back to the main page */}
+      <div className="w-full max-w-md mt-5 flex items-center justify-center">
+        <Link
+          href={`/${locale}`}
+          data-testid="auth-back-to-home"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-surface hover:bg-surface-secondary border border-border-subtle text-xs sm:text-sm font-bold text-content-secondary hover:text-content-primary shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+        >
+          {isRtl ? (
+            <ArrowRight className="w-4 h-4 text-primary shrink-0" />
+          ) : (
+            <ArrowLeft className="w-4 h-4 text-primary shrink-0" />
+          )}
+          <span>{isRtl ? 'العودة إلى الصفحة الرئيسية' : 'Back to the main page'}</span>
+        </Link>
       </div>
     </div>
   );

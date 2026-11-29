@@ -57,9 +57,24 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
     );
     assert.ok(
       learnerLoginSrc.includes('data-testid="auth-back-to-home"'),
-      'LoginPage must render Back to the main page tab button'
+      'LoginPage must render Back to the main page link'
     );
     assert.ok(learnerLoginSrc.includes('Back to the main page'));
+
+    // Google button renders FIRST before email/password forms, and Back to Home link renders at the bottom after the auth card
+    const googlePos = learnerLoginSrc.indexOf('<GoogleIdentityButton');
+    const signInFormPos = learnerLoginSrc.indexOf('onSubmit={handleSignIn}');
+    const signUpFormPos = learnerLoginSrc.indexOf('onSubmit={handleSignUp}');
+    const backHomePos = learnerLoginSrc.indexOf('data-testid="auth-back-to-home"');
+    const tabPanelPos = learnerLoginSrc.indexOf('data-testid="auth-mode-tab-panel"');
+    assert.ok(
+      googlePos > 0 && googlePos < signInFormPos && googlePos < signUpFormPos,
+      'GoogleIdentityButton must appear first above both Sign In and Sign Up email/password forms'
+    );
+    assert.ok(
+      backHomePos > tabPanelPos && backHomePos > signUpFormPos,
+      'Back to the main page link must render at the bottom below the auth form card'
+    );
 
     // Smooth sliding tab pill + directional content panel transition matching main page courses section
     assert.ok(learnerLoginSrc.includes('data-testid="auth-mode-slider-pill"'));
