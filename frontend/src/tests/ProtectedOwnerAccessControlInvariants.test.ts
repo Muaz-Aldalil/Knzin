@@ -48,8 +48,9 @@ describe('Protected System Owner (muazaldalil@gmail.com) Access Control Invarian
       'AdminUsersPage must display bilingual Protected Owner label'
     );
     assert.ok(
-      source.includes('{selectedUser && !isProtectedOwnerUser(selectedUser) && ('),
-      'AdminUsersPage must block rendering CapabilityManager for protected owner'
+      source.includes('!isProtectedOwnerUser(selectedUser)') &&
+        source.includes('(!isPermanentAdminUser(selectedUser) || isCurrentUserOwner)'),
+      'AdminUsersPage must block rendering CapabilityManager for protected owner and for permanent admins viewed by non-owners'
     );
   });
 
@@ -62,12 +63,12 @@ describe('Protected System Owner (muazaldalil@gmail.com) Access Control Invarian
       'CapabilityManager must check isProtectedOwnerUser(user)'
     );
     assert.ok(
-      source.includes('const isLockedTarget = isSelf || isProtectedOwner;'),
-      'CapabilityManager must lock mutations when target is protected owner'
+      source.includes('const isLockedTarget = isSelf || isProtectedOwner || isPermanentAdmin;'),
+      'CapabilityManager must lock individual capability mutations when target is protected owner or permanent admin'
     );
     assert.ok(
-      source.includes('isOpen={!!revokingCap && !isProtectedOwner}'),
-      'CapabilityManager must prevent ReasonDialog from opening for protected owner'
+      source.includes('isOpen={!!revokingCap && !isProtectedOwner && !isPermanentAdmin}'),
+      'CapabilityManager must prevent ReasonDialog from opening for protected owner or permanent admin'
     );
   });
 });

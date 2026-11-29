@@ -185,13 +185,6 @@ Route::prefix('v1')->group(function () {
             Route::get('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'show']);
             Route::patch('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'update']);
 
-            // Protected-Owner-only Encrypted Stripe API Key Vault (strict owner email + security question + shared rate limit)
-            Route::get('/settings/payment-gateway', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'show']);
-            Route::put('/settings/payment-gateway', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'update'])
-                ->middleware('throttle:stripe-vault-mutation');
-            Route::patch('/settings/payment-gateway/pause', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'togglePause'])
-                ->middleware('throttle:stripe-vault-mutation');
-
             // Dedicated Financial, Course, Ticket, Draw & Traffic Analytics (Feature 030)
             Route::get('/analytics', [\App\Http\Controllers\Admin\AdminAnalyticsController::class, 'index']);
             Route::get('/analytics/export', [\App\Http\Controllers\Admin\AdminAnalyticsController::class, 'exportCsv']);
@@ -301,6 +294,15 @@ Route::prefix('v1')->group(function () {
             Route::post('/media/upload-video', [\App\Http\Controllers\Admin\AdminMediaController::class, 'uploadVideo']);
         });
 
+        // Encrypted Stripe API Key Vault (Protected Owner, Permanent Admins, or Owner-delegated manage_payment_gateway)
+        Route::middleware('admin.capability:manage_payment_gateway')->group(function () {
+            Route::get('/settings/payment-gateway', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'show']);
+            Route::put('/settings/payment-gateway', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'update'])
+                ->middleware('throttle:stripe-vault-mutation');
+            Route::patch('/settings/payment-gateway/pause', [\App\Http\Controllers\Admin\AdminPaymentGatewayController::class, 'togglePause'])
+                ->middleware('throttle:stripe-vault-mutation');
+        });
+
         // Users & Capabilities, and Centralized Audit Logs (manage_admin_capabilities)
         Route::middleware('admin.capability:manage_admin_capabilities,manage_platform_settings')->group(function () {
             Route::get('/users', [\App\Http\Controllers\Admin\AdminUserController::class, 'index']);
@@ -310,6 +312,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('admin.capability:manage_admin_capabilities')->group(function () {
             Route::post('/users/{id}/capabilities', [\App\Http\Controllers\Admin\AdminCapabilityController::class, 'store']);
             Route::delete('/users/{id}/capabilities/{capability}', [\App\Http\Controllers\Admin\AdminCapabilityController::class, 'destroy']);
+            Route::patch('/users/{id}/permanent-admin', [\App\Http\Controllers\Admin\AdminUserController::class, 'updatePermanentAdmin']);
 
             Route::get('/audit-logs', [\App\Http\Controllers\Admin\AdminAuditLogController::class, 'index']);
         });

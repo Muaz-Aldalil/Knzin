@@ -28,7 +28,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     path: '/admin/settings',
     labelKey: 'admin.nav.settings',
     icon: 'Settings',
-    requiredCapabilities: ['manage_platform_settings'],
+    requiredCapabilities: ['manage_platform_settings', 'manage_payment_gateway'],
   },
   {
     id: 'affiliates',
@@ -379,11 +379,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupItem[] = [
   },
   {
     id: 'settings',
-    labelAr: 'إعدادات المنصة',
-    labelEn: 'Platform Settings',
+    labelAr: 'إعدادات المنصة وبوابة الدفع',
+    labelEn: 'Platform & Payment Settings',
     icon: 'Settings',
     path: '/admin/settings',
-    requiredCapabilities: ['manage_platform_settings'],
+    requiredCapabilities: ['manage_platform_settings', 'manage_payment_gateway'],
   },
   {
     id: 'audit',

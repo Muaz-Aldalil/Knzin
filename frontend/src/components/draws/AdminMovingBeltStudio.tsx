@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useLocale } from 'next-intl';
 import { useAdminSession } from '@/hooks/admin/useAdminSession';
 import { apiClient } from '@/lib/api-client';
+import { AppImage } from '@/components/ui/AppImage';
 import {
   DrawItem,
   DrawTier,
@@ -1343,7 +1344,7 @@ export function AdminMovingBeltStudio({
 
             {/* 1. Centered 1:1 Square Winner Ticket Emblem (Image 1: Royal Blue & 24K Gold Tickets) */}
             <div className="mx-auto w-32 h-32 sm:w-36 sm:h-36 rounded-2xl border-2 border-amber-400/80 overflow-hidden shadow-md bg-slate-50 dark:bg-[#0b0f1c]">
-              <img
+              <AppImage
                 src="/images/draws/winner-ticket-v2-1.jpg"
                 alt={isAr ? 'تذكرة الفائز المعتمدة في كنزن' : 'KNZiN Certified Winner Ticket'}
                 data-testid="winner-popup-hero-image"

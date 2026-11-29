@@ -67,7 +67,7 @@ class ProtectedOwnerAccountInvariantsTest extends TestCase
         }
 
         $this->assertEquals(
-            6,
+            count(AdminCapabilities::ALL),
             AdminCapability::where('user_id', $owner->id)->where('status', 'active')->count()
         );
     }
@@ -126,7 +126,7 @@ class ProtectedOwnerAccountInvariantsTest extends TestCase
         }
 
         $this->assertEquals(
-            6,
+            count(AdminCapabilities::ALL),
             AdminCapability::where('user_id', $owner->id)->where('status', 'active')->count()
         );
     }
@@ -193,7 +193,7 @@ class ProtectedOwnerAccountInvariantsTest extends TestCase
             ->assertJsonPath('data.items.0.is_protected_owner', true);
 
         $returnedCaps = $response->json('data.items.0.capabilities');
-        $this->assertCount(6, $returnedCaps);
+        $this->assertCount(count(AdminCapabilities::ALL), $returnedCaps);
         foreach (AdminCapabilities::ALL as $cap) {
             $this->assertContains($cap, $returnedCaps);
         }

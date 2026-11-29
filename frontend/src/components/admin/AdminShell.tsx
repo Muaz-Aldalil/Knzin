@@ -14,6 +14,7 @@ import { AdminSectionSummary } from './AdminSectionSummary';
 import { saveCurrentPageDraft } from '@/lib/admin/draft-preservation';
 import { markAsAdminDevice } from '@/lib/admin/device';
 import { AdminFeedbackProvider } from './AdminFeedbackContext';
+import { AppImage } from '@/components/ui/AppImage';
 import {
   Menu,
   X,
@@ -224,8 +225,8 @@ export function AdminShell({ children }: AdminShellProps) {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               {resolveAvatarUrl(user?.avatarUrl ?? user?.avatar_url) ? (
-                <img
-                  src={resolveAvatarUrl(user?.avatarUrl ?? user?.avatar_url)!}
+                <AppImage
+                  src={resolveAvatarUrl(user?.avatarUrl ?? user?.avatar_url)}
                   alt=""
                   className="w-8 h-8 rounded-full object-cover shrink-0 border border-border-subtle"
                 />

@@ -4,6 +4,7 @@ import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, usePathname, useRouter, saveScrollForLocaleSwitch } from '@/i18n/routing';
 import { useTheme } from '@/components/providers/ThemeProvider';
+import { AppImage } from '@/components/ui/AppImage';
 import {
   Sheet,
   SheetContent,
@@ -91,13 +92,7 @@ export default function MobileNavSheet({
   const { resolvedTheme, toggleTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const { isStandalone, triggerInstall } = usePwa();
-  const [avatarError, setAvatarError] = React.useState(false);
-
-  React.useEffect(() => {
-    setAvatarError(false);
-  }, [user?.avatarUrl]);
-
-  const resolvedAvatarUrl = !avatarError ? resolveAvatarUrl(user?.avatarUrl) : null;
+  const resolvedAvatarUrl = resolveAvatarUrl(user?.avatarUrl);
 
   const toggleLanguage = () => {
     const nextLocale = locale === 'ar' ? 'en' : 'ar';
@@ -278,10 +273,9 @@ export default function MobileNavSheet({
               <div className="pt-2 space-y-2">
                 <div className="flex items-center gap-2.5 p-2 rounded-lg bg-surface-secondary/50">
                   {resolvedAvatarUrl ? (
-                    <img
+                    <AppImage
                       src={resolvedAvatarUrl}
                       alt=""
-                      onError={() => setAvatarError(true)}
                       data-testid="mobile-user-avatar-img"
                       className="w-6 h-6 rounded-full object-cover shrink-0 border border-border-subtle"
                     />

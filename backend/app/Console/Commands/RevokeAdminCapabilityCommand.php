@@ -7,6 +7,8 @@ namespace App\Console\Commands;
 use App\Exceptions\LastAdminLockoutException;
 use App\Models\User;
 use App\Services\Admin\AdminCapabilityService;
+use App\Support\AdminCapabilities;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Console\Command;
 
 class RevokeAdminCapabilityCommand extends Command
@@ -59,6 +61,11 @@ class RevokeAdminCapabilityCommand extends Command
             return self::FAILURE;
         }
 
+        if ($targetUser->isPermanentAdmin()) {
+            $this->error("AUTHORIZATION FAILED: Target user [{$targetUser->email}] is a protected permanent administrator. Only the protected owner may demote permanent admin status first.");
+            return self::FAILURE;
+        }
+
         $authorizer = User::where('id', $authorizerOption)
             ->orWhere('email', $authorizerOption)
             ->first();
@@ -74,6 +81,11 @@ class RevokeAdminCapabilityCommand extends Command
             return self::FAILURE;
         }
 
+        if (AdminCapabilities::isOwnerOnlyCapability($capability) && !$authorizer->isProtectedOwner()) {
+            $this->error("AUTHORIZATION FAILED: Only the protected system owner may revoke '{$capability}'.");
+            return self::FAILURE;
+        }
+
         if (!$targetUser->hasCapability($capability)) {
             $this->warn("User [{$targetUser->id}] had no active capability '{$capability}' to revoke.");
             return self::SUCCESS;
@@ -81,6 +93,9 @@ class RevokeAdminCapabilityCommand extends Command
 
         try {
             $capabilityService->revoke($targetUser, $capability, $authorizer, $reason);
+        } catch (AuthorizationException $ae) {
+            $this->error("AUTHORIZATION FAILED: " . $ae->getMessage());
+            return self::FAILURE;
         } catch (LastAdminLockoutException $le) {
             $this->error("LOCKOUT PREVENTION: " . $le->getMessage());
             return self::FAILURE;

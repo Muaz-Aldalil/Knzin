@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { uploadAdminImage, validateLocalImageContentAsync } from '@/lib/api/media';
 import { resolveAvatarUrl } from '@/lib/api/profile';
+import { AppImage } from '@/components/ui/AppImage';
 import { countryCodeToFlagEmoji } from '@/components/layout/ActivityTicker';
 import {
   WINNER_NAME_FORMAT_OPTIONS,
@@ -496,8 +497,8 @@ export default function AdminHallOfFameCmsPage() {
                 <div className="p-3.5 rounded-xl bg-surface border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     {resolveAvatarUrl(newAvatarUrl) ? (
-                      <img
-                        src={resolveAvatarUrl(newAvatarUrl)!}
+                      <AppImage
+                        src={resolveAvatarUrl(newAvatarUrl)}
                         alt="New Winner Avatar"
                         className="w-11 h-11 rounded-full object-cover border border-primary/40 bg-surface-elevated shrink-0"
                       />
@@ -779,8 +780,8 @@ export default function AdminHallOfFameCmsPage() {
                 <div className="p-3 rounded-xl bg-surface border border-border-subtle flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     {resolveAvatarUrl(editAvatarUrl) ? (
-                      <img
-                        src={resolveAvatarUrl(editAvatarUrl)!}
+                      <AppImage
+                        src={resolveAvatarUrl(editAvatarUrl)}
                         alt={editMaskedName}
                         className="w-11 h-11 rounded-full object-cover border border-primary/40 bg-surface-elevated shrink-0"
                       />
@@ -1009,7 +1010,7 @@ export default function AdminHallOfFameCmsPage() {
                           <td className="py-2.5 px-3 font-bold text-content-primary">
                             <div className="inline-flex items-center gap-2.5">
                               {rowAvatar ? (
-                                <img
+                                <AppImage
                                   src={rowAvatar}
                                   alt={item.winner?.masked_name || 'Winner'}
                                   className="w-8 h-8 rounded-full object-cover border border-border-subtle bg-surface shrink-0"
@@ -1333,7 +1334,7 @@ export default function AdminHallOfFameCmsPage() {
                           className="relative cursor-pointer shrink-0 group"
                         >
                           {avatarSrc ? (
-                            <img
+                            <AppImage
                               src={avatarSrc}
                               alt={profile.name}
                               className="w-9 h-9 rounded-full object-cover border border-border-subtle bg-surface-elevated"

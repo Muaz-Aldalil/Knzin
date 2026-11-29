@@ -2,13 +2,21 @@
 
 import { useState } from 'react';
 import { useLocale } from 'next-intl';
-import { UserItem, isProtectedOwnerUser } from '@/hooks/admin/useAdminUsers';
+import { UserItem, isProtectedOwnerUser, isPermanentAdminUser } from '@/hooks/admin/useAdminUsers';
 import { AdminCapability } from '@/types/admin';
 import { ReasonDialog } from './ReasonDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import { useAdminFeedback } from './AdminFeedbackContext';
-import { Shield, ShieldAlert, X, Plus, Trash2, Lock, Sparkles } from 'lucide-react';
+import { Shield, ShieldAlert, X, Plus, Trash2, Lock, Crown, KeyRound } from 'lucide-react';
 
-const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string; descAr: string; descEn: string }[] = [
+const ALL_CAPABILITIES: {
+  key: AdminCapability;
+  labelAr: string;
+  labelEn: string;
+  descAr: string;
+  descEn: string;
+  ownerOnly?: boolean;
+}[] = [
   {
     key: 'manage_admin_capabilities',
     labelAr: 'إدارة الصلاحيات والمشرفين',
@@ -22,6 +30,14 @@ const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string
     labelEn: 'Platform Settings & Draws',
     descAr: 'تعديل نسبة العمولة، وإدارة السحوبات والجوائز والتذاكر الترويجية.',
     descEn: 'Configure commission rates, draw schedules, prizes, and awards.',
+  },
+  {
+    key: 'manage_payment_gateway',
+    labelAr: 'إعداد بوابة الدفع Stripe',
+    labelEn: 'Payment Gateway Setup (Stripe)',
+    descAr: 'تحديث مفتاح بوابة الدفع Stripe أو إيقاف/استئناف المدفوعات بعد التحقق بالأسئلة الأمنية (يمنحها المالك الأساسي فقط).',
+    descEn: 'Configure Stripe API credentials and pause/resume checkout payments behind Security Questions (Protected Owner grant only).',
+    ownerOnly: true,
   },
   {
     key: 'adjudicate_affiliate_coprize',
@@ -41,7 +57,7 @@ const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string
     key: 'issue_kyc_approval',
     labelAr: 'إصدار موافقة هوية الفائز (KYC)',
     labelEn: 'Issue Winner KYC Approval',
-    descAr: 'فحص وتوثيق الهوية الوطنية العراقية للفائز بالجائزة الكبرى.',
+    descAr: 'فحص وتوثيق الهوية الوطنية للفائز بالجائزة الكبرى.',
     descEn: 'Verify and approve National ID of winning tickets.',
   },
   {
@@ -56,8 +72,11 @@ const ALL_CAPABILITIES: { key: AdminCapability; labelAr: string; labelEn: string
 interface CapabilityManagerProps {
   user: UserItem;
   currentUserId?: string | number;
+  isCurrentUserOwner?: boolean;
   onToggleInfluencer?: () => Promise<any> | void;
   isTogglingInfluencer?: boolean;
+  onUpdatePermanentAdmin?: (promote: boolean, reason?: string) => Promise<any>;
+  isUpdatingPermanentAdmin?: boolean;
   onGrant: (capability: string, justification?: string) => Promise<any>;
   onRevoke: (capability: string, reason: string) => Promise<any>;
   onClose: () => void;
@@ -66,8 +85,9 @@ interface CapabilityManagerProps {
 export function CapabilityManager({
   user,
   currentUserId,
-  onToggleInfluencer,
-  isTogglingInfluencer = false,
+  isCurrentUserOwner = false,
+  onUpdatePermanentAdmin,
+  isUpdatingPermanentAdmin = false,
   onGrant,
   onRevoke,
   onClose,
@@ -77,14 +97,19 @@ export function CapabilityManager({
   const { showSuccess, showError } = useAdminFeedback();
 
   const [revokingCap, setRevokingCap] = useState<string | null>(null);
+  const [confirmPromotePermanent, setConfirmPromotePermanent] = useState(false);
+  const [revokePermanentOpen, setRevokePermanentOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const isSelf = currentUserId === user.id || (!!currentUserId && String(currentUserId) === String(user.id));
   const isProtectedOwner = isProtectedOwnerUser(user);
-  const isLockedTarget = isSelf || isProtectedOwner;
+  const isPermanentAdmin = isPermanentAdminUser(user);
+  const isLockedTarget = isSelf || isProtectedOwner || isPermanentAdmin;
+  const isBusy = isLoading || isUpdatingPermanentAdmin;
 
   const handleGrant = async (capKey: string) => {
     if (isLockedTarget) return;
+    if (capKey === 'manage_payment_gateway' && !isCurrentUserOwner) return;
     try {
       setIsLoading(true);
       await onGrant(capKey);
@@ -101,6 +126,7 @@ export function CapabilityManager({
 
   const handleRevokeConfirm = async (reason: string) => {
     if (!revokingCap || isLockedTarget) return;
+    if (revokingCap === 'manage_payment_gateway' && !isCurrentUserOwner) return;
     try {
       setIsLoading(true);
       await onRevoke(revokingCap, reason);
@@ -116,9 +142,41 @@ export function CapabilityManager({
     }
   };
 
+  const handlePromotePermanentConfirm = async () => {
+    if (!onUpdatePermanentAdmin || !isCurrentUserOwner || isSelf || isProtectedOwner) return;
+    try {
+      await onUpdatePermanentAdmin(true);
+      setConfirmPromotePermanent(false);
+      showSuccess(
+        isAr
+          ? `تمت ترقية ${user.email} إلى مشرف دائم محمي بكامل الصلاحيات التشغيلية وإعداد بوابة الدفع.`
+          : `${user.email} has been promoted to a protected Permanent Admin with full operational capabilities and Payment Gateway access.`,
+        isAr ? 'تم تفعيل المشرف الدائم' : 'Permanent Admin Activated'
+      );
+    } catch (err: any) {
+      showError(err, undefined, isAr ? 'تعذّر ترقية المستخدم إلى مشرف دائم.' : 'Failed to promote user to Permanent Admin.');
+    }
+  };
+
+  const handleDemotePermanentConfirm = async (reason: string) => {
+    if (!onUpdatePermanentAdmin || !isCurrentUserOwner || isSelf || isProtectedOwner) return;
+    try {
+      await onUpdatePermanentAdmin(false, reason);
+      setRevokePermanentOpen(false);
+      showSuccess(
+        isAr
+          ? `تم إلغاء صفة المشرف الدائم من ${user.email} وسحب الجلسات الإدارية النشطة فوراً.`
+          : `Permanent Admin status revoked from ${user.email} and active admin sessions terminated immediately.`,
+        isAr ? 'تم إلغاء المشرف الدائم' : 'Permanent Admin Revoked'
+      );
+    } catch (err: any) {
+      showError(err, undefined, isAr ? 'تعذّر إلغاء صفة المشرف الدائم.' : 'Failed to revoke Permanent Admin status.');
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-card border border-border-subtle rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl space-y-6">
+      <div className="bg-surface-card border border-border-subtle rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl space-y-5">
         {/* Header */}
         <div className="flex items-start justify-between">
           <div>
@@ -133,15 +191,16 @@ export function CapabilityManager({
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl border border-border-subtle text-content-secondary hover:text-content-primary"
+            className="p-2 rounded-xl border border-border-subtle text-content-secondary hover:text-content-primary cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {isProtectedOwner ? (
-          <div className="p-3.5 rounded-xl bg-surface-secondary text-content-secondary text-xs flex items-center gap-2">
+          <div className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-secondary text-xs flex items-center gap-2">
             <Lock className="w-4 h-4 text-primary shrink-0" />
             <span>
               {isAr
@@ -149,8 +208,17 @@ export function CapabilityManager({
                 : 'Protected System Owner invariant: This account and its capabilities are permanently locked and cannot be revoked.'}
             </span>
           </div>
+        ) : isPermanentAdmin && !isCurrentUserOwner ? (
+          <div className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-secondary text-xs flex items-center gap-2">
+            <Lock className="w-4 h-4 text-amber-500 shrink-0" />
+            <span>
+              {isAr
+                ? 'هذا الحساب مشرف دائم محمي ولا يمكن تعديل أو سحب صلاحياته إلا بواسطة مالك المنصة الأساسي فقط.'
+                : 'Protected Permanent Admin invariant: Only the Founding Protected Owner can modify or revoke this account.'}
+            </span>
+          </div>
         ) : isSelf ? (
-          <div className="p-3.5 rounded-xl bg-surface-secondary text-content-secondary text-xs flex items-center gap-2">
+          <div className="p-3.5 rounded-xl bg-surface-secondary border border-border-subtle text-content-secondary text-xs flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
             <span>
               {isAr
@@ -159,6 +227,59 @@ export function CapabilityManager({
             </span>
           </div>
         ) : null}
+
+        {/* Owner-Only Sovereign Permanent Admin Control */}
+        {isCurrentUserOwner && !isSelf && !isProtectedOwner && onUpdatePermanentAdmin && (
+          <div
+            className="p-4 rounded-2xl bg-surface-secondary border border-border-subtle space-y-3"
+            data-testid="owner-permanent-admin-panel"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Crown className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span className="font-bold text-sm text-content-primary">
+                    {isAr ? 'ترقية إلى مشرف دائم محمي (حصري للمالك)' : 'Permanent Admin Status (Owner Only)'}
+                  </span>
+                </div>
+                <p className="text-xs text-content-secondary leading-relaxed">
+                  {isPermanentAdmin
+                    ? isAr
+                      ? 'هذا الحساب مشرف دائم محمي ضد أي تعديل أو سحب من بقية المشرفين ويمتلك جميع الصلاحيات التشغيلية وإعداد بوابة الدفع. أنت وحدك تستطيع إلغاء هذه الصفة.'
+                      : 'This account is protected from all other admins and holds all operational capabilities plus Payment Gateway access. Only you can revoke this status.'
+                    : isAr
+                      ? 'يمنح المستخدم جميع الصلاحيات الإدارية وإعداد بوابة الدفع ويحميه بالكامل من تعديل أو سحب صلاحياته من قِبل أي مشرف آخر (مع بقاء منح بوابة الدفع والترقية الدائمة حصراً لك).'
+                      : 'Grants full operational capabilities + Payment Gateway setup and locks the account against modification by all other admins (while keeping delegation of Payment Gateway & Permanent Admin strictly exclusive to you).'}
+                </p>
+              </div>
+              <div className="shrink-0 self-end sm:self-center">
+                {isPermanentAdmin ? (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setRevokePermanentOpen(true)}
+                    data-testid="revoke-permanent-admin-btn"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-11 rounded-xl bg-surface border border-border-subtle text-rose-500 hover:text-rose-400 text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isAr ? 'إلغاء المشرف الدائم' : 'Revoke Permanent Admin'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setConfirmPromotePermanent(true)}
+                    data-testid="promote-permanent-admin-btn"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-11 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                  >
+                    <Crown className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isAr ? 'جعله مشرفاً دائماً' : 'Make Permanent Admin'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Admin Google Auth & Profile Security Questions Remake Status Banner */}
         <div className="p-3 rounded-xl bg-surface-secondary border border-border-subtle text-xs space-y-1">
@@ -182,14 +303,16 @@ export function CapabilityManager({
         </div>
 
         {/* Capabilities Grid */}
-        <div className="space-y-2 max-h-[62vh] overflow-y-auto px-0.5">
+        <div className="space-y-2 max-h-[48vh] overflow-y-auto px-0.5">
           {ALL_CAPABILITIES.map((cap) => {
             const userCaps = user.capabilities || user.active_capabilities || [];
-            const hasCap = isProtectedOwner || userCaps.includes(cap.key);
+            const hasCap = isProtectedOwner || isPermanentAdmin || userCaps.includes(cap.key);
+            const isOwnerRestrictedCap = Boolean(cap.ownerOnly) && !isCurrentUserOwner;
 
             return (
               <div
                 key={cap.key}
+                data-testid={`capability-row-${cap.key}`}
                 className={`p-3 rounded-xl transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                   hasCap
                     ? 'bg-surface-secondary border border-border-subtle'
@@ -201,6 +324,11 @@ export function CapabilityManager({
                     <span className="font-bold text-sm text-content-primary">
                       {isAr ? cap.labelAr : cap.labelEn}
                     </span>
+                    {cap.ownerOnly && (
+                      <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-bold text-amber-500">
+                        {isAr ? 'حصري للمالك الأساسي' : 'Owner Grant Only'}
+                      </span>
+                    )}
                     <span className="font-mono text-[10px] text-content-muted break-all">({cap.key})</span>
                   </div>
                   <p className="text-xs text-content-secondary leading-relaxed">
@@ -209,17 +337,30 @@ export function CapabilityManager({
                 </div>
 
                 <div className="shrink-0 self-end sm:self-start pt-1">
-                  {isProtectedOwner ? (
+                  {isProtectedOwner || isPermanentAdmin ? (
                     <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface text-content-muted text-xs font-bold select-none">
                       <Lock className="w-3.5 h-3.5 text-primary" />
-                      <span>{isAr ? 'محمي' : 'Protected'}</span>
+                      <span>{isAr ? 'محمي دائم' : 'Protected'}</span>
+                    </span>
+                  ) : isOwnerRestrictedCap ? (
+                    <span
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface text-content-muted text-xs font-bold select-none"
+                      data-testid={`owner-only-lock-${cap.key}`}
+                      title={
+                        isAr
+                          ? 'فقط المالك الأساسي للمنصة يستطيع منح أو سحب هذه الصلاحية'
+                          : 'Only the Founding Protected Owner can grant or revoke this capability'
+                      }
+                    >
+                      <KeyRound className="w-3.5 h-3.5 text-amber-500" />
+                      <span>{isAr ? 'للمالك فقط' : 'Owner Only'}</span>
                     </span>
                   ) : hasCap ? (
                     <button
                       type="button"
-                      disabled={isLockedTarget || isLoading}
+                      disabled={isLockedTarget || isBusy}
                       onClick={() => setRevokingCap(cap.key)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-border-subtle text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-elevated text-rose-500 border border-border-subtle text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       data-testid={`revoke-cap-${cap.key}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -228,7 +369,7 @@ export function CapabilityManager({
                   ) : (
                     <button
                       type="button"
-                      disabled={isLockedTarget || isLoading}
+                      disabled={isLockedTarget || isBusy}
                       onClick={() => handleGrant(cap.key)}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       data-testid={`grant-cap-${cap.key}`}
@@ -243,9 +384,9 @@ export function CapabilityManager({
           })}
         </div>
 
-        {/* Revoke Reason Dialog */}
+        {/* Revoke Individual Capability Reason Dialog */}
         <ReasonDialog
-          isOpen={!!revokingCap && !isProtectedOwner}
+          isOpen={!!revokingCap && !isProtectedOwner && !isPermanentAdmin}
           title={isAr ? 'سحب الصلاحية الإدارية' : 'Revoke Administrative Capability'}
           description={
             isAr
@@ -253,9 +394,39 @@ export function CapabilityManager({
               : `Capability ${revokingCap} will be revoked from ${user.email}. Justification is mandatory for audit.`
           }
           placeholder={isAr ? 'اكتب سبب سحب الصلاحية...' : 'Specify revocation reason...'}
-          isLoading={isLoading}
+          isLoading={isBusy}
           onConfirm={handleRevokeConfirm}
           onClose={() => setRevokingCap(null)}
+        />
+
+        {/* Owner-Only Confirm Promote Permanent Admin Dialog */}
+        <ConfirmDialog
+          isOpen={confirmPromotePermanent}
+          title={isAr ? 'تأكيد الترقية إلى مشرف دائم محمي' : 'Confirm Promotion to Permanent Admin'}
+          description={
+            isAr
+              ? `هل تريد ترقية الحساب (${user.email}) إلى مشرف دائم محمي؟ سيحصل على جميع الصلاحيات الإدارية وإعداد بوابة الدفع Stripe ولن يتمكن أي مشرف آخر من تعديل أو سحب صلاحياته، مع بقاء صلاحية ترقية المشرفين الدائمين ومنح بوابة الدفع حصراً لك.`
+              : `Promote (${user.email}) to a Protected Permanent Admin? They will receive all operational admin capabilities and Stripe Payment Gateway access, protected against revocation by all other admins, while delegating Payment Gateway and Permanent Admin status remains strictly yours.`
+          }
+          confirmText={isAr ? 'تأكيد الترقية كمشرف دائم' : 'Confirm Make Permanent Admin'}
+          isLoading={isUpdatingPermanentAdmin}
+          onConfirm={() => void handlePromotePermanentConfirm()}
+          onClose={() => setConfirmPromotePermanent(false)}
+        />
+
+        {/* Owner-Only Revoke Permanent Admin Reason Dialog */}
+        <ReasonDialog
+          isOpen={revokePermanentOpen}
+          title={isAr ? 'إلغاء صفة المشرف الدائم المحمي' : 'Revoke Permanent Admin Status'}
+          description={
+            isAr
+              ? `سيتم إلغاء صفة المشرف الدائم وسحب جميع الصلاحيات الإدارية وجلسات الدخول النشطة من (${user.email}) فوراً. كتابة السبب إلزامية للتدقيق.`
+              : `Permanent Admin status, all active admin capabilities, and active admin sessions will be revoked from (${user.email}) immediately. An audit reason is required.`
+          }
+          placeholder={isAr ? 'اكتب سبب إلغاء المشرف الدائم...' : 'Specify reason for revoking Permanent Admin...'}
+          isLoading={isUpdatingPermanentAdmin}
+          onConfirm={handleDemotePermanentConfirm}
+          onClose={() => setRevokePermanentOpen(false)}
         />
       </div>
     </div>

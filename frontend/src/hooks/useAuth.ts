@@ -38,6 +38,9 @@ export interface AuthUser {
   can_explore_all_courses?: boolean;
   canExploreAllCourses?: boolean;
   is_protected_owner?: boolean;
+  is_permanent_admin?: boolean;
+  isPermanentAdmin?: boolean;
+  can_manage_payment_gateway?: boolean;
   security_questions_count?: number;
   has_security_questions?: boolean;
 }
@@ -153,12 +156,14 @@ function normalizeAuthUser(raw: AuthUser): AuthUser {
   const preferredLocale = raw.preferredLocale ?? raw.preferred_locale ?? null;
   const preferredTheme = raw.preferredTheme ?? raw.preferred_theme ?? null;
   const isInfluencer = Boolean(raw.isInfluencer ?? raw.is_influencer ?? false);
+  const isPermanentAdmin = Boolean(raw.isPermanentAdmin ?? raw.is_permanent_admin ?? false);
   const canExploreAllCourses = Boolean(
     raw.canExploreAllCourses ??
     raw.can_explore_all_courses ??
     raw.is_admin ??
     raw.isAdmin ??
     raw.is_protected_owner ??
+    isPermanentAdmin ??
     isInfluencer
   );
 
@@ -172,6 +177,8 @@ function normalizeAuthUser(raw: AuthUser): AuthUser {
     learner_code: learnerCode,
     is_influencer: isInfluencer,
     isInfluencer,
+    is_permanent_admin: isPermanentAdmin,
+    isPermanentAdmin,
     can_explore_all_courses: canExploreAllCourses,
     canExploreAllCourses,
     ...(preferredLocale !== null ? { preferredLocale, preferred_locale: preferredLocale } : {}),

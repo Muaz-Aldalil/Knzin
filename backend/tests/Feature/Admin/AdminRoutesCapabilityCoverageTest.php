@@ -12,7 +12,7 @@ class AdminRoutesCapabilityCoverageTest extends TestCase
         $adminRoutes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($r) => str_starts_with($r->uri(), 'api/v1/admin'));
 
-        $this->assertCount(79, $adminRoutes, 'Expected exactly 79 admin routes.');
+        $this->assertCount(87, $adminRoutes, 'Expected exactly 87 admin routes.');
 
         $selfServiceSessionRoutes = [
             'api/v1/admin/me',

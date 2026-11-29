@@ -11,6 +11,7 @@ import { fetchAdminCapabilities } from '@/lib/admin/access';
 import { isRegisteredAdminDevice, markAsAdminDevice } from '@/lib/admin/device';
 import { resolvePostLoginDestination } from '@/lib/auth-redirect';
 import { getUserErrorMessage } from '@/lib/user-error';
+import { AppImage } from '@/components/ui/AppImage';
 import {
   Mail,
   Lock,
@@ -1159,7 +1160,7 @@ function LoginContent() {
                       className="flex-1 flex items-center gap-3.5 text-start cursor-pointer disabled:opacity-60 min-w-0"
                     >
                       {acc.avatarUrl ? (
-                        <img
+                        <AppImage
                           src={acc.avatarUrl}
                           alt={displayLabel}
                           className="w-11 h-11 rounded-full object-cover border border-border-subtle shrink-0"

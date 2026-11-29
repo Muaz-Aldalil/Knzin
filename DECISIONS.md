@@ -554,3 +554,19 @@ The main landing page (`http://localhost:3000/ar`) required an aesthetic overhau
   4. **Honest Browser Constraint Note**:
      - Database account binding (`users.referred_by_user_id` + `locked_commission_rate_bps`) is strictly permanent forever across all devices. Pre-signup anonymous browser storage is maximized to the platform ceiling (rolling HTTP `Set-Cookie` + `localStorage` backup covering 1+ year on Chrome/Edge/Firefox), while Safari/iOS ITP or manual browser-data clearing can still clear anonymous pre-signup storage if a visitor never registers or revisits.
 
+
+---
+
+## [DEC-031] Universal KNZiN Design-System Fallback Image (`AppImage`) & Tiered Sovereign Owner Controls (`manage_payment_gateway` + `is_permanent_admin`) (2026-11-29)
+- **Status**: `IMPLEMENTED`
+- **Owner Approved Choices**:
+  - **A1 (Tiered Sovereign Governance)**: Founding Protected Owner (`muazaldalil@gmail.com`, Tier 0) holds exclusive authority to grant/revoke `manage_payment_gateway` and promote/demote Permanent Admins (`users.is_permanent_admin`, Tier 1). Promoted Permanent Admins automatically receive all 7 operational admin capabilities (6 core + Payment Gateway Vault) and are permanently protected against modification, revocation, suspension, merge, or deletion by all non-owner admins, while remaining strictly unable to delegate `manage_payment_gateway` or promote/demote Permanent Admins. Only `muazaldalil@gmail.com` may demote a Permanent Admin (requiring an audited reason and immediately revoking active `admin_session_token`s).
+  - **A2 (Least-Privilege Payment Gateway Scope)**: `manage_payment_gateway` unlocks strictly the Stripe Payment Key Vault (`/api/v1/admin/settings/payment-gateway*` and `<StripeKeyVaultCard />` on `/[locale]/admin/settings`) behind the actor's own 3 Admin Security Questions, without granting access to general Platform Settings (`SettingsForm`), Courses, Draws, or Users, while keeping security alert emails dispatched to `muazaldalil@gmail.com` on every Stripe mutation.
+  - **A3 (Universal Fallback Image Coverage)**: Use the bespoke KNZiN fallback image (`/images/knzin-fallback.webp`) for all missing or broken content images (Courses, Draws, Prizes, CMS, Admin previews) AND broken avatar URLs across the entire app, while keeping clean initial-letter circles when a user or winner has no avatar uploaded.
+  - **A4 (Bespoke KNZiN Artwork)**: Generated centered Obsidian (`#0a0d14`) + Royal Blue (`#1877f2`) + Gold (`#f5b301`) diamond crown-shield emblem with zero text, optimized to 17 KB WebP (`frontend/public/images/knzin-fallback.webp`).
+- **Architectural & Implementation Decisions**:
+  1. **Schema & Model Protections (`2026_11_29_000001_add_payment_gateway_capability_and_permanent_admin.php`, `AdminCapabilities.php`, `User.php`, `AdminCapability.php`)**:
+     - Expanded MySQL/MariaDB `chk_admin_capabilities_approved_set` CHECK constraint with `'manage_payment_gateway'` and added non-fillable `is_permanent_admin`, `permanent_admin_granted_at`, and `permanent_admin_granted_by_user_id` on `users`.
+     - Enforced Owner-only checks in `AdminCapabilityController`, `AdminCapabilityService`, `AdminUserController::updatePermanentAdmin`, `RevokeAdminCapabilityCommand`, `CapabilityManager.tsx`, and `admin/users/page.tsx`.
+  2. **Universal Resilient `<AppImage />` & Safe URL Resolver (`frontend/src/lib/image.ts`, `frontend/src/components/ui/AppImage.tsx`)**:
+     - Replaced all 31 bare `<img>` / `<Image>` render sites across 22 frontend files with `<AppImage />`, providing URL normalization (`localhost/storage/` -> `/storage/`, Google `/imgres`), unsafe-scheme blocking, SSR pre-hydration broken-image recovery (`complete && naturalWidth === 0`), and loop-safe fallback swapping.

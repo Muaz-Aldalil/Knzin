@@ -24,15 +24,26 @@ class AdminCapability extends Model
             if ($capability->belongsToProtectedOwner()) {
                 throw new AuthorizationException('Cannot delete administrative capabilities belonging to the protected system owner (muazaldalil@gmail.com).');
             }
+
+            if ($capability->belongsToPermanentAdmin()) {
+                throw new AuthorizationException('Cannot delete administrative capabilities belonging to a protected permanent administrator.');
+            }
         });
 
         static::updating(function (AdminCapability $capability) {
-            if (!$capability->belongsToProtectedOwner()) {
+            $isRevoking = ($capability->isDirty('status') && $capability->status !== 'active')
+                || ($capability->isDirty('revoked_at') && $capability->revoked_at !== null);
+
+            if (!$isRevoking) {
                 return;
             }
 
-            if (($capability->isDirty('status') && $capability->status !== 'active') || ($capability->isDirty('revoked_at') && $capability->revoked_at !== null)) {
+            if ($capability->belongsToProtectedOwner()) {
                 throw new AuthorizationException('Cannot revoke or deactivate administrative capabilities belonging to the protected system owner (muazaldalil@gmail.com).');
+            }
+
+            if ($capability->belongsToPermanentAdmin()) {
+                throw new AuthorizationException('Cannot revoke or deactivate administrative capabilities belonging to a protected permanent administrator.');
             }
         });
     }
@@ -52,6 +63,23 @@ class AdminCapability extends Model
 
         $ownerEmail = User::where('id', $this->user_id)->value('email');
         return AdminCapabilities::isProtectedOwnerEmail(is_string($ownerEmail) ? $ownerEmail : null);
+    }
+
+    /**
+     * Determine whether this capability row belongs to an active promoted permanent administrator.
+     */
+    public function belongsToPermanentAdmin(): bool
+    {
+        if (empty($this->user_id)) {
+            return false;
+        }
+
+        $row = User::where('id', $this->user_id)->first(['email', 'is_permanent_admin']);
+        if (!$row) {
+            return false;
+        }
+
+        return !AdminCapabilities::isProtectedOwnerEmail($row->email) && (bool) $row->is_permanent_admin;
     }
 
     /**
@@ -130,6 +158,10 @@ class AdminCapability extends Model
     {
         if ($this->belongsToProtectedOwner()) {
             throw new AuthorizationException('Cannot revoke administrative capabilities belonging to the protected system owner (muazaldalil@gmail.com).');
+        }
+
+        if ($this->belongsToPermanentAdmin()) {
+            throw new AuthorizationException('Cannot revoke administrative capabilities belonging to a protected permanent administrator.');
         }
 
         $this->status = 'revoked';

@@ -9,6 +9,7 @@ import { useAdminFeedback } from './AdminFeedbackContext';
 import { getUserErrorMessage } from '@/lib/user-error';
 import { uploadAdminImage, validateLocalImageContentAsync } from '@/lib/api/media';
 import { resolveAvatarUrl } from '@/lib/api/profile';
+import { AppImage } from '@/components/ui/AppImage';
 import { countryCodeToFlagEmoji } from '@/components/layout/ActivityTicker';
 import { WinnerNameFormatSelector } from './WinnerNameFormatSelector';
 import {
@@ -302,7 +303,7 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
           </div>
           <div className="flex items-center gap-2.5">
             {resolvedSavedAvatar ? (
-              <img
+              <AppImage
                 src={resolvedSavedAvatar}
                 alt={winner.winner_masked_name || 'Winner'}
                 className="w-9 h-9 rounded-full object-cover border border-border-subtle bg-surface shrink-0"
@@ -440,7 +441,7 @@ export function WinnerMetadataForm({ winner, isCompleted: _isCompleted, onSetWin
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 {resolvedDraftAvatar ? (
-                  <img
+                  <AppImage
                     src={resolvedDraftAvatar}
                     alt="Winner Avatar Preview"
                     data-testid="winner-avatar-preview"

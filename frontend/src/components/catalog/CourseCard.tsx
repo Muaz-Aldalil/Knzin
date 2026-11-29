@@ -10,6 +10,7 @@ import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { formatUsd } from '@/lib/admin/format';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import { buildAffiliateShareUrl } from '@/lib/affiliate-share';
+import { AppImage } from '@/components/ui/AppImage';
 import { toast } from 'sonner';
 
 export interface CourseData {
@@ -194,14 +195,12 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
             className="block group/link cursor-pointer focus:outline-hidden"
           >
             <div className="flex items-start gap-3">
-              {course.cover_image_url && (
-                <img
-                  src={course.cover_image_url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/storage\//i, '/storage/')}
-                  alt=""
-                  loading="lazy"
-                  className="w-11 h-11 rounded-lg object-cover bg-surface-secondary shrink-0 mt-0.5"
-                />
-              )}
+              <AppImage
+                src={course.cover_image_url}
+                alt={title}
+                loading="lazy"
+                className="w-11 h-11 rounded-lg object-cover bg-surface-secondary shrink-0 mt-0.5 border border-border-subtle/50"
+              />
               <div className="min-w-0 flex-1">
                 <h2 className="text-[15px] sm:text-base font-bold text-content-primary leading-snug group-hover/link:text-primary transition-colors line-clamp-2">
                   {title}

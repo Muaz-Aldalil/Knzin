@@ -1,10 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import Image from 'next/image';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { Play, Clock, Sparkles } from 'lucide-react';
+import { AppImage } from '@/components/ui/AppImage';
 import { ActiveLearningItem } from '@/hooks/useLearnerDashboard';
 
 interface JumpBackInHeroProps {
@@ -14,7 +13,6 @@ interface JumpBackInHeroProps {
 export function JumpBackInHero({ item }: JumpBackInHeroProps) {
   const locale = useLocale();
   const isRtl = locale === 'ar';
-  const [imageError, setImageError] = useState(false);
 
   const courseTitle = isRtl ? item.course_title_ar : item.course_title_en;
   const partTitle = isRtl ? item.part_title_ar : item.part_title_en;
@@ -30,18 +28,12 @@ export function JumpBackInHero({ item }: JumpBackInHeroProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
         {/* Visual Cover Banner */}
         <div className="lg:col-span-5 relative aspect-video lg:aspect-auto lg:h-full min-h-[220px] bg-slate-900 overflow-hidden">
-          {item.cover_image_url && !imageError && (
-            <Image
-              src={item.cover_image_url}
-              alt={courseTitle}
-              fill
-              priority
-              unoptimized
-              onError={() => setImageError(true)}
-              className="object-cover"
-              sizes="(max-width: 1024px) 100vw, 40vw"
-            />
-          )}
+          <AppImage
+            src={item.cover_image_url}
+            alt={courseTitle}
+            fill
+            className="object-cover"
+          />
           <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-e from-black/80 via-black/40 to-transparent" />
 
           <div className="absolute inset-0 flex items-center justify-center">

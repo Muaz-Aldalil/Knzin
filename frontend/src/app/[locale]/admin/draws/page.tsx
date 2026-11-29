@@ -16,6 +16,7 @@ import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import { formatDate } from '@/lib/admin/format';
 import { toKsaDateTimeInputValue, ksaDateTimeInputToIso } from '@/lib/timezone';
 import { uploadAdminImage, validateLocalImageFile } from '@/lib/api/media';
+import { AppImage } from '@/components/ui/AppImage';
 import {
   Sparkles,
   Plus,
@@ -280,19 +281,13 @@ export default function AdminDrawsPage() {
         const usd = rawUsd > 0 ? rawUsd : defaultUsdForTier(item.tier);
         return (
           <div className="flex items-center gap-2.5">
-            {firstPrize?.image_url ? (
-              <div className="w-10 h-10 rounded-lg overflow-hidden border border-border-subtle bg-surface shrink-0">
-                <img
-                  src={firstPrize.image_url}
-                  alt={isAr ? firstPrize.title_ar : firstPrize.title_en}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            ) : (
-              <div className="w-10 h-10 rounded-lg border border-brand-gold/30 bg-brand-gold/10 flex items-center justify-center shrink-0">
-                <Gift className="w-4 h-4 text-brand-gold" />
-              </div>
-            )}
+            <div className="w-10 h-10 rounded-lg overflow-hidden border border-border-subtle bg-surface shrink-0">
+              <AppImage
+                src={firstPrize?.image_url}
+                alt={firstPrize ? (isAr ? firstPrize.title_ar : firstPrize.title_en) : (isAr ? item.title_ar : item.title_en)}
+                className="w-full h-full object-cover"
+              />
+            </div>
             <div className="min-w-0">
               <span className="font-mono font-extrabold text-brand-gold text-sm block tabular-nums">
                 <bdi dir="ltr">${usd.toLocaleString()} USD</bdi>
@@ -784,7 +779,7 @@ export default function AdminDrawsPage() {
               <div className="flex items-center gap-3">
                 {quickPrizeImageUrl && (
                   <div className="w-12 h-12 rounded-lg overflow-hidden border border-border-subtle bg-surface shrink-0">
-                    <img
+                    <AppImage
                       src={quickPrizeImageUrl}
                       alt="Prize Preview"
                       className="w-full h-full object-cover"

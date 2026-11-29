@@ -13,7 +13,7 @@ class ToggleStripePauseRequest extends AdminFormRequest
     {
         $user = $this->user();
 
-        return $user !== null && $user->isProtectedOwner();
+        return $user !== null && $user->canManagePaymentGateway();
     }
 
     /**

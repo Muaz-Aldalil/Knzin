@@ -301,7 +301,7 @@ class AdminStripeKeyVaultTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
-        foreach (AdminCapabilities::ALL as $capability) {
+        foreach (AdminCapabilities::DELEGABLE as $capability) {
             $subAdmin->grantCapability($capability, null, 'test-all-six');
         }
 

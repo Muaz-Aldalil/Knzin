@@ -1,13 +1,15 @@
 'use client';
 
 /**
- * Purpose: Reusable circular Winner Avatar badge with automatic URL resolution, broken-image recovery, and initial-letter fallback.
+ * Purpose: Reusable circular Winner Avatar badge with automatic URL resolution, KNZiN fallback image on broken URLs,
+ *          and clean initial-letter circle when no avatar is uploaded.
  * Reused In: DrawsArena.tsx (#hall-of-fame), ConcludedDrawsList.tsx, LatestThreeWinnersRow.tsx, WinnerMetadataForm.tsx, and hall-of-fame/page.tsx.
  * Key Props/Inputs: avatarUrl (string | null), displayName (string), size ('xs' | 'sm' | 'md' | 'lg'), testId (optional string).
  */
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { resolveAvatarUrl } from '@/lib/api/profile';
+import { AppImage } from '@/components/ui/AppImage';
 
 export interface WinnerAvatarProps {
   avatarUrl?: string | null;
@@ -31,24 +33,20 @@ export function WinnerAvatar({
   testId,
   className = '',
 }: WinnerAvatarProps) {
-  const [imgError, setImgError] = useState(false);
-
-  useEffect(() => {
-    setImgError(false);
-  }, [avatarUrl]);
-
-  const resolved = !imgError ? resolveAvatarUrl(avatarUrl) : null;
+  const hasExplicitAvatar = Boolean(avatarUrl && avatarUrl.trim().length > 0);
+  const resolved = hasExplicitAvatar ? resolveAvatarUrl(avatarUrl) : null;
   const initialChar =
     (displayName || 'K').replace(/[^a-zA-Z\u0600-\u06FF]/g, '').charAt(0) || 'K';
   const sizeClass = SIZE_CLASSES[size];
 
-  if (resolved) {
+  // Per A3: when an avatar path/URL is configured, render AppImage so broken paths swap to KNZiN fallback;
+  // when no avatar was uploaded at all, keep the clean initial-letter circle.
+  if (hasExplicitAvatar) {
     return (
-      <img
-        src={resolved}
+      <AppImage
+        src={resolved ?? avatarUrl}
         alt={displayName}
         data-testid={testId}
-        onError={() => setImgError(true)}
         className={`${sizeClass} rounded-full object-cover object-center border border-border-subtle bg-surface-secondary shrink-0 ${className}`.trim()}
       />
     );

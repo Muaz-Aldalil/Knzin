@@ -1,7 +1,7 @@
 'use client';
 
-import Image from 'next/image';
 import { useLocale } from 'next-intl';
+import { AppImage } from '@/components/ui/AppImage';
 
 interface DeveloperAttributionProps {
   className?: string;
@@ -33,7 +33,7 @@ export function DeveloperAttribution({
       style={{ width: `${logoSize}px`, height: `${logoSize}px` }}
       aria-label={isAr ? 'ديجتال أيج للحلول التقنية' : 'DigAge for Tech Solutions'}
     >
-      <Image
+      <AppImage
         src="/images/digage-logo.webp"
         alt={isAr ? 'ديجتال أيج للحلول التقنية' : 'DigAge for Tech Solutions'}
         width={logoSize}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
+use App\Http\Middleware\SetApiLocale;
 use App\Http\Requests\Admin\GrantCapabilityRequest;
 use App\Http\Requests\Admin\RevokeCapabilityRequest;
 use App\Models\User;
@@ -24,12 +25,39 @@ class AdminCapabilityController extends ApiController
      */
     public function store(GrantCapabilityRequest $request, string $userId): JsonResponse
     {
+        $isAr = SetApiLocale::isArabic($request);
+        $actor = $request->user();
         $targetUser = User::findOrFail($userId);
+        $capability = (string) $request->input('capability');
 
-        if ($targetUser->id === $request->user()->id) {
+        if ($targetUser->id === $actor->id) {
             return $this->failResponse(
                 'ERR_SELF_GRANT_FORBIDDEN',
-                'Administrators cannot grant capabilities to themselves.',
+                $isAr
+                    ? 'لا يمكن للمشرفين منح صلاحيات إدارية لأنفسهم.'
+                    : 'Administrators cannot grant capabilities to themselves.',
+                [],
+                403
+            );
+        }
+
+        if (AdminCapabilities::isOwnerOnlyCapability($capability) && !$actor->isProtectedOwner()) {
+            return $this->failResponse(
+                'ERR_PROTECTED_OWNER_ONLY',
+                $isAr
+                    ? 'صلاحية إعداد بوابة الدفع حصرية لمالك المنصة الأساسي فقط لمنحها للآخرين.'
+                    : 'Only the protected platform owner may grant Payment Gateway setup permission.',
+                [],
+                403
+            );
+        }
+
+        if ($targetUser->isPermanentAdmin() && !$actor->isProtectedOwner()) {
+            return $this->failResponse(
+                'ERR_PERMANENT_ADMIN_PROTECTED',
+                $isAr
+                    ? 'لا يمكن تعديل صلاحيات المشرف الدائم المحمي إلا بواسطة مالك المنصة الأساسي.'
+                    : 'Protected permanent administrator accounts can only be modified by the protected platform owner.',
                 [],
                 403
             );
@@ -39,14 +67,14 @@ class AdminCapabilityController extends ApiController
 
         $this->capabilityService->grant(
             target: $targetUser,
-            capability: (string) $request->input('capability'),
-            actor: $request->user(),
+            capability: $capability,
+            actor: $actor,
             auditContext: $auditContext
         );
 
         return $this->successResponse([
             'granted' => true,
-            'capability' => $request->input('capability'),
+            'capability' => $capability,
             'user_id' => $targetUser->id,
         ]);
     }
@@ -56,6 +84,8 @@ class AdminCapabilityController extends ApiController
      */
     public function destroy(RevokeCapabilityRequest $request, string $userId, string $capability): JsonResponse
     {
+        $isAr = SetApiLocale::isArabic($request);
+        $actor = $request->user();
         $targetUser = User::findOrFail($userId);
 
         if ($targetUser->isProtectedOwner()) {
@@ -67,12 +97,34 @@ class AdminCapabilityController extends ApiController
             );
         }
 
+        if ($targetUser->isPermanentAdmin()) {
+            return $this->failResponse(
+                'ERR_PERMANENT_ADMIN_PROTECTED',
+                $isAr
+                    ? 'هذا الحساب مشرف دائم محمي ولا يمكن سحب صلاحياته. يمكن لمالك المنصة الأساسي فقط إلغاء صفة المشرف الدائم أولاً.'
+                    : 'This account is a protected permanent administrator. Only the protected platform owner may revoke permanent admin status first.',
+                [],
+                403
+            );
+        }
+
+        if (AdminCapabilities::isOwnerOnlyCapability($capability) && !$actor->isProtectedOwner()) {
+            return $this->failResponse(
+                'ERR_PROTECTED_OWNER_ONLY',
+                $isAr
+                    ? 'صلاحية إعداد بوابة الدفع حصرية لمالك المنصة الأساسي فقط لسحبها.'
+                    : 'Only the protected platform owner may revoke Payment Gateway setup permission.',
+                [],
+                403
+            );
+        }
+
         $auditContext = $request->auditContext(AdminCapabilities::MANAGE_ADMIN_CAPABILITIES);
 
         $this->capabilityService->revoke(
             target: $targetUser,
             capability: $capability,
-            actor: $request->user(),
+            actor: $actor,
             reason: (string) $request->input('reason'),
             auditContext: $auditContext
         );

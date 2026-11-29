@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { Link, usePathname, useRouter, saveScrollForLocaleSwitch } from '@/i18n/routing';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { isTrustedOAuthOrigin } from '@/lib/safe-url';
+import { AppImage } from '@/components/ui/AppImage';
 import {
   Loader2,
   ChevronDown,
@@ -125,11 +126,7 @@ export default function HeaderHUD() {
         : null,
     [authUser]
   );
-  const [avatarError, setAvatarError] = useState(false);
-  useEffect(() => {
-    setAvatarError(false);
-  }, [user?.avatarUrl]);
-  const resolvedAvatarUrl = !avatarError ? resolveAvatarUrl(user?.avatarUrl) : null;
+  const resolvedAvatarUrl = resolveAvatarUrl(user?.avatarUrl);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMoreDrawerOpen, setIsMoreDrawerOpen] = useState(false);
@@ -597,10 +594,9 @@ export default function HeaderHUD() {
                   className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-xs font-semibold text-content-primary hover:border-border transition-colors outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
                 >
                   {resolvedAvatarUrl ? (
-                    <img
+                    <AppImage
                       src={resolvedAvatarUrl}
                       alt=""
-                      onError={() => setAvatarError(true)}
                       data-testid="user-menu-avatar-img"
                       className="w-5 h-5 rounded-full object-cover shrink-0 border border-border-subtle"
                     />
@@ -883,10 +879,9 @@ export default function HeaderHUD() {
               }`}
             >
               {resolvedAvatarUrl ? (
-                <img
+                <AppImage
                   src={resolvedAvatarUrl}
                   alt=""
-                  onError={() => setAvatarError(true)}
                   className="w-full h-full rounded-full object-cover"
                 />
               ) : (

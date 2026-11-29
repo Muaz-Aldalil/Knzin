@@ -160,7 +160,7 @@ describe('Profile Management & Profile Page Cleanup Invariants', () => {
 
     assert.ok(headerSrc.includes('data-testid="user-menu-avatar-img"'));
     assert.ok(headerSrc.includes('resolveAvatarUrl(user?.avatarUrl)'));
-    assert.ok(headerSrc.includes('onError={() => setAvatarError(true)}'));
+    assert.ok(headerSrc.includes('<AppImage'));
 
     // Theme, language, and logout remain in HeaderHUD and MobileNavSheet
     assert.ok(headerSrc.includes('toggleTheme'));

@@ -2,7 +2,12 @@
 
 import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
-import { useAdminUsers, UserItem, isProtectedOwnerUser } from '@/hooks/admin/useAdminUsers';
+import {
+  useAdminUsers,
+  UserItem,
+  isProtectedOwnerUser,
+  isPermanentAdminUser,
+} from '@/hooks/admin/useAdminUsers';
 import { useAdminSession } from '@/hooks/admin/useAdminSession';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { DataTable, Column } from '@/components/admin/DataTable';
@@ -11,11 +16,12 @@ import { CapabilityManager } from '@/components/admin/CapabilityManager';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { formatDate } from '@/lib/admin/format';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
-import { UserCheck, Search, Shield, ShieldCheck, X, Copy, Check, Lock, Sparkles } from 'lucide-react';
+import { UserCheck, Search, Shield, ShieldCheck, X, Copy, Check, Lock, Sparkles, Crown } from 'lucide-react';
 
 const CAPABILITY_LABELS: Record<string, { ar: string; en: string }> = {
   manage_admin_capabilities: { ar: 'إدارة المشرفين', en: 'Manage Admins' },
   manage_platform_settings: { ar: 'إعدادات المنصة', en: 'Platform Settings' },
+  manage_payment_gateway: { ar: 'إعداد بوابة الدفع', en: 'Payment Gateway' },
   adjudicate_affiliate_coprize: { ar: 'جوائز الشركاء', en: 'Partner Co-Prizes' },
   settle_affiliate_payout: { ar: 'تسوية الأرباح', en: 'Affiliate Payouts' },
   issue_kyc_approval: { ar: 'توثيق الهوية KYC', en: 'KYC Approval' },
@@ -27,6 +33,7 @@ export default function AdminUsersPage() {
   const isAr = locale === 'ar';
 
   const { user: currentAdmin } = useAdminSession();
+  const isCurrentUserOwner = currentAdmin?.is_protected_owner === true;
   const { showSuccess, showError } = useAdminFeedback();
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
@@ -43,10 +50,13 @@ export default function AdminUsersPage() {
     revokeCapability,
     toggleInfluencer,
     isTogglingInfluencer,
+    updatePermanentAdmin,
+    isUpdatingPermanentAdmin,
   } = useAdminUsers(page, activeSearch);
 
   const handleOpenInfluencerConfirm = (item: UserItem) => {
     if (isProtectedOwnerUser(item)) return;
+    if (isPermanentAdminUser(item) && !isCurrentUserOwner) return;
     setInfluencerConfirmUser(item);
   };
 
@@ -96,6 +106,9 @@ export default function AdminUsersPage() {
 
   const handleSelectUserForAccess = (item: UserItem) => {
     if (isProtectedOwnerUser(item)) {
+      return;
+    }
+    if (isPermanentAdminUser(item) && !isCurrentUserOwner) {
       return;
     }
     setSelectedUser(item);
@@ -178,16 +191,48 @@ export default function AdminUsersPage() {
       className: 'min-w-[220px] whitespace-nowrap',
       render: (item) => {
         const caps = item.capabilities || item.active_capabilities || [];
-        if (caps.length === 0 && !isProtectedOwnerUser(item)) {
+        const isOwnerRow = isProtectedOwnerUser(item);
+        const isPermAdminRow = isPermanentAdminUser(item);
+
+        if (caps.length === 0 && !isOwnerRow && !isPermAdminRow) {
           return <span className="text-xs text-content-muted whitespace-nowrap">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>;
         }
 
-        // If user has all 6 capabilities or is the protected owner -> display Super Admin badge
-        if (caps.length >= 6 || isProtectedOwnerUser(item)) {
+        if (isOwnerRow) {
           return (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-primary text-xs font-extrabold whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>{isAr ? 'مشرف عام (كامل الصلاحيات)' : 'Super Admin (All 6)'}</span>
+              <span>{isAr ? 'المالك الأساسي (كامل الصلاحيات)' : 'Protected Owner (All 7)'}</span>
+            </span>
+          );
+        }
+
+        if (isPermAdminRow) {
+          return (
+            <span
+              data-testid={`user-permanent-admin-badge-${item.id}`}
+              className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-amber-500 text-xs font-extrabold whitespace-nowrap"
+            >
+              <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span>{isAr ? 'مشرف دائم محمي (كامل الصلاحيات)' : 'Permanent Admin (All 7)'}</span>
+            </span>
+          );
+        }
+
+        // If user has all 6 standard or all 7 capabilities -> display Super Admin badge
+        if (caps.length >= 6) {
+          return (
+            <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-primary text-xs font-bold whitespace-nowrap">
+              <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>
+                {caps.length >= 7
+                  ? isAr
+                    ? 'مشرف عام + بوابة الدفع (7)'
+                    : 'Super Admin + Gateway (7)'
+                  : isAr
+                    ? 'مشرف عام (6 صلاحيات)'
+                    : 'Super Admin (All 6)'}
+              </span>
             </span>
           );
         }
@@ -252,6 +297,25 @@ export default function AdminUsersPage() {
           );
         }
 
+        if (isPermanentAdminUser(item) && !isCurrentUserOwner) {
+          return (
+            <div className="flex items-center justify-end whitespace-nowrap">
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated/60 text-xs font-bold text-content-muted whitespace-nowrap shrink-0 select-none"
+                data-testid={`permanent-admin-lock-${item.id}`}
+                title={
+                  isAr
+                    ? 'حساب مشرف دائم محمي ولا يمكن تعديله إلا بواسطة مالك المنصة الأساسي'
+                    : 'Protected Permanent Admin account can only be modified by the Founding Protected Owner'
+                }
+              >
+                <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>{isAr ? 'مشرف دائم محمي' : 'Permanent Admin'}</span>
+              </span>
+            </div>
+          );
+        }
+
         return (
           <div className="flex items-center justify-end gap-2 whitespace-nowrap">
             <button
@@ -290,7 +354,9 @@ export default function AdminUsersPage() {
   const renderUserMobileCard = (item: UserItem) => {
     const caps = item.capabilities || item.active_capabilities || [];
     const isProtectedOwner = isProtectedOwnerUser(item);
-    const isSuperAdmin = caps.length >= 6 || isProtectedOwner;
+    const isPermanentAdmin = isPermanentAdminUser(item);
+    const isLockedPermanentForViewer = isPermanentAdmin && !isCurrentUserOwner;
+    const isSuperAdmin = caps.length >= 6 || isProtectedOwner || isPermanentAdmin;
     const idStr = String(item.id);
     const isCopied = copiedId === idStr;
 
@@ -329,15 +395,25 @@ export default function AdminUsersPage() {
         <div className="p-3 rounded-xl bg-surface-elevated/60 text-xs space-y-2">
           <div className="flex items-center justify-between text-[11px] text-content-muted">
             <span>{isAr ? 'الصلاحيات الإدارية:' : 'Capabilities:'}</span>
-            <span>{isProtectedOwner ? 6 : caps.length} {isAr ? 'صلاحيات' : 'caps'}</span>
+            <span>{isProtectedOwner || isPermanentAdmin ? 7 : caps.length} {isAr ? 'صلاحيات' : 'caps'}</span>
           </div>
 
-          {caps.length === 0 && !isProtectedOwner ? (
+          {caps.length === 0 && !isProtectedOwner && !isPermanentAdmin ? (
             <span className="text-xs text-content-muted block">{isAr ? 'مستخدم عادي (لا توجد)' : 'None (Regular User)'}</span>
-          ) : isSuperAdmin ? (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold whitespace-nowrap">
+          ) : isProtectedOwner ? (
+            <div className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-primary text-xs font-extrabold whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>{isAr ? 'مشرف عام (كامل الصلاحيات)' : 'Super Admin (All 6)'}</span>
+              <span>{isAr ? 'المالك الأساسي (كامل الصلاحيات)' : 'Protected Owner (All 7)'}</span>
+            </div>
+          ) : isPermanentAdmin ? (
+            <div className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-amber-500 text-xs font-extrabold whitespace-nowrap">
+              <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span>{isAr ? 'مشرف دائم محمي (كامل الصلاحيات)' : 'Permanent Admin (All 7)'}</span>
+            </div>
+          ) : isSuperAdmin ? (
+            <div className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-primary text-xs font-bold whitespace-nowrap">
+              <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>{caps.length >= 7 ? (isAr ? 'مشرف عام + بوابة الدفع (7)' : 'Super Admin + Gateway (7)') : (isAr ? 'مشرف عام (6 صلاحيات)' : 'Super Admin (All 6)')}</span>
             </div>
           ) : (
             <div className="flex flex-wrap gap-1">
@@ -369,6 +445,14 @@ export default function AdminUsersPage() {
             >
               <Lock className="w-4 h-4 text-primary shrink-0" />
               <span>{isAr ? 'حساب المالك محمي' : 'Protected Owner'}</span>
+            </div>
+          ) : isLockedPermanentForViewer ? (
+            <div
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-surface-elevated/60 text-xs font-bold text-content-muted select-none"
+              data-testid={`permanent-admin-lock-${item.id}`}
+            >
+              <Crown className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>{isAr ? 'مشرف دائم محمي' : 'Permanent Admin'}</span>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
@@ -503,39 +587,66 @@ export default function AdminUsersPage() {
           onClose={() => setInfluencerConfirmUser(null)}
         />
 
-        {/* Capability Manager Dialog (Dedicated strictly to the 6 Administrative Capabilities) */}
-        {selectedUser && !isProtectedOwnerUser(selectedUser) && (
-          <CapabilityManager
-            user={selectedUser}
-            currentUserId={currentAdmin?.id}
-            onGrant={async (cap, just) => {
-              await grantCapability({ userId: selectedUser.id, capability: cap, justification: just });
-              // update local selected user
-              setSelectedUser((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      capabilities: [...(prev.capabilities || prev.active_capabilities || []), cap as any],
-                      active_capabilities: [...(prev.capabilities || prev.active_capabilities || []), cap as any],
-                    }
-                  : null
-              );
-            }}
-            onRevoke={async (cap, reason) => {
-              await revokeCapability({ userId: selectedUser.id, capability: cap, reason });
-              setSelectedUser((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      capabilities: (prev.capabilities || prev.active_capabilities || []).filter((c) => c !== cap),
-                      active_capabilities: (prev.capabilities || prev.active_capabilities || []).filter((c) => c !== cap),
-                    }
-                  : null
-              );
-            }}
-            onClose={() => setSelectedUser(null)}
-          />
-        )}
+        {/* Capability Manager Dialog (6 Standard + Owner-Only Payment Gateway & Permanent Admin) */}
+        {selectedUser &&
+          !isProtectedOwnerUser(selectedUser) &&
+          (!isPermanentAdminUser(selectedUser) || isCurrentUserOwner) && (
+            <CapabilityManager
+              user={selectedUser}
+              currentUserId={currentAdmin?.id}
+              isCurrentUserOwner={isCurrentUserOwner}
+              isUpdatingPermanentAdmin={isUpdatingPermanentAdmin}
+              onUpdatePermanentAdmin={async (promote, reason) => {
+                const res = await updatePermanentAdmin({
+                  userId: selectedUser.id,
+                  is_permanent_admin: promote,
+                  reason,
+                });
+                const updated = res?.user ?? res;
+                setSelectedUser((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        is_permanent_admin: Boolean(updated?.is_permanent_admin ?? promote),
+                        is_protected_admin: Boolean(updated?.is_protected_admin ?? promote),
+                        can_manage_payment_gateway: Boolean(
+                          updated?.can_manage_payment_gateway ?? promote
+                        ),
+                        capabilities: updated?.capabilities ?? updated?.active_capabilities ?? (promote ? prev.capabilities : []),
+                        active_capabilities:
+                          updated?.active_capabilities ?? updated?.capabilities ?? (promote ? prev.active_capabilities : []),
+                      }
+                    : null
+                );
+              }}
+              onGrant={async (cap, just) => {
+                await grantCapability({ userId: selectedUser.id, capability: cap, justification: just });
+                // update local selected user
+                setSelectedUser((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        capabilities: [...(prev.capabilities || prev.active_capabilities || []), cap as any],
+                        active_capabilities: [...(prev.capabilities || prev.active_capabilities || []), cap as any],
+                      }
+                    : null
+                );
+              }}
+              onRevoke={async (cap, reason) => {
+                await revokeCapability({ userId: selectedUser.id, capability: cap, reason });
+                setSelectedUser((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        capabilities: (prev.capabilities || prev.active_capabilities || []).filter((c) => c !== cap),
+                        active_capabilities: (prev.capabilities || prev.active_capabilities || []).filter((c) => c !== cap),
+                      }
+                    : null
+                );
+              }}
+              onClose={() => setSelectedUser(null)}
+            />
+          )}
       </div>
     </AdminGuard>
   );

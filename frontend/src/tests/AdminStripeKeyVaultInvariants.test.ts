@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 describe('Protected-Owner Stripe Key Vault UI & Security Invariants', () => {
-  it('Admin settings page mounts StripeKeyVaultCard strictly for is_protected_owner while preserving SettingsForm', () => {
+  it('Admin settings page mounts SettingsForm for manage_platform_settings and StripeKeyVaultCard independently for authorized payment gateway admins', () => {
     const settingsPage = fs.readFileSync(
       path.resolve(__dirname, '../app/[locale]/admin/settings/page.tsx'),
       'utf8'
@@ -13,9 +13,11 @@ describe('Protected-Owner Stripe Key Vault UI & Security Invariants', () => {
     assert.ok(
       settingsPage.includes('SettingsForm') &&
         settingsPage.includes('StripeKeyVaultCard') &&
-        settingsPage.includes('user?.is_protected_owner === true') &&
-        settingsPage.includes('isProtectedOwner && <StripeKeyVaultCard />'),
-      'AdminSettingsPage must preserve SettingsForm and gate StripeKeyVaultCard strictly to user.is_protected_owner === true'
+        settingsPage.includes("requiredCapability={['manage_platform_settings', 'manage_payment_gateway']}") &&
+        settingsPage.includes('useAdminSettings(canManagePlatformSettings)') &&
+        settingsPage.includes("can('manage_payment_gateway')") &&
+        settingsPage.includes('canManagePaymentGateway && <StripeKeyVaultCard />'),
+      'AdminSettingsPage must gate SettingsForm to manage_platform_settings and render StripeKeyVaultCard independently for Protected Owner, Permanent Admins, or manage_payment_gateway holders'
     );
   });
 

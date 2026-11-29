@@ -12,6 +12,7 @@ import {
   parseKsaDateTimeToMs,
 } from '@/lib/timezone';
 import { DrawCard } from '@/components/draws/DrawCard';
+import { AppImage } from '@/components/ui/AppImage';
 import { Sparkles, Loader2, Gift, Zap, Upload, ImageIcon, X, Link2, Eye, EyeOff } from 'lucide-react';
 
 interface DrawFormProps {
@@ -530,7 +531,7 @@ export function DrawForm({ initialDraw, onSubmit, isLoading = false }: DrawFormP
             {prizeImageUrl && (
               <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-surface border border-border-subtle">
                 <div className="flex items-center gap-3 min-w-0">
-                  <img
+                  <AppImage
                     src={prizeImageUrl}
                     alt="Prize preview"
                     className="w-14 h-10 rounded-lg object-cover border border-border-subtle shrink-0 bg-surface-elevated"

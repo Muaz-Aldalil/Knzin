@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useAdminCourses } from '@/hooks/admin/useAdminCourses';
 import { AdminGuard } from '@/components/admin/AdminGuard';
+import { AppImage } from '@/components/ui/AppImage';
 import { CourseCategoryEntry, OutcomeItem } from '@/types/admin';
 import { useAdminFeedback } from '@/components/admin/AdminFeedbackContext';
 import {
@@ -432,21 +433,17 @@ export default function CreateCoursePage() {
                 {coverImageUrl && !coverImageError && isSafeMediaUrl(coverImageUrl) && (
                   <div className="mt-2.5 flex items-center gap-3 p-2.5 bg-surface-elevated/60 rounded-xl">
                     <div className="relative w-16 h-10 rounded-lg overflow-hidden bg-surface border border-border-subtle shrink-0 flex items-center justify-center">
-                      {!previewError ? (
-                        <img
-                          src={sanitizeMediaUrl(coverImageUrl)}
-                          alt="Preview"
-                          className="w-full h-full object-cover"
-                          onError={() => setPreviewError(true)}
-                        />
-                      ) : (
-                        <ImageIcon className="w-5 h-5 text-content-muted" />
-                      )}
+                      <AppImage
+                        src={sanitizeMediaUrl(coverImageUrl)}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                        onError={() => setPreviewError(true)}
+                      />
                     </div>
                     <div className="min-w-0 flex-1">
                       <span className="text-xs font-semibold text-content-primary block truncate">
                         {previewError
-                          ? (isAr ? 'تعذر تحميل الصورة من الرابط' : 'Failed to preview image')
+                          ? (isAr ? 'رابط الصورة معطل — سيتم عرض الصورة البديلة الافتراضية' : 'Broken image link — KNZiN fallback image will be shown')
                           : (isAr ? 'معاينة الغلاف' : 'Cover image preview')}
                       </span>
                       <span className="text-[10px] text-content-muted font-mono block truncate" dir="ltr">

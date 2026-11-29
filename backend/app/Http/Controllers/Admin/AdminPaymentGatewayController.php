@@ -15,8 +15,10 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Purpose: Protected-Owner-only API endpoints for inspecting masked Stripe key status
- *          and rotating the encrypted Stripe API key behind Security Question verification.
+ * Purpose: Authorized API endpoints for inspecting masked Stripe key status,
+ *          rotating the encrypted Stripe API key, and pausing/resuming checkout
+ *          behind Security Question verification (Protected Owner, Permanent Admins,
+ *          or admins explicitly granted `manage_payment_gateway` by the Protected Owner).
  * Reused In: routes/api.php (/api/v1/admin/settings/payment-gateway).
  */
 class AdminPaymentGatewayController extends ApiController
@@ -27,11 +29,11 @@ class AdminPaymentGatewayController extends ApiController
     }
 
     /**
-     * Return masked Stripe vault status and 1 active Security Question for the Protected Owner.
+     * Return masked Stripe vault status and 1 active Security Question for the authorized admin.
      */
     public function show(Request $request): JsonResponse
     {
-        if ($denied = $this->denyUnlessProtectedOwner($request)) {
+        if ($denied = $this->denyUnlessPaymentGatewayAuthorized($request)) {
             return $denied;
         }
 
@@ -45,12 +47,12 @@ class AdminPaymentGatewayController extends ApiController
      */
     public function update(UpdateStripeKeyRequest $request): JsonResponse
     {
-        if ($denied = $this->denyUnlessProtectedOwner($request)) {
+        if ($denied = $this->denyUnlessPaymentGatewayAuthorized($request)) {
             return $denied;
         }
 
         $isAr = SetApiLocale::isArabic($request);
-        $auditContext = $request->auditContext(AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
+        $auditContext = $request->auditContext(AdminCapabilities::MANAGE_PAYMENT_GATEWAY);
 
         $status = $this->keyVault->rotateStripeKey(
             owner: $request->user(),
@@ -66,16 +68,16 @@ class AdminPaymentGatewayController extends ApiController
     }
 
     /**
-     * Pause or resume new Stripe checkout initiations behind Protected Owner + Security Question verification.
+     * Pause or resume new Stripe checkout initiations behind authorized admin + Security Question verification.
      */
     public function togglePause(ToggleStripePauseRequest $request): JsonResponse
     {
-        if ($denied = $this->denyUnlessProtectedOwner($request)) {
+        if ($denied = $this->denyUnlessPaymentGatewayAuthorized($request)) {
             return $denied;
         }
 
         $isAr = SetApiLocale::isArabic($request);
-        $auditContext = $request->auditContext(AdminCapabilities::MANAGE_PLATFORM_SETTINGS);
+        $auditContext = $request->auditContext(AdminCapabilities::MANAGE_PAYMENT_GATEWAY);
 
         $status = $this->keyVault->setStripePaused(
             owner: $request->user(),
@@ -90,10 +92,10 @@ class AdminPaymentGatewayController extends ApiController
         return $this->successResponse($status);
     }
 
-    protected function denyUnlessProtectedOwner(Request $request): ?JsonResponse
+    protected function denyUnlessPaymentGatewayAuthorized(Request $request): ?JsonResponse
     {
         $user = $request->user();
-        if ($user && $user->isProtectedOwner()) {
+        if ($user && $user->canManagePaymentGateway()) {
             return null;
         }
 
@@ -102,8 +104,8 @@ class AdminPaymentGatewayController extends ApiController
         return $this->failResponse(
             'ERR_FORBIDDEN',
             $isAr
-                ? 'إدارة مفتاح بوابة الدفع Stripe حصرية لمالك المنصة الرئيسي فقط.'
-                : 'Stripe payment gateway credentials can only be managed by the protected platform owner.',
+                ? 'إدارة إعدادات بوابة الدفع Stripe تتطلب صلاحية إعداد بوابة الدفع الممنوحة من مالك المنصة الأساسي.'
+                : 'Stripe payment gateway credentials can only be managed by the protected owner or administrators granted Payment Gateway permission by the owner.',
             [],
             Response::HTTP_FORBIDDEN
         );

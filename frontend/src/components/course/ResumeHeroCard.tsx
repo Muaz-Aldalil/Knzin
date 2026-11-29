@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { useLocale } from 'next-intl';
 import { Play, ArrowLeft, ArrowRight, Clock } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { ButtonLink } from '@/components/ui/button';
+import { AppImage } from '@/components/ui/AppImage';
 import { fetchActiveLearning, ActiveLearningData } from '@/lib/progress';
 
 export function ResumeHeroCard() {
@@ -50,19 +50,13 @@ export function ResumeHeroCard() {
           <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
             {/* Video Cover Thumbnail */}
             <div className="relative w-full sm:w-44 h-26 shrink-0 rounded-xl overflow-hidden bg-slate-900 border border-border-subtle group">
-              {data.cover_image_url ? (
-                <Image
-                  src={data.cover_image_url}
-                  alt={courseTitle}
-                  fill
-                  unoptimized
-                  className="object-cover opacity-90 group-hover:opacity-100 transition-opacity"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-400">
-                  <Play className="w-6 h-6 text-primary" />
-                </div>
-              )}
+              <AppImage
+                src={data.cover_image_url}
+                alt={courseTitle}
+                fill
+                loading="lazy"
+                className="object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+              />
               <div className="absolute inset-0 bg-slate-950/20 flex items-center justify-center">
                 <span className="flex size-9 items-center justify-center rounded-full bg-primary text-white shadow-md">
                   <Play className="w-4 h-4 fill-current ms-0.5" />

@@ -135,8 +135,8 @@ class StripeKeyVaultService
      */
     public function getStatusMetadata(User $owner): array
     {
-        if (!$owner->isProtectedOwner()) {
-            throw new AuthorizationException('Only the protected system owner may inspect payment gateway credentials.');
+        if (!$owner->canManagePaymentGateway()) {
+            throw new AuthorizationException('Only the protected system owner or an authorized payment gateway administrator may inspect payment gateway credentials.');
         }
 
         $record = $this->findGatewayRecord();
@@ -421,8 +421,8 @@ class StripeKeyVaultService
         string $failAr,
         string $failEn
     ): void {
-        if (!$owner->isProtectedOwner()) {
-            throw new AuthorizationException('Only the protected system owner may update payment gateway credentials.');
+        if (!$owner->canManagePaymentGateway()) {
+            throw new AuthorizationException('Only the protected system owner or an authorized payment gateway administrator may update payment gateway credentials.');
         }
 
         $questions = $owner->adminSecurityQuestions()->get();

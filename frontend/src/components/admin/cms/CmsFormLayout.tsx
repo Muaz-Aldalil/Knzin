@@ -23,6 +23,7 @@ import {
 } from '@/components/admin/AdminFeedbackContext';
 import { getUserErrorMessage } from '@/lib/user-error';
 import { KSA_TIMEZONE } from '@/lib/timezone';
+import { AppImage } from '@/components/ui/AppImage';
 import { useCmsLiveDraft, setCmsLiveDraft } from '@/hooks/admin/useAdminCms';
 import { HeroGrandPrizeCountdown } from '@/components/draws/HeroGrandPrizeCountdown';
 import { LatestThreeWinnersRow } from '@/components/draws/LatestThreeWinnersRow';
@@ -472,7 +473,7 @@ export function CmsFormLayout({
               </div>
               {heroImageUrl && (
                 <div className="col-span-5 rounded-2xl overflow-hidden border border-border-subtle bg-surface-secondary aspect-[16/10]">
-                  <img
+                  <AppImage
                     src={heroImageUrl}
                     alt={pick('heading_ar', 'heading_en')}
                     className="w-full h-full object-cover"
@@ -512,7 +513,7 @@ export function CmsFormLayout({
           </div>
           {heroImageUrl && (
             <div className="rounded-xl overflow-hidden border border-border-subtle bg-surface-secondary aspect-[16/9]">
-              <img
+              <AppImage
                 src={heroImageUrl}
                 alt={pick('heading_ar', 'heading_en')}
                 className="w-full h-full object-cover"

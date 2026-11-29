@@ -73,6 +73,8 @@ class User extends Authenticatable
             'interest_answers_json' => 'array',
             'interest_quiz_completed_at' => 'datetime',
             'is_influencer' => 'boolean',
+            'is_permanent_admin' => 'boolean',
+            'permanent_admin_granted_at' => 'datetime',
             'locked_commission_rate_bps' => 'integer',
             'custom_commission_rate_bps' => 'integer',
         ];
@@ -94,38 +96,85 @@ class User extends Authenticatable
             if ($user->isProtectedOwner() || AdminCapabilities::isProtectedOwnerEmail($originalEmail)) {
                 throw new AuthorizationException('Protected system owner account (muazaldalil@gmail.com) cannot be deleted.');
             }
+
+            if ((bool) $user->getOriginal('is_permanent_admin') || $user->isPermanentAdmin()) {
+                throw new AuthorizationException('Protected permanent administrator account cannot be deleted while permanent admin status is active.');
+            }
         });
 
         static::updating(function (User $user) {
             $originalEmail = (string) $user->getOriginal('email');
-            if (!AdminCapabilities::isProtectedOwnerEmail($originalEmail)) {
+            if (AdminCapabilities::isProtectedOwnerEmail($originalEmail)) {
+                if ($user->isDirty('email') && !AdminCapabilities::isProtectedOwnerEmail((string) $user->email)) {
+                    throw new AuthorizationException('Protected system owner email (muazaldalil@gmail.com) cannot be changed.');
+                }
+
+                if ($user->isDirty('status') && $user->status !== 'active') {
+                    throw new AuthorizationException('Protected system owner account (muazaldalil@gmail.com) cannot be deactivated or suspended.');
+                }
+
+                if ($user->isDirty('merged_into_user_id') && $user->merged_into_user_id !== null) {
+                    throw new AuthorizationException('Protected system owner account (muazaldalil@gmail.com) cannot be merged into another account.');
+                }
+
+                if ($user->isDirty('email_verified_at') && $user->getOriginal('email_verified_at') !== null && $user->email_verified_at === null) {
+                    throw new AuthorizationException('Protected system owner verification status cannot be revoked.');
+                }
+
                 return;
             }
 
-            if ($user->isDirty('email') && !AdminCapabilities::isProtectedOwnerEmail((string) $user->email)) {
-                throw new AuthorizationException('Protected system owner email (muazaldalil@gmail.com) cannot be changed.');
+            $remainsPermanentAdmin = (bool) $user->getOriginal('is_permanent_admin') && (bool) $user->is_permanent_admin;
+            if (!$remainsPermanentAdmin) {
+                return;
             }
 
             if ($user->isDirty('status') && $user->status !== 'active') {
-                throw new AuthorizationException('Protected system owner account (muazaldalil@gmail.com) cannot be deactivated or suspended.');
+                throw new AuthorizationException('Protected permanent administrator account cannot be deactivated or suspended while permanent admin status is active.');
             }
 
             if ($user->isDirty('merged_into_user_id') && $user->merged_into_user_id !== null) {
-                throw new AuthorizationException('Protected system owner account (muazaldalil@gmail.com) cannot be merged into another account.');
+                throw new AuthorizationException('Protected permanent administrator account cannot be merged into another account.');
             }
 
             if ($user->isDirty('email_verified_at') && $user->getOriginal('email_verified_at') !== null && $user->email_verified_at === null) {
-                throw new AuthorizationException('Protected system owner verification status cannot be revoked.');
+                throw new AuthorizationException('Protected permanent administrator verification status cannot be revoked.');
             }
         });
     }
 
     /**
-     * Determine whether this user account is the permanently protected system owner.
+     * Determine whether this user account is the permanently protected founding system owner.
      */
     public function isProtectedOwner(): bool
     {
         return AdminCapabilities::isProtectedOwnerEmail($this->email);
+    }
+
+    /**
+     * Determine whether this user account holds Protected-Owner-granted Permanent Admin status.
+     */
+    public function isPermanentAdmin(): bool
+    {
+        return !$this->isProtectedOwner() && (bool) ($this->is_permanent_admin ?? false);
+    }
+
+    /**
+     * Determine whether this user is either the Founding Protected Owner or a Permanent Admin.
+     */
+    public function isProtectedAdmin(): bool
+    {
+        return $this->isProtectedOwner() || $this->isPermanentAdmin();
+    }
+
+    /**
+     * Determine whether this user is authorized to view and manage Stripe Payment Gateway credentials.
+     */
+    public function canManagePaymentGateway(): bool
+    {
+        return $this->isProtectedOwner()
+            || $this->isPermanentAdmin()
+            || $this->hasCapability(AdminCapabilities::MANAGE_PAYMENT_GATEWAY);
     }
 
     /**
@@ -306,7 +355,7 @@ class User extends Authenticatable
      */
     public function hasCapability(string $capability): bool
     {
-        if ($this->isProtectedOwner() && in_array($capability, AdminCapabilities::ALL, true)) {
+        if ($this->isProtectedAdmin() && in_array($capability, AdminCapabilities::ALL, true)) {
             return true;
         }
 
@@ -321,7 +370,7 @@ class User extends Authenticatable
      */
     public function isAdmin(): bool
     {
-        if ($this->isProtectedOwner()) {
+        if ($this->isProtectedAdmin()) {
             return true;
         }
 
@@ -389,6 +438,10 @@ class User extends Authenticatable
     ): bool {
         if ($this->isProtectedOwner()) {
             throw new AuthorizationException('Cannot revoke administrative capabilities from the protected system owner (muazaldalil@gmail.com).');
+        }
+
+        if ($this->isPermanentAdmin()) {
+            throw new AuthorizationException('Cannot revoke administrative capabilities from a protected permanent administrator. Demote permanent admin status first as the Protected Owner.');
         }
 
         $existing = $this->adminCapabilities()

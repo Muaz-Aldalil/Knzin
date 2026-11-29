@@ -17,6 +17,7 @@ import { getPreferredLoginPath } from '@/lib/admin/device';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { getUserErrorMessage } from '@/lib/user-error';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
+import { AppImage } from '@/components/ui/AppImage';
 
 interface HowItWorksModalProps {
   open: boolean;
@@ -290,7 +291,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
                       : 'opacity-0 translate-x-8 rtl:-translate-x-8 scale-105 blur-[2px] pointer-events-none z-0';
 
                   return (
-                    <img
+                    <AppImage
                       key={item.step}
                       src={item.image}
                       alt={item.title}

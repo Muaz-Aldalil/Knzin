@@ -8,6 +8,7 @@ import { MoneyText } from './MoneyText';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useAdminFeedback } from './AdminFeedbackContext';
 import { uploadAdminImage, validateLocalImageFile } from '@/lib/api/media';
+import { AppImage } from '@/components/ui/AppImage';
 import { Gift, Plus, Trash2, Loader2, Upload, ImageIcon, X } from 'lucide-react';
 
 interface PrizeEditorProps {
@@ -282,7 +283,7 @@ export function PrizeEditor({ prizes, isLocked, onAddPrize, onDeletePrize }: Pri
             {imageUrl && (
               <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-surface-card border border-border-subtle">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <img
+                  <AppImage
                     src={imageUrl}
                     alt="Prize preview"
                     className="w-10 h-8 rounded object-cover border border-border-subtle shrink-0"
@@ -334,13 +335,11 @@ export function PrizeEditor({ prizes, isLocked, onAddPrize, onDeletePrize }: Pri
             return (
               <div key={p.id} className="py-3 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
-                  {p.image_url && (
-                    <img
-                      src={p.image_url}
-                      alt={isAr ? p.title_ar : p.title_en}
-                      className="w-12 h-9 rounded-lg object-cover border border-border-subtle shrink-0 bg-surface-elevated"
-                    />
-                  )}
+                  <AppImage
+                    src={p.image_url}
+                    alt={isAr ? p.title_ar : p.title_en}
+                    className="w-12 h-9 rounded-lg object-cover border border-border-subtle shrink-0 bg-surface-elevated"
+                  />
                   <div className="space-y-0.5 min-w-0">
                     <span className="font-bold text-sm text-content-primary block truncate">
                       {isAr ? p.title_ar : p.title_en}

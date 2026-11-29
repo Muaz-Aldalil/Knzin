@@ -153,7 +153,7 @@ class AdminAuthService
             $user->update($updates);
         }
 
-        foreach (AdminCapabilities::ALL as $capability) {
+        foreach (AdminCapabilities::DELEGABLE as $capability) {
             if (!$user->hasCapability($capability)) {
                 $user->grantCapability($capability, null, 'demo_auto_provision');
             }

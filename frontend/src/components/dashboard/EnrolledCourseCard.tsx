@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
 import { useLocale } from 'next-intl';
 import { toast } from 'sonner';
 import { Link } from '@/i18n/routing';
-import { Play, Lock, BookOpen, Share2, Check } from 'lucide-react';
+import { Play, Lock, Share2, Check } from 'lucide-react';
+import { AppImage } from '@/components/ui/AppImage';
 import { EnrolledCourseItem } from '@/hooks/useLearnerDashboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
@@ -22,7 +22,6 @@ interface EnrolledCourseCardProps {
 export function EnrolledCourseCard({ course, onUpgradeClick }: EnrolledCourseCardProps) {
   const locale = useLocale();
   const isRtl = locale === 'ar';
-  const [imageError, setImageError] = useState(false);
   const [isShared, setIsShared] = useState(false);
 
   const { user } = useAuth();
@@ -62,21 +61,13 @@ export function EnrolledCourseCard({ course, onUpgradeClick }: EnrolledCourseCar
     <div className="flex flex-col rounded-2xl bg-surface border border-border-subtle hover:border-border transition-all duration-200 overflow-hidden shadow-2xs group">
       {/* Course Cover Image Banner */}
       <div className="relative aspect-video w-full bg-slate-900 overflow-hidden">
-        {course.cover_image_url && !imageError ? (
-          <Image
-            src={course.cover_image_url}
-            alt={title}
-            fill
-            unoptimized
-            onError={() => setImageError(true)}
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-surface-secondary text-content-muted">
-            <BookOpen className="w-12 h-12" />
-          </div>
-        )}
+        <AppImage
+          src={course.cover_image_url}
+          alt={title}
+          fill
+          loading="lazy"
+          className="object-cover group-hover:scale-105 transition-transform duration-300"
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
 
         {/* Status Kicker (Law 1: Icon-free, borderless inline text over dark scrim) */}

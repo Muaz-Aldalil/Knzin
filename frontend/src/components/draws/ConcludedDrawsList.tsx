@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
 import { useTranslations, useLocale } from 'next-intl';
 import { ConcludedDrawItem } from '@/types/draws';
 import { Trophy, ExternalLink, CheckCircle2, Ticket, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
+import { AppImage } from '@/components/ui/AppImage';
 import { sanitizeCtaUrl } from '@/lib/safe-url';
 import { formatKsaConcludedDate } from '@/lib/timezone';
 import { countryCodeToFlagEmoji } from '@/components/layout/ActivityTicker';
@@ -47,19 +47,13 @@ export function ConcludedDrawsList({ draws, className = '' }: ConcludedDrawsList
             <div>
               {/* Prize Thumbnail Header */}
               <div className="relative aspect-16/9 w-full overflow-hidden bg-muted/30">
-                {item.prize?.image_url ? (
-                  <Image
-                    src={item.prize.image_url}
-                    alt={item.prize.title || ''}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-surface-secondary">
-                    <Trophy className="h-10 w-10 text-muted-foreground/40" />
-                  </div>
-                )}
+                <AppImage
+                  src={item.prize?.image_url}
+                  alt={item.prize?.title || ''}
+                  fill
+                  loading="lazy"
+                  className="object-cover group-hover:scale-105 transition-transform duration-300"
+                />
                 <div className="absolute inset-0 bg-black/45" />
 
                 <div className="absolute top-3 start-3">

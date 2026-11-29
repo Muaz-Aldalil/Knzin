@@ -240,12 +240,12 @@ export function StripeKeyVaultCard() {
         <div className="space-y-1">
           <h3 className="text-lg font-bold text-content-primary flex items-center gap-2">
             <Lock className="w-5 h-5 text-primary shrink-0" />
-            <span>{isAr ? 'خزينة مفتاح بوابة الدفع Stripe (مالك المنصة فقط)' : 'Stripe Payment Key Vault (Owner Only)'}</span>
+            <span>{isAr ? 'خزينة مفتاح بوابة الدفع Stripe' : 'Stripe Payment Key Vault'}</span>
           </h3>
           <p className="text-xs text-content-secondary leading-relaxed">
             {isAr
-              ? 'متاح حصرياً لحساب مالك المنصة الرئيسي. يتم التحقق من المفتاح مباشرة مع Stripe قبل تشفيره (AES-256) وحفظه دون إعادة عرضه في المتصفح مطلقاً.'
-              : 'Restricted exclusively to the Protected Owner account. Keys are verified live against Stripe, encrypted at rest (AES-256), and never echoed back to the browser.'}
+              ? 'متاح لمالك المنصة الأساسي والمشرفين المصرّح لهم منه فقط. يتم التحقق من المفتاح مباشرة مع Stripe قبل تشفيره (AES-256) وحفظه دون إعادة عرضه في المتصفح مطلقاً.'
+              : 'Restricted to the Protected Owner and owner-authorized payment admins only. Keys are verified live against Stripe, encrypted at rest (AES-256), and never echoed back to the browser.'}
           </p>
         </div>
 

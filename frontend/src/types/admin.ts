@@ -5,6 +5,7 @@
 export type AdminCapability =
   | 'manage_admin_capabilities'
   | 'manage_platform_settings'
+  | 'manage_payment_gateway'
   | 'adjudicate_affiliate_coprize'
   | 'issue_kyc_approval'
   | 'issue_draw_audit_approval'
@@ -19,6 +20,9 @@ export interface AdminUser {
   avatarUrl?: string | null;
   status: 'active' | 'suspended';
   is_protected_owner?: boolean;
+  is_permanent_admin?: boolean;
+  is_protected_admin?: boolean;
+  can_manage_payment_gateway?: boolean;
 }
 
 export interface AdminSessionTelemetry {

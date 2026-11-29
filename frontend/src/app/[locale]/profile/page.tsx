@@ -15,6 +15,7 @@ import {
 import { useLearnerTickets } from '@/hooks/useLearnerTickets';
 import { getUserErrorMessage } from '@/lib/user-error';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
+import { AppImage } from '@/components/ui/AppImage';
 import {
   resolveAvatarUrl,
   updateProfileName,
@@ -445,7 +446,6 @@ export default function ProfilePage() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [avatarSuccess, setAvatarSuccess] = useState<string | null>(null);
-  const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   // Keep name input synchronized with saved user profile when not actively editing
   useEffect(() => {
@@ -454,10 +454,6 @@ export default function ProfilePage() {
     }
   }, [savedDisplayName, isEditingName]);
 
-  // Reset image load error whenever the saved avatar URL changes
-  useEffect(() => {
-    setAvatarLoadError(false);
-  }, [savedAvatarUrl]);
 
   // Clean up object URL on unmount or when preview changes
   useEffect(() => {
@@ -468,7 +464,7 @@ export default function ProfilePage() {
     };
   }, [previewAvatarUrl]);
 
-  const resolvedSavedAvatar = !avatarLoadError ? resolveAvatarUrl(savedAvatarUrl) : null;
+  const resolvedSavedAvatar = resolveAvatarUrl(savedAvatarUrl);
   const activeAvatarSrc = previewAvatarUrl ?? resolvedSavedAvatar;
 
   const handleStartEditName = () => {
@@ -589,7 +585,6 @@ export default function ProfilePage() {
       }
       setPendingAvatarFile(null);
       setPreviewAvatarUrl(null);
-      setAvatarLoadError(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -695,10 +690,9 @@ export default function ProfilePage() {
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="relative w-20 h-20 rounded-2xl bg-surface-secondary border border-border-subtle flex items-center justify-center text-2xl font-black text-content-primary shrink-0 overflow-hidden">
                     {activeAvatarSrc ? (
-                      <img
+                      <AppImage
                         src={activeAvatarSrc}
                         alt={savedDisplayName || user.email}
-                        onError={() => setAvatarLoadError(true)}
                         data-testid="profile-avatar-img"
                         className="w-full h-full object-cover"
                       />

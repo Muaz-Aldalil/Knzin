@@ -16,14 +16,21 @@ class AdminUserResource extends JsonResource
             ? $this->resource->isProtectedOwner()
             : AdminCapabilities::isProtectedOwnerEmail($this->email);
 
-        $activeCapabilities = $isProtectedOwner
+        $isPermanentAdmin = method_exists($this->resource, 'isPermanentAdmin')
+            ? $this->resource->isPermanentAdmin()
+            : (!$isProtectedOwner && (bool) ($this->is_permanent_admin ?? false));
+
+        $isProtectedAdmin = $isProtectedOwner || $isPermanentAdmin;
+
+        $activeCapabilities = $isProtectedAdmin
             ? AdminCapabilities::ALL
             : ($this->adminCapabilities
                 ? $this->adminCapabilities->where('status', 'active')->pluck('capability')->values()->all()
                 : []);
 
         $questionsCount = (int) ($this->admin_security_questions_count ?? $this->resource->adminSecurityQuestions()->count());
-        $isAdmin = $isProtectedOwner || count($activeCapabilities) > 0;
+        $isAdmin = $isProtectedAdmin || count($activeCapabilities) > 0;
+        $canManagePaymentGateway = $isProtectedAdmin || in_array(AdminCapabilities::MANAGE_PAYMENT_GATEWAY, $activeCapabilities, true);
 
         return [
             'id' => $this->id,
@@ -33,6 +40,10 @@ class AdminUserResource extends JsonResource
             'auth_provider' => $this->auth_provider,
             'status' => $this->status,
             'is_protected_owner' => $isProtectedOwner,
+            'is_permanent_admin' => $isPermanentAdmin,
+            'is_protected_admin' => $isProtectedAdmin,
+            'can_manage_payment_gateway' => $canManagePaymentGateway,
+            'permanent_admin_granted_at' => $this->permanent_admin_granted_at?->toIso8601String(),
             'is_verified' => method_exists($this->resource, 'isVerified') ? $this->resource->isVerified() : !is_null($this->email_verified_at),
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'orders_count' => $this->orders_count ?? 0,

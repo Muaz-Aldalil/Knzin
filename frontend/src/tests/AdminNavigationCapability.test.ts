@@ -38,10 +38,27 @@ describe('Admin Navigation & Capability Invariants', () => {
     assert.deepEqual(payoutsItem.requiredCapabilities, ['settle_affiliate_payout']);
   });
 
-  it('nav item for Settings strictly requires manage_platform_settings', () => {
+  it('nav item for Settings requires manage_platform_settings or manage_payment_gateway', () => {
     const settingsItem = ADMIN_NAV_ITEMS.find((item) => item.id === 'settings');
     assert.ok(settingsItem, 'settings nav item must exist');
-    assert.deepEqual(settingsItem.requiredCapabilities, ['manage_platform_settings']);
+    assert.deepEqual(settingsItem.requiredCapabilities, ['manage_platform_settings', 'manage_payment_gateway']);
+  });
+
+  it('filtering ADMIN_NAV_ITEMS isolates operator with manage_payment_gateway only', () => {
+    const gatewayOnly: AdminCapability[] = ['manage_payment_gateway'];
+
+    const visibleItems = ADMIN_NAV_ITEMS.filter((item) => {
+      if (!item.requiredCapabilities || item.requiredCapabilities.length === 0) return true;
+      return hasCapability(gatewayOnly, item.requiredCapabilities);
+    }).map((item) => item.id);
+
+    assert.ok(visibleItems.includes('dashboard'));
+    assert.ok(visibleItems.includes('settings'));
+    assert.equal(visibleItems.includes('users'), false);
+    assert.equal(visibleItems.includes('courses'), false);
+    assert.equal(visibleItems.includes('draws'), false);
+    assert.equal(visibleItems.includes('payouts'), false);
+    assert.equal(visibleItems.includes('analytics'), false);
   });
 
   it('nav item for CoPrizes strictly requires adjudicate_affiliate_coprize', () => {

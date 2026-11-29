@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import { Link } from '@/i18n/routing';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +8,7 @@ import { DrawItem } from '@/types/draws';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { apiClient } from '@/lib/api-client';
 import { sanitizeCtaUrl } from '@/lib/safe-url';
+import { AppImage } from '@/components/ui/AppImage';
 import { CountdownClock } from './CountdownClock';
 import { PulsatingLockBadge } from './PulsatingLockBadge';
 import { DrawTermsAccordion } from './DrawTermsAccordion';
@@ -35,14 +35,9 @@ export function DrawCard({
   const queryClient = useQueryClient();
   const { data: cmsData } = usePublicLandingCms();
   const raffleCms = cmsData?.sections?.raffle_arena;
-  const [imageError, setImageError] = useState(false);
   const [isLocallyLocked, setIsLocallyLocked] = useState(draw.status === 'locked');
   const isConcluded = draw.status === 'completed' || Boolean(draw.concluded_at);
   const isLocked = !isConcluded && (isLocallyLocked || draw.status === 'locked');
-
-  useEffect(() => {
-    setImageError(false);
-  }, [draw.prize?.image_url]);
 
   useEffect(() => {
     const endsAtMs = new Date(draw.ends_at).getTime();
@@ -126,21 +121,13 @@ export function DrawCard({
       <div>
         {/* 16:10 Hero Prize Image Header */}
         <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface-secondary">
-          {draw.prize?.image_url && !imageError ? (
-            <Image
-              src={draw.prize.image_url}
-              alt=""
-              fill
-              unoptimized
-              onError={() => setImageError(true)}
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center bg-surface-secondary">
-              <Gift className="h-10 w-10 text-content-muted/40" />
-            </div>
-          )}
+          <AppImage
+            src={draw.prize?.image_url}
+            alt={draw.prize?.title || ''}
+            fill
+            loading="lazy"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
 
           {/* Dark Gradient Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />

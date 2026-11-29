@@ -31,6 +31,10 @@ export interface UserItem {
   can_explore_all_courses?: boolean;
   custom_commission_rate_bps?: number | null;
   is_protected_owner?: boolean;
+  is_permanent_admin?: boolean;
+  is_protected_admin?: boolean;
+  can_manage_payment_gateway?: boolean;
+  permanent_admin_granted_at?: string | null;
   security_questions_count?: number;
   has_security_questions?: boolean;
   can_remake_security_questions?: boolean;
@@ -45,6 +49,20 @@ export function isProtectedOwnerUser(
   if (!user) return false;
   if (user.is_protected_owner) return true;
   return (user.email || '').trim().toLowerCase() === PROTECTED_OWNER_EMAIL;
+}
+
+export function isPermanentAdminUser(
+  user?: Pick<UserItem, 'email' | 'is_protected_owner' | 'is_permanent_admin'> | null
+): boolean {
+  if (!user || isProtectedOwnerUser(user)) return false;
+  return Boolean(user.is_permanent_admin);
+}
+
+export function isProtectedAdminUser(
+  user?: Pick<UserItem, 'email' | 'is_protected_owner' | 'is_permanent_admin' | 'is_protected_admin'> | null
+): boolean {
+  if (!user) return false;
+  return isProtectedOwnerUser(user) || isPermanentAdminUser(user) || Boolean(user.is_protected_admin);
 }
 
 export interface UsersResponse {
@@ -190,6 +208,47 @@ export function useAdminUsers(page = 1, search = '') {
     },
   });
 
+  const permanentAdminMutation = useMutation<
+    any,
+    ApiError,
+    { userId: string | number; is_permanent_admin: boolean; reason?: string }
+  >({
+    mutationFn: ({ userId, is_permanent_admin, reason }) =>
+      apiClient<any>(`/admin/users/${userId}/permanent-admin`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_permanent_admin, reason }),
+      }),
+    onSuccess: (res, variables) => {
+      const updated = res?.user ?? res;
+      queryClient.setQueriesData<UsersResponse>({ queryKey: ['admin', 'users'] }, (old) => {
+        if (!old || !Array.isArray(old.items)) return old;
+        return {
+          ...old,
+          items: old.items.map((item) =>
+            String(item.id) === String(variables.userId)
+              ? {
+                  ...item,
+                  is_permanent_admin: Boolean(updated?.is_permanent_admin ?? variables.is_permanent_admin),
+                  is_protected_admin: Boolean(updated?.is_protected_admin ?? variables.is_permanent_admin),
+                  can_manage_payment_gateway: Boolean(
+                    updated?.can_manage_payment_gateway ?? variables.is_permanent_admin
+                  ),
+                  permanent_admin_granted_at:
+                    updated?.permanent_admin_granted_at ?? item.permanent_admin_granted_at ?? null,
+                  capabilities: updated?.capabilities ?? updated?.active_capabilities ?? item.capabilities,
+                  active_capabilities:
+                    updated?.active_capabilities ?? updated?.capabilities ?? item.active_capabilities,
+                }
+              : item
+          ),
+        };
+      });
+
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'access'] });
+    },
+  });
+
   return {
     users: query.data?.items ?? [],
     meta: query.data?.meta ?? null,
@@ -203,5 +262,7 @@ export function useAdminUsers(page = 1, search = '') {
     isRevoking: revokeMutation.isPending,
     toggleInfluencer: toggleInfluencerMutation.mutateAsync,
     isTogglingInfluencer: toggleInfluencerMutation.isPending,
+    updatePermanentAdmin: permanentAdminMutation.mutateAsync,
+    isUpdatingPermanentAdmin: permanentAdminMutation.isPending,
   };
 }

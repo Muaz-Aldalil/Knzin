@@ -49,6 +49,8 @@ class AdminSecurityQuestionController extends ApiController
             'google_auth_enabled' => $user->auth_provider === 'google',
             'has_password' => $user->hasPassword(),
             'is_protected_owner' => $user->isProtectedOwner(),
+            'is_permanent_admin' => $user->isPermanentAdmin(),
+            'can_manage_payment_gateway' => $user->canManagePaymentGateway(),
             'can_remake_questions' => true,
             'configured_count' => $questions->count(),
             'is_configured' => $questions->count() >= 3,
