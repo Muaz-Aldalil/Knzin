@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { DetailedCourse, useCourseDetail } from '@/hooks/useCatalog';
+import { DetailedCourse, isCourseDetailBlockingError, useCourseDetail } from '@/hooks/useCatalog';
 import CoursePartList from '@/components/catalog/CoursePartList';
 import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
 import { LearningOutcomes } from '@/components/course/LearningOutcomes';
@@ -168,8 +168,8 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
     );
   }
 
-  // State 2: Error
-  if (isError || !course) {
+  // State 2: Error (keep SSR-loaded course visible on transient 5xx/network refresh errors)
+  if (!course || isCourseDetailBlockingError({ course, isError, error })) {
     return (
       <div className="max-w-md mx-auto my-12 p-6 rounded-2xl bg-surface border border-border-subtle text-center">
         <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />

@@ -19,11 +19,36 @@ const FALLBACK_SITE_API_BASE_URL =
     ? `${publicSiteOrigin}${rawPublicApiUrl.startsWith('/') ? rawPublicApiUrl : '/api/v1'}`
     : null;
 
-async function fetchBackendWithFallback(path: string, init: RequestInit): Promise<Response> {
+async function fetchBackendWithFallback(
+  path: string,
+  init: RequestInit,
+  options: { retryOnNotFound?: boolean } = {}
+): Promise<Response> {
+  const canFallback =
+    Boolean(FALLBACK_SITE_API_BASE_URL) && FALLBACK_SITE_API_BASE_URL !== API_BASE_URL;
+
   try {
-    return await fetch(`${API_BASE_URL}${path}`, init);
+    const primaryRes = await fetch(`${API_BASE_URL}${path}`, init);
+    const shouldRetryStatus =
+      primaryRes.status >= 500 || (options.retryOnNotFound === true && primaryRes.status === 404);
+
+    if (shouldRetryStatus && canFallback && FALLBACK_SITE_API_BASE_URL) {
+      try {
+        const fallbackRes = await fetch(`${FALLBACK_SITE_API_BASE_URL}${path}`, {
+          ...init,
+          signal: AbortSignal.timeout(4000),
+        });
+        if (fallbackRes.ok) {
+          return fallbackRes;
+        }
+      } catch {
+        // Keep primary response if fallback origin also fails
+      }
+    }
+
+    return primaryRes;
   } catch (primaryError) {
-    if (FALLBACK_SITE_API_BASE_URL && FALLBACK_SITE_API_BASE_URL !== API_BASE_URL) {
+    if (canFallback && FALLBACK_SITE_API_BASE_URL) {
       return fetch(`${FALLBACK_SITE_API_BASE_URL}${path}`, {
         ...init,
         signal: AbortSignal.timeout(4000),
@@ -40,13 +65,17 @@ async function fetchBackendWithFallback(path: string, init: RequestInit): Promis
  */
 export async function getCatalogCoursesServer(): Promise<CourseData[]> {
   try {
-    const res = await fetchBackendWithFallback('/catalog/courses', {
-      next: { revalidate: 60, tags: ['courses'] },
-      signal: AbortSignal.timeout(3000),
-      headers: {
-        'Accept': 'application/json',
+    const res = await fetchBackendWithFallback(
+      '/catalog/courses',
+      {
+        next: { revalidate: 60, tags: ['courses'] },
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          'Accept': 'application/json',
+        },
       },
-    });
+      { retryOnNotFound: true }
+    );
 
     if (!res.ok) {
       console.warn(`[server-catalog] Catalog API returned HTTP ${res.status}`);
@@ -72,8 +101,15 @@ export async function getCatalogCoursesServer(): Promise<CourseData[]> {
  */
 export async function getCourseDetailServer(slug: string): Promise<DetailedCourse | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/catalog/courses/${slug}`, {
-      next: { revalidate: 60, tags: ['courses', `course-${slug}`] },
+    let decodedSlug = slug;
+    try {
+      decodedSlug = decodeURIComponent(slug);
+    } catch {
+      decodedSlug = slug;
+    }
+    const encodedSlug = encodeURIComponent(decodedSlug.trim());
+    const res = await fetchBackendWithFallback(`/catalog/courses/${encodedSlug}`, {
+      next: { revalidate: 60, tags: ['courses', `course-${decodedSlug}`] },
       signal: AbortSignal.timeout(3000),
       headers: {
         'Accept': 'application/json',
@@ -188,13 +224,17 @@ export async function getActiveDrawsServer(): Promise<ActiveDrawsData | null> {
  */
 export async function getConcludedDrawsServer(): Promise<ConcludedDrawsData | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/draws/concluded`, {
-      next: { revalidate: 30, tags: ['draws'] },
-      signal: AbortSignal.timeout(3000),
-      headers: {
-        'Accept': 'application/json',
+    const res = await fetchBackendWithFallback(
+      '/draws/concluded',
+      {
+        next: { revalidate: 30, tags: ['draws'] },
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          'Accept': 'application/json',
+        },
       },
-    });
+      { retryOnNotFound: true }
+    );
 
     if (!res.ok) {
       return null;

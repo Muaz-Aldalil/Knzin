@@ -329,8 +329,8 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
           </div>
         )}
 
-        {/* State 2: Error (5-State UI Matrix - Pillar 3) */}
-        {isError && (
+        {/* State 2: Error (5-State UI Matrix - Pillar 3) — only blocks when zero courses are available */}
+        {isError && (!courses || courses.length === 0) && (
           <div className="max-w-md mx-auto p-6 sm:p-8 rounded-2xl bg-surface border border-border-subtle text-center shadow-xs space-y-3">
             <div className="w-12 h-12 mx-auto rounded-full bg-surface-secondary flex items-center justify-center text-danger">
               <AlertCircle className="w-6 h-6" />
@@ -388,7 +388,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
         )}
 
         {/* State 4: Inline Catalog Search + Courses Filtration Bar + Courses Grid */}
-        {!isLoading && !isError && courses && courses.length > 0 && (
+        {!isLoading && courses && courses.length > 0 && (
           <div className="space-y-6">
             {/* Inline Catalog Search Bar + Unified Funnel Sort & Quick-Filter Control */}
             <div

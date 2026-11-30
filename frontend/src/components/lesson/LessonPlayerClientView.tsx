@@ -3,7 +3,7 @@
 import React, { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { DetailedCourse, useCourseDetail } from '@/hooks/useCatalog';
+import { DetailedCourse, isCourseDetailBlockingError, useCourseDetail } from '@/hooks/useCatalog';
 import { getLessonContent } from '@/lib/course-content';
 import { LessonHeader } from '@/components/lesson/LessonHeader';
 import { LessonVideoPlayer } from '@/components/lesson/LessonVideoPlayer';
@@ -103,8 +103,8 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
     );
   }
 
-  // State 2: Error
-  if (isError || !course) {
+  // State 2: Error (keep SSR-loaded course visible on transient 5xx/network refresh errors)
+  if (!course || isCourseDetailBlockingError({ course, isError, error })) {
     return (
       <div className="max-w-md mx-auto my-12 p-6 rounded-2xl bg-surface border border-border-subtle text-center">
         <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />

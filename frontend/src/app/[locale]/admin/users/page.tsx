@@ -33,7 +33,7 @@ export default function AdminUsersPage() {
   const isAr = locale === 'ar';
 
   const { user: currentAdmin } = useAdminSession();
-  const isCurrentUserOwner = currentAdmin?.is_protected_owner === true;
+  const isCurrentUserOwner = isProtectedOwnerUser(currentAdmin);
   const { showSuccess, showError } = useAdminFeedback();
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
@@ -497,8 +497,8 @@ export default function AdminUsersPage() {
             </h1>
             <p className="text-sm text-content-secondary mt-1">
               {isAr
-                ? 'منح وسحب الصلاحيات الإدارية الست للمشرفين بصورة محكمة ومراقبة أمنياً.'
-                : 'Grant and revoke specific administrative capabilities with strict anti-self-elevation invariants.'}
+                ? 'منح وسحب الصلاحيات الإدارية السبع (بما فيها بوابة الدفع الحصرية للمالك) بصورة محكمة ومراقبة أمنياً.'
+                : 'Grant and revoke all 7 administrative capabilities (including owner-only Payment Gateway setup) with strict anti-self-elevation invariants.'}
             </p>
           </div>
 

@@ -13,6 +13,74 @@ export interface DetailedCourse extends CourseData {
 }
 
 /**
+ * Safely normalizes a course slug across encoded URL segments and decoded API payloads.
+ */
+export function normalizeCourseSlug(slug: string | null | undefined): string {
+  if (!slug || typeof slug !== 'string') return '';
+  const trimmed = slug.trim();
+  if (!trimmed) return '';
+  try {
+    return decodeURIComponent(trimmed).trim();
+  } catch {
+    return trimmed;
+  }
+}
+
+/**
+ * Pure state resolver ensuring valid SSR/cached courses remain visible instead of
+ * disappearing into an error box if a background client refresh fails transiently.
+ */
+export function resolveCatalogQueryState<T>({
+  data,
+  initialCourses,
+  isLoading,
+  isError,
+}: {
+  data?: T[];
+  initialCourses?: T[];
+  isLoading: boolean;
+  isError: boolean;
+}) {
+  const courses = Array.isArray(data)
+    ? data
+    : Array.isArray(initialCourses)
+      ? initialCourses
+      : [];
+  const hasCourses = courses.length > 0;
+
+  return {
+    courses,
+    isLoading: isLoading && !hasCourses,
+    isError: isError && !hasCourses,
+    isRefreshError: isError && hasCourses,
+  };
+}
+
+/**
+ * Pure course-detail error classifier: keeps an already-loaded SSR course visible on
+ * transient 5xx/network background refresh failures, while showing Not Found when no
+ * course exists or the backend explicitly confirms ERR_COURSE_NOT_FOUND (404).
+ */
+export function isCourseDetailBlockingError({
+  course,
+  isError,
+  error,
+}: {
+  course: DetailedCourse | null | undefined;
+  isError: boolean;
+  error: unknown;
+}): boolean {
+  if (!course) {
+    return true;
+  }
+  if (!isError) {
+    return false;
+  }
+  const errObj = error as { httpStatus?: number; code?: string } | null | undefined;
+  return errObj?.httpStatus === 404 && errObj?.code === 'ERR_COURSE_NOT_FOUND';
+}
+
+/**
  * Fetch authoritative vocational course catalog.
  * Uses real API data or honest empty/loading/error states.
  * Never falls back to mock or reference archive records.
@@ -29,13 +97,23 @@ export function useCatalog(initialCourses?: CourseData[]) {
       return [];
     },
     ...(hasSeedCourses ? { initialData: initialCourses } : {}),
+    placeholderData: (previousData) => previousData,
     staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  const resolved = resolveCatalogQueryState({
+    data: coursesQuery.data,
+    initialCourses,
+    isLoading: coursesQuery.isLoading,
+    isError: coursesQuery.isError,
   });
 
   return {
-    courses: coursesQuery.data ?? initialCourses ?? [],
-    isLoading: coursesQuery.isLoading && !hasSeedCourses,
-    isError: coursesQuery.isError,
+    courses: resolved.courses,
+    isLoading: resolved.isLoading,
+    isError: resolved.isError,
+    isRefreshError: resolved.isRefreshError,
     error: coursesQuery.error,
     refetch: coursesQuery.refetch,
   };
@@ -47,17 +125,22 @@ export function useCatalog(initialCourses?: CourseData[]) {
  * Never falls back to mock or reference archive records.
  */
 export function useCourseDetail(slug: string, initialCourse?: DetailedCourse | null) {
+  const normalizedSlug = normalizeCourseSlug(slug);
+
   return useQuery<DetailedCourse>({
-    queryKey: ['course', slug],
+    queryKey: ['course', normalizedSlug || slug],
     queryFn: async () => {
-      const result = await apiClient<DetailedCourse>(`/catalog/courses/${slug}`);
-      if (result && result.slug === slug) {
+      const encodedSlug = encodeURIComponent(normalizedSlug || slug);
+      const result = await apiClient<DetailedCourse>(`/catalog/courses/${encodedSlug}`);
+      if (result && normalizeCourseSlug(result.slug) === normalizedSlug) {
         return result;
       }
       throw new Error('Course not found');
     },
-    enabled: !!slug,
+    enabled: !!normalizedSlug,
     initialData: initialCourse || undefined,
+    placeholderData: (previousData) => previousData,
     staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 }
