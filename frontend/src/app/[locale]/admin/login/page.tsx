@@ -771,9 +771,34 @@ function AdminLoginContent() {
           </div>
         )}
 
-        {/* STEP 1: ADMIN EMAIL & PASSWORD */}
+        {/* STEP 1: GOOGLE FIRST + ADMIN EMAIL & PASSWORD */}
         {step === 'credentials' && (
-          <form onSubmit={handleStep1Submit} noValidate className="space-y-4">
+          <div className="space-y-4">
+            <div className={isGoogleAvailable ? 'pb-1' : 'hidden'}>
+              <GoogleIdentityButton
+                onAdminChallenge={handleAdminGoogleChallenge}
+                onSuccess={(res) => {
+                  if (res) {
+                    handleAdminGoogleChallenge(res);
+                  }
+                }}
+                onError={(err) => setError(err)}
+                onAvailabilityChange={setIsGoogleAvailable}
+              />
+
+              {isGoogleAvailable && (
+                <div className="relative my-5 text-center">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-border-subtle" />
+                  </div>
+                  <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
+                    {isRtl ? 'أو الدخول بالبريد الإلكتروني الإداري' : 'OR SIGN IN WITH ADMIN EMAIL'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleStep1Submit} noValidate className="space-y-4">
             <div>
               <label htmlFor="admin-email" className="block text-xs font-semibold text-content-secondary mb-2">
                 {isRtl ? 'البريد الإلكتروني الإداري' : 'Administrator Email'}
@@ -863,29 +888,8 @@ function AdminLoginContent() {
                 </>
               )}
             </button>
-
-            {isGoogleAvailable && (
-              <div className="relative my-5 text-center">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border-subtle" />
-                </div>
-                <span className="relative bg-surface px-3 text-xs font-semibold text-content-muted">
-                  {isRtl ? 'أو دخول المشرفين عبر Google' : 'OR ADMIN SIGN IN WITH GOOGLE'}
-                </span>
-              </div>
-            )}
-
-            <GoogleIdentityButton
-              onAdminChallenge={handleAdminGoogleChallenge}
-              onSuccess={(res) => {
-                if (res) {
-                  handleAdminGoogleChallenge(res);
-                }
-              }}
-              onError={(err) => setError(err)}
-              onAvailabilityChange={setIsGoogleAvailable}
-            />
           </form>
+          </div>
         )}
 
         {/* STEP 2: 3 SECURITY QUESTIONS CHALLENGE (OR FIRST-TIME SETUP / REMAKE) */}
@@ -1259,11 +1263,8 @@ function AdminLoginContent() {
           </form>
         )}
 
-        {/* Footer Navigation Back to Public Platform */}
-        <div className="mt-6 pt-5 border-t border-border-subtle flex items-center justify-between text-xs text-content-secondary">
-          <Link href={`/${locale}`} className="hover:text-content-primary font-semibold transition-colors">
-            {isRtl ? 'العودة للمنصة العامة' : 'Return to Public Platform'}
-          </Link>
+        {/* Footer Switch to Learner Sign In */}
+        <div className="mt-6 pt-5 border-t border-border-subtle flex items-center justify-center text-xs text-content-secondary">
           <Link
             href={`/${locale}/auth/login?mode=learner`}
             data-testid="admin-login-switch-to-learner"
@@ -1272,6 +1273,22 @@ function AdminLoginContent() {
             {isRtl ? 'دخول المتدربين' : 'Learner Sign In'}
           </Link>
         </div>
+      </div>
+
+      {/* Bottom Link: Back to the main page (matches normal users /auth/login) */}
+      <div className="w-full max-w-lg mt-5 flex items-center justify-center">
+        <Link
+          href={`/${locale}`}
+          data-testid="admin-back-to-home"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-surface hover:bg-surface-secondary border border-border-subtle text-xs sm:text-sm font-bold text-content-secondary hover:text-content-primary shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+        >
+          {isRtl ? (
+            <ArrowRight className="w-4 h-4 text-primary shrink-0" />
+          ) : (
+            <ArrowLeft className="w-4 h-4 text-primary shrink-0" />
+          )}
+          <span>{isRtl ? 'العودة إلى الصفحة الرئيسية' : 'Back to the main page'}</span>
+        </Link>
       </div>
     </div>
   );

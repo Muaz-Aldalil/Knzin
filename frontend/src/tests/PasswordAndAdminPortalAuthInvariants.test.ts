@@ -145,6 +145,20 @@ describe('Password Auth, OTP Paste Autofill & Isolated Admin Login Portal Invari
       (adminLoginSrc.includes('window.location.href = `/${locale}`;') || adminLoginSrc.includes("window.location.href = dest === '/' ? `/${locale}` : `/${locale}${dest}`;")),
       'Admin login must direct the authenticated admin to the main page (/${locale}) rather than forcing /admin'
     );
+
+    // Admin login layout parity with /auth/login: Google button FIRST above email/password form, Back to Home pill at bottom
+    const adminGooglePos = adminLoginSrc.indexOf('<GoogleIdentityButton');
+    const adminStep1FormPos = adminLoginSrc.indexOf('onSubmit={handleStep1Submit}');
+    const adminSwitchLearnerPos = adminLoginSrc.indexOf('data-testid="admin-login-switch-to-learner"');
+    const adminBackHomePos = adminLoginSrc.indexOf('data-testid="admin-back-to-home"');
+    assert.ok(
+      adminGooglePos > 0 && adminGooglePos < adminStep1FormPos,
+      'Admin login must render GoogleIdentityButton first above the admin email/password form'
+    );
+    assert.ok(
+      adminBackHomePos > adminSwitchLearnerPos && adminLoginSrc.includes('Back to the main page'),
+      'Admin login must render Back to the main page button at the bottom below the card'
+    );
   });
 
   it('routes unauthenticated admin access, 8-hour session expiry, and admin sign-out to /[locale]/admin/login', () => {
