@@ -41,24 +41,26 @@ describe('Admin Users Table Responsive Invariants', () => {
       'Capabilities column must translate snake_case capability slugs to localized human-readable labels'
     );
 
-    // Action column: button must enforce whitespace-nowrap to prevent vertical text breaking
+    // Action column: button must enforce whitespace-nowrap and sticky end-0 visibility
     assert.ok(
-      content.includes('whitespace-nowrap') && content.includes('text-end'),
-      'Action column and button must enforce whitespace-nowrap and end alignment'
+      content.includes('whitespace-nowrap') &&
+        content.includes('text-end') &&
+        content.includes('sticky end-0 bg-surface-card z-10'),
+      'Action column and button must enforce whitespace-nowrap, end alignment, and sticky end-0 visibility'
     );
 
-    // Capabilities and Registered At columns must have sufficient min-width and preserve DataTable px-4 inter-column spacing
+    // Capabilities and Registered At columns enforce compact non-overlapping min-widths
     assert.ok(
-      content.includes("min-w-[220px] whitespace-nowrap") && content.includes("min-w-[170px] whitespace-nowrap"),
-      'Capabilities and Registered At columns must enforce min-w-[220px] and min-w-[170px] with whitespace-nowrap so badges and dates never overlap'
+      content.includes('min-w-[170px] whitespace-nowrap') && content.includes('min-w-[130px] whitespace-nowrap'),
+      'Capabilities and Registered At columns must enforce compact min-w-[170px] and min-w-[130px] with whitespace-nowrap so badges and dates fit on desktop without horizontal scroll'
     );
     assert.ok(
       !content.includes('ps-2 pe-1') && !content.includes('ps-1 pe-2'),
-      'Columns must not override DataTable px-4 inter-column spacing with cramped ps-1/pe-1 classes'
+      'Columns must not override DataTable inter-column spacing with cramped ps-1/pe-1 classes'
     );
   });
 
-  it('DataTable invocation explicitly specifies lg breakpoint and minimum width >= 940px', () => {
+  it('DataTable invocation explicitly specifies lg breakpoint and compact desktop width >= 820px', () => {
     const content = fs.readFileSync(usersPagePath, 'utf8');
 
     assert.ok(
@@ -66,8 +68,8 @@ describe('Admin Users Table Responsive Invariants', () => {
       'DataTable must explicitly enforce breakpoint="lg" to switch to mobile cards under admin sidebar presence'
     );
     assert.ok(
-      content.includes('minWidth="min-w-[940px]"') || content.includes('minWidth="min-w-[960px]"') || content.includes('minWidth="min-w-[980px]"'),
-      'DataTable must enforce minimum table width >= 940px to protect 6 columns from sidebar cramping'
+      content.includes('minWidth="min-w-[820px]"'),
+      'DataTable must enforce compact min-w-[820px] so 6 columns fit comfortably on desktop while still scrolling cleanly on narrow viewports'
     );
   });
 

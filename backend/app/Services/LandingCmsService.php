@@ -211,14 +211,26 @@ class LandingCmsService
             return;
         }
 
+        $internalUrl = rtrim((string) config('knzin.frontend_internal_url', env('FRONTEND_INTERNAL_URL', '')), '/');
         $frontendUrl = rtrim((string) config('app.frontend_url', env('FRONTEND_URL', 'http://127.0.0.1:3000')), '/');
+        $candidateOrigins = array_values(array_unique(array_filter([
+            $internalUrl,
+            'http://127.0.0.1:3000',
+            $frontendUrl,
+        ])));
 
-        try {
-            Http::timeout(0.2)
-                ->withHeaders(['x-revalidate-secret' => $secret])
-                ->post("{$frontendUrl}/api/revalidate", ['tags' => $cleanTags]);
-        } catch (\Throwable) {
-            // Non-blocking best-effort cache revalidation
+        foreach ($candidateOrigins as $origin) {
+            try {
+                $response = Http::timeout(0.8)
+                    ->withHeaders(['x-revalidate-secret' => $secret])
+                    ->post("{$origin}/api/revalidate", ['tags' => $cleanTags]);
+
+                if ($response->successful()) {
+                    return;
+                }
+            } catch (\Throwable) {
+                // Non-blocking best-effort cache revalidation — try next origin
+            }
         }
     }
 

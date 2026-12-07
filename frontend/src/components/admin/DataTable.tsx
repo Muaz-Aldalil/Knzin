@@ -118,7 +118,7 @@ export function DataTable<T>({
                 return (
                   <th
                     key={col.key}
-                    className={`px-4 py-3.5 ${hasCustomAlign ? '' : 'text-start'} font-medium text-xs ${col.className || ''}`}
+                    className={`px-3 py-3 xl:px-4 xl:py-3.5 ${hasCustomAlign ? '' : 'text-start'} font-medium text-xs ${col.className || ''}`}
                   >
                     {col.header}
                   </th>
@@ -153,7 +153,7 @@ export function DataTable<T>({
                   className="hover:bg-surface-elevated/40 transition-colors"
                 >
                   {columns.map((col) => (
-                    <td key={col.key} className={`px-4 py-3.5 align-middle ${col.className || ''}`}>
+                    <td key={col.key} className={`px-3 py-3 xl:px-4 xl:py-3.5 align-middle ${col.className || ''}`}>
                       {col.render ? col.render(item) : (item as any)[col.key]}
                     </td>
                   ))}

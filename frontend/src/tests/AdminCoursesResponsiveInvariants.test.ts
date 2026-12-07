@@ -32,7 +32,7 @@ describe('Admin Courses Table Responsive Invariants', () => {
     );
   });
 
-  it('Admin Courses table defines explicit min-widths and whitespace-nowrap for all columns', () => {
+  it('Admin Courses table defines compact desktop widths, sticky actions, and USD BiDi isolation', () => {
     const coursesPagePath = path.resolve(__dirname, '../app/[locale]/admin/courses/page.tsx');
     assert.ok(fs.existsSync(coursesPagePath), 'admin/courses/page.tsx must exist');
 
@@ -40,48 +40,48 @@ describe('Admin Courses Table Responsive Invariants', () => {
 
     // Title column
     assert.ok(
-      content.includes("min-w-[220px]"),
-      'Title column must enforce min-w-[220px]'
+      content.includes('min-w-[180px]'),
+      'Title column must enforce compact min-w-[180px] to avoid horizontal scroll on desktop'
     );
 
     // Pricing column
     assert.ok(
-      content.includes("min-w-[170px] whitespace-nowrap"),
-      'Pricing column must enforce min-w-[170px] and whitespace-nowrap'
+      content.includes('min-w-[115px] whitespace-nowrap'),
+      'Pricing column must enforce min-w-[115px] and whitespace-nowrap'
     );
 
-    // BiDi isolation on currency
+    // BiDi isolation on USD currency (USD-only policy; IQD removed per MASTER.md Law 4)
     assert.ok(
-      content.includes('dir="ltr"') && content.includes('<bdi>({item.display_price_label})</bdi>'),
-      'Pricing column must isolate LTR dollar amounts and BDI display price label to prevent parenthesis inversion'
+      content.includes('dir="ltr"') && content.includes('(item.bundle_price_cents / 100).toFixed(2)'),
+      'Pricing column must isolate LTR USD amounts with dir="ltr"'
     );
 
     // Parts column
     assert.ok(
-      content.includes("min-w-[140px] whitespace-nowrap"),
-      'Parts column must enforce min-w-[140px] and whitespace-nowrap'
+      content.includes('min-w-[105px] whitespace-nowrap'),
+      'Parts column must enforce min-w-[105px] and whitespace-nowrap'
     );
 
     // Status column
     assert.ok(
-      content.includes("min-w-[125px] whitespace-nowrap"),
-      'Status column must enforce min-w-[125px] and whitespace-nowrap'
+      content.includes("className: 'min-w-[105px] whitespace-nowrap'"),
+      'Status column must enforce min-w-[105px] and whitespace-nowrap'
     );
 
-    // Actions column
+    // Sticky Actions column so action buttons stay visible without horizontal scrolling
     assert.ok(
-      content.includes("min-w-[145px] whitespace-nowrap"),
-      'Actions column must enforce min-w-[145px] and whitespace-nowrap'
+      content.includes('min-w-[125px] whitespace-nowrap text-end sticky end-0 bg-surface-card z-10'),
+      'Actions column must enforce min-w-[125px], whitespace-nowrap, and sticky end-0 visibility'
     );
 
     // DataTable invocation
     assert.ok(
-      content.includes('breakpoint="lg"') && content.includes('minWidth="min-w-[840px]"'),
-      'Admin courses page must explicitly specify lg breakpoint and 840px minWidth on DataTable'
+      content.includes('breakpoint="lg"') && content.includes('minWidth="min-w-[740px]"'),
+      'Admin courses page must explicitly specify lg breakpoint and compact 740px minWidth on DataTable'
     );
   });
 
-  it('Mobile card renderer renderCourseMobileCard isolates BiDi currencies properly', () => {
+  it('Mobile card renderer renderCourseMobileCard isolates BiDi USD currency properly', () => {
     const coursesPagePath = path.resolve(__dirname, '../app/[locale]/admin/courses/page.tsx');
     const content = fs.readFileSync(coursesPagePath, 'utf8');
 
@@ -90,8 +90,8 @@ describe('Admin Courses Table Responsive Invariants', () => {
       'Must define dedicated renderCourseMobileCard for devices under lg breakpoint'
     );
     assert.ok(
-      content.includes('<bdi>({item.display_price_label})</bdi>'),
-      'Mobile card must protect Iraqi Dinar parenthetical amounts with <bdi>'
+      content.includes('dir="ltr"') && content.includes('(item.bundle_price_cents / 100).toFixed(2)'),
+      'Mobile card must protect USD amounts with dir="ltr"'
     );
   });
 });

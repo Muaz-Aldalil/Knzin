@@ -31,6 +31,7 @@ interface CmsHubSection {
   path: string;
   targetRoute?: string;
   targetLabel?: string;
+  targetLabelEn?: string;
   titleAr: string;
   titleEn: string;
   descAr: string;
@@ -48,6 +49,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     path: '/admin/landing/hero',
     targetRoute: '/#hero',
     targetLabel: '1. الصفحة الرئيسية (/)',
+    targetLabelEn: '1. Home Page (/)',
     titleAr: '1. البانر الرئيسي وبطاقة العداد التنازلي وآخر 3 فائزين',
     titleEn: '1. Hero Banner, Live Countdown Card & Last 3 Winners',
     descAr:
@@ -62,6 +64,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     path: '/admin/landing/courses-display',
     targetRoute: '/#catalog',
     targetLabel: '1. قسم الدورات (/#catalog)',
+    targetLabelEn: '1. Courses Section (/#catalog)',
     titleAr: '1. قسم عرض الدورات والمناهج وشريط التصنيفات',
     titleEn: '1. Courses Display & Category Filter Tabs',
     descAr:
@@ -76,6 +79,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     path: '/admin/courses',
     targetRoute: '/#catalog',
     targetLabel: '1. بطاقات الدورات',
+    targetLabelEn: '1. Course Cards',
     titleAr: '1. إدارة بطاقات الدورات والمناهج والأسعار',
     titleEn: '1. Course Cards, Curricula & Pricing Manager',
     descAr:
@@ -90,6 +94,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     path: '/admin/landing/referral-faq',
     targetRoute: '/#faq',
     targetLabel: '1. الأسئلة الشائعة (/#faq)',
+    targetLabelEn: '1. FAQ Section (/#faq)',
     titleAr: '1. قسم الأسئلة الشائعة والشفافية (FAQ Accordion)',
     titleEn: '1. FAQ & Legal Transparency Accordion',
     descAr:
@@ -108,6 +113,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     path: '/admin/draws',
     targetRoute: '/draws',
     targetLabel: '2. السحوبات النشطة (/draws)',
+    targetLabelEn: '2. Active Draws (/draws)',
     titleAr: '2. لوحة التحكم الحية بالسحوبات والجوائز (إضافة / تعطيل / تبديل)',
     titleEn: '2. Live Draws & Prizes Switchboard (Add / Disable / Alternate)',
     descAr:
@@ -122,6 +128,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     path: '/admin/draws/hall-of-fame',
     targetRoute: '/draws#hall-of-fame',
     targetLabel: '2. آخر 10 فائزين',
+    targetLabelEn: '2. Last 10 Winners',
     titleAr: '2. إدارة قائمة آخر 10 فائزين ونصوص لوحة الشرف',
     titleEn: '2. Last 10 Winners Manager & Hall of Fame CMS',
     descAr:
@@ -136,6 +143,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     path: '/admin/landing/raffle-arena',
     targetRoute: '/draws',
     targetLabel: '2. نصوص صفحة السحوبات',
+    targetLabelEn: '2. Draws Page Copy',
     titleAr: '2. عناوين وأوصاف صفحة السحوبات والجوائز (/draws)',
     titleEn: '2. Draws & Prizes Page Headings & Descriptions',
     descAr:
@@ -154,6 +162,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     path: '/admin/landing/affiliate-portal',
     targetRoute: '/affiliate',
     targetLabel: '3. صفحة الشركاء (/affiliate)',
+    targetLabelEn: '3. 40% Partners (/affiliate)',
     titleAr: '3. محتوى صفحة الشركاء 40% بالكامل (Affiliate Portal CMS)',
     titleEn: '3. Full 40% Partners Page Content & Share Templates',
     descAr:
@@ -375,8 +384,10 @@ export default function AdminLandingCmsHubPage() {
                       <Icon className="w-5 h-5" />
                     </div>
                     {sec.targetRoute && (
-                      <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-surface-secondary text-content-secondary transition-colors">
-                        {sec.targetLabel || sec.targetRoute}
+                      <span className="text-[11px] font-sans font-semibold px-2.5 py-0.5 rounded-full bg-surface-secondary text-content-secondary transition-colors">
+                        {isAr
+                          ? sec.targetLabel || sec.targetRoute
+                          : sec.targetLabelEn || sec.targetRoute}
                       </span>
                     )}
                   </div>

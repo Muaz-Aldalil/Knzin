@@ -93,5 +93,6 @@ return [
     |
     */
     'revalidate_secret' => env('REVALIDATE_SECRET', ''),
+    'frontend_internal_url' => env('FRONTEND_INTERNAL_URL', ''),
 ];
 

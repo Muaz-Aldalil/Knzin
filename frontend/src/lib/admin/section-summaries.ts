@@ -19,18 +19,18 @@ export const ADMIN_PLATFORM_SECTION_SUMMARIES: Record<string, AdminSectionSummar
     titleAr: 'لوحة التحكم الرئيسية',
     titleEn: 'Admin Dashboard',
     summaryAr:
-      'هذه الصفحة هي نظرتك السريعة اليومية على منصة كنزين: تعرض المبيعات، أرباح المنصة الصافية، عمولات شركاء الـ 40%، وأحدث الفائزين ضمن الفترة التي تختارها.',
+      'هذه الصفحة هي مركز العمليات السريع لإدارة منصة كنزين: تعرض مؤشرات التشغيل الحية (نسبة العمولة، طلبات السحب، جوائز الشركاء، والسحوبات النشطة)، مع اختصار مباشر لتبويب التحليلات المالية والتقارير المستقل.',
     summaryEn:
-      'Your daily home screen for KNZiN: see total USD course sales, net platform profit, 40% partner commissions, and recent winners for any date range.',
+      'Your central operations home screen for KNZiN: view live operational metrics (commission rate, pending payouts, partner co-prizes, and active draws) with a direct shortcut to the dedicated Financial & Platform Analytics tab.',
     actionsAr: [
-      'تصفية الأرقام حسب آخر 7 أو 15 أو 30 يوماً أو اختيار شهر محدد',
-      'متابعة التغير اليومي للمبيعات والأرباح والعمولات يوماً بيوم',
-      'مراجعة آخر 10 فائزين والانتقال السريع لأي قسم إداري آخر',
+      'متابعة مؤشرات العمليات الحية (نسبة العمولة، طلبات السحب المعلقة، جوائز الشركاء، والسحوبات)',
+      'الانتقال المباشر إلى تبويب التحليلات المالية لمراجعة المبيعات والتقارير اليومية وتصدير CSV',
+      'الوصول السريع إلى أقسام الإدارة (الدورات، السحوبات، المستخدمين، والرقابة الأمنية)',
     ],
     actionsEn: [
-      'Filter financial totals by the last 7, 15, or 30 days, a specific month, or all time',
-      'Review the day-by-day table of orders, sales, partner commissions, and net profit',
-      'Inspect the last 10 winners and jump directly into any management section',
+      'Monitor live operational metrics (commission rate, pending payouts, co-prize queue, and active draws)',
+      'Jump directly to the dedicated Financial Analytics tab for period filters, daily breakdowns, and CSV exports',
+      'Navigate quickly into Courses, Draws, Users, Broadcasts, and Audit sections',
     ],
   },
   '/admin/analytics': {

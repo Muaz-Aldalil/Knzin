@@ -86,7 +86,8 @@ export function isCourseDetailBlockingError({
  * Never falls back to mock or reference archive records.
  */
 export function useCatalog(initialCourses?: CourseData[]) {
-  const hasSeedCourses = Array.isArray(initialCourses) && initialCourses.length > 0;
+  const hasSeedCourses = Array.isArray(initialCourses);
+  const hasNonEmptySeed = hasSeedCourses && initialCourses.length > 0;
   const coursesQuery = useQuery<CourseData[]>({
     queryKey: ['courses'],
     queryFn: async () => {
@@ -96,10 +97,15 @@ export function useCatalog(initialCourses?: CourseData[]) {
       }
       return [];
     },
-    ...(hasSeedCourses ? { initialData: initialCourses } : {}),
+    ...(hasSeedCourses
+      ? {
+          initialData: initialCourses,
+          ...(hasNonEmptySeed ? {} : { initialDataUpdatedAt: 0 }),
+        }
+      : {}),
     placeholderData: (previousData) => previousData,
-    staleTime: 60 * 1000,
-    refetchOnWindowFocus: false,
+    staleTime: 15 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const resolved = resolveCatalogQueryState({

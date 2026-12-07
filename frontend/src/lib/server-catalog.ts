@@ -59,7 +59,9 @@ async function fetchBackendWithFallback(
 }
 
 /**
- * Fetch catalog courses on the server with Next.js Data Cache (revalidate every 5 mins).
+ * Fetch catalog courses on the server with uncached (`no-store`) loopback reads against
+ * Laravel's versioned catalog cache so `/ar` and `/en` stay 100% consistent immediately
+ * after Admin course deletions, archives, or publishes.
  * Returns real courses if available, or an empty list if empty or unreachable.
  * Never falls back to mock or archived reference courses.
  */
@@ -68,7 +70,7 @@ export async function getCatalogCoursesServer(): Promise<CourseData[]> {
     const res = await fetchBackendWithFallback(
       '/catalog/courses',
       {
-        next: { revalidate: 60, tags: ['courses'] },
+        cache: 'no-store',
         signal: AbortSignal.timeout(3000),
         headers: {
           'Accept': 'application/json',

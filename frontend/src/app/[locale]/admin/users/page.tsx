@@ -118,7 +118,7 @@ export default function AdminUsersPage() {
     {
       key: 'id',
       header: isAr ? 'المعرف' : 'ID',
-      className: 'min-w-[115px] whitespace-nowrap',
+      className: 'min-w-[96px] whitespace-nowrap',
       render: (item) => {
         const idStr = String(item.id);
         const isCopied = copiedId === idStr;
@@ -146,9 +146,9 @@ export default function AdminUsersPage() {
     {
       key: 'email',
       header: isAr ? 'المستخدم والبريد' : 'User & Email',
-      className: 'min-w-[185px] max-w-[240px]',
+      className: 'min-w-[160px] max-w-[205px]',
       render: (item) => (
-        <div className="space-y-0.5 py-0.5 min-w-0 max-w-[220px]">
+        <div className="space-y-0.5 py-0.5 min-w-0 max-w-[195px]">
           {item.display_name && (
             <span className="font-extrabold text-content-primary text-xs block truncate">
               {item.display_name}
@@ -182,13 +182,13 @@ export default function AdminUsersPage() {
     {
       key: 'status',
       header: isAr ? 'الحالة' : 'Status',
-      className: 'min-w-[95px] whitespace-nowrap text-center',
+      className: 'min-w-[80px] whitespace-nowrap text-center',
       render: (item) => <StatusBadge status={item.status} />,
     },
     {
       key: 'capabilities',
       header: isAr ? 'الصلاحيات الإدارية' : 'Admin Capabilities',
-      className: 'min-w-[220px] whitespace-nowrap',
+      className: 'min-w-[170px] whitespace-nowrap',
       render: (item) => {
         const caps = item.capabilities || item.active_capabilities || [];
         const isOwnerRow = isProtectedOwnerUser(item);
@@ -266,7 +266,7 @@ export default function AdminUsersPage() {
     {
       key: 'created_at',
       header: isAr ? 'تاريخ التسجيل' : 'Registered At',
-      className: 'min-w-[170px] whitespace-nowrap',
+      className: 'min-w-[130px] whitespace-nowrap',
       render: (item) => (
         <span className="text-xs text-content-secondary font-medium whitespace-nowrap tabular-nums">
           {formatDate(item.created_at, locale)}
@@ -276,7 +276,7 @@ export default function AdminUsersPage() {
     {
       key: 'actions',
       header: isAr ? 'الإجراءات' : 'Actions',
-      className: 'min-w-[215px] whitespace-nowrap text-end',
+      className: 'min-w-[185px] whitespace-nowrap text-end sticky end-0 bg-surface-card z-10',
       render: (item) => {
         if (isProtectedOwnerUser(item)) {
           return (
@@ -547,7 +547,7 @@ export default function AdminUsersPage() {
           emptyMessage={isAr ? 'لم يتم العثور على مستخدمين.' : 'No users found.'}
           mobileRenderer={renderUserMobileCard}
           breakpoint="lg"
-          minWidth="min-w-[960px]"
+          minWidth="min-w-[820px]"
           transitionKey={`${activeSearch}::${page}`}
         />
 

@@ -80,7 +80,12 @@ export default function AdminDashboardPage() {
 
   const pendingPayoutsCount = payouts.filter((p) => p.status === 'requested').length;
   const pendingCoPrizesCount = coprizes.filter((c) => c.status === 'pending').length;
-  const activeDrawsCount = draws.filter((d) => d.status === 'upcoming' || d.is_published).length;
+  const activeDrawsCount = draws.filter((d) => {
+    if (d.status === 'completed' || !d.is_published) return false;
+    if (d.effective_status === 'locked') return false;
+    if (d.ends_at && Date.parse(d.ends_at) <= Date.now()) return false;
+    return true;
+  }).length;
   void approvals;
 
   const accessibleSections = ADMIN_NAV_ITEMS.filter((item) => {

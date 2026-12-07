@@ -53,9 +53,9 @@ export function NotificationDrawer({
     setMounted(true);
   }, []);
 
-  // Smooth two-phase enter & exit transition lifecycle (prevents abrupt unmount jump)
+  // Smooth two-phase enter & exit transition lifecycle (wait for portal mount before entering)
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && mounted) {
       let raf1 = 0;
       let raf2 = 0;
       raf1 = window.requestAnimationFrame(() => {
@@ -67,10 +67,10 @@ export function NotificationDrawer({
         window.cancelAnimationFrame(raf1);
         window.cancelAnimationFrame(raf2);
       };
-    } else {
+    } else if (!isOpen) {
       setIsEntered(false);
     }
-  }, [isOpen]);
+  }, [isOpen, mounted]);
 
   useEffect(() => {
     if (isAdmin && defaultScope === 'admin') {

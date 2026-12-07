@@ -46,7 +46,7 @@ export default async function CatalogPage({
   ]);
 
   const queryClient = new QueryClient();
-  if (courses.length > 0) {
+  if (Array.isArray(courses)) {
     queryClient.setQueryData(['courses'], courses);
   }
   if (siteWideCms) {

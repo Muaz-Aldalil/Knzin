@@ -720,4 +720,38 @@ class AdminCourseManagementTest extends TestCase
         $this->assertContains('Freelancing & Business', $remainingNamesEn);
         $this->assertContains('Fast Track Elite', $remainingNamesEn);
     }
+
+    public function test_course_delete_and_archive_return_localized_arabic_and_english_messages(): void
+    {
+        // 1. Hard delete with X-Locale: ar returns Arabic message alongside message_ar & message_en
+        $deletableCourse = Course::factory()->create(['is_active' => true]);
+        $deleteArRes = $this->withHeaders(array_merge($this->adminHeaders, ['X-Locale' => 'ar']))
+            ->deleteJson("/api/v1/admin/courses/{$deletableCourse->id}");
+        $deleteArRes->assertStatus(200);
+        $this->assertEquals('deleted', $deleteArRes->json('data.action_taken'));
+        $this->assertStringContainsString('تم حذف الدورة', (string) $deleteArRes->json('data.message'));
+        $this->assertStringContainsString('تم حذف الدورة', (string) $deleteArRes->json('data.message_ar'));
+        $this->assertStringContainsString('deleted permanently', (string) $deleteArRes->json('data.message_en'));
+
+        // 2. Archive course with active learner under X-Locale: ar returns Arabic archive message cleanly
+        $enrolledCourse = Course::factory()->create(['is_active' => true]);
+        $learner = User::factory()->create(['status' => 'active', 'auth_provider' => 'google']);
+        $order = Order::factory()->create(['user_id' => $learner->id]);
+        CourseEntitlement::create([
+            'user_id' => $learner->id,
+            'order_id' => $order->id,
+            'course_id' => $enrolledCourse->id,
+            'course_part_id' => null,
+            'access_type' => 'full_bundle',
+            'is_active' => true,
+        ]);
+
+        $archiveArRes = $this->withHeaders(array_merge($this->adminHeaders, ['X-Locale' => 'ar']))
+            ->deleteJson("/api/v1/admin/courses/{$enrolledCourse->id}");
+        $archiveArRes->assertStatus(200);
+        $this->assertEquals('archived', $archiveArRes->json('data.action_taken'));
+        $this->assertStringContainsString('أرشفة الدورة', (string) $archiveArRes->json('data.message'));
+        $this->assertStringContainsString('أرشفة الدورة', (string) $archiveArRes->json('data.message_ar'));
+        $this->assertStringContainsString('archived', (string) $archiveArRes->json('data.message_en'));
+    }
 }

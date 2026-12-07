@@ -4,6 +4,7 @@
 
 @theme {
   --font-sans: 'Tajawal', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', 'Tajawal', monospace;
   
   /* Core 4-Tier Palette */
   --color-primary: #1877f2;

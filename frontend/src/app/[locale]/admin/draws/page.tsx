@@ -31,8 +31,20 @@ import {
   Gift,
   Eye,
   EyeOff,
+  AlertTriangle,
 } from 'lucide-react';
 import { DrawCard } from '@/components/draws/DrawCard';
+
+function isDrawExpiredUnclosed(item: DrawRecord): boolean {
+  if (item.status === 'completed' || item.status === 'cancelled' || !item.is_published) {
+    return false;
+  }
+  if (item.effective_status === 'locked' || item.status === 'locked') {
+    return true;
+  }
+  const endsAtMs = item.ends_at ? Date.parse(item.ends_at) : Number.NaN;
+  return Number.isFinite(endsAtMs) && endsAtMs <= Date.now();
+}
 
 function defaultUsdForTier(tier?: string): number {
   switch (tier) {
@@ -68,9 +80,12 @@ export default function AdminDrawsPage() {
   } = useAdminDraws(statusFilter);
 
   const [busyDrawId, setBusyDrawId] = useState<string | number | null>(null);
+  const [isDisablingExpired, setIsDisablingExpired] = useState(false);
   const [drawToDelete, setDrawToDelete] = useState<DrawRecord | null>(null);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isQuickCardPreviewOpen, setIsQuickCardPreviewOpen] = useState(false);
+
+  const expiredPublishedDraws = draws.filter(isDrawExpiredUnclosed);
 
   // Quick-Add Active Draw form state
   const [quickTitleAr, setQuickTitleAr] = useState('');
@@ -137,6 +152,41 @@ export default function AdminDrawsPage() {
       showError(err, undefined, isAr ? 'تعذر تغيير حالة تفعيل السحب.' : 'Failed to toggle draw state.');
     } finally {
       setBusyDrawId(null);
+    }
+  };
+
+  const handleDisableExpiredDraws = async () => {
+    if (expiredPublishedDraws.length === 0 || isDisablingExpired) return;
+    setIsDisablingExpired(true);
+    let disabledCount = 0;
+    let firstError: unknown = null;
+    try {
+      for (const draw of expiredPublishedDraws) {
+        try {
+          await toggleActiveDraw({ id: String(draw.id), active: false });
+          disabledCount += 1;
+        } catch (err) {
+          if (!firstError) firstError = err;
+        }
+      }
+      if (disabledCount > 0) {
+        showSuccess(
+          isAr
+            ? `تم تعطيل وإغلاق ${disabledCount} سحوبات منتهية الموعد من العداد التنازلي بنجاح.`
+            : `Disabled and cleared ${disabledCount} expired draw(s) from the live countdown.`
+        );
+      }
+      if (firstError) {
+        showError(
+          firstError,
+          undefined,
+          isAr
+            ? 'تعذّر تعطيل بعض السحوبات المنتهية. يرجى المحاولة مرة أخرى.'
+            : 'Some expired draws could not be disabled. Please try again.'
+        );
+      }
+    } finally {
+      setIsDisablingExpired(false);
     }
   };
 
@@ -229,6 +279,17 @@ export default function AdminDrawsPage() {
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-500/15 text-slate-300">
           <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
           {isAr ? 'مكتمل (Completed)' : 'Completed'}
+        </span>
+      );
+    }
+    if (isDrawExpiredUnclosed(item)) {
+      return (
+        <span
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400"
+          data-testid={`draw-status-expired-${item.id}`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
+          {isAr ? 'منتهي الموعد — بانتظار الإغلاق' : 'Expired — Action Needed'}
         </span>
       );
     }
@@ -850,6 +911,48 @@ export default function AdminDrawsPage() {
               </button>
             </div>
           </form>
+        )}
+
+        {/* Past-due Published Draws Cleanup Alert */}
+        {expiredPublishedDraws.length > 0 && (
+          <div
+            data-testid="expired-draws-warning-banner"
+            className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-sm font-bold text-content-primary">
+                  {isAr
+                    ? `توجد ${expiredPublishedDraws.length} سحوبات انتهى موعدها وما زالت مفعّلة بدون فائز`
+                    : `${expiredPublishedDraws.length} past-due draw(s) are still published without a winner`}
+                </p>
+                <p className="text-xs text-content-secondary">
+                  {isAr
+                    ? 'قم بتعطيلها وإخفائها من العداد التنازلي قبل الإطلاق، أو افتح كل سحب لتحديد الفائز وإغلاقه رسمياً.'
+                    : 'Disable them from the live countdown before launch, or open each draw to assign a winner and conclude it.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={isDisablingExpired || isTogglingActive}
+              onClick={() => void handleDisableExpiredDraws()}
+              data-testid="disable-expired-draws-btn"
+              className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isDisablingExpired ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Power className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isAr
+                  ? `تعطيل السحوبات المنتهية (${expiredPublishedDraws.length})`
+                  : `Disable Expired Draws (${expiredPublishedDraws.length})`}
+              </span>
+            </button>
+          </div>
         )}
 
         {/* Filters */}

@@ -133,13 +133,50 @@ export async function apiClient<T = any>(
           ? 'upload'
           : 'save';
 
+  const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+  let timeoutController: AbortController | null = null;
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  let effectiveSignal = options.signal;
+
+  if (!effectiveSignal && !isFormData && typeof AbortController !== 'undefined') {
+    timeoutController = new AbortController();
+    effectiveSignal = timeoutController.signal;
+    timeoutId = setTimeout(() => {
+      timeoutController?.abort();
+    }, DEFAULT_REQUEST_TIMEOUT_MS);
+  }
+
   let response: Response;
   try {
     response = await fetch(url, {
       ...options,
       headers,
+      ...(effectiveSignal ? { signal: effectiveSignal } : {}),
     });
   } catch (networkErr: any) {
+    const isAbortTimeout = Boolean(
+      timeoutController?.signal.aborted ||
+      networkErr?.name === 'AbortError' ||
+      networkErr?.name === 'TimeoutError'
+    );
+    if (isAbortTimeout) {
+      const timeoutMsg =
+        requestAction === 'load'
+          ? isArLocale
+            ? 'استغرق تحميل البيانات وقتاً أطول من المعتاد. يرجى المحاولة مرة أخرى.'
+            : 'Loading data took longer than expected. Please try again.'
+          : isArLocale
+            ? 'استغرق الخادم وقتاً أطول من المعتاد للاستجابة. يرجى تحديث الصفحة للتأكد من حالة العملية قبل إعادة المحاولة.'
+            : 'The server took longer than expected to respond. Please refresh the page to verify the latest status before retrying.';
+      throw new ApiError(
+        timeoutMsg,
+        'ERR_TIMEOUT',
+        408,
+        undefined,
+        { cause: networkErr?.message || 'TimeoutError' }
+      );
+    }
+
     const offlineMessage =
       requestAction === 'load'
         ? isArLocale
@@ -155,6 +192,10 @@ export async function apiClient<T = any>(
       undefined,
       { cause: networkErr?.message || 'NetworkError' }
     );
+  } finally {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+    }
   }
 
   // Automatically evict stale tokens on 401 Unauthorized (PROD-007 & F4)

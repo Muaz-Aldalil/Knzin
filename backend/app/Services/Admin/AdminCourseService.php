@@ -316,9 +316,15 @@ class AdminCourseService
                     );
                 }
 
+                $isAr = app()->getLocale() === 'ar';
+                $messageAr = 'تم إيقاف وأرشفة الدورة بأمان للحفاظ على صلاحيات الطلاب المشتركين وسجل المشتريات.';
+                $messageEn = 'Course deactivated and archived to preserve active learner entitlements and purchase history.';
+
                 return [
                     'action_taken' => 'archived',
-                    'message' => 'Course deactivated and archived to preserve active learner entitlements and purchase history.',
+                    'message' => $isAr ? $messageAr : $messageEn,
+                    'message_ar' => $messageAr,
+                    'message_en' => $messageEn,
                     'course' => $freshCourse,
                 ];
             }
@@ -349,9 +355,15 @@ class AdminCourseService
                 includeMyActivity: false
             );
 
+            $isAr = app()->getLocale() === 'ar';
+            $messageAr = 'تم حذف الدورة وجميع أجزائها المسودة نهائياً بنجاح.';
+            $messageEn = 'Course and draft parts deleted permanently.';
+
             return [
                 'action_taken' => 'deleted',
-                'message' => 'Course and draft parts deleted permanently.',
+                'message' => $isAr ? $messageAr : $messageEn,
+                'message_ar' => $messageAr,
+                'message_en' => $messageEn,
             ];
         });
     }
@@ -565,9 +577,15 @@ class AdminCourseService
 
                 $this->clearCatalogCache();
 
+                $isAr = app()->getLocale() === 'ar';
+                $messageAr = 'تم إيقاف وأرشفة الجزء التدريبي لحماية تقدم الطلاب وصلاحياتهم الحالية.';
+                $messageEn = 'Part deactivated and archived to protect existing learner progress and entitlements.';
+
                 return [
                     'action_taken' => 'archived',
-                    'message' => 'Part deactivated and archived to protect existing learner progress and entitlements.',
+                    'message' => $isAr ? $messageAr : $messageEn,
+                    'message_ar' => $messageAr,
+                    'message_en' => $messageEn,
                     'part' => $part->fresh(),
                 ];
             }
@@ -606,9 +624,15 @@ class AdminCourseService
 
             $this->clearCatalogCache();
 
+            $isAr = app()->getLocale() === 'ar';
+            $messageAr = 'تم حذف الجزء التدريبي نهائياً بنجاح.';
+            $messageEn = 'Training part deleted permanently.';
+
             return [
                 'action_taken' => 'deleted',
-                'message' => 'Training part deleted permanently.',
+                'message' => $isAr ? $messageAr : $messageEn,
+                'message_ar' => $messageAr,
+                'message_en' => $messageEn,
             ];
         });
     }
@@ -865,12 +889,37 @@ class AdminCourseService
     }
 
     /**
+     * Execute post-commit side-effects immediately in tests/CLI, or defer until after the HTTP
+     * response has been flushed to the browser in web requests so slow mail transports or bulk
+     * notification loops can never freeze an Admin action modal.
+     */
+    protected function runAfterCommit(callable $callback): void
+    {
+        DB::afterCommit(function () use ($callback): void {
+            if (app()->runningUnitTests() || app()->runningInConsole()) {
+                $callback();
+                return;
+            }
+
+            app()->terminating(function () use ($callback): void {
+                try {
+                    $callback();
+                } catch (\Throwable $e) {
+                    Log::warning('Deferred course post-commit notification task failed', [
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            });
+        });
+    }
+
+    /**
      * Dispatch NewCourseNotification to opted-in active users with batched UUIDv5 idempotency checking
      * and isolated mail transport error handling.
      */
     protected function dispatchNewCourseNotifications(Course $course): void
     {
-        DB::afterCommit(function () use ($course) {
+        $this->runAfterCommit(function () use ($course) {
             User::where('status', 'active')
                 ->with('notificationPreferences')
                 ->chunkById(250, function ($users) use ($course) {
@@ -931,7 +980,7 @@ class AdminCourseService
             'bundle_promotional_tickets' => (int) $freshCourse->bundle_promotional_tickets,
         ], $changeContext);
 
-        DB::afterCommit(function () use ($freshCourse, $version, $changeType, $enrichedContext, $actor, $notifyAllLearners) {
+        $this->runAfterCommit(function () use ($freshCourse, $version, $changeType, $enrichedContext, $actor, $notifyAllLearners) {
             // 1. Resolve all learners directly involved in this course (entitled or completed order buyers)
             $entitledUserIds = CourseEntitlement::where('course_id', $freshCourse->id)
                 ->where('status', 'active')
@@ -1039,7 +1088,7 @@ class AdminCourseService
         array $context = [],
         bool $includeMyActivity = true
     ): void {
-        DB::afterCommit(function () use ($course, $eventType, $version, $actor, $context, $includeMyActivity) {
+        $this->runAfterCommit(function () use ($course, $eventType, $version, $actor, $context, $includeMyActivity) {
             $adminUsers = $this->getActiveAdminRecipients($actor);
             if ($adminUsers->isEmpty()) {
                 return;

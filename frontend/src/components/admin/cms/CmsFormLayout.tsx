@@ -908,7 +908,7 @@ export function CmsFormLayout({
   };
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-20">
+    <div className="space-y-6 max-w-6xl mx-auto pb-10">
       {/* Header & Breadcrumb */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border-subtle pb-5">
         <div>
@@ -1217,14 +1217,22 @@ export function CmsFormLayout({
         {children}
       </div>
 
-      {/* Single Floating Save Button at Bottom-End */}
-      <div className="fixed bottom-6 end-6 z-40">
+      {/* Sticky Bottom Save Dock (stays in-flow at page bottom with zero overlap over switches or inputs) */}
+      <div
+        data-testid="cms-sticky-save-dock"
+        className="sticky bottom-3 z-30 mt-6 rounded-2xl bg-surface/95 backdrop-blur-md border border-border-subtle px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3"
+      >
+        <p className="text-xs font-medium text-content-secondary">
+          {isAr
+            ? 'احفظ تعديلاتك بعد المراجعة لتحديث المنصة مباشرة.'
+            : 'Save your changes after reviewing to publish immediately.'}
+        </p>
         <button
           type="button"
           onClick={handleSaveClick}
           disabled={isSaving}
           data-testid="cms-floating-save-btn"
-          className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-xl shadow-primary/30 transition-all disabled:opacity-50 cursor-pointer"
+          className="ms-auto flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-md shadow-primary/25 transition-all disabled:opacity-50 cursor-pointer shrink-0"
         >
           {isSaving ? (
             <>

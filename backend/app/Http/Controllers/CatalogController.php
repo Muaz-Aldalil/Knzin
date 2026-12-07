@@ -101,7 +101,7 @@ class CatalogController extends ApiController
         return $this->successResponse(
             CourseResource::collection($courses),
             Response::HTTP_OK,
-            ['Cache-Control' => 'public, max-age=60, s-maxage=60, stale-while-revalidate=120']
+            ['Cache-Control' => 'public, max-age=0, must-revalidate']
         );
     }
 

@@ -131,8 +131,11 @@ export function SettingsForm({ settings }: SettingsFormProps) {
             <label className="text-sm font-bold text-content-primary">
               {isAr ? 'الحد الأدنى لطلب السحب ($ USD):' : 'Minimum Payout Threshold ($ USD):'}
             </label>
-            <span className="text-xs font-mono text-content-secondary">
-              {Math.round(minPayoutDollars * 100)} {isAr ? 'سنت' : 'cents'}
+            <span className="text-xs font-sans font-semibold text-content-secondary inline-flex items-center gap-1">
+              <bdi dir="ltr" className="font-mono tabular-nums">
+                {Math.round(minPayoutDollars * 100)}
+              </bdi>
+              <span>{isAr ? 'سنت' : 'cents'}</span>
             </span>
           </div>
           <div className="flex items-center gap-3">
@@ -166,8 +169,19 @@ export function SettingsForm({ settings }: SettingsFormProps) {
             <span className="text-xs text-content-secondary block mb-1">
               {isAr ? 'فترة استحقاق الأرباح (Maturation Hold)' : 'Commission Maturation Period'}
             </span>
-            <span className="text-lg font-bold text-content-primary font-mono">
-              {settings.maturation_hours} {isAr ? 'ساعة (24h مجمدة)' : 'Hours (Frozen)'}
+            <span className="text-lg font-bold text-content-primary font-sans inline-flex items-center gap-1.5">
+              <bdi dir="ltr" className="font-mono tabular-nums">
+                {settings.maturation_hours}
+              </bdi>
+              <span>
+                {settings.maturation_hours === 0
+                  ? isAr
+                    ? 'ساعة (فوري بدون تجميد)'
+                    : 'Hours (Instant)'
+                  : isAr
+                    ? 'ساعة (مجمدة)'
+                    : 'Hours (Frozen)'}
+              </span>
             </span>
             <p className="text-xs text-content-muted mt-1">
               {isAr ? 'محددة بالنظام لحماية عمليات الشراء ولا تعدل عبر الواجهة.' : 'Hardened contract invariant.'}

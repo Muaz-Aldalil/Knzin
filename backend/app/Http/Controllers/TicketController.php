@@ -46,15 +46,32 @@ class TicketController extends ApiController
             }
         }
 
-        // Fast lightweight badge summary mode (?summary=1) for HeaderHUD (~2 indexed point queries instead of 11+)
+        // Fast lightweight badge summary mode (?summary=1) for HeaderHUD (~3 indexed point queries instead of 11+)
         if ($request->boolean('summary')) {
             $totalTickets = Ticket::where('user_id', $user->id)->count();
+            /** @var AffiliatePayoutService $payoutService */
+            $payoutService = app(AffiliatePayoutService::class);
+            $walletSummary = $payoutService->getConsolidatedWalletBalances($user->id);
 
             return $this->successResponse([
                 'total_tickets' => (int) $totalTickets,
                 'server_time_utc' => $serverTimeUtc->toISOString(),
                 'active_draws' => (object) [],
                 'tickets' => [],
+                'wallet' => [
+                    'available_cents' => $walletSummary['available_cents'],
+                    'available_formatted' => sprintf('$%.2f', $walletSummary['available_cents'] / 100),
+                    'pending_cents' => $walletSummary['pending_cents'],
+                    'pending_formatted' => sprintf('$%.2f', $walletSummary['pending_cents'] / 100),
+                    'lifetime_earned_cents' => $walletSummary['lifetime_earned_cents'],
+                    'lifetime_earned_formatted' => sprintf('$%.2f', $walletSummary['lifetime_earned_cents'] / 100),
+                    'total_withdrawn_cents' => $walletSummary['total_withdrawn_cents'],
+                    'total_withdrawn_formatted' => sprintf('$%.2f', $walletSummary['total_withdrawn_cents'] / 100),
+                    'minimum_payout_cents' => $walletSummary['minimum_payout_cents'],
+                    'minimum_payout_formatted' => sprintf('$%.2f', $walletSummary['minimum_payout_cents'] / 100),
+                    'promotional_awards' => [],
+                    'recent_payouts' => [],
+                ],
             ]);
         }
 

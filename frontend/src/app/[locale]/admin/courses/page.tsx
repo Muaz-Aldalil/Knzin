@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAdminCourses, useAdminCourseFilters } from '@/hooks/admin/useAdminCourses';
@@ -40,6 +41,7 @@ import {
 
 export default function AdminCoursesPage() {
   const locale = useLocale();
+  const router = useRouter();
   const isAr = locale === 'ar';
   const queryClient = useQueryClient();
   const { showError, showSuccess } = useAdminFeedback();
@@ -119,16 +121,44 @@ export default function AdminCoursesPage() {
     if (!courseToDelete) return;
     setIsDeleting(true);
     try {
-      const res = await apiClient<{ action_taken: string; message: string }>(`/admin/courses/${courseToDelete.id}`, {
+      const res = await apiClient<{
+        action_taken?: string;
+        message?: string;
+        message_ar?: string;
+        message_en?: string;
+      }>(`/admin/courses/${courseToDelete.id}`, {
         method: 'DELETE',
       });
       setCourseToDelete(null);
-      showSuccess(res?.message || (isAr ? 'تمت معالجة حذف أو أرشفة الدورة بنجاح.' : 'Course successfully processed.'));
-      refetch();
-      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      const actionTaken = res?.action_taken;
+      const localizedSuccessMsg = isAr
+        ? res?.message_ar ||
+          (actionTaken === 'archived'
+            ? 'تم إيقاف وأرشفة الدورة بأمان للحفاظ على صلاحيات الطلاب المشتركين وسجل المشتريات.'
+            : actionTaken === 'deleted'
+              ? 'تم حذف الدورة وجميع أجزائها المسودة نهائياً بنجاح.'
+              : 'تمت معالجة حذف أو أرشفة الدورة بنجاح.')
+        : res?.message_en ||
+          res?.message ||
+          (actionTaken === 'archived'
+            ? 'Course deactivated and archived to preserve active learner entitlements and purchase history.'
+            : 'Course and draft parts deleted permanently.');
+
+      showSuccess(localizedSuccessMsg);
+      await Promise.all([
+        refetch(),
+        refetchFilters(),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'courses', 'filters'] }),
+        queryClient.invalidateQueries({ queryKey: ['courses'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      ]);
+      router.refresh();
     } catch (err: any) {
       console.error(err);
       showError(err, undefined, isAr ? 'تعذّرت أرشفة أو حذف الدورة حالياً.' : 'Unable to delete or archive course right now.');
+      void refetch();
+      void refetchFilters();
     } finally {
       setIsDeleting(false);
     }
@@ -140,8 +170,15 @@ export default function AdminCoursesPage() {
         method: 'POST',
       });
       showSuccess(isAr ? 'تم تغيير حالة تفعيل الدورة بنجاح.' : 'Course activation status updated successfully.');
-      refetch();
-      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      await Promise.all([
+        refetch(),
+        refetchFilters(),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'courses', 'filters'] }),
+        queryClient.invalidateQueries({ queryKey: ['courses'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      ]);
+      router.refresh();
     } catch (err: any) {
       console.error(err);
       showError(err, undefined, isAr ? 'تعذّر تغيير حالة الدورة.' : 'Failed to toggle course status.');
@@ -152,7 +189,7 @@ export default function AdminCoursesPage() {
     {
       key: 'sort_order',
       header: isAr ? 'الترتيب' : 'Order',
-      className: 'min-w-[130px] whitespace-nowrap',
+      className: 'min-w-[108px] whitespace-nowrap',
       render: (item) => {
         const isFreeCourse = item.bundle_price_cents === 0;
         if (isFreeCourse) {
@@ -212,7 +249,7 @@ export default function AdminCoursesPage() {
     {
       key: 'title',
       header: isAr ? 'الدورة التدريبية' : 'Course',
-      className: 'min-w-[220px] max-w-[340px]',
+      className: 'min-w-[180px] max-w-[260px]',
       render: (item) => (
         <div className="space-y-1.5 py-0.5">
           <div className="flex items-center gap-2 flex-wrap">
@@ -247,7 +284,7 @@ export default function AdminCoursesPage() {
     {
       key: 'pricing',
       header: isAr ? 'السعر والتذاكر' : 'Pricing & Tickets',
-      className: 'min-w-[170px] whitespace-nowrap',
+      className: 'min-w-[115px] whitespace-nowrap',
       render: (item) => (
         <div className="flex flex-col gap-1.5 whitespace-nowrap py-0.5">
           {/* Price row */}
@@ -282,7 +319,7 @@ export default function AdminCoursesPage() {
     {
       key: 'parts',
       header: isAr ? 'الأجزاء والدروس' : 'Parts & Lessons',
-      className: 'min-w-[140px] whitespace-nowrap',
+      className: 'min-w-[105px] whitespace-nowrap',
       render: (item) => {
         const count = item.parts_count ?? item.parts?.length ?? 0;
         const freeCount = item.parts?.filter((p) => p.is_free).length ?? 0;
@@ -313,7 +350,7 @@ export default function AdminCoursesPage() {
     {
       key: 'status',
       header: isAr ? 'الحالة' : 'Status',
-      className: 'min-w-[125px] whitespace-nowrap',
+      className: 'min-w-[105px] whitespace-nowrap',
       render: (item) => (
         <button
           onClick={() => handleToggleStatus(item.id)}
@@ -341,12 +378,12 @@ export default function AdminCoursesPage() {
     {
       key: 'actions',
       header: isAr ? 'الإجراءات' : 'Actions',
-      className: 'min-w-[145px] whitespace-nowrap text-end',
+      className: 'min-w-[125px] whitespace-nowrap text-end sticky end-0 bg-surface-card z-10',
       render: (item) => (
-        <div className="flex items-center gap-2 whitespace-nowrap justify-end">
+        <div className="flex items-center gap-1.5 whitespace-nowrap justify-end">
           <Link
             href={`/${locale}/admin/courses/${item.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors shadow-2xs"
             data-testid={`manage-course-${item.id}`}
           >
             <Edit3 className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -788,7 +825,7 @@ export default function AdminCoursesPage() {
           emptyMessage={isAr ? 'لا توجد دورات تدريبية مطابقة.' : 'No courses found.'}
           mobileRenderer={renderCourseMobileCard}
           breakpoint="lg"
-          minWidth="min-w-[840px]"
+          minWidth="min-w-[740px]"
           transitionKey={`${statusFilter}::${categoryFilter}::${search}::${page}`}
         />
 

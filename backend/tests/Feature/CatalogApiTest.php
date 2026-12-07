@@ -173,4 +173,13 @@ class CatalogApiTest extends TestCase
         $limitedResponse->assertStatus(200);
         $this->assertCount(10, $limitedResponse->json('data'));
     }
+
+    public function test_catalog_listing_sets_must_revalidate_cache_control_header(): void
+    {
+        $response = $this->getJson('/api/v1/catalog/courses');
+        $response->assertStatus(200);
+        $cacheControl = (string) $response->headers->get('Cache-Control');
+        $this->assertStringContainsString('max-age=0', $cacheControl);
+        $this->assertStringContainsString('must-revalidate', $cacheControl);
+    }
 }

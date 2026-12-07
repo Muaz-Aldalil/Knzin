@@ -38,6 +38,7 @@ import dynamic from 'next/dynamic';
 import { SearchCommandDialog } from '@/components/search/SearchCommandDialog';
 import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { NotificationDrawer } from '@/components/notifications/NotificationDrawer';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 const MobileNavSheet = dynamic(() => import('./MobileNavSheet'), { ssr: false });
@@ -51,10 +52,6 @@ const MobileSettingsDrawer = dynamic(
 );
 const TicketLedgerDrawer = dynamic(
   () => import('./TicketLedgerDrawer').then((m) => m.TicketLedgerDrawer),
-  { ssr: false }
-);
-const NotificationDrawer = dynamic(
-  () => import('@/components/notifications/NotificationDrawer').then((m) => m.NotificationDrawer),
   { ssr: false }
 );
 import { useNotifications } from '@/hooks/useNotifications';
@@ -107,7 +104,8 @@ export default function HeaderHUD() {
   const { resolvedTheme, toggleTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
-  const { totalTickets } = useLearnerTickets({ summaryOnly: true });
+  const { totalTickets, wallet } = useLearnerTickets({ summaryOnly: true });
+  const walletBalanceDisplay = wallet?.available_formatted || '$0.00';
 
   const router = useRouter();
   const { user: authUser, token, logout } = useAuth();
@@ -348,6 +346,11 @@ export default function HeaderHUD() {
 
   // Presentation-level visibility switchboard (hidden-by-default; strict === true).
   const featureFlags = useFeatureFlags();
+  const walletHref: '/affiliate' | '/tickets' | '/profile' = featureFlags.referral
+    ? '/affiliate'
+    : featureFlags.tickets
+      ? '/tickets'
+      : '/profile';
 
   const firstName = user ? getFirstName(user.displayName || user.email) : '';
 
@@ -498,7 +501,7 @@ export default function HeaderHUD() {
           {/* Mobile / Tablet (< 1024px): Wallet chip when signed in; Sign-In button (no icon, primary color) when signed out */}
           {user ? (
             <Link
-              href={featureFlags.referral ? '/affiliate' : '/profile'}
+              href={walletHref}
               prefetch={false}
               data-testid="mobile-top-wallet-chip"
               className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle hover:border-border text-content-primary text-xs font-medium transition-colors shrink-0"
@@ -506,7 +509,7 @@ export default function HeaderHUD() {
               aria-label={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
             >
               <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <bdi dir="ltr" className="tabular-nums font-semibold">$0.00</bdi>
+              <bdi dir="ltr" className="tabular-nums font-semibold">{walletBalanceDisplay}</bdi>
             </Link>
           ) : (
             <Link
@@ -540,21 +543,25 @@ export default function HeaderHUD() {
             <div className="hidden lg:flex">
               <NotificationBell
                 unreadCount={unreadCount}
-                onClick={() => setIsNotificationDrawerOpen(true)}
+                onClick={() => setIsNotificationDrawerOpen((prev) => !prev)}
                 isOpen={isNotificationDrawerOpen}
               />
             </div>
           )}
 
-          {/* Desktop Wallet Balance HUD: Shown only for authenticated users on wide screens (>= 1280px) */}
+          {/* Desktop Wallet Balance HUD: Interactive link for authenticated users on wide screens (>= 1280px) */}
           {user && (
-            <div
-              className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-content-secondary text-xs font-medium shrink-0"
-              title={isRtl ? 'رصيد المحفظة' : 'Wallet Balance'}
+            <Link
+              href={walletHref}
+              prefetch={false}
+              data-testid="desktop-top-wallet-chip"
+              className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-secondary text-xs font-medium transition-colors cursor-pointer shrink-0"
+              title={isRtl ? 'رصيد المحفظة والأرباح' : 'Wallet Balance & Earnings'}
+              aria-label={isRtl ? 'رصيد المحفظة والأرباح' : 'Wallet Balance & Earnings'}
             >
-              <Wallet className="w-3.5 h-3.5 text-content-muted shrink-0" />
-              <bdi dir="ltr" className="tabular-nums">$0.00</bdi>
-            </div>
+              <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <bdi dir="ltr" className="tabular-nums font-semibold">{walletBalanceDisplay}</bdi>
+            </Link>
           )}
 
           {/* Sign In quick button when unauthenticated (Desktop >= 1024px) */}

@@ -211,4 +211,28 @@ class PerformanceOptimizationInvariantsTest extends TestCase
         $this->assertContains('idx_payouts_user_status', $payoutIndexes);
         $this->assertContains('idx_users_referred_by_status', $userIndexes);
     }
+
+    public function test_tickets_summary_endpoint_returns_consolidated_wallet_balance(): void
+    {
+        $learner = User::factory()->create(['status' => 'active']);
+        $token = $learner->createToken('header_hud_test')->plainTextToken;
+
+        AffiliateLedgerEntry::create([
+            'user_id' => $learner->id,
+            'entry_type' => 'sales_commission',
+            'amount_cents' => 2750,
+            'currency' => 'USD',
+            'status' => 'available',
+            'funding_source' => 'course_revenue',
+            'idempotency_key' => 'wallet-summary-' . uniqid(),
+        ]);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/v1/user/tickets?summary=1');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.wallet.available_cents', 2750)
+            ->assertJsonPath('data.wallet.available_formatted', '$27.50');
+    }
 }
