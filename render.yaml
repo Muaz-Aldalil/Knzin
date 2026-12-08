@@ -79,14 +79,16 @@ services:
       - key: MAIL_MAILER
         value: smtp
       - key: MAIL_HOST
-        value: smtp.gmail.com
+        value: smtp.hostinger.com
       - key: MAIL_PORT
-        value: "587"
+        value: "465"
       - key: MAIL_USERNAME
-        value: muazaldalil@gmail.com
+        value: info@knzin.com
       - key: MAIL_PASSWORD
         sync: false
       - key: MAIL_ENCRYPTION
-        value: tls
+        value: ssl
       - key: MAIL_FROM_ADDRESS
-        value: muazaldalil@gmail.com
+        value: info@knzin.com
+      - key: MAIL_FROM_NAME
+        value: "كنزين | KNZiN"
