@@ -223,6 +223,12 @@ export interface AuditLogRecord {
   created_at: string;
 }
 
+import type {
+  CourseSectionSettings,
+  PartLessonSections,
+  VideoOrientation,
+} from '@/types/course-sections';
+
 export interface OutcomeItem {
   title_ar: string;
   title_en: string;
@@ -250,6 +256,8 @@ export interface AdminCoursePart {
   is_free: boolean;
   is_active: boolean;
   video_url?: string | null;
+  video_orientation?: VideoOrientation;
+  video_poster_url?: string | null;
   video_storage_path?: string | null;
   audio_url?: string | null;
   audio_storage_path?: string | null;
@@ -259,6 +267,7 @@ export interface AdminCoursePart {
   pdf_storage_path?: string | null;
   pdf_title_ar?: string | null;
   pdf_title_en?: string | null;
+  lesson_sections?: PartLessonSections | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -299,6 +308,7 @@ export interface AdminCourse {
   sort_order?: number;
   is_free_course?: boolean;
   outcomes?: OutcomeItem[] | null;
+  section_settings?: CourseSectionSettings | null;
   curriculum_summary_ar?: string | null;
   curriculum_summary_en?: string | null;
   parts_count?: number;

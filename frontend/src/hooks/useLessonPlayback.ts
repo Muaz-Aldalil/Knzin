@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient, ApiError } from '@/lib/api-client';
+import type { VideoOrientation } from '@/types/course-sections';
 
 export interface PlaybackStreamData {
   stream_url: string;
@@ -32,6 +33,8 @@ export interface PlaybackAuthResponse {
   has_video?: boolean;
   has_audio?: boolean;
   has_pdf?: boolean;
+  video_orientation?: VideoOrientation;
+  video_poster_url?: string | null;
   audio_url?: string | null;
   audio_title_ar?: string | null;
   audio_title_en?: string | null;

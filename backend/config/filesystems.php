@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Nginx X-Accel-Redirect Prefix for Protected Media Streaming
+    |--------------------------------------------------------------------------
+    |
+    | When set (e.g. "/_protected_storage" on production Nginx), Laravel authorizes
+    | signed lesson media requests and delegates HTTP 206 kernel sendfile streaming
+    | directly to Nginx without blocking PHP-FPM workers. Leave empty locally.
+    |
+    */
+
+    'media_x_accel_prefix' => env('MEDIA_X_ACCEL_PREFIX', ''),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |

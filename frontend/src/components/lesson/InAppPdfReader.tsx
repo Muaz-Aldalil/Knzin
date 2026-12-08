@@ -12,7 +12,10 @@ import {
   RefreshCw,
   Maximize2,
   Minimize2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
+import { useMediaQuery } from '@/hooks/use-media-query';
 
 interface InAppPdfReaderProps {
   src: string;
@@ -51,8 +54,8 @@ interface PdfJsLib {
   };
 }
 
-const PDFJS_LOCAL_SCRIPT_URL = '/vendor/pdfjs/pdf.min.js';
-const PDFJS_LOCAL_WORKER_URL = '/vendor/pdfjs/pdf.worker.min.js';
+const PDFJS_LOCAL_SCRIPT_URL = '/pdfjs/pdf.min.js';
+const PDFJS_LOCAL_WORKER_URL = '/pdfjs/pdf.worker.min.js';
 
 let pdfJsLoadPromise: Promise<PdfJsLib> | null = null;
 
@@ -162,6 +165,7 @@ interface SinglePdfPageCanvasProps {
   pageNumber: number;
   containerWidth: number;
   zoomScale: number;
+  eager?: boolean;
   onPageVisible?: (pageNumber: number) => void;
 }
 
@@ -170,17 +174,18 @@ function SinglePdfPageCanvas({
   pageNumber,
   containerWidth,
   zoomScale,
+  eager = false,
   onPageVisible,
 }: SinglePdfPageCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [isRendered, setIsRendered] = useState(false);
   const [shouldRenderCanvas, setShouldRenderCanvas] = useState<boolean>(
-    () => pageNumber <= 2 || typeof IntersectionObserver === 'undefined'
+    () => eager || pageNumber <= 2 || typeof IntersectionObserver === 'undefined'
   );
 
   useEffect(() => {
-    if (pageNumber <= 2 || typeof IntersectionObserver === 'undefined') {
+    if (eager || pageNumber <= 2 || typeof IntersectionObserver === 'undefined') {
       setShouldRenderCanvas(true);
       return;
     }
@@ -309,9 +314,11 @@ export function InAppPdfReader({
 }: InAppPdfReaderProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const isMobileViewport = useMediaQuery('(max-width: 767px)', false);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const fullPreviewScrollRef = useRef<HTMLDivElement | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(360);
   const [fullPreviewWidth, setFullPreviewWidth] = useState<number>(360);
   const [isFullPreviewOpen, setIsFullPreviewOpen] = useState<boolean>(false);
@@ -566,6 +573,45 @@ export function InAppPdfReader({
     setZoomScale(1);
   };
 
+  const goToPrevPage = useCallback(() => {
+    setCurrentPage((prev) => Math.max(1, prev - 1));
+  }, []);
+
+  const goToNextPage = useCallback(() => {
+    setCurrentPage((prev) => (numPages > 0 ? Math.min(numPages, prev + 1) : prev));
+  }, [numPages]);
+
+  const handleMobileSwipeStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleMobileSwipeEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!swipeStartRef.current || zoomScale > 1 || numPages <= 1) {
+      swipeStartRef.current = null;
+      return;
+    }
+    const touch = e.changedTouches[0];
+    if (!touch) {
+      swipeStartRef.current = null;
+      return;
+    }
+    const dx = touch.clientX - swipeStartRef.current.x;
+    const dy = touch.clientY - swipeStartRef.current.y;
+    swipeStartRef.current = null;
+
+    // Only flip pages on clear horizontal swipes; vertical swipes pass straight through to page scroll
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      if (isAr) {
+        if (dx > 0) goToNextPage();
+        else goToPrevPage();
+      } else {
+        if (dx < 0) goToNextPage();
+        else goToPrevPage();
+      }
+    }
+  };
+
   // Lock horizontal scrolling when at or below 100% Fit-Width so touch/wheel scrolling is strictly vertical;
   // unlock horizontal panning only when zoomed in (> 100%).
   const scrollAxisClasses =
@@ -775,54 +821,138 @@ export function InAppPdfReader({
         </div>
       </div>
 
-      {/* Dedicated Scrollable PDF Viewport (Vertical-locked at <=100%, 2D pan when >100%) */}
-      <div
-        ref={scrollContainerRef}
-        data-testid="in-app-pdf-scroll-container"
-        onTouchStart={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.stopPropagation()}
-        className={`w-full ${heightClassName} ${scrollAxisClasses} overscroll-contain [-webkit-overflow-scrolling:touch] p-3 bg-slate-900/90`}
-      >
-        {isLoadingCanvas ? (
-          <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-2 text-slate-300">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
-            <span className="text-xs font-semibold">
-              {isAr
-                ? 'جاري تحميل صفحات الدليل التطبيقي...'
-                : 'Loading study guide pages...'}
-            </span>
-          </div>
-        ) : pdfDoc && numPages > 0 && !canvasLoadError ? (
-          <div className="flex flex-col items-center">
-            {Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
-              <SinglePdfPageCanvas
-                key={`${viewerKey}-${internalReloadKey}-page-${pageNum}`}
-                pdfDoc={pdfDoc}
-                pageNumber={pageNum}
-                containerWidth={containerWidth}
-                zoomScale={zoomScale}
-                onPageVisible={handlePageVisible}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-3 text-center p-4">
-            <p className="text-xs text-slate-300">
-              {isAr
-                ? 'تعذر تحميل صفحات المستند التفاعلي. اضغط لإعادة التنشيط.'
-                : 'Unable to load interactive document pages. Tap to reload.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setInternalReloadKey((prev) => prev + 1)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{isAr ? 'إعادة تحميل الصفحات' : 'Reload Pages'}</span>
-            </button>
-          </div>
-        )}
-      </div>
+      {/* Inline PDF Viewport: Mobile (<768px) uses Page-by-Page Slide Mode (zero vertical scroll trap & zero helper banner); Desktop (>=768px) uses continuous scroll with overscroll-auto chaining */}
+      {isMobileViewport ? (
+        <div
+          ref={scrollContainerRef}
+          data-testid="in-app-pdf-mobile-slide-container"
+          onTouchStart={handleMobileSwipeStart}
+          onTouchEnd={handleMobileSwipeEnd}
+          className={`w-full ${zoomScale > 1 ? 'overflow-x-auto' : 'overflow-x-hidden'} overflow-y-visible p-2.5 bg-slate-900/90`}
+        >
+          {isLoadingCanvas ? (
+            <div className="w-full min-h-[280px] flex flex-col items-center justify-center gap-2 text-slate-300">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              <span className="text-xs font-semibold">
+                {isAr ? 'جاري تحميل صفحات الدليل التطبيقي...' : 'Loading study guide pages...'}
+              </span>
+            </div>
+          ) : pdfDoc && numPages > 0 && !canvasLoadError ? (
+            <div className="space-y-3">
+              <div className="flex flex-col items-center">
+                <SinglePdfPageCanvas
+                  key={`mobile-slide-${viewerKey}-${internalReloadKey}-page-${currentPage}`}
+                  pdfDoc={pdfDoc}
+                  pageNumber={currentPage}
+                  containerWidth={containerWidth}
+                  zoomScale={zoomScale}
+                  eager
+                />
+              </div>
+
+              {/* Mobile Slide Page-Flip Bar (44px ergonomic tap targets, RTL-aware) */}
+              <div
+                data-testid="pdf-mobile-slide-controls"
+                className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800"
+              >
+                <button
+                  type="button"
+                  onClick={goToPrevPage}
+                  disabled={currentPage <= 1}
+                  data-testid="pdf-prev-page-btn"
+                  aria-label={isAr ? 'الصفحة السابقة' : 'Previous page'}
+                  className="min-h-11 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-white text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer touch-manipulation"
+                >
+                  {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                  <span>{isAr ? 'السابق' : 'Prev'}</span>
+                </button>
+
+                <bdi
+                  dir="ltr"
+                  data-testid="pdf-mobile-page-counter"
+                  className="font-mono text-xs font-bold tabular-nums text-slate-200 px-2"
+                >
+                  {currentPage} / {numPages}
+                </bdi>
+
+                <button
+                  type="button"
+                  onClick={goToNextPage}
+                  disabled={currentPage >= numPages}
+                  data-testid="pdf-next-page-btn"
+                  aria-label={isAr ? 'الصفحة التالية' : 'Next page'}
+                  className="min-h-11 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-white text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer touch-manipulation"
+                >
+                  <span>{isAr ? 'التالي' : 'Next'}</span>
+                  {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="w-full min-h-[280px] flex flex-col items-center justify-center gap-3 text-center p-4">
+              <p className="text-xs text-slate-300">
+                {isAr
+                  ? 'تعذر تحميل صفحات المستند التفاعلي. اضغط لإعادة التنشيط.'
+                  : 'Unable to load interactive document pages. Tap to reload.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setInternalReloadKey((prev) => prev + 1)}
+                className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{isAr ? 'إعادة تحميل الصفحات' : 'Reload Pages'}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          ref={scrollContainerRef}
+          data-testid="in-app-pdf-scroll-container"
+          className={`w-full ${heightClassName} ${scrollAxisClasses} overscroll-auto [-webkit-overflow-scrolling:touch] p-3 bg-slate-900/90`}
+        >
+          {isLoadingCanvas ? (
+            <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-2 text-slate-300">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              <span className="text-xs font-semibold">
+                {isAr
+                  ? 'جاري تحميل صفحات الدليل التطبيقي...'
+                  : 'Loading study guide pages...'}
+              </span>
+            </div>
+          ) : pdfDoc && numPages > 0 && !canvasLoadError ? (
+            <div className="flex flex-col items-center">
+              {Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
+                <SinglePdfPageCanvas
+                  key={`${viewerKey}-${internalReloadKey}-page-${pageNum}`}
+                  pdfDoc={pdfDoc}
+                  pageNumber={pageNum}
+                  containerWidth={containerWidth}
+                  zoomScale={zoomScale}
+                  onPageVisible={handlePageVisible}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-3 text-center p-4">
+              <p className="text-xs text-slate-300">
+                {isAr
+                  ? 'تعذر تحميل صفحات المستند التفاعلي. اضغط لإعادة التنشيط.'
+                  : 'Unable to load interactive document pages. Tap to reload.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setInternalReloadKey((prev) => prev + 1)}
+                className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{isAr ? 'إعادة تحميل الصفحات' : 'Reload Pages'}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {fullPreviewModal}
     </div>
   );

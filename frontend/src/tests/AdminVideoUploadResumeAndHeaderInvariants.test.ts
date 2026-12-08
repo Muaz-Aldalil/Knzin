@@ -16,7 +16,10 @@ describe('Admin lesson video upload, toggle hit-area, media resume, and courses 
   const listPage = read(path.join(SRC_ROOT, 'app/[locale]/admin/courses/page.tsx'));
   const mediaApi = read(path.join(SRC_ROOT, 'lib/api/media.ts'));
   const progressLib = read(path.join(SRC_ROOT, 'lib/progress.ts'));
-  const videoPlayer = read(path.join(SRC_ROOT, 'components/lesson/LessonVideoPlayer.tsx'));
+  const videoPlayer =
+    read(path.join(SRC_ROOT, 'components/lesson/LessonVideoPlayer.tsx')) +
+    '\n' +
+    read(path.join(SRC_ROOT, 'components/lesson/DirectVideoPlayer.tsx'));
   const audioStage = read(path.join(SRC_ROOT, 'components/lesson/LessonAudioPdfStage.tsx'));
   const controller = read(path.join(BACKEND_ROOT, 'app/Http/Controllers/Admin/AdminMediaController.php'));
   const routes = read(path.join(BACKEND_ROOT, 'routes/api.php'));

@@ -93,6 +93,10 @@ class MediaProtectionService
                 'has_video' => $hasVideo,
                 'has_audio' => $hasAudio,
                 'has_pdf' => $hasPdf,
+                'video_orientation' => in_array($part->video_orientation, ['landscape', 'portrait'], true)
+                    ? $part->video_orientation
+                    : 'landscape',
+                'video_poster_url' => $part->video_poster_url,
                 'audio_url' => $audioUrl,
                 'audio_title_ar' => $part->audio_title_ar ?? $part->title_ar,
                 'audio_title_en' => $part->audio_title_en ?? $part->title_en,
@@ -191,6 +195,10 @@ class MediaProtectionService
             'has_video' => $hasVideo,
             'has_audio' => $hasAudio,
             'has_pdf' => $hasPdf,
+            'video_orientation' => in_array($part->video_orientation, ['landscape', 'portrait'], true)
+                ? $part->video_orientation
+                : 'landscape',
+            'video_poster_url' => $part->video_poster_url,
             'audio_url' => $signedAudioUrl,
             'audio_title_ar' => $part->audio_title_ar ?? $part->title_ar,
             'audio_title_en' => $part->audio_title_en ?? $part->title_en,
@@ -212,9 +220,10 @@ class MediaProtectionService
     }
 
     /**
-     * Generate signed download token response according to downloads.contract.md.
+     * Generate signed temporary inline view URL for lesson trade attachment (PDF or chart image).
+     * Supports free preview parts for guests and strictly enforces entitlement on paid parts.
      */
-    public function generateDownloadToken(User $user, Course $course, CoursePart $part, string $resourceId): array
+    public function generateDownloadToken(?User $user, Course $course, CoursePart $part, string $resourceId): array
     {
         $isAr = \App\Http\Middleware\SetApiLocale::isArabic(request());
 
@@ -226,8 +235,24 @@ class MediaProtectionService
             ];
         }
 
+        $partSections = is_array($part->lesson_sections) ? $part->lesson_sections : [];
+        $courseSettings = is_array($course->section_settings) ? $course->section_settings : [];
+        $resourcesSectionEnabled = $partSections['resources_enabled']
+            ?? ($courseSettings['attached_files']['enabled'] ?? true);
+
+        if ($resourcesSectionEnabled === false) {
+            return [
+                'error' => 'ERR_RESOURCE_DISABLED',
+                'message' => $isAr
+                    ? 'تم تعطيل قسم الملفات والمخططات لهذا الجزء التدريبي.'
+                    : 'Attached files and charts are currently disabled for this lesson part.',
+                'status_code' => 403,
+            ];
+        }
+
+        $customItem = $this->findCustomResourceItem($course, $part, $resourceId);
         $types = is_array($part->resource_types) ? $part->resource_types : ['video', 'pdf'];
-        if (!in_array('pdf', $types, true)) {
+        if ($customItem === null && !in_array('pdf', $types, true)) {
             return [
                 'error' => 'ERR_RESOURCE_DISABLED',
                 'message' => $isAr
@@ -237,39 +262,97 @@ class MediaProtectionService
             ];
         }
 
-        $isFree = (bool) ($part->is_free ?? ($part->part_number === 1));
+        $isFreeCourse = (int) $course->bundle_price_cents === 0;
+        $isFree = (bool) ($part->is_free || ((int) $part->part_number === 1) || $isFreeCourse);
 
-        if (!$isFree && !$this->entitlementService->hasAccess($user, $course, $part)) {
-            return [
-                'error' => 'ERR_RESOURCE_LOCKED',
-                'message' => $isAr
-                    ? 'الملفات المرفقة متاحة حصرياً للمتدربين المشتركين في هذا الجزء أو باقة الدورة.'
-                    : 'Downloadable attachments are available exclusively to learners enrolled in this part or course bundle.',
-                'status_code' => 403,
-            ];
+        if (!$isFree) {
+            if (!$user) {
+                return [
+                    'error' => 'ERR_UNAUTHORIZED',
+                    'message' => $isAr
+                        ? 'يرجى تسجيل الدخول لفتح الملف المرفق.'
+                        : 'Please sign in to view this lesson resource.',
+                    'status_code' => 401,
+                ];
+            }
+
+            if (!$this->entitlementService->hasAccess($user, $course, $part)) {
+                return [
+                    'error' => 'ERR_RESOURCE_LOCKED',
+                    'message' => $isAr
+                        ? 'الملفات المرفقة متاحة حصرياً للمتدربين المشتركين في هذا الجزء أو باقة الدورة.'
+                        : 'Downloadable attachments are available exclusively to learners enrolled in this part or course bundle.',
+                    'status_code' => 403,
+                ];
+            }
         }
 
         $expiresAt = Carbon::now('UTC')->addSeconds(self::TOKEN_VALIDITY_SECONDS);
 
+        $routeParams = [
+            'courseSlug' => $course->slug,
+            'partNumber' => (int) $part->part_number,
+            'resourceId' => $resourceId,
+        ];
+        if ($user) {
+            $routeParams['uid'] = $user->id;
+        }
+
         $downloadUrl = URL::temporarySignedRoute(
             'api.media.download',
             $expiresAt,
-            [
-                'courseSlug' => $course->slug,
-                'partNumber' => (int) $part->part_number,
-                'resourceId' => $resourceId,
-                'uid' => $user->id,
-            ]
+            $routeParams
         );
+
+        $resourceType = (string) ($customItem['type'] ?? 'pdf');
+        $customUrl = (string) ($customItem['url'] ?? '');
+        $ext = strtolower(pathinfo((string) parse_url($customUrl, PHP_URL_PATH), PATHINFO_EXTENSION));
+        $isImage = in_array($resourceType, ['image', 'chart'], true)
+            || in_array($ext, ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'avif', 'bmp', 'svg'], true);
+        $mimeType = match ($ext) {
+            'png' => 'image/png',
+            'jpg', 'jpeg', 'jfif' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            'svg' => 'image/svg+xml',
+            default => $isImage ? 'image/png' : 'application/pdf',
+        };
 
         return [
             'resource_id' => $resourceId,
-            'filename' => "{$course->slug}_part_{$part->part_number}_{$resourceId}.pdf",
-            'mime_type' => 'application/pdf',
+            'filename' => "{$course->slug}_part_{$part->part_number}_{$resourceId}." . ($ext ?: 'pdf'),
+            'mime_type' => $mimeType,
+            'resource_type' => $isImage ? 'image' : 'pdf',
             'size_bytes' => 1048576,
             'download_url' => $downloadUrl,
             'expires_at' => $expiresAt->toIso8601String(),
             'validity_seconds' => self::TOKEN_VALIDITY_SECONDS,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function findCustomResourceItem(Course $course, CoursePart $part, string $resourceId): ?array
+    {
+        $partResources = is_array($part->lesson_sections['resources'] ?? null)
+            ? $part->lesson_sections['resources']
+            : [];
+        foreach ($partResources as $item) {
+            if (is_array($item) && (string) ($item['id'] ?? '') === $resourceId) {
+                return $item;
+            }
+        }
+
+        $courseResources = is_array($course->section_settings['attached_files']['items'] ?? null)
+            ? $course->section_settings['attached_files']['items']
+            : [];
+        foreach ($courseResources as $item) {
+            if (is_array($item) && (string) ($item['id'] ?? '') === $resourceId) {
+                return $item;
+            }
+        }
+
+        return null;
     }
 }

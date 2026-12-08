@@ -531,19 +531,22 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
         />
       </div>
 
-      {/* What You'll Learn: Vocational Outcomes Panel (Text only, icons removed) */}
+      {/* What You'll Learn: Vocational Outcomes Panel (Admin toggleable & customizable, zero fake fallback) */}
       <LearningOutcomes
         slug={slug}
         titleAr={course.title_ar}
+        sectionSettings={course.section_settings}
         headerTitle={(isAr ? courseDetail?.learning_outcomes_header_ar : courseDetail?.learning_outcomes_header_en) || undefined}
         outcomes={
-          course.outcomes && course.outcomes.length > 0
-            ? course.outcomes.map((o: any) => ({
-                title: locale === 'ar' ? (o.title_ar || o.title) : (o.title_en || o.title || o.title_ar),
-                description: locale === 'ar' ? (o.desc_ar || o.description) : (o.desc_en || o.description || o.desc_ar),
-                icon: o.icon || 'wrench',
-              }))
-            : undefined
+          Array.isArray(course.outcomes)
+            ? course.outcomes
+                .map((o: any) => ({
+                  title: locale === 'ar' ? (o.title_ar || o.title || o.title_en || '') : (o.title_en || o.title || o.title_ar || ''),
+                  description: locale === 'ar' ? (o.desc_ar || o.description || o.desc_en || '') : (o.desc_en || o.description || o.desc_ar || ''),
+                  icon: o.icon || 'wrench',
+                }))
+                .filter((o: any) => o.title || o.description)
+            : null
         }
       />
 

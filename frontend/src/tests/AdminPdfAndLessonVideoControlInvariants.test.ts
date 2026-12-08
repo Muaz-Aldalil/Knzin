@@ -162,18 +162,20 @@ describe('Learner Playback, Multi-Modality Stage, Entitlement UI & Checkout Mute
   it('LessonAudioPdfStage and LessonVideoPlayer implement 1x/1.25x/1.5x/2x speed controls and zero fake sample paths', () => {
     const audioPdfPath = path.resolve(frontendRoot, 'src/components/lesson/LessonAudioPdfStage.tsx');
     const videoPlayerPath = path.resolve(frontendRoot, 'src/components/lesson/LessonVideoPlayer.tsx');
+    const directVideoPath = path.resolve(frontendRoot, 'src/components/lesson/DirectVideoPlayer.tsx');
 
     const audioPdfSrc = fs.readFileSync(audioPdfPath, 'utf8');
     const videoSrc = fs.readFileSync(videoPlayerPath, 'utf8');
+    const combinedVideoSrc = videoSrc + '\n' + fs.readFileSync(directVideoPath, 'utf8');
 
     assert.ok(!audioPdfSrc.includes('sample-summary.mp3'), 'Must NOT contain fake sample-summary.mp3 path');
     assert.ok(!audioPdfSrc.includes('sample-guide.pdf'), 'Must NOT contain fake sample-guide.pdf path');
     assert.ok(audioPdfSrc.includes('URL.createObjectURL'), 'Must fetch protected PDF into in-memory Blob URL');
 
     assert.ok(videoSrc.includes('data-testid="video-speed-controls"'), 'Must render video playback speed controls');
-    assert.ok(videoSrc.includes('controlsList="nodownload"'), 'Must set controlsList="nodownload" on video');
-    assert.ok(videoSrc.includes('disablePictureInPicture'), 'Must set disablePictureInPicture on video');
-    assert.ok(videoSrc.includes('hasActivatedVideo'), 'Must separate hasActivatedVideo from isPlaying so pausing/scrubbing on mobile never unmounts the <video> element');
+    assert.ok(combinedVideoSrc.includes('controlsList="nodownload"'), 'Must set controlsList="nodownload" on video');
+    assert.ok(combinedVideoSrc.includes('disablePictureInPicture'), 'Must set disablePictureInPicture on video');
+    assert.ok(combinedVideoSrc.includes('hasActivated'), 'Must separate activation state from playing state so pausing/scrubbing on mobile never unmounts the <video> element');
     assert.ok(videoSrc.includes("/courses/${courseSlug || ''}/learn?part=${nextPart.part_number}"), 'Must link Next Lesson to canonical learn route');
   });
 
@@ -211,20 +213,23 @@ describe('Learner Playback, Multi-Modality Stage, Entitlement UI & Checkout Mute
     const pdfReaderPath = path.resolve(frontendRoot, 'src/components/lesson/InAppPdfReader.tsx');
     assert.ok(fs.existsSync(pdfReaderPath), 'InAppPdfReader.tsx must exist');
     const pdfReaderSrc = fs.readFileSync(pdfReaderPath, 'utf8');
-    assert.ok(pdfReaderSrc.includes('overscroll-contain'), 'InAppPdfReader must isolate touch scrolling via overscroll-contain');
+    assert.ok(
+      pdfReaderSrc.includes('overscroll-auto') && pdfReaderSrc.includes('in-app-pdf-mobile-slide-container'),
+      'InAppPdfReader must prevent mobile scroll traps via Page-by-Page Slide Mode and desktop overscroll-auto'
+    );
     assert.ok(pdfReaderSrc.includes('disableFontFace: true'), 'InAppPdfReader must render embedded font outlines as vector paths via disableFontFace: true so Arabic ligatures never split on mobile/tablet');
     assert.ok(pdfReaderSrc.includes('overflow-x-hidden touch-pan-y'), 'InAppPdfReader must lock horizontal scrolling at <=100% zoom so scrolling is strictly vertical');
     assert.ok(pdfReaderSrc.includes('Math.min(920, availableWidth)'), 'InAppPdfReader must cap desktop 100% fit-width at 920px while keeping 100% fit-width on mobile/tablet');
     assert.ok(pdfReaderSrc.includes('<canvas'), 'InAppPdfReader must render scrollable canvas pages across all viewports');
-    assert.ok(pdfReaderSrc.includes("'/vendor/pdfjs/pdf.min.js'"), 'InAppPdfReader must load self-hosted PDF.js so CSP never blocks external CDN scripts');
+    assert.ok(pdfReaderSrc.includes("'/pdfjs/pdf.min.js'"), 'InAppPdfReader must load self-hosted PDF.js from /pdfjs/ so CSP never blocks external CDN scripts and deploy archives never exclude vendor/');
     assert.ok(pdfReaderSrc.includes('data-testid="pdf-full-preview-btn"'), 'InAppPdfReader must render a Full Preview control button above the PDF viewport');
     assert.ok(pdfReaderSrc.includes('data-testid="pdf-full-preview-modal"'), 'InAppPdfReader must render a full-screen 100dvh in-app preview overlay modal');
     assert.ok(pdfReaderSrc.includes('data-testid="pdf-full-preview-close-btn"'), 'InAppPdfReader full preview modal must render a Close button');
     assert.ok(pdfReaderSrc.includes('Full Preview') && pdfReaderSrc.includes('معاينة كاملة'), 'InAppPdfReader must provide bilingual EN/AR Full Preview labels');
     assert.ok(
-      fs.existsSync(path.resolve(frontendRoot, 'public/vendor/pdfjs/pdf.min.js')) &&
-        fs.existsSync(path.resolve(frontendRoot, 'public/vendor/pdfjs/pdf.worker.min.js')),
-      'Self-hosted pdf.min.js and pdf.worker.min.js must exist in frontend/public/vendor/pdfjs/'
+      fs.existsSync(path.resolve(frontendRoot, 'public/pdfjs/pdf.min.js')) &&
+        fs.existsSync(path.resolve(frontendRoot, 'public/pdfjs/pdf.worker.min.js')),
+      'Self-hosted pdf.min.js and pdf.worker.min.js must exist in frontend/public/pdfjs/'
     );
   });
 

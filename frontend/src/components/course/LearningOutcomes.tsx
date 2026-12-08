@@ -12,9 +12,11 @@ export interface OutcomeItem {
 interface LearningOutcomesProps {
   slug: string;
   titleAr?: string;
-  outcomes?: OutcomeItem[];
+  outcomes?: OutcomeItem[] | null;
+  sectionSettings?: import('@/types/course-sections').CourseSectionSettings | null;
   className?: string;
   headerTitle?: string;
+  headerSubtitle?: string;
 }
 
 const defaultOutcomesBySlug: Record<string, OutcomeItem[]> = {
@@ -74,8 +76,8 @@ const defaultOutcomesBySlug: Record<string, OutcomeItem[]> = {
       icon: 'layers',
     },
     {
-      title: 'صياغة العقود وتحديد أسعار المشاريع في العراق',
-      description: 'نموذج عقد العمل الحر العراقي، تسعير الهويات، وطرق استلام الدفعات المالية بأمان (زين كاش، كي كارد).',
+      title: 'صياغة العقود وتحديد أسعار المشاريع المهنية',
+      description: 'نموذج عقد العمل الحر، تسعير الهويات، وطرق استلام الدفعات المالية بأمان.',
       icon: 'shield',
     },
     {
@@ -199,27 +201,65 @@ const defaultOutcomesBySlug: Record<string, OutcomeItem[]> = {
 export function LearningOutcomes({
   slug,
   outcomes: customOutcomes,
+  sectionSettings,
   className,
   headerTitle,
+  headerSubtitle,
 }: LearningOutcomesProps) {
   const locale = useLocale();
-  const outcomes = customOutcomes || defaultOutcomesBySlug[slug] || defaultOutcomesBySlug['auto-detailing'];
+  const isAr = locale === 'ar';
+
+  // Hide completely when explicitly disabled in Admin Course Settings
+  if (sectionSettings?.outcomes?.enabled === false) {
+    return null;
+  }
+
+  // Strictly honor explicit outcomes array (including empty [] when admin cleared outcomes);
+  // only fall back to legacy slug map for untouched legacy courses (customOutcomes === null/undefined)
+  // whose slug actually matches a legacy seeded key (never fallback to auto-detailing for new courses).
+  const resolvedItems: OutcomeItem[] = Array.isArray(customOutcomes)
+    ? customOutcomes
+    : defaultOutcomesBySlug[slug] || [];
+
+  if (resolvedItems.length === 0) {
+    return null;
+  }
+
+  const customHeading =
+    (isAr ? sectionSettings?.outcomes?.title_ar : sectionSettings?.outcomes?.title_en)?.trim() ||
+    (isAr ? sectionSettings?.outcomes?.title_en : sectionSettings?.outcomes?.title_ar)?.trim();
+  const customSub =
+    (isAr ? sectionSettings?.outcomes?.subtitle_ar : sectionSettings?.outcomes?.subtitle_en)?.trim() ||
+    (isAr ? sectionSettings?.outcomes?.subtitle_en : sectionSettings?.outcomes?.subtitle_ar)?.trim();
+
+  const finalTitle =
+    customHeading ||
+    headerTitle ||
+    (isAr ? 'ماذا ستتعلم في هذا المنهج المهني؟' : 'What You Will Master in this Curriculum');
+
+  const finalSubtitle =
+    customSub ||
+    headerSubtitle ||
+    (isAr
+      ? 'مهارات عملية وتطبيقية مباشرة لسوق العمل الحر والمشاريع المهنية.'
+      : 'Practical, hands-on skills tailored directly for trade workshops and real market demand.');
 
   return (
-    <section className={cn('space-y-5 pt-4 pb-2', className)}>
+    <section
+      data-testid="course-learning-outcomes-section"
+      className={cn('space-y-5 pt-4 pb-2', className)}
+    >
       <div>
         <h2 className="text-lg sm:text-xl font-bold text-content-primary tracking-tight">
-          {headerTitle || (locale === 'ar' ? 'ماذا ستتعلم في هذا المنهج المهني؟' : 'What You Will Master in this Curriculum')}
+          {finalTitle}
         </h2>
-        <p className="text-xs sm:text-sm text-content-secondary mt-1">
-          {locale === 'ar'
-            ? 'مهارات عملية وتطبيقية مباشرة لسوق العمل الحر والورش في العراق.'
-            : 'Practical, hands-on skills tailored directly for trade workshops and market demand.'}
-        </p>
+        {finalSubtitle && (
+          <p className="text-xs sm:text-sm text-content-secondary mt-1">{finalSubtitle}</p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 pt-1">
-        {outcomes.map((item, index) => (
+        {resolvedItems.map((item, index) => (
           <div key={index} className="space-y-1">
             <h3 className="text-sm font-semibold text-content-primary leading-snug">
               {item.title}

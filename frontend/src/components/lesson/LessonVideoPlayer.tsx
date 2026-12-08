@@ -14,12 +14,17 @@ import {
 import { Link } from '@/i18n/routing';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
 import { LessonWatermarkOverlay } from './LessonWatermarkOverlay';
+import { AppImage } from '@/components/ui/AppImage';
+import { DirectVideoPlayer, normalizeDirectMediaUrl } from './DirectVideoPlayer';
 import { WatermarkData, PaywallPricing } from '@/hooks/useLessonPlayback';
+import type { VideoOrientation } from '@/types/course-sections';
 
 const VIDEO_PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const;
 
 interface LessonVideoPlayerProps {
   videoUrl: string;
+  videoOrientation?: VideoOrientation;
+  videoPosterUrl?: string | null;
   durationSeconds: number;
   partNumber: number;
   partTitle: string;
@@ -34,10 +39,13 @@ interface LessonVideoPlayerProps {
   onBuyPart: () => void;
   onBuyBundle: () => void;
   onVideoStart?: (startSeconds: number) => void;
+  onTokenExpired?: () => void;
 }
 
 export function LessonVideoPlayer({
   videoUrl,
+  videoOrientation = 'landscape',
+  videoPosterUrl,
   durationSeconds,
   partNumber,
   partTitle,
@@ -52,6 +60,7 @@ export function LessonVideoPlayer({
   onBuyPart,
   onBuyBundle,
   onVideoStart,
+  onTokenExpired,
 }: LessonVideoPlayerProps) {
   const locale = useLocale();
   const isRtl = locale === 'ar';
@@ -68,18 +77,9 @@ export function LessonVideoPlayer({
   const [isPlaying, setIsPlaying] = useState<boolean>(startSeconds > 0 && isUnlocked);
   const [dismissCompletionCard, setDismissCompletionCard] = useState(false);
 
-  const normalizedVideoUrl = useMemo(() => {
-    const raw = (videoUrl || '').trim();
-    if (!raw) return '';
-    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) {
-      return raw;
-    }
-    if (typeof window !== 'undefined') {
-      const apiHost = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || window.location.origin;
-      return raw.startsWith('/') ? `${apiHost}${raw}` : `${apiHost}/${raw}`;
-    }
-    return raw;
-  }, [videoUrl]);
+  const normalizedVideoUrl = useMemo(() => normalizeDirectMediaUrl(videoUrl), [videoUrl]);
+  const normalizedPosterUrl = useMemo(() => normalizeDirectMediaUrl(videoPosterUrl), [videoPosterUrl]);
+  const isPortrait = videoOrientation === 'portrait';
 
   const parsedVideo = parseVideoUrl(normalizedVideoUrl, effectiveStartSeconds);
 
@@ -100,16 +100,15 @@ export function LessonVideoPlayer({
     setSavedResumeSeconds(localResume);
   }, [courseSlug, partNumber]);
 
-  const persistCurrentVideoPosition = (el: HTMLVideoElement | null, forceServerSync = false) => {
-    if (!el || !courseSlug || !partNumber) return;
-    const current = Math.floor(el.currentTime || 0);
-    const total = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : durationSeconds;
-    saveLocalMediaResume(courseSlug, partNumber, 'video', current, total);
+  const persistDirectProgress = (current: number, total: number, forceServerSync: boolean) => {
+    if (!courseSlug || !partNumber) return;
+    const effectiveTotal = total > 0 ? total : durationSeconds;
+    saveLocalMediaResume(courseSlug, partNumber, 'video', current, effectiveTotal);
     setSavedResumeSeconds(current);
 
-    if (total > 0 && (forceServerSync || Math.abs(current - lastSavedVideoSecRef.current) >= 5)) {
+    if (effectiveTotal > 0 && (forceServerSync || Math.abs(current - lastSavedVideoSecRef.current) >= 5)) {
       lastSavedVideoSecRef.current = current;
-      const pct = Math.min(100, Math.max(0, Math.round((current / total) * 100)));
+      const pct = Math.min(100, Math.max(0, Math.round((current / effectiveTotal) * 100)));
       saveLessonProgress(courseSlug, partNumber, current, pct);
     }
   };
@@ -244,182 +243,189 @@ export function LessonVideoPlayer({
     );
   }
 
+  const watermarkElement = (
+    <>
+      <LessonWatermarkOverlay watermark={watermarkData ?? null} />
+      {!watermarkData && (
+        <div className="absolute top-4 start-4 z-20 pointer-events-none opacity-30 select-none text-[10px] font-mono text-white/70 bg-black/40 px-2 py-0.5 rounded backdrop-blur-xs">
+          {watermarkText} • {new Date().toISOString().slice(0, 10)}
+        </div>
+      )}
+    </>
+  );
+
+  const completionElement =
+    (isCompleted || depth >= 95) && !dismissCompletionCard ? (
+      <div className="absolute inset-0 z-35 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in-0 duration-300">
+        <div className="text-success mb-3 flex items-center justify-center">
+          <CheckCircle2 className="w-12 h-12" />
+        </div>
+
+        <Badge variant="accent" size="sm" className="mb-2 font-black">
+          {isRtl ? 'اكتمل هذا الجزء بنجاح!' : 'Part Completed!'}
+        </Badge>
+
+        <h3 className="text-lg sm:text-xl font-black text-white max-w-md">{partTitle}</h3>
+
+        {nextPart ? (
+          <div className="mt-4 p-4 rounded-xl bg-slate-900/80 border border-slate-800 max-w-sm w-full">
+            <span className="text-xs text-slate-400 block mb-1">
+              {isRtl ? 'الدرس التالي مباشرة:' : 'Next Up:'}
+            </span>
+            <p className="text-sm font-bold text-white line-clamp-1">{nextPart.title}</p>
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <Link
+                href={`/courses/${courseSlug || ''}/learn?part=${nextPart.part_number}` as any}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black transition-all flex items-center gap-2 shadow-sm"
+              >
+                <span>{isRtl ? 'الانتقال للدرس التالي' : 'Continue to Next Lesson'}</span>
+                {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDismissCompletionCard(true)}
+                className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors cursor-pointer"
+                title={isRtl ? 'إعادة المشاهدة' : 'Replay'}
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-2">
+            <h4 className="text-base font-bold text-accent">
+              {(isAr ? lessonCms?.completion_banner_title_ar : lessonCms?.completion_banner_title_en) ||
+                (isRtl
+                  ? 'تهانينا! لقد أنهيت جميع أجزاء هذه الدورة المهنية بنجاح.'
+                  : 'Congratulations! You have completed all parts of this course.')}
+            </h4>
+            <p className="text-xs sm:text-sm text-slate-300">
+              {(isAr ? lessonCms?.completion_banner_desc_ar : lessonCms?.completion_banner_desc_en) ||
+                (isRtl
+                  ? 'تم توثيق تقدمك وإصدار تذاكر السحب المؤهلة في محفظتك.'
+                  : 'Your progress has been certified and tickets recorded in your ledger.')}
+            </p>
+            <button
+              type="button"
+              onClick={() => setDismissCompletionCard(true)}
+              className="mt-3 px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+              {isRtl ? 'إغلاق' : 'Close'}
+            </button>
+          </div>
+        )}
+      </div>
+    ) : null;
+
+  const isExternalEmbed = parsedVideo.provider !== 'direct' && Boolean(parsedVideo.embedUrl);
+
   return (
     <div
       onContextMenu={(e) => e.preventDefault()}
       className="space-y-2.5 select-none"
     >
-      <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl group">
-        {/* Drifting HTML5 Canvas Anti-Piracy Watermark */}
-        <LessonWatermarkOverlay watermark={watermarkData ?? null} />
-
-        {/* Static Fallback Watermark */}
-        {!watermarkData && (
-          <div className="absolute top-4 start-4 z-20 pointer-events-none opacity-30 select-none text-[10px] font-mono text-white/70 bg-black/40 px-2 py-0.5 rounded backdrop-blur-xs">
-            {watermarkText} • {new Date().toISOString().slice(0, 10)}
-          </div>
-        )}
-
-        {parsedVideo.provider !== 'direct' && parsedVideo.embedUrl ? (
-          hasActivatedVideo ? (
-            <iframe
-              src={parsedVideo.embedUrl}
-              title={partTitle}
-              className="relative z-10 w-full h-full border-0 touch-manipulation"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-            />
-          ) : null
-        ) : (
-          <video
-            ref={videoRef}
-            src={normalizedVideoUrl}
-            controls
-            controlsList="nodownload"
-            disablePictureInPicture
-            onContextMenu={(e) => e.preventDefault()}
-            playsInline
-            preload="metadata"
-            onLoadedMetadata={() => {
-              if (videoRef.current) {
-                videoRef.current.playbackRate = playbackRate;
-                if (!hasRestoredPositionRef.current && effectiveStartSeconds > 0) {
-                  const maxSeek =
-                    Number.isFinite(videoRef.current.duration) && videoRef.current.duration > 2
-                      ? Math.max(0, videoRef.current.duration - 2)
-                      : effectiveStartSeconds;
-                  videoRef.current.currentTime = Math.min(effectiveStartSeconds, maxSeek);
-                  hasRestoredPositionRef.current = true;
-                }
-              }
-            }}
-            onTimeUpdate={() => {
-              persistCurrentVideoPosition(videoRef.current, false);
-            }}
-            onPlay={() => {
+      {!isExternalEmbed ? (
+        <DirectVideoPlayer
+          src={normalizedVideoUrl}
+          posterUrl={normalizedPosterUrl}
+          orientation={videoOrientation}
+          title={partTitle}
+          initialSeconds={effectiveStartSeconds}
+          durationFallback={durationSeconds}
+          playbackRate={playbackRate}
+          onPlaybackRateChange={handleRateChange}
+          onPlayStateChange={(playing) => {
+            setIsPlaying(playing);
+            if (playing) {
               setHasActivatedVideo(true);
-              setIsPlaying(true);
-              if (videoRef.current) {
-                videoRef.current.playbackRate = playbackRate;
-              }
-            }}
-            onPause={() => {
-              persistCurrentVideoPosition(videoRef.current, true);
-              setIsPlaying(false);
-            }}
-            onEnded={() => {
-              if (courseSlug && partNumber) {
-                saveLocalMediaResume(courseSlug, partNumber, 'video', durationSeconds, durationSeconds);
-                saveLessonProgress(courseSlug, partNumber, durationSeconds, 100);
-              }
-              setSavedResumeSeconds(0);
-              setIsPlaying(false);
-            }}
-            className="relative z-10 w-full h-full object-contain bg-black touch-manipulation"
-          />
-        )}
-
-        {!hasActivatedVideo && (
-          /* Poster Frame Overlay (Unmounts cleanly after first tap without unmounting the <video> on pause/scrub) */
+              onVideoStart?.(effectiveStartSeconds);
+            }
+          }}
+          onTimeProgress={persistDirectProgress}
+          onEnded={(total) => {
+            const finalSec = total > 0 ? total : durationSeconds;
+            if (courseSlug && partNumber) {
+              saveLocalMediaResume(courseSlug, partNumber, 'video', finalSec, finalSec);
+              saveLessonProgress(courseSlug, partNumber, finalSec, 100);
+            }
+            setSavedResumeSeconds(0);
+            setIsPlaying(false);
+          }}
+          onTokenExpired={onTokenExpired}
+          watermarkSlot={watermarkElement}
+          completionSlot={completionElement}
+        />
+      ) : (
+        <div
+          className={
+            isPortrait
+              ? 'w-full md:rounded-2xl md:bg-black md:border md:border-border-subtle md:py-4 flex items-center justify-center'
+              : 'w-full'
+          }
+        >
           <div
-            className="absolute inset-0 z-15 w-full h-full bg-slate-900 flex items-center justify-center cursor-pointer select-none touch-manipulation"
-            onClick={handleStartPlay}
+            data-orientation={videoOrientation}
+            className={
+              isPortrait
+                ? 'relative w-full aspect-[9/16] max-h-[85dvh] md:max-w-[390px] md:max-h-[80dvh] rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl group'
+                : 'relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl group'
+            }
           >
-            {/* Subtle gradient backdrop simulating real video poster */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-slate-900/80 to-slate-950 flex flex-col justify-end p-6" />
+            {watermarkElement}
 
-            {/* Centered Play Button */}
-            <button
-              type="button"
-              aria-label="Play video"
-              className="relative z-10 w-20 h-20 rounded-full bg-primary hover:bg-primary-hover text-white flex items-center justify-center shadow-xl transition-all transform group-hover:scale-105 active:scale-95"
-            >
-              <Play className="w-9 h-9 fill-current ms-0.5" />
-            </button>
-
-            {/* Bottom Video Meta Bar */}
-            <div className="absolute bottom-4 inset-x-4 z-10 flex items-center justify-between text-xs text-white">
-              <span className="font-bold drop-shadow-md truncate max-w-[70%]">
-                {partTitle}
-              </span>
-              <span className="px-2.5 py-1 rounded-md bg-black/80 font-mono text-xs tabular-nums">
-                {formatTimestamp(durationSeconds)}
-              </span>
-            </div>
-
-            {effectiveStartSeconds > 0 && (
-              <div className="absolute top-4 end-4 z-10 px-3 py-1 rounded-full bg-accent text-secondary text-xs font-black shadow-lg">
-                {locale === 'ar'
-                  ? `الاستئناف من ${formatTimestamp(effectiveStartSeconds)}`
-                  : `Resumes at ${formatTimestamp(effectiveStartSeconds)}`}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Scrimba-style Celebratory "Up Next" Overlay */}
-        {(isCompleted || depth >= 95) && !dismissCompletionCard && (
-          <div className="absolute inset-0 z-30 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in-0 duration-300">
-            <div className="text-success mb-3 flex items-center justify-center">
-              <CheckCircle2 className="w-12 h-12" />
-            </div>
-
-            <Badge variant="accent" size="sm" className="mb-2 font-black">
-              {isRtl ? 'اكتمل هذا الجزء بنجاح!' : 'Part Completed!'}
-            </Badge>
-
-            <h3 className="text-lg sm:text-xl font-black text-white max-w-md">
-              {partTitle}
-            </h3>
-
-            {nextPart ? (
-              <div className="mt-4 p-4 rounded-xl bg-slate-900/80 border border-slate-800 max-w-sm w-full">
-                <span className="text-xs text-slate-400 block mb-1">
-                  {isRtl ? 'الدرس التالي مباشرة:' : 'Next Up:'}
-                </span>
-                <p className="text-sm font-bold text-white line-clamp-1">
-                  {nextPart.title}
-                </p>
-                <div className="mt-3 flex items-center justify-center gap-2">
-                  <Link
-                    href={`/courses/${courseSlug || ''}/learn?part=${nextPart.part_number}` as any}
-                    className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black transition-all flex items-center gap-2 shadow-sm"
-                  >
-                    <span>{isRtl ? 'الانتقال للدرس التالي' : 'Continue to Next Lesson'}</span>
-                    {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setDismissCompletionCard(true)}
-                    className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors"
-                    title={isRtl ? 'إعادة المشاهدة' : 'Replay'}
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+            {hasActivatedVideo ? (
+              <iframe
+                src={parsedVideo.embedUrl}
+                title={partTitle}
+                className="relative z-10 w-full h-full border-0 touch-manipulation"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
             ) : (
-              <div className="mt-4 space-y-2">
-                <h4 className="text-base font-bold text-accent">
-                  {(isAr ? lessonCms?.completion_banner_title_ar : lessonCms?.completion_banner_title_en) ||
-                    (isRtl ? 'تهانينا! لقد أنهيت جميع أجزاء هذه الدورة المهنية بنجاح.' : 'Congratulations! You have completed all parts of this course.')}
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  {(isAr ? lessonCms?.completion_banner_desc_ar : lessonCms?.completion_banner_desc_en) ||
-                    (isRtl ? 'تم توثيق تقدمك وإصدار تذاكر السحب المؤهلة في محفظتك.' : 'Your progress has been certified and tickets recorded in your ledger.')}
-                </p>
+              <div
+                className="absolute inset-0 z-15 w-full h-full bg-slate-900 flex items-center justify-center cursor-pointer select-none touch-manipulation"
+                onClick={handleStartPlay}
+              >
+                {normalizedPosterUrl ? (
+                  <AppImage
+                    src={normalizedPosterUrl}
+                    alt={partTitle}
+                    className="absolute inset-0 w-full h-full object-contain bg-black"
+                  />
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-slate-900/80 to-slate-950" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
+
                 <button
                   type="button"
-                  onClick={() => setDismissCompletionCard(true)}
-                  className="mt-3 px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-700 transition-colors cursor-pointer"
+                  aria-label="Play video"
+                  className="relative z-10 w-20 h-20 rounded-full bg-primary hover:bg-primary-hover text-white flex items-center justify-center shadow-xl transition-all transform group-hover:scale-105 active:scale-95 cursor-pointer"
                 >
-                  {isRtl ? 'إغلاق' : 'Close'}
+                  <Play className="w-9 h-9 fill-current ms-0.5" />
                 </button>
+
+                <div className="absolute bottom-4 inset-x-4 z-10 flex items-center justify-between text-xs text-white">
+                  <span className="font-bold drop-shadow-md truncate max-w-[70%]">{partTitle}</span>
+                  <bdi dir="ltr" className="px-2.5 py-1 rounded-md bg-black/80 font-mono text-xs tabular-nums">
+                    {formatTimestamp(durationSeconds)}
+                  </bdi>
+                </div>
+
+                {effectiveStartSeconds > 0 && (
+                  <div className="absolute top-4 end-4 z-10 px-3 py-1 rounded-full bg-accent text-secondary text-xs font-black shadow-lg">
+                    {locale === 'ar'
+                      ? `الاستئناف من ${formatTimestamp(effectiveStartSeconds)}`
+                      : `Resumes at ${formatTimestamp(effectiveStartSeconds)}`}
+                  </div>
+                )}
               </div>
             )}
+
+            {completionElement}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Video Playback Speed Controls Bar (1x, 1.25x, 1.5x, 2x) */}
       <div

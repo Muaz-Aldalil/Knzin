@@ -36,6 +36,20 @@ class CoursePartResource extends JsonResource
         $hasAudio = in_array('audio', $types, true);
         $hasPdf = in_array('pdf', $types, true);
 
+        $lessonSections = is_array($this->lesson_sections) ? $this->lesson_sections : null;
+        if ($lessonSections !== null && !$isAdminRoute && isset($lessonSections['resources']) && is_array($lessonSections['resources'])) {
+            $lessonSections['resources'] = array_values(array_map(
+                static function ($item) {
+                    if (!is_array($item)) {
+                        return $item;
+                    }
+                    $item['url'] = null;
+                    return $item;
+                },
+                $lessonSections['resources']
+            ));
+        }
+
         return [
             'id' => $this->id,
             'course_id' => $this->course_id,
@@ -57,12 +71,17 @@ class CoursePartResource extends JsonResource
             'is_unlocked' => $isUnlocked,
             'is_active' => (bool) $this->is_active,
             'video_url' => ($isAdminRoute || ($isUnlocked && $hasVideo)) ? $this->video_url : null,
+            'video_orientation' => in_array($this->video_orientation, ['landscape', 'portrait'], true)
+                ? $this->video_orientation
+                : 'landscape',
+            'video_poster_url' => $this->video_poster_url,
             'audio_url' => ($isAdminRoute || ($isUnlocked && $hasAudio)) ? $this->audio_url : null,
             'audio_title_ar' => $this->audio_title_ar ?? $this->title_ar,
             'audio_title_en' => $this->audio_title_en ?? $this->title_en,
             'pdf_url' => ($isAdminRoute || ($isUnlocked && $hasPdf)) ? $this->pdf_url : null,
             'pdf_title_ar' => $this->pdf_title_ar,
             'pdf_title_en' => $this->pdf_title_en,
+            'lesson_sections' => $lessonSections,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

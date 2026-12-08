@@ -54,6 +54,7 @@ class Course extends Model
         'display_price_label',
         'is_active',
         'outcomes',
+        'section_settings',
         'curriculum_summary_ar',
         'curriculum_summary_en',
         'content_version',
@@ -76,6 +77,7 @@ class Course extends Model
             'is_active' => 'boolean',
             'categories' => 'array',
             'outcomes' => 'array',
+            'section_settings' => 'array',
             'content_version' => 'integer',
         ];
     }

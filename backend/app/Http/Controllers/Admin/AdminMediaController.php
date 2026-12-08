@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\ApiController;
 use App\Models\UploadedMediaAsset;
+use App\Services\Mp4FastStartService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -336,9 +337,13 @@ class AdminMediaController extends ApiController
         $path = "{$folder}/{$filename}";
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
+        $storedAbsPath = Storage::disk('public')->path($path);
+        if (in_array($extension, ['m4a', 'mp4', 'm4v', 'mov'], true)) {
+            app(Mp4FastStartService::class)->relocateMoovToFront($storedAbsPath);
+        }
         UploadedMediaAsset::persistFromFile(
             $path,
-            (string) $realPath,
+            is_file($storedAbsPath) ? $storedAbsPath : (string) $realPath,
             (string) ($file->getMimeType() ?: 'audio/mpeg'),
             $file->getClientOriginalName()
         );
@@ -487,9 +492,13 @@ class AdminMediaController extends ApiController
         $path = "{$folder}/{$filename}";
 
         Storage::disk('public')->putFileAs($folder, $file, $filename);
+        $storedAbsPath = Storage::disk('public')->path($path);
+        if (in_array($extension, ['mp4', 'm4v', 'mov'], true)) {
+            app(Mp4FastStartService::class)->relocateMoovToFront($storedAbsPath);
+        }
         UploadedMediaAsset::persistFromFile(
             $path,
-            (string) $realPath,
+            is_file($storedAbsPath) ? $storedAbsPath : (string) $realPath,
             $detectedMime ?: 'video/' . $extension,
             $file->getClientOriginalName()
         );

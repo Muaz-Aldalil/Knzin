@@ -27,6 +27,7 @@ class CoursePart extends Model
         'resource_types' => '["video","pdf"]',
         'is_active' => true,
         'is_free' => false,
+        'video_orientation' => 'landscape',
     ];
 
     /**
@@ -50,12 +51,15 @@ class CoursePart extends Model
         'is_active',
         'is_free',
         'video_url',
+        'video_orientation',
+        'video_poster_url',
         'pdf_url',
         'pdf_title_ar',
         'pdf_title_en',
         'audio_url',
         'audio_title_ar',
         'audio_title_en',
+        'lesson_sections',
     ];
 
     /**
@@ -70,6 +74,7 @@ class CoursePart extends Model
             'part_price_cents' => 'integer',
             'part_promotional_tickets' => 'integer',
             'resource_types' => 'array',
+            'lesson_sections' => 'array',
             'is_active' => 'boolean',
             'is_free' => 'boolean',
         ];

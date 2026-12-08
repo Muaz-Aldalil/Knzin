@@ -13,6 +13,7 @@ import {
   CourseFiltersSelector,
   mergePendingCourseFilters,
 } from '@/components/admin/courses/CourseFiltersSelector';
+import { CourseCoverVideoCapture } from '@/components/admin/courses/CourseCoverVideoCapture';
 import {
   BookOpen,
   ArrowRight,
@@ -32,10 +33,11 @@ import {
   HelpCircle,
   Eye,
   EyeOff,
+  Film,
 } from 'lucide-react';
 import CourseCard from '@/components/catalog/CourseCard';
 import { normalizeImageUrl } from '@/lib/image';
-import { uploadAdminImage } from '@/lib/api/media';
+import { uploadAdminImage, validateLocalImageFile } from '@/lib/api/media';
 import { isSafeMediaUrl, sanitizeMediaUrl, validateMediaUrlInput } from '@/lib/safe-url';
 
 export default function CreateCoursePage() {
@@ -57,21 +59,18 @@ export default function CreateCoursePage() {
   const [previewError, setPreviewError] = useState(false);
   const [isCardPreviewOpen, setIsCardPreviewOpen] = useState(false);
 
-  // Local image upload state
+  // Local image upload & video-frame cover capture state
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isCoverVideoCaptureOpen, setIsCoverVideoCaptureOpen] = useState(false);
 
   const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      showWarning(isAr ? 'يرجى اختيار ملف صورة صالح (PNG, JPG, WebP).' : 'Please select a valid image file (PNG, JPG, WebP).');
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      showWarning(isAr ? 'حجم الصورة كبير جداً. الحد الأقصى هو 10 ميغابايت.' : 'Image file is too large. Max size is 10MB.');
+    const validation = validateLocalImageFile(file, isAr);
+    if (!validation.valid) {
+      showWarning(validation.error || (isAr ? 'يرجى اختيار ملف صورة صالح.' : 'Please select a valid image file.'));
       return;
     }
 
@@ -389,8 +388,8 @@ export default function CreateCoursePage() {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[200px]">
                     <input
                       type="text"
                       inputMode="url"
@@ -427,7 +426,7 @@ export default function CreateCoursePage() {
                     type="file"
                     ref={fileInputRef}
                     onChange={handleImageFileSelect}
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                    accept="image/*"
                     className="hidden"
                   />
 
@@ -435,6 +434,7 @@ export default function CreateCoursePage() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isUploadingImage}
+                    data-testid="upload-course-cover-btn"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50"
                     title={isAr ? 'رفع صورة من جهازك المحلي' : 'Upload image from local device'}
                   >
@@ -450,7 +450,40 @@ export default function CreateCoursePage() {
                       </>
                     )}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsCoverVideoCaptureOpen((prev) => !prev)}
+                    data-testid="open-cover-video-capture-btn"
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs ${
+                      isCoverVideoCaptureOpen
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-surface-elevated hover:bg-surface-elevated/80 border-border-subtle text-content-primary hover:text-primary'
+                    }`}
+                    title={isAr ? 'استخراج غلاف من ملف فيديو على جهازك' : 'Auto-cut or capture cover from a local video'}
+                  >
+                    <Film className={`w-4 h-4 ${isCoverVideoCaptureOpen ? 'text-white' : 'text-primary'}`} />
+                    <span>{isAr ? 'من فيديو' : 'From Video'}</span>
+                  </button>
                 </div>
+
+                {isCoverVideoCaptureOpen && (
+                  <CourseCoverVideoCapture
+                    isAr={isAr}
+                    onCoverCaptured={(url) => {
+                      setCoverImageUrl(url);
+                      setCoverImageError(null);
+                      setPreviewError(false);
+                      showSuccess(
+                        isAr
+                          ? 'تم استخراج صورة الغلاف من الفيديو بنجاح.'
+                          : 'Course cover frame extracted from video successfully.'
+                      );
+                    }}
+                    onClose={() => setIsCoverVideoCaptureOpen(false)}
+                    onNotifyError={(err, fallback) => showError(err, undefined, fallback)}
+                  />
+                )}
 
                 {coverImageError && (
                   <div className="mt-1.5 flex items-center gap-1.5 text-xs text-rose-400">

@@ -15,6 +15,18 @@ import {
   mergePendingCourseFilters,
 } from '@/components/admin/courses/CourseFiltersSelector';
 import {
+  VideoPosterPicker,
+  analyzeLocalVideoAndCaptureFrame,
+} from '@/components/admin/courses/VideoPosterPicker';
+import { CourseSectionsEditor } from '@/components/admin/courses/CourseSectionsEditor';
+import { PartLessonSectionsOverride } from '@/components/admin/courses/PartLessonSectionsOverride';
+import { CourseCoverVideoCapture } from '@/components/admin/courses/CourseCoverVideoCapture';
+import type {
+  CourseSectionSettings,
+  PartLessonSections,
+  VideoOrientation,
+} from '@/types/course-sections';
+import {
   BookOpen,
   ArrowRight,
   ArrowLeft,
@@ -47,6 +59,8 @@ import {
   HelpCircle,
   Eye,
   EyeOff,
+  Sliders,
+  Film,
 } from 'lucide-react';
 import CourseCard from '@/components/catalog/CourseCard';
 import { normalizeImageUrl } from '@/lib/image';
@@ -55,6 +69,7 @@ import {
   uploadAdminImage,
   uploadAdminPdf,
   uploadAdminVideo,
+  validateLocalImageFile,
   validateLocalVideoFile,
 } from '@/lib/api/media';
 import { isSafeMediaUrl, sanitizeMediaUrl, validateMediaUrlInput } from '@/lib/safe-url';
@@ -91,7 +106,7 @@ export default function CourseDetailPage() {
     isReorderingParts,
   } = useAdminCourseDetail(id);
 
-  const [activeTab, setActiveTab] = useState<'general' | 'content' | 'outcomes' | 'parts'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'content' | 'outcomes' | 'sections' | 'parts'>('general');
 
   // Form states for General Info & Pricing
   const [titleAr, setTitleAr] = useState('');
@@ -110,21 +125,35 @@ export default function CourseDetailPage() {
   const [salesBaseCount, setSalesBaseCount] = useState('0');
   const [salesBaseCountError, setSalesBaseCountError] = useState<string | null>(null);
 
-  // Local image upload state
+  // Local image upload & video-frame cover capture state
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isCoverVideoCaptureOpen, setIsCoverVideoCaptureOpen] = useState(false);
+
+  const persistCourseCoverUrl = async (uploadedUrl: string, successAr: string, successEn: string) => {
+    setCoverImageUrl(uploadedUrl);
+    setCoverImageError(null);
+    setPreviewError(false);
+    try {
+      await updateCourse({ cover_image_url: uploadedUrl });
+      showSuccess(isAr ? successAr : successEn);
+    } catch (saveErr: any) {
+      console.error(saveErr);
+      showWarning(
+        isAr
+          ? 'تم رفع الصورة. اضغط على "حفظ المعلومات الأساسية" لتثبيتها في الدورة.'
+          : 'Image uploaded. Click "Save General Info" to persist it on the course.'
+      );
+    }
+  };
 
   const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      showWarning(isAr ? 'يرجى اختيار ملف صورة صالح (PNG, JPG, WebP).' : 'Please select a valid image file (PNG, JPG, WebP).');
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      showWarning(isAr ? 'حجم الصورة كبير جداً. الحد الأقصى هو 10 ميغابايت.' : 'Image file is too large. Max size is 10MB.');
+    const validation = validateLocalImageFile(file, isAr);
+    if (!validation.valid) {
+      showWarning(validation.error || (isAr ? 'يرجى اختيار ملف صورة صالح.' : 'Please select a valid image file.'));
       return;
     }
 
@@ -132,10 +161,11 @@ export default function CourseDetailPage() {
     try {
       const data = await uploadAdminImage(file, 'courses');
       if (data?.url) {
-        setCoverImageUrl(data.url);
-        setCoverImageError(null);
-        setPreviewError(false);
-        showSuccess(isAr ? 'تم رفع صورة الغلاف بنجاح.' : 'Cover image uploaded successfully.');
+        await persistCourseCoverUrl(
+          data.url,
+          'تم رفع وحفظ صورة الغلاف للدورة بنجاح.',
+          'Cover image uploaded and saved to course.'
+        );
       }
     } catch (err: any) {
       console.error(err);
@@ -154,8 +184,13 @@ export default function CourseDetailPage() {
   const [curriculumSummaryAr, setCurriculumSummaryAr] = useState('');
   const [curriculumSummaryEn, setCurriculumSummaryEn] = useState('');
 
-  // Outcomes builder
+  // Outcomes builder + visibility & custom heading
   const [outcomes, setOutcomes] = useState<OutcomeItem[]>([]);
+  const [outcomesEnabled, setOutcomesEnabled] = useState(true);
+  const [outcomesTitleAr, setOutcomesTitleAr] = useState('');
+  const [outcomesTitleEn, setOutcomesTitleEn] = useState('');
+  const [outcomesSubtitleAr, setOutcomesSubtitleAr] = useState('');
+  const [outcomesSubtitleEn, setOutcomesSubtitleEn] = useState('');
 
   // Part modal states
   const [isPartModalOpen, setIsPartModalOpen] = useState(false);
@@ -167,6 +202,11 @@ export default function CourseDetailPage() {
   const [partDuration, setPartDuration] = useState('45');
   const [partIsFree, setPartIsFree] = useState(false);
   const [partVideoUrl, setPartVideoUrl] = useState('');
+  const [partVideoOrientation, setPartVideoOrientation] = useState<VideoOrientation>('landscape');
+  const [partAutoOrientation, setPartAutoOrientation] = useState<VideoOrientation | null>(null);
+  const [partVideoPosterUrl, setPartVideoPosterUrl] = useState('');
+  const [partLocalVideoFile, setPartLocalVideoFile] = useState<File | null>(null);
+  const [partLessonSections, setPartLessonSections] = useState<PartLessonSections | null>(null);
   const [partAudioUrl, setPartAudioUrl] = useState('');
   const [partAudioTitleAr, setPartAudioTitleAr] = useState('');
   const [partAudioTitleEn, setPartAudioTitleEn] = useState('');
@@ -251,6 +291,11 @@ export default function CourseDetailPage() {
       } else {
         setOutcomes([]);
       }
+      setOutcomesEnabled(course.section_settings?.outcomes?.enabled ?? true);
+      setOutcomesTitleAr(course.section_settings?.outcomes?.title_ar || '');
+      setOutcomesTitleEn(course.section_settings?.outcomes?.title_en || '');
+      setOutcomesSubtitleAr(course.section_settings?.outcomes?.subtitle_ar || '');
+      setOutcomesSubtitleEn(course.section_settings?.outcomes?.subtitle_en || '');
     }
   }, [course]);
 
@@ -345,7 +390,7 @@ export default function CourseDetailPage() {
         category_ar: finalCategories[0]?.name_ar || null,
         category_en: finalCategories[0]?.name_en || null,
         categories: finalCategories,
-        cover_image_url: coverImageUrl.trim() || undefined,
+        cover_image_url: coverImageUrl.trim(),
         bundle_price_cents: priceCents,
         bundle_promotional_tickets: parseInt(promotionalTickets, 10) || 15,
         sales_base_count: resolvedSalesBase.count,
@@ -377,13 +422,36 @@ export default function CourseDetailPage() {
   const handleSaveOutcomes = async () => {
     const valid = outcomes.filter((o) => o.title_ar.trim() || o.title_en.trim() || o.desc_ar.trim() || o.desc_en.trim());
     try {
+      const nextSectionSettings: CourseSectionSettings = {
+        ...(course?.section_settings ?? {}),
+        outcomes: {
+          enabled: outcomesEnabled,
+          title_ar: outcomesTitleAr.trim() || null,
+          title_en: outcomesTitleEn.trim() || null,
+          subtitle_ar: outcomesSubtitleAr.trim() || null,
+          subtitle_en: outcomesSubtitleEn.trim() || null,
+        },
+      };
       await updateCourse({
         outcomes: valid.length > 0 ? valid : [],
+        section_settings: nextSectionSettings,
       });
-      showSuccess(isAr ? 'تم حفظ مخرجات المنهاج ("ما ستتقنه") بنجاح.' : 'Learning outcomes saved successfully.');
+      showSuccess(isAr ? 'تم حفظ إعدادات ومخرجات المنهاج ("ما ستتقنه") بنجاح.' : 'Learning outcomes & visibility saved successfully.');
     } catch (err: any) {
       console.error(err);
       showError(err, undefined, isAr ? 'تعذّر حفظ المخرجات.' : 'Failed to save outcomes.');
+    }
+  };
+
+  const handleSaveCourseSections = async (nextSettings: CourseSectionSettings) => {
+    try {
+      await updateCourse({
+        section_settings: nextSettings,
+      });
+      showSuccess(isAr ? 'تم حفظ إعدادات ومحتوى أقسام الدرس بنجاح.' : 'Lesson sections configuration saved successfully.');
+    } catch (err: any) {
+      console.error(err);
+      showError(err, undefined, isAr ? 'تعذّر حفظ أقسام الدرس.' : 'Failed to save lesson sections.');
     }
   };
 
@@ -428,14 +496,43 @@ export default function CourseDetailPage() {
     }
 
     setIsUploadingVideo(true);
+    setPartLocalVideoFile(file);
     try {
-      const data = await uploadAdminVideo(file);
-      const uploadedPath = data?.relative_url || data?.url;
+      const [uploadRes, analysis] = await Promise.all([
+        uploadAdminVideo(file),
+        analyzeLocalVideoAndCaptureFrame(file),
+      ]);
+      const uploadedPath = uploadRes?.relative_url || uploadRes?.url;
       if (uploadedPath) {
         setPartVideoUrl(uploadedPath);
         setPartVideoEnabled(true);
         setPartVideoUrlError(null);
-        showSuccess(isAr ? 'تم رفع الفيديو بنجاح.' : 'Video uploaded successfully.');
+
+        if (analysis.width > 0 && analysis.height > 0) {
+          setPartVideoOrientation(analysis.orientation);
+          setPartAutoOrientation(analysis.orientation);
+        }
+
+        if (analysis.posterFile) {
+          try {
+            const posterRes = await uploadAdminImage(analysis.posterFile, 'courses');
+            if (posterRes?.url) {
+              setPartVideoPosterUrl(posterRes.url);
+            }
+          } catch {
+            // Non-blocking: admin can still pick or upload a cover image manually
+          }
+        }
+
+        showSuccess(
+          analysis.posterFile
+            ? isAr
+              ? 'تم رفع الفيديو والتقاط صورة الإطار واكتشاف الاتجاه تلقائياً.'
+              : 'Video uploaded with automatic cover frame and orientation detection.'
+            : isAr
+              ? 'تم رفع الفيديو بنجاح.'
+              : 'Video uploaded successfully.'
+        );
       }
     } catch (err: any) {
       console.error(err);
@@ -450,6 +547,9 @@ export default function CourseDetailPage() {
 
   const handleRemoveVideo = () => {
     setPartVideoUrl('');
+    setPartVideoPosterUrl('');
+    setPartLocalVideoFile(null);
+    setPartAutoOrientation(null);
     setPartVideoUrlError(null);
     if (videoFileInputRef.current) {
       videoFileInputRef.current.value = '';
@@ -588,6 +688,11 @@ export default function CourseDetailPage() {
     setPartAudioEnabled(true);
     setPartPdfEnabled(true);
     setPartVideoUrl('');
+    setPartVideoOrientation('landscape');
+    setPartAutoOrientation(null);
+    setPartVideoPosterUrl('');
+    setPartLocalVideoFile(null);
+    setPartLessonSections(null);
     setPartAudioUrl('');
     setPartAudioTitleAr('');
     setPartAudioTitleEn('');
@@ -619,6 +724,11 @@ export default function CourseDetailPage() {
     setPartAudioEnabled(types.includes('audio'));
     setPartPdfEnabled(types.includes('pdf'));
     setPartVideoUrl(part.video_url || '');
+    setPartVideoOrientation(part.video_orientation === 'portrait' ? 'portrait' : 'landscape');
+    setPartAutoOrientation(null);
+    setPartVideoPosterUrl(part.video_poster_url || '');
+    setPartLocalVideoFile(null);
+    setPartLessonSections(part.lesson_sections ?? null);
     setPartAudioUrl(part.audio_url || '');
     setPartAudioTitleAr(part.audio_title_ar || '');
     setPartAudioTitleEn(part.audio_title_en || '');
@@ -689,12 +799,15 @@ export default function CourseDetailPage() {
       is_free: partIsFree,
       resource_types: resourceTypes,
       video_url: partVideoUrl.trim() || null,
+      video_orientation: partVideoOrientation,
+      video_poster_url: partVideoPosterUrl.trim() || null,
       audio_url: partAudioUrl.trim() || null,
       audio_title_ar: partAudioTitleAr.trim() || null,
       audio_title_en: partAudioTitleEn.trim() || null,
       pdf_url: partPdfUrl.trim() || null,
       pdf_title_ar: partPdfTitleAr.trim() || null,
       pdf_title_en: partPdfTitleEn.trim() || null,
+      lesson_sections: partLessonSections,
       part_promotional_tickets: parseInt(partTickets, 10) || 1,
     };
 
@@ -962,6 +1075,7 @@ export default function CourseDetailPage() {
             { id: 'general', labelAr: 'المعلومات والتسعير', labelEn: 'General & Pricing', icon: DollarSign },
             { id: 'content', labelAr: 'الوصف ومنهاج التعلم', labelEn: 'Description & Curriculum', icon: BookOpen },
             { id: 'outcomes', labelAr: 'ما ستتقنه (المخرجات)', labelEn: 'What You Will Master', icon: Sparkles },
+            { id: 'sections', labelAr: 'أقسام الدرس والمرفقات', labelEn: 'Lesson Sections', icon: Sliders },
             {
               id: 'parts',
               labelAr: `الأجزاء والدروس (${course.parts?.length || 0})`,
@@ -1047,8 +1161,8 @@ export default function CourseDetailPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[200px]">
                       <input
                         type="text"
                         inputMode="url"
@@ -1085,7 +1199,7 @@ export default function CourseDetailPage() {
                       type="file"
                       ref={fileInputRef}
                       onChange={handleImageFileSelect}
-                      accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                      accept="image/*"
                       className="hidden"
                     />
 
@@ -1093,6 +1207,7 @@ export default function CourseDetailPage() {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isUploadingImage}
+                      data-testid="upload-course-cover-btn"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-content-primary hover:text-primary transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50"
                       title={isAr ? 'رفع صورة من جهازك المحلي' : 'Upload image from local device'}
                     >
@@ -1108,7 +1223,45 @@ export default function CourseDetailPage() {
                         </>
                       )}
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsCoverVideoCaptureOpen((prev) => !prev)}
+                      data-testid="open-cover-video-capture-btn"
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs ${
+                        isCoverVideoCaptureOpen
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-surface-elevated hover:bg-surface-elevated/80 border-border-subtle text-content-primary hover:text-primary'
+                      }`}
+                      title={isAr ? 'استخراج صورة الغلاف تلقائياً أو يدوياً من فيديو الدورة' : 'Auto-cut or capture cover from a video'}
+                    >
+                      <Film className={`w-4 h-4 ${isCoverVideoCaptureOpen ? 'text-white' : 'text-primary'}`} />
+                      <span>{isAr ? 'من فيديو' : 'From Video'}</span>
+                    </button>
                   </div>
+
+                  {isCoverVideoCaptureOpen && (
+                    <CourseCoverVideoCapture
+                      isAr={isAr}
+                      partVideos={(course?.parts || [])
+                        .filter((p) => Boolean(p.video_url))
+                        .map((p) => ({
+                          id: p.id,
+                          partNumber: p.part_number,
+                          label: (isAr ? p.title_ar : p.title_en) || p.title_ar || p.title_en,
+                          videoUrl: p.video_url || '',
+                        }))}
+                      onCoverCaptured={(url) =>
+                        persistCourseCoverUrl(
+                          url,
+                          'تم استخراج وحفظ صورة غلاف الدورة من الفيديو بنجاح.',
+                          'Course cover extracted from video and saved.'
+                        )
+                      }
+                      onClose={() => setIsCoverVideoCaptureOpen(false)}
+                      onNotifyError={(err, fallback) => showError(err, undefined, fallback)}
+                    />
+                  )}
 
                   {coverImageError && (
                     <div className="mt-1.5 flex items-center gap-1.5 text-xs text-rose-400">
@@ -1407,7 +1560,7 @@ export default function CourseDetailPage() {
         {activeTab === 'outcomes' && (
           <div className="space-y-6">
             <div className="bg-surface-card border border-border-subtle rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-subtle">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-primary" />
                   <div>
@@ -1416,21 +1569,74 @@ export default function CourseDetailPage() {
                     </h2>
                     <p className="text-xs text-content-muted mt-0.5">
                       {isAr
-                        ? 'تظهر هذه المخرجات في صفحة تفاصيل الدورة كبطاقات مهارات عملية موجهة للمتعلم.'
-                        : 'These outcomes render on the course details page as vocational skill cards.'}
+                        ? 'يمكنك إظهار أو إخفاء هذا القسم للمستخدمين وتعديل عنوانه ومخرجاته لكل دورة.'
+                        : 'Show or hide this section for learners and customize its heading and outcomes per course.'}
                     </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddOutcome}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'إضافة مخرج' : 'Add Outcome'}</span>
-                </button>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <label className="min-h-10 inline-flex items-center gap-2 cursor-pointer">
+                    <span className={`text-xs font-bold ${outcomesEnabled ? 'text-emerald-400' : 'text-content-muted'}`}>
+                      {outcomesEnabled ? (isAr ? 'القسم مفعّل' : 'Section Visible') : isAr ? 'القسم مخفي' : 'Section Hidden'}
+                    </span>
+                    <span className="relative inline-flex items-center">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-checked={outcomesEnabled}
+                        data-testid="toggle-course-outcomes"
+                        checked={outcomesEnabled}
+                        onChange={(e) => setOutcomesEnabled(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <span className="w-10 h-6 bg-surface-secondary rounded-full border border-border-subtle peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[3px] after:start-[3px] after:w-[18px] after:h-[18px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4" />
+                    </span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={handleAddOutcome}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-xs font-bold text-primary transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'إضافة مخرج' : 'Add Outcome'}</span>
+                  </button>
+                </div>
               </div>
+
+              {outcomesEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2">
+                  <input
+                    type="text"
+                    value={outcomesTitleAr}
+                    onChange={(e) => setOutcomesTitleAr(e.target.value)}
+                    placeholder={isAr ? 'عنوان القسم بالعربية (اختياري)' : 'Section Heading (AR — optional)'}
+                    className="w-full px-3 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-xs text-content-primary"
+                  />
+                  <input
+                    type="text"
+                    value={outcomesTitleEn}
+                    onChange={(e) => setOutcomesTitleEn(e.target.value)}
+                    placeholder="Section Heading (EN — optional)"
+                    className="w-full px-3 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-xs text-content-primary"
+                  />
+                  <input
+                    type="text"
+                    value={outcomesSubtitleAr}
+                    onChange={(e) => setOutcomesSubtitleAr(e.target.value)}
+                    placeholder={isAr ? 'وصف القسم الفرعي بالعربية (اختياري)' : 'Section Subtitle (AR — optional)'}
+                    className="w-full px-3 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-xs text-content-primary"
+                  />
+                  <input
+                    type="text"
+                    value={outcomesSubtitleEn}
+                    onChange={(e) => setOutcomesSubtitleEn(e.target.value)}
+                    placeholder="Section Subtitle (EN — optional)"
+                    className="w-full px-3 py-2 bg-surface-elevated border border-border-subtle rounded-xl text-xs text-content-primary"
+                  />
+                </div>
+              )}
 
               {outcomes.length === 0 ? (
                 <div className="text-center py-8 px-4 border border-dashed border-border-subtle rounded-xl bg-surface-elevated/30 space-y-2">
@@ -1542,6 +1748,19 @@ export default function CourseDetailPage() {
               </button>
             </div>
           </div>
+        )}
+
+        {/* TAB 5: Course-Level Lesson Sections & Attachments */}
+        {activeTab === 'sections' && (
+          <CourseSectionsEditor
+            isAr={isAr}
+            initialSettings={course.section_settings}
+            isSaving={isUpdating}
+            onSave={handleSaveCourseSections}
+            onNotifySuccess={showSuccess}
+            onNotifyWarning={showWarning}
+            onNotifyError={(err, fallback) => showError(err, undefined, fallback)}
+          />
         )}
 
         {/* TAB 4: Modular Parts & Lessons */}
@@ -1714,8 +1933,16 @@ export default function CourseDetailPage() {
                                   <Video className="w-3.5 h-3.5" />
                                   <span>
                                     {part.video_url
-                                      ? (isAr ? 'فيديو مفعّل' : 'Video active')
-                                      : (isAr ? 'الفيديو الافتراضي' : 'Default video')}
+                                      ? part.video_orientation === 'portrait'
+                                        ? isAr
+                                          ? 'فيديو ريلز عمودي (9:16)'
+                                          : 'Reel video (9:16)'
+                                        : isAr
+                                          ? 'فيديو أفقي مفعّل (16:9)'
+                                          : 'Video active (16:9)'
+                                      : isAr
+                                        ? 'الفيديو الافتراضي'
+                                        : 'Default video'}
                                   </span>
                                 </span>
                               ) : (
@@ -2074,6 +2301,21 @@ export default function CourseDetailPage() {
                         : 'URL is preserved even when video is disabled, and will be restored immediately when re-enabled.'}
                     </span>
                   </div>
+
+                  {/* Video Orientation (16:9 vs Reel 9:16) & Cover Frame Picker */}
+                  <VideoPosterPicker
+                    isAr={isAr}
+                    videoUrl={partVideoUrl}
+                    localVideoFile={partLocalVideoFile}
+                    orientation={partVideoOrientation}
+                    autoDetectedOrientation={partAutoOrientation}
+                    posterUrl={partVideoPosterUrl}
+                    onChangeOrientation={setPartVideoOrientation}
+                    onChangePosterUrl={setPartVideoPosterUrl}
+                    onNotifySuccess={showSuccess}
+                    onNotifyWarning={showWarning}
+                    onNotifyError={(err, fallback) => showError(err, undefined, fallback)}
+                  />
                 </div>
 
                 {/* Audio Resource, Independent Toggle & Local Upload */}
@@ -2350,6 +2592,16 @@ export default function CourseDetailPage() {
                     )}
                   </div>
                 </div>
+
+                {/* Per-Part Lesson Sections Override (Summary / Examination List / Attached Files / Notes) */}
+                <PartLessonSectionsOverride
+                  isAr={isAr}
+                  value={partLessonSections}
+                  onChange={setPartLessonSections}
+                  onNotifySuccess={showSuccess}
+                  onNotifyWarning={showWarning}
+                  onNotifyError={(err, fallback) => showError(err, undefined, fallback)}
+                />
 
                 {/* Modal Buttons */}
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-subtle">

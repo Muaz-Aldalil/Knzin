@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { AdminCourse, AdminCourseFilterTab, AdminCoursePart, CourseCategoryEntry, OutcomeItem } from '@/types/admin';
+import { CourseSectionSettings, PartLessonSections, VideoOrientation } from '@/types/course-sections';
 
 export interface AdminCourseListResponse {
   items: AdminCourse[];
@@ -38,6 +39,7 @@ export interface CreateCoursePayload {
   curriculum_summary_ar?: string;
   curriculum_summary_en?: string;
   outcomes?: OutcomeItem[];
+  section_settings?: CourseSectionSettings | null;
 }
 
 export interface UpdateCoursePayload {
@@ -59,6 +61,7 @@ export interface UpdateCoursePayload {
   curriculum_summary_ar?: string;
   curriculum_summary_en?: string;
   outcomes?: OutcomeItem[] | null;
+  section_settings?: CourseSectionSettings | null;
 }
 
 export interface CreateCoursePartPayload {
@@ -75,6 +78,9 @@ export interface CreateCoursePartPayload {
   resource_types?: string[];
   video_url?: string | null;
   video_storage_path?: string | null;
+  video_orientation?: VideoOrientation;
+  video_poster_url?: string | null;
+  lesson_sections?: PartLessonSections | null;
   audio_url?: string | null;
   audio_storage_path?: string | null;
   audio_title_ar?: string | null;
@@ -101,6 +107,9 @@ export interface UpdateCoursePartPayload {
   resource_types?: string[];
   video_url?: string | null;
   video_storage_path?: string | null;
+  video_orientation?: VideoOrientation;
+  video_poster_url?: string | null;
+  lesson_sections?: PartLessonSections | null;
   audio_url?: string | null;
   audio_storage_path?: string | null;
   audio_title_ar?: string | null;

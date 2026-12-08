@@ -4,10 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { CourseData } from '@/components/catalog/CourseCard';
 import { CoursePartData } from '@/components/catalog/CoursePartList';
+import type { CourseSectionSettings } from '@/types/course-sections';
 
 export interface DetailedCourse extends CourseData {
   parts: CoursePartData[];
-  outcomes?: any[];
+  outcomes?: any[] | null;
+  section_settings?: CourseSectionSettings | null;
   curriculum_summary_ar?: string | null;
   curriculum_summary_en?: string | null;
 }

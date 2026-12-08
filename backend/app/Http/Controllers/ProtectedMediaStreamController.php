@@ -53,6 +53,17 @@ class ProtectedMediaStreamController extends Controller
                 'ts' => 'video/mp2t',
             ];
             $headers['Content-Type'] = $videoMimes[$ext] ?? 'video/mp4';
+            $headers['Accept-Ranges'] = 'bytes';
+            $headers['X-Accel-Buffering'] = 'no';
+
+            if ($accelResponse = $this->buildXAccelRedirectResponse($relPath, $headers)) {
+                return $accelResponse;
+            }
+
+            $absolutePath = Storage::disk('public')->path($relPath);
+            if (is_file($absolutePath)) {
+                return response()->file($absolutePath, $headers);
+            }
 
             return Storage::disk('public')->response($relPath, null, $headers);
         }
@@ -61,6 +72,12 @@ class ProtectedMediaStreamController extends Controller
         $filePath = "videos/{$courseSlug}/part_{$partNumber}.mp4";
 
         if ($disk->exists($filePath)) {
+            $headers['Accept-Ranges'] = 'bytes';
+            $absolutePath = $disk->path($filePath);
+            if (is_file($absolutePath)) {
+                return response()->file($absolutePath, $headers);
+            }
+
             return $disk->response($filePath, null, $headers);
         }
 
@@ -88,12 +105,40 @@ class ProtectedMediaStreamController extends Controller
 
         $relPath = $this->extractStorageRelPath($part?->audio_url);
         if ($relPath && Storage::disk('public')->exists($relPath)) {
+            $ext = strtolower(pathinfo($relPath, PATHINFO_EXTENSION));
+            $audioMimes = [
+                'mp3' => 'audio/mpeg',
+                'm4a' => 'audio/mp4',
+                'wav' => 'audio/wav',
+                'ogg' => 'audio/ogg',
+                'aac' => 'audio/aac',
+                'webm' => 'audio/webm',
+            ];
+            $headers['Content-Type'] = $audioMimes[$ext] ?? 'audio/mpeg';
+            $headers['Accept-Ranges'] = 'bytes';
+            $headers['X-Accel-Buffering'] = 'no';
+
+            if ($accelResponse = $this->buildXAccelRedirectResponse($relPath, $headers)) {
+                return $accelResponse;
+            }
+
+            $absolutePath = Storage::disk('public')->path($relPath);
+            if (is_file($absolutePath)) {
+                return response()->file($absolutePath, $headers);
+            }
+
             return Storage::disk('public')->response($relPath, null, $headers);
         }
 
         $disk = Storage::disk('protected-media');
         $filePath = "audio/{$courseSlug}/part_{$partNumber}.mp3";
         if ($disk->exists($filePath)) {
+            $headers['Accept-Ranges'] = 'bytes';
+            $absolutePath = $disk->path($filePath);
+            if (is_file($absolutePath)) {
+                return response()->file($absolutePath, $headers);
+            }
+
             return $disk->response($filePath, null, $headers);
         }
 
@@ -147,9 +192,9 @@ class ProtectedMediaStreamController extends Controller
             abort(403, 'Invalid or expired download signature.');
         }
 
-        [, $part] = $this->authorizeProtectedMedia($courseSlug, $partNumber, 'pdf', $request);
+        [$course, $part] = $this->authorizeProtectedMedia($courseSlug, $partNumber, 'resource', $request);
 
-        // Downloading PDFs as attachments is prohibited; always serve inline inside the app (Law 6)
+        // Downloading attachments is prohibited; always serve inline inside the app (Law 6)
         $headers = [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="lesson.pdf"',
@@ -157,8 +202,57 @@ class ProtectedMediaStreamController extends Controller
             'X-Content-Type-Options' => 'nosniff',
         ];
 
+        $customUrl = $this->resolveCustomResourceUrl($course, $part, $resourceId);
+        if ($customUrl === null && $part) {
+            $types = is_array($part->resource_types) ? $part->resource_types : ['video', 'pdf'];
+            if (!in_array('pdf', $types, true)) {
+                abort(403, 'Requested media modality is disabled for this lesson part.');
+            }
+        }
+
+        if ($customUrl !== null) {
+            $customRelPath = $this->extractStorageRelPath($customUrl);
+            if ($customRelPath && Storage::disk('public')->exists($customRelPath)) {
+                $ext = strtolower(pathinfo($customRelPath, PATHINFO_EXTENSION));
+                $mimeMap = [
+                    'pdf' => 'application/pdf',
+                    'png' => 'image/png',
+                    'jpg' => 'image/jpeg',
+                    'jpeg' => 'image/jpeg',
+                    'jfif' => 'image/jpeg',
+                    'webp' => 'image/webp',
+                    'gif' => 'image/gif',
+                    'avif' => 'image/avif',
+                    'bmp' => 'image/bmp',
+                    'svg' => 'image/svg+xml',
+                ];
+                $headers['Content-Type'] = $mimeMap[$ext] ?? 'application/pdf';
+                $safeFilename = preg_replace('/[^a-zA-Z0-9._-]/', '_', $resourceId) ?: 'attachment';
+                $headers['Content-Disposition'] = 'inline; filename="' . $safeFilename . '.' . ($ext ?: 'pdf') . '"';
+                if ($ext === 'svg') {
+                    $headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
+                }
+
+                $absolutePath = Storage::disk('public')->path($customRelPath);
+                if (is_file($absolutePath)) {
+                    return response()->file($absolutePath, $headers);
+                }
+
+                return Storage::disk('public')->response($customRelPath, "{$safeFilename}." . ($ext ?: 'pdf'), $headers);
+            }
+
+            if (!$customRelPath && (str_starts_with($customUrl, 'http://') || str_starts_with($customUrl, 'https://'))) {
+                return redirect()->away($customUrl);
+            }
+        }
+
         $relPath = $this->extractStorageRelPath($part?->pdf_url);
         if ($relPath && Storage::disk('public')->exists($relPath)) {
+            $absolutePath = Storage::disk('public')->path($relPath);
+            if (is_file($absolutePath)) {
+                return response()->file($absolutePath, $headers);
+            }
+
             return Storage::disk('public')->response($relPath, "{$resourceId}.pdf", $headers);
         }
 
@@ -166,6 +260,11 @@ class ProtectedMediaStreamController extends Controller
         $filePath = "downloads/{$courseSlug}/part_{$partNumber}/{$resourceId}.pdf";
 
         if ($disk->exists($filePath)) {
+            $absolutePath = $disk->path($filePath);
+            if (is_file($absolutePath)) {
+                return response()->file($absolutePath, $headers);
+            }
+
             return $disk->response($filePath, "{$resourceId}.pdf", $headers);
         }
 
@@ -191,9 +290,19 @@ class ProtectedMediaStreamController extends Controller
             : null;
 
         if ($part) {
-            $types = is_array($part->resource_types) ? $part->resource_types : ['video', 'pdf'];
-            if (!in_array($modality, $types, true)) {
-                abort(403, 'Requested media modality is disabled for this lesson part.');
+            if ($modality === 'resource') {
+                $partSections = is_array($part->lesson_sections) ? $part->lesson_sections : [];
+                $courseSettings = is_array($course?->section_settings) ? $course->section_settings : [];
+                $resourcesEnabled = $partSections['resources_enabled']
+                    ?? ($courseSettings['attached_files']['enabled'] ?? true);
+                if ($resourcesEnabled === false) {
+                    abort(403, 'Attached resources section is disabled for this lesson part.');
+                }
+            } else {
+                $types = is_array($part->resource_types) ? $part->resource_types : ['video', 'pdf'];
+                if (!in_array($modality, $types, true)) {
+                    abort(403, 'Requested media modality is disabled for this lesson part.');
+                }
             }
         }
 
@@ -218,8 +327,8 @@ class ProtectedMediaStreamController extends Controller
                 abort(403, 'Cross-account media token replay is forbidden.');
             }
 
-            $allowedMediaDests = $modality === 'pdf'
-                ? ['video', 'audio', 'iframe', 'embed', 'object', 'empty']
+            $allowedMediaDests = in_array($modality, ['pdf', 'resource'], true)
+                ? ['video', 'audio', 'iframe', 'embed', 'object', 'image', 'empty']
                 : ['video', 'audio'];
             if (!$authUser && !in_array($fetchDest, $allowedMediaDests, true)) {
                 abort(403, 'Unauthenticated or private-tab media access is forbidden.');
@@ -232,6 +341,54 @@ class ProtectedMediaStreamController extends Controller
         }
 
         return [$course, $part, $isFree];
+    }
+
+    /**
+     * Delegates authorized public-disk media streaming directly to Nginx `sendfile()` via `X-Accel-Redirect`
+     * when `MEDIA_X_ACCEL_PREFIX` (e.g., `/_protected_storage`) is configured on production servers.
+     *
+     * @param array<string, string> $headers
+     */
+    private function buildXAccelRedirectResponse(string $relPath, array $headers): ?Response
+    {
+        $prefix = trim((string) config('filesystems.media_x_accel_prefix', ''));
+        if ($prefix === '') {
+            return null;
+        }
+
+        $safeRelPath = ltrim(str_replace('\\', '/', $relPath), '/');
+        if ($safeRelPath === '' || str_contains($safeRelPath, '..')) {
+            return null;
+        }
+
+        $encodedPath = implode('/', array_map('rawurlencode', explode('/', $safeRelPath)));
+        $headers['X-Accel-Redirect'] = rtrim($prefix, '/') . '/' . $encodedPath;
+        $headers['X-Accel-Buffering'] = 'no';
+
+        return response('', 200, $headers);
+    }
+
+    private function resolveCustomResourceUrl(?Course $course, ?CoursePart $part, string $resourceId): ?string
+    {
+        $partResources = is_array($part?->lesson_sections['resources'] ?? null)
+            ? $part->lesson_sections['resources']
+            : [];
+        foreach ($partResources as $item) {
+            if (is_array($item) && (string) ($item['id'] ?? '') === $resourceId && !empty($item['url'])) {
+                return (string) $item['url'];
+            }
+        }
+
+        $courseResources = is_array($course?->section_settings['attached_files']['items'] ?? null)
+            ? $course->section_settings['attached_files']['items']
+            : [];
+        foreach ($courseResources as $item) {
+            if (is_array($item) && (string) ($item['id'] ?? '') === $resourceId && !empty($item['url'])) {
+                return (string) $item['url'];
+            }
+        }
+
+        return null;
     }
 
     private function extractStorageRelPath(?string $url): ?string

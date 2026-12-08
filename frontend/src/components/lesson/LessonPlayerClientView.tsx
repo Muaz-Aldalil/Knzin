@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { DetailedCourse, isCourseDetailBlockingError, useCourseDetail } from '@/hooks/useCatalog';
 import { getLessonContent } from '@/lib/course-content';
+import { resolveLessonSections } from '@/lib/lesson-sections';
 import { LessonHeader } from '@/components/lesson/LessonHeader';
 import { LessonVideoPlayer } from '@/components/lesson/LessonVideoPlayer';
 import { LessonAudioPdfStage } from '@/components/lesson/LessonAudioPdfStage';
@@ -166,6 +167,10 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
   const resolvedVideoUrl = videoModalityEnabled
     ? (streamUrl || authData?.stream?.stream_url || currentPartData?.video_url || '')
     : '';
+  const resolvedVideoOrientation =
+    authData?.video_orientation || currentPartData?.video_orientation || 'landscape';
+  const resolvedVideoPosterUrl =
+    authData?.video_poster_url ?? currentPartData?.video_poster_url ?? null;
 
   const hasVideo = videoModalityEnabled;
   const hasAudio = audioModalityEnabled && Boolean(resolvedAudioUrl);
@@ -181,34 +186,18 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
     currentPartData?.pdf_title_en ||
     (isAr ? 'الحقيبة التطبيقية ودليل الدرس (PDF)' : 'Lesson Practical Study Guide (PDF)');
 
-  const summary = extendedContent
-    ? locale === 'ar'
-      ? extendedContent.summary_ar
-      : extendedContent.summary_en
-    : currentPartData
-    ? locale === 'ar'
-      ? currentPartData.syllabus_ar
-      : currentPartData.syllabus_en
-    : '';
+  const resolvedSections = resolveLessonSections({
+    sectionSettings: course.section_settings,
+    partLessonSections: currentPartData?.lesson_sections,
+    partSyllabusAr: currentPartData?.syllabus_ar,
+    partSyllabusEn: currentPartData?.syllabus_en,
+    legacyExtended: extendedContent,
+    locale,
+  });
 
-  const keyPoints = extendedContent
-    ? locale === 'ar'
-      ? extendedContent.keyPoints_ar
-      : extendedContent.keyPoints_en
-    : [
-        'إتقان المهارة التطبيقية الأساسية لهذا الجزء',
-        'تطبيق القوالب العملية وخطوات التنفيذ المباشرة',
-        'مراجعة الملخص الصوتي ودليل التطبيق العملي (PDF)',
-      ];
-
-  const proTip = extendedContent
-    ? locale === 'ar'
-      ? extendedContent.proTip_ar
-    : extendedContent.proTip_en
-    : {
-        title: 'نصيحة تطبيقية',
-        content: 'استمع إلى الملخص الصوتي أولاً ثم طبق الخطوات مباشرة من ملف الـ PDF المرفق.',
-      };
+  const summary = resolvedSections.summary.text;
+  const keyPoints = resolvedSections.summary.keyPoints;
+  const proTip = resolvedSections.summary.proTip;
 
   const isFreeCourse = Boolean(course.bundle_price_cents === 0);
   const isBundleEnrolled = Boolean(
@@ -360,6 +349,8 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
             hasVideo ? (
               <LessonVideoPlayer
                 videoUrl=""
+                videoOrientation={resolvedVideoOrientation}
+                videoPosterUrl={resolvedVideoPosterUrl}
                 durationSeconds={extendedContent?.duration_seconds || 1800}
                 partNumber={partNumber}
                 partTitle={partTitle}
@@ -408,6 +399,8 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
               {hasVideo && (
                 <LessonVideoPlayer
                   videoUrl={resolvedVideoUrl}
+                  videoOrientation={resolvedVideoOrientation}
+                  videoPosterUrl={resolvedVideoPosterUrl}
                   durationSeconds={extendedContent?.duration_seconds || 1800}
                   partNumber={partNumber}
                   partTitle={partTitle}
@@ -420,6 +413,7 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
                   nextPart={nextPart}
                   onBuyPart={handleBuyPart}
                   onBuyBundle={handleBuyBundle}
+                  onTokenExpired={() => void refreshAuth()}
                 />
               )}
 
@@ -462,7 +456,8 @@ function LessonPlayerContent({ slug, initialCourse }: LessonPlayerClientViewProp
             summary={summary}
             keyPoints={keyPoints}
             proTip={proTip}
-            resources={extendedContent?.resources || []}
+            resources={resolvedSections.resources.items}
+            resolvedSections={resolvedSections}
             courseSlug={slug}
             partNumber={partNumber}
             isUnlocked={isUnlocked}

@@ -77,6 +77,9 @@ class AdminCourseService
                 'sort_order' => isset($data['sort_order']) ? max(0, (int) $data['sort_order']) : $defaultSortOrder,
                 'is_active' => $data['is_active'] ?? true,
                 'outcomes' => $data['outcomes'] ?? null,
+                'section_settings' => isset($data['section_settings'])
+                    ? $this->normalizeCourseSectionSettings($data['section_settings'])
+                    : null,
                 'curriculum_summary_ar' => $data['curriculum_summary_ar'] ?? null,
                 'curriculum_summary_en' => $data['curriculum_summary_en'] ?? null,
             ]);
@@ -124,6 +127,12 @@ class AdminCourseService
                 if (array_key_exists($field, $data)) {
                     $updateFields[$field] = $data[$field];
                 }
+            }
+
+            if (array_key_exists('section_settings', $data)) {
+                $updateFields['section_settings'] = $data['section_settings'] !== null
+                    ? $this->normalizeCourseSectionSettings($data['section_settings'], $course->section_settings)
+                    : null;
             }
 
             if (array_key_exists('categories', $data) || array_key_exists('category_ar', $updateFields) || array_key_exists('category_en', $updateFields)) {
@@ -197,6 +206,7 @@ class AdminCourseService
                 'curriculum_summary_ar',
                 'curriculum_summary_en',
                 'outcomes',
+                'section_settings',
                 'cover_image_url',
                 'category_ar',
                 'category_en',
@@ -405,12 +415,19 @@ class AdminCourseService
                 'is_active' => $data['is_active'] ?? true,
                 'is_free' => (bool) ($data['is_free'] ?? ($partNumber === 1)),
                 'video_url' => $data['video_url'] ?? null,
+                'video_orientation' => in_array($data['video_orientation'] ?? 'landscape', ['landscape', 'portrait'], true)
+                    ? ($data['video_orientation'] ?? 'landscape')
+                    : 'landscape',
+                'video_poster_url' => $data['video_poster_url'] ?? null,
                 'audio_url' => $data['audio_url'] ?? null,
                 'audio_title_ar' => $data['audio_title_ar'] ?? null,
                 'audio_title_en' => $data['audio_title_en'] ?? null,
                 'pdf_url' => $data['pdf_url'] ?? null,
                 'pdf_title_ar' => $data['pdf_title_ar'] ?? null,
                 'pdf_title_en' => $data['pdf_title_en'] ?? null,
+                'lesson_sections' => isset($data['lesson_sections'])
+                    ? $this->normalizePartLessonSections($data['lesson_sections'])
+                    : null,
             ]);
 
             // Part count changed: all prices re-derive from the authoritative bundle price.
@@ -459,12 +476,19 @@ class AdminCourseService
                 'title_ar', 'title_en', 'syllabus_ar', 'syllabus_en',
                 'preview_summary_ar', 'preview_summary_en',
                 'resource_types', 'is_active', 'is_free',
-                'video_url', 'audio_url', 'audio_title_ar', 'audio_title_en',
+                'video_url', 'video_orientation', 'video_poster_url',
+                'audio_url', 'audio_title_ar', 'audio_title_en',
                 'pdf_url', 'pdf_title_ar', 'pdf_title_en'
             ] as $field) {
                 if (array_key_exists($field, $data)) {
                     $updateFields[$field] = $data[$field];
                 }
+            }
+
+            if (array_key_exists('lesson_sections', $data)) {
+                $updateFields['lesson_sections'] = $data['lesson_sections'] !== null
+                    ? $this->normalizePartLessonSections($data['lesson_sections'])
+                    : null;
             }
 
             if (isset($data['part_number']) && $data['part_number'] !== $part->part_number) {
@@ -494,8 +518,9 @@ class AdminCourseService
                 'title_ar', 'title_en', 'syllabus_ar', 'syllabus_en',
                 'preview_summary_ar', 'preview_summary_en',
                 'resource_types', 'is_active', 'is_free',
-                'video_url', 'audio_url', 'audio_title_ar', 'audio_title_en',
-                'pdf_url', 'pdf_title_ar', 'pdf_title_en', 'part_number',
+                'video_url', 'video_orientation', 'video_poster_url',
+                'audio_url', 'audio_title_ar', 'audio_title_en',
+                'pdf_url', 'pdf_title_ar', 'pdf_title_en', 'lesson_sections', 'part_number',
                 'part_promotional_tickets',
             ]);
 
@@ -1609,5 +1634,81 @@ class AdminCourseService
 
             return $this->listCategoryFilters();
         });
+    }
+
+    /**
+     * Merge and sanitize Course-level section_settings while guaranteeing valid resource IDs.
+     *
+     * @param  array<string, mixed>  $incoming
+     * @param  array<string, mixed>|null  $existing
+     * @return array<string, mixed>
+     */
+    protected function normalizeCourseSectionSettings(array $incoming, ?array $existing = null): array
+    {
+        $merged = is_array($existing) ? $existing : [];
+
+        foreach (['outcomes', 'lesson_summary', 'examination_list', 'attached_files', 'tasks_notes'] as $sectionKey) {
+            if (!array_key_exists($sectionKey, $incoming) || !is_array($incoming[$sectionKey])) {
+                continue;
+            }
+            $section = $incoming[$sectionKey];
+            if ($sectionKey === 'attached_files' && isset($section['items']) && is_array($section['items'])) {
+                $section['items'] = $this->normalizeAttachmentItems($section['items']);
+            }
+            $merged[$sectionKey] = $section;
+        }
+
+        return $merged;
+    }
+
+    /**
+     * Sanitize Part-level lesson_sections overrides and guarantee valid resource IDs.
+     *
+     * @param  array<string, mixed>  $incoming
+     * @return array<string, mixed>
+     */
+    protected function normalizePartLessonSections(array $incoming): array
+    {
+        if (isset($incoming['resources']) && is_array($incoming['resources'])) {
+            $incoming['resources'] = $this->normalizeAttachmentItems($incoming['resources']);
+        }
+
+        return $incoming;
+    }
+
+    /**
+     * @param  array<int, mixed>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    protected function normalizeAttachmentItems(array $items): array
+    {
+        $normalized = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $rawId = trim((string) ($item['id'] ?? ''));
+            $safeId = ($rawId !== '' && preg_match('/^[a-zA-Z0-9_-]+$/', $rawId))
+                ? $rawId
+                : ('att_' . Str::lower(Str::random(10)));
+            $titleAr = trim((string) ($item['title_ar'] ?? ''));
+            $titleEn = trim((string) ($item['title_en'] ?? ''));
+            $url = isset($item['url']) ? trim((string) $item['url']) : '';
+            if ($titleAr === '' && $titleEn === '' && $url === '') {
+                continue;
+            }
+            $normalized[] = [
+                'id' => $safeId,
+                'title_ar' => $titleAr !== '' ? $titleAr : ($titleEn !== '' ? $titleEn : 'ملف مرفق'),
+                'title_en' => $titleEn !== '' ? $titleEn : ($titleAr !== '' ? $titleAr : 'Attachment'),
+                'type' => in_array($item['type'] ?? 'pdf', ['pdf', 'image', 'chart', 'guide', 'schematic'], true)
+                    ? (string) $item['type']
+                    : 'pdf',
+                'url' => $url !== '' ? $url : null,
+                'size' => trim((string) ($item['size'] ?? '')),
+            ];
+        }
+
+        return array_values($normalized);
     }
 }

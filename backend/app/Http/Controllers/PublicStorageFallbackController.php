@@ -69,6 +69,14 @@ class PublicStorageFallbackController extends Controller
             $headers['Cache-Control'] = 'private, no-store, max-age=0';
         } elseif (str_ends_with($lowerPath, '.svg')) {
             $headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
+        } elseif (preg_match('/\.(?:mp4|m4v|webm|mov|mkv|avi|wmv|flv|ogv|ogg|3gp|3g2|mpeg|mpg|ts|mp3|wav|m4a|aac)$/i', $lowerPath)) {
+            $headers['Accept-Ranges'] = 'bytes';
+        }
+
+        // Use BinaryFileResponse when backed by a local file so browsers get RFC 7233 HTTP 206 Partial Content seeking
+        $absolutePath = $disk->path($cleanPath);
+        if (is_file($absolutePath)) {
+            return response()->file($absolutePath, $headers);
         }
 
         return $disk->response($cleanPath, null, $headers);

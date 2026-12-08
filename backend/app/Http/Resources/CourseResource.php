@@ -18,6 +18,21 @@ class CourseResource extends JsonResource
         $completedPurchasesCount = (int) ($this->completed_purchases_count ?? 0);
         $effectivePurchaseCount = $salesBaseCount + $completedPurchasesCount;
 
+        $isAdminRoute = (bool) $request->is('api/v1/admin/*');
+        $sectionSettings = is_array($this->section_settings) ? $this->section_settings : null;
+        if ($sectionSettings !== null && !$isAdminRoute && isset($sectionSettings['attached_files']['items']) && is_array($sectionSettings['attached_files']['items'])) {
+            $sectionSettings['attached_files']['items'] = array_values(array_map(
+                static function ($item) {
+                    if (!is_array($item)) {
+                        return $item;
+                    }
+                    $item['url'] = null;
+                    return $item;
+                },
+                $sectionSettings['attached_files']['items']
+            ));
+        }
+
         return [
             'id' => $this->id,
             'slug' => $this->slug,
@@ -52,6 +67,7 @@ class CourseResource extends JsonResource
                     : null),
             'is_active' => (bool) $this->is_active,
             'outcomes' => $this->outcomes,
+            'section_settings' => $sectionSettings,
             'curriculum_summary_ar' => $this->curriculum_summary_ar,
             'curriculum_summary_en' => $this->curriculum_summary_en,
             'parts_count' => $this->parts_count ?? ($this->relationLoaded('parts') ? $this->parts->count() : 0),

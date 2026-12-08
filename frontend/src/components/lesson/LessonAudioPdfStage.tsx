@@ -28,6 +28,7 @@ import {
 import { formatUsd } from '@/lib/admin/format';
 import { PaywallPricing } from '@/hooks/useLessonPlayback';
 import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
+import { DirectAudioPlayer } from '@/components/lesson/DirectAudioPlayer';
 
 interface LessonAudioPdfStageProps {
   hasAudio?: boolean;
@@ -78,10 +79,12 @@ export function LessonAudioPdfStage({
 }: LessonAudioPdfStageProps) {
   const locale = useLocale() as 'ar' | 'en';
   const isAr = locale === 'ar';
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const hasRestoredAudioRef = useRef<boolean>(false);
   const lastSavedAudioSecRef = useRef<number>(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const initialAudioSeconds = useMemo(
+    () => (courseSlug && partNumber ? getLocalMediaResume(courseSlug, partNumber, 'audio') : 0),
+    [courseSlug, partNumber, audioUrl]
+  );
   const [isShareCopied, setIsShareCopied] = useState(false);
   const [showSharePreview, setShowSharePreview] = useState(false);
   const [pdfViewerKey, setPdfViewerKey] = useState<number>(0);
@@ -178,23 +181,15 @@ export function LessonAudioPdfStage({
 
   const handleRateChange = (rate: number) => {
     setPlaybackRate(rate);
-    if (audioRef.current) {
-      audioRef.current.playbackRate = rate;
-    }
   };
 
   useEffect(() => {
-    hasRestoredAudioRef.current = false;
     lastSavedAudioSecRef.current = 0;
   }, [courseSlug, partNumber, resolvedAudioUrl]);
 
-  const persistCurrentAudioPosition = (el: HTMLAudioElement | null, forceServerSync = false) => {
-    if (!el || !courseSlug || !partNumber) return;
-    const current = Math.floor(el.currentTime || 0);
-    const total =
-      Number.isFinite(el.duration) && el.duration > 0
-        ? el.duration
-        : audioDurationSeconds || 900;
+  const persistAudioSeconds = (current: number, totalSec: number, forceServerSync = false) => {
+    if (!courseSlug || !partNumber) return;
+    const total = totalSec > 0 ? totalSec : audioDurationSeconds || 900;
     saveLocalMediaResume(courseSlug, partNumber, 'audio', current, total);
 
     if (total > 0 && (forceServerSync || Math.abs(current - lastSavedAudioSecRef.current) >= 5)) {
@@ -203,12 +198,6 @@ export function LessonAudioPdfStage({
       saveLessonProgress(courseSlug, partNumber, current, pct);
     }
   };
-
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackRate;
-    }
-  }, [playbackRate, resolvedAudioUrl]);
 
   // Fetch PDF via authenticated request into an in-memory Blob URL so raw links cannot be shared in Incognito
   useEffect(() => {
@@ -420,60 +409,24 @@ export function LessonAudioPdfStage({
             </div>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-surface-secondary space-y-1.5">
-            <audio
-              ref={audioRef}
-              controls
-              controlsList="nodownload noplaybackrate"
-              onContextMenu={(e) => e.preventDefault()}
-              preload="metadata"
-              src={resolvedAudioUrl}
-              onLoadedMetadata={() => {
-                if (audioRef.current) {
-                  audioRef.current.playbackRate = playbackRate;
-                  if (!hasRestoredAudioRef.current) {
-                    const savedAudioSec = getLocalMediaResume(courseSlug, partNumber, 'audio');
-                    if (savedAudioSec > 0) {
-                      const maxSeek =
-                        Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 2
-                          ? Math.max(0, audioRef.current.duration - 2)
-                          : savedAudioSec;
-                      audioRef.current.currentTime = Math.min(savedAudioSec, maxSeek);
-                    }
-                    hasRestoredAudioRef.current = true;
-                  }
-                }
-              }}
-              onTimeUpdate={() => {
-                persistCurrentAudioPosition(audioRef.current, false);
-              }}
-              onPlay={() => {
-                if (audioRef.current) {
-                  audioRef.current.playbackRate = playbackRate;
-                }
-              }}
-              onPause={() => {
-                persistCurrentAudioPosition(audioRef.current, true);
-              }}
-              onEnded={() => {
-                const total =
-                  audioRef.current && Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0
-                    ? Math.round(audioRef.current.duration)
-                    : audioDurationSeconds || 900;
-                if (courseSlug && partNumber) {
-                  saveLocalMediaResume(courseSlug, partNumber, 'audio', total, total);
-                  saveLessonProgress(courseSlug, partNumber, total, 100);
-                }
-              }}
-              className="w-full h-9"
-            >
-              {isAr ? 'متصفحك لا يدعم تشغيل الملفات الصوتية.' : 'Your browser does not support the audio element.'}
-            </audio>
-            <div className="flex items-center justify-between text-[11px] text-content-muted font-mono tabular-nums px-1">
-              <span className="truncate max-w-[65%]">{courseTitle}</span>
-              <span>{isAr ? `المدة: ${formattedDuration}` : `Duration: ${formattedDuration}`}</span>
-            </div>
-          </div>
+          <DirectAudioPlayer
+            src={resolvedAudioUrl}
+            title={audioTitle || partTitle}
+            subtitle={courseTitle}
+            initialSeconds={initialAudioSeconds}
+            durationFallback={audioDurationSeconds || 0}
+            playbackRate={playbackRate}
+            onPlaybackRateChange={handleRateChange}
+            onTimeUpdate={(sec, total) => persistAudioSeconds(sec, total, false)}
+            onPause={(sec, total) => persistAudioSeconds(sec, total, true)}
+            onEnded={(total) => {
+              const safeTotal = total > 0 ? total : audioDurationSeconds || 900;
+              if (courseSlug && partNumber) {
+                saveLocalMediaResume(courseSlug, partNumber, 'audio', safeTotal, safeTotal);
+                saveLessonProgress(courseSlug, partNumber, safeTotal, 100);
+              }
+            }}
+          />
         </div>
       )}
 
@@ -587,7 +540,7 @@ export function LessonAudioPdfStage({
 
           <div
             onContextMenu={(e) => e.preventDefault()}
-            className="relative w-full min-h-[65dvh] sm:min-h-[680px] bg-surface-secondary flex flex-col"
+            className="relative w-full min-h-[300px] md:min-h-[680px] bg-surface-secondary flex flex-col"
           >
             {!pdfLoadError ? (
               <InAppPdfReader

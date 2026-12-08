@@ -91,12 +91,12 @@ describe('Lesson To-Do Notes & Vocational Tracking Invariants', () => {
     assert.ok(formatted.includes('⬜ تلميع اللوح الخلفي'));
   });
 
-  it('Vocational suggestions are dynamically tailored to craft keywords', () => {
+  it('Quick-add suggestions are driven by admin-configured quickPrompts with zero hardcoded unrelated craft leakage', () => {
     const componentPath = path.resolve(__dirname, '../components/lesson/LessonTabs.tsx');
     const content = fs.readFileSync(componentPath, 'utf8');
 
-    assert.ok(content.includes('VDD_MAIN'), 'Includes phone repair microelectronics suggestions');
-    assert.ok(content.includes('Test Spot'), 'Includes auto detailing suggestions');
-    assert.ok(content.includes('Isc'), 'Includes solar installation suggestions');
+    assert.ok(content.includes('quickPrompts'), 'LessonTabs must consume admin-configurable quickPrompts');
+    assert.ok(!content.includes('VDD_MAIN'), 'Must not hardcode unrelated phone-repair prompts into every course');
+    assert.ok(!content.includes('Test Spot'), 'Must not hardcode unrelated auto-detailing prompts into every course');
   });
 });

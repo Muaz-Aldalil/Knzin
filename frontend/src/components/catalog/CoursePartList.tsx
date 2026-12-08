@@ -29,6 +29,9 @@ import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import { shareOrCopyAffiliateUrl } from '@/lib/affiliate-share';
 import { parseVideoUrl } from '@/lib/video';
 import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
+import { DirectVideoPlayer } from '@/components/lesson/DirectVideoPlayer';
+import { DirectAudioPlayer } from '@/components/lesson/DirectAudioPlayer';
+import type { PartLessonSections, VideoOrientation } from '@/types/course-sections';
 import { toast } from 'sonner';
 
 export interface CoursePartData {
@@ -45,6 +48,8 @@ export interface CoursePartData {
   is_free?: boolean;
   is_unlocked?: boolean;
   video_url?: string | null;
+  video_orientation?: VideoOrientation;
+  video_poster_url?: string | null;
   audio_url?: string | null;
   audio_duration_seconds?: number | null;
   pdf_url?: string | null;
@@ -54,6 +59,7 @@ export interface CoursePartData {
   has_video?: boolean;
   has_audio?: boolean;
   has_pdf?: boolean;
+  lesson_sections?: PartLessonSections | null;
 }
 
 interface CoursePartListProps {
@@ -445,13 +451,11 @@ export default function CoursePartList({
                                   : 'Audio Summary (In-App Stream Only - Non-Downloadable)'}
                               </span>
                             </div>
-                            <audio
-                              controls
-                              controlsList="nodownload noplaybackrate"
-                              onContextMenu={(e) => e.preventDefault()}
-                              preload="metadata"
+                            <DirectAudioPlayer
                               src={resolvedAudio}
-                              className="w-full h-9"
+                              title={partTitle}
+                              showInlineSpeed
+                              compact
                             />
                           </div>
                         )}
@@ -471,23 +475,32 @@ export default function CoursePartList({
                               </span>
                             </div>
                             {parsedInlineVideo.provider !== 'direct' && parsedInlineVideo.embedUrl ? (
-                              <iframe
-                                src={parsedInlineVideo.embedUrl.replace('autoplay=1', 'autoplay=0')}
-                                title={partTitle}
-                                className="w-full aspect-video rounded-lg bg-black border-0 touch-manipulation"
-                                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                allowFullScreen
-                              />
+                              <div
+                                className={
+                                  part.video_orientation === 'portrait'
+                                    ? 'w-full flex justify-center bg-black rounded-xl py-2'
+                                    : 'w-full'
+                                }
+                              >
+                                <iframe
+                                  src={parsedInlineVideo.embedUrl.replace('autoplay=1', 'autoplay=0')}
+                                  title={partTitle}
+                                  className={
+                                    part.video_orientation === 'portrait'
+                                      ? 'w-full max-w-[360px] aspect-[9/16] max-h-[75dvh] rounded-lg bg-black border-0 touch-manipulation'
+                                      : 'w-full aspect-video rounded-lg bg-black border-0 touch-manipulation'
+                                  }
+                                  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                  allowFullScreen
+                                />
+                              </div>
                             ) : (
-                              <video
-                                controls
-                                controlsList="nodownload"
-                                disablePictureInPicture
-                                onContextMenu={(e) => e.preventDefault()}
-                                playsInline
-                                preload="metadata"
+                              <DirectVideoPlayer
                                 src={resolvedVideo}
-                                className="w-full aspect-video rounded-lg bg-black object-contain touch-manipulation"
+                                posterUrl={part.video_poster_url}
+                                orientation={part.video_orientation || 'landscape'}
+                                title={partTitle}
+                                compact
                               />
                             )}
                           </div>

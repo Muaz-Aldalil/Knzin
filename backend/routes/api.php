@@ -133,7 +133,7 @@ Route::prefix('v1')->group(function () {
 
     // Lesson Playback & Protected Resources (Feature 005)
     Route::post('/lessons/{courseSlug}/parts/{partNumber}/playback-auth', [LessonPlaybackController::class, 'playbackAuth'])->middleware('throttle:60,1');
-    Route::post('/lessons/{courseSlug}/parts/{partNumber}/downloads/{resourceId}', [LessonPlaybackController::class, 'downloadResource'])->middleware(['auth:sanctum', 'throttle:30,1']);
+    Route::post('/lessons/{courseSlug}/parts/{partNumber}/downloads/{resourceId}', [LessonPlaybackController::class, 'downloadResource'])->middleware('throttle:30,1');
 
     // Progress & Continuation Endpoints (Scrimba & Vertex Alignment)
     Route::post('/progress', [ProgressController::class, 'recordProgress'])->middleware(['auth:sanctum', 'throttle:60,1']);

@@ -82,20 +82,7 @@ class LessonPlaybackController extends ApiController
     public function downloadResource(Request $request, string $courseSlug, int $partNumber, string $resourceId): JsonResponse
     {
         $isAr = \App\Http\Middleware\SetApiLocale::isArabic($request);
-        $user = $request->user();
-        if (!$user) {
-            $unauthMsg = $isAr ? 'يرجى تسجيل الدخول لتحميل الملف المرفق.' : 'Please sign in to download this lesson resource.';
-
-            return response()->json([
-                'status' => 'fail',
-                'code' => 'ERR_UNAUTHORIZED',
-                'message' => $unauthMsg,
-                'data' => [
-                    'code' => 'ERR_UNAUTHORIZED',
-                    'message' => $unauthMsg,
-                ],
-            ], 401);
-        }
+        $user = $request->user() ?: auth('sanctum')->user();
 
         $notFoundMsg = $isAr ? 'الملف المطلوب غير موجود.' : 'The requested file could not be found.';
 
