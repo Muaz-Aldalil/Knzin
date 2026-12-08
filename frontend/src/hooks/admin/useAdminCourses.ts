@@ -31,6 +31,7 @@ export interface CreateCoursePayload {
   cover_image_url?: string;
   bundle_price_cents: number;
   bundle_promotional_tickets?: number;
+  sales_base_count?: number;
   display_price_label?: string;
   compare_at_price_cents?: number;
   is_active?: boolean;
@@ -51,6 +52,7 @@ export interface UpdateCoursePayload {
   cover_image_url?: string;
   bundle_price_cents?: number;
   bundle_promotional_tickets?: number;
+  sales_base_count?: number;
   display_price_label?: string;
   compare_at_price_cents?: number;
   is_active?: boolean;

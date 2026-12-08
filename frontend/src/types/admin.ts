@@ -291,6 +291,9 @@ export interface AdminCourse {
   bundle_price_cents: number;
   original_bundle_price_cents?: number;
   bundle_promotional_tickets: number;
+  sales_base_count?: number;
+  completed_purchases_count?: number;
+  purchase_count?: number;
   display_price_label?: string;
   is_active: boolean;
   sort_order?: number;

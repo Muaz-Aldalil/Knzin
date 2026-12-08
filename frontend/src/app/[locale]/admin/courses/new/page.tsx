@@ -22,6 +22,7 @@ import {
   Trash2,
   DollarSign,
   Ticket,
+  ShoppingBag,
   Sparkles,
   Loader2,
   ImageIcon,
@@ -99,6 +100,8 @@ export default function CreateCoursePage() {
   const [promotionalTickets, setPromotionalTickets] = useState('');
   const [originalPriceDollars, setOriginalPriceDollars] = useState('');
   const [originalPriceError, setOriginalPriceError] = useState<string | null>(null);
+  const [salesBaseCount, setSalesBaseCount] = useState('');
+  const [salesBaseCountError, setSalesBaseCountError] = useState<string | null>(null);
 
   // Descriptions
   const [descAr, setDescAr] = useState('');
@@ -175,6 +178,28 @@ export default function CreateCoursePage() {
       originalPriceCents = Math.round(parsedOriginal * 100);
     }
 
+    const rawSalesBase = salesBaseCount.trim();
+    let parsedSalesBaseCount = 0;
+    if (rawSalesBase !== '') {
+      if (!/^\d+$/.test(rawSalesBase)) {
+        const msg = isAr
+          ? 'عدد مرات الشراء البدائي يجب أن يكون رقماً صحيحاً غير سالب (0 أو أكبر).'
+          : 'Starting purchase count must be a non-negative whole number (0 or higher).';
+        setSalesBaseCountError(msg);
+        showError(msg);
+        return;
+      }
+      parsedSalesBaseCount = Number.parseInt(rawSalesBase, 10);
+      if (parsedSalesBaseCount > 10_000_000) {
+        const msg = isAr
+          ? 'الحد الأقصى لعدد مرات الشراء البدائي هو 10,000,000.'
+          : 'Starting purchase count cannot exceed 10,000,000.';
+        setSalesBaseCountError(msg);
+        showError(msg);
+        return;
+      }
+    }
+
     const validOutcomes = outcomes.filter((o) => o.title_ar.trim() || o.title_en.trim());
     const finalCategories = mergePendingCourseFilters(selectedCategories, categoryAr, categoryEn);
 
@@ -190,6 +215,7 @@ export default function CreateCoursePage() {
         cover_image_url: coverImageUrl.trim() || undefined,
         bundle_price_cents: priceCents,
         bundle_promotional_tickets: parseInt(promotionalTickets, 10) || 15,
+        sales_base_count: parsedSalesBaseCount,
         compare_at_price_cents: originalPriceCents,
         is_active: true,
         curriculum_summary_ar: curriculumSummaryAr.trim() || undefined,
@@ -289,6 +315,9 @@ export default function CreateCoursePage() {
                     parseFloat(originalPriceDollars) > 0
                       ? Math.round(parseFloat(originalPriceDollars) * 100)
                       : null,
+                  purchase_count: /^\d+$/.test(salesBaseCount.trim())
+                    ? Number.parseInt(salesBaseCount.trim(), 10)
+                    : 0,
                   bundle_promotional_tickets: Math.max(0, parseInt(promotionalTickets, 10) || 12),
                   display_price_label: `$${(Math.max(0, Math.round((parseFloat(priceDollars) || 0) * 100)) / 100).toFixed(2)}`,
                   parts_count: 6,
@@ -469,7 +498,7 @@ export default function CreateCoursePage() {
               <span>{isAr ? 'التسعير والتذاكر الترويجية' : 'Pricing & Promotional Raffle Tickets'}</span>
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-content-secondary mb-1">
                   {isAr ? 'سعر الاشتراك الكامل بالدولار ($) *' : 'Full Bundle Price (USD $) *'}
@@ -536,6 +565,41 @@ export default function CreateCoursePage() {
                     className="w-full ps-10 pe-3.5 py-2.5 bg-surface-elevated border border-border-subtle rounded-xl text-sm font-bold text-amber-400 focus:outline-hidden focus:border-primary transition-colors"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'عدد مرات الشراء البدائي (يدوي) - اختياري' : 'Starting Purchase Count (Manual Base) - Optional'}
+                </label>
+                <div className="relative">
+                  <ShoppingBag className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-content-muted" />
+                  <input
+                    type="number"
+                    min="0"
+                    max="10000000"
+                    step="1"
+                    inputMode="numeric"
+                    data-testid="course-sales-base-count-input"
+                    value={salesBaseCount}
+                    onChange={(e) => {
+                      setSalesBaseCount(e.target.value);
+                      setSalesBaseCountError(null);
+                    }}
+                    placeholder={isAr ? 'مثال: 200' : 'e.g. 200'}
+                    aria-invalid={!!salesBaseCountError}
+                    className={`w-full ps-10 pe-3.5 py-2.5 bg-surface-elevated border rounded-xl text-sm font-bold text-content-primary font-mono tabular-nums focus:outline-hidden focus:border-primary transition-colors ${
+                      salesBaseCountError ? 'border-rose-500' : 'border-border-subtle'
+                    }`}
+                  />
+                </div>
+                <span className="text-[11px] text-content-muted mt-1 block">
+                  {isAr
+                    ? 'الرقم اليدوي الذي يبدأ منه عدّاد البطاقة، ويزيد تلقائياً +1 مع كل شراء مكتمل (مثلاً 200 + 3 = 203). اتركه فارغاً للبدء من 0.'
+                    : 'Manual starting count on the course card. Each completed order automatically adds +1 (e.g. 200 + 3 = 203). Leave empty to start at 0.'}
+                </span>
+                {salesBaseCountError && (
+                  <span className="text-[11px] text-rose-400 mt-1 block">{salesBaseCountError}</span>
+                )}
               </div>
             </div>
           </div>

@@ -163,7 +163,10 @@ class AdminCourseController extends ApiController
             auditContext: $auditContext
         );
 
-        return $this->successResponse(new CourseResource($course->load('parts')), 201);
+        return $this->successResponse(
+            new CourseResource($course->loadCompletedPurchasesCount()->load('parts')),
+            201
+        );
     }
 
     /**
@@ -235,7 +238,7 @@ class AdminCourseController extends ApiController
             auditContext: $auditContext
         );
 
-        return $this->successResponse(new CourseResource($updated));
+        return $this->successResponse(new CourseResource($updated->loadCompletedPurchasesCount()));
     }
 
     /**
@@ -349,6 +352,6 @@ class AdminCourseController extends ApiController
             auditContext: $auditContext
         );
 
-        return $this->successResponse(new CourseResource($updated));
+        return $this->successResponse(new CourseResource($updated->loadCompletedPurchasesCount()));
     }
 }

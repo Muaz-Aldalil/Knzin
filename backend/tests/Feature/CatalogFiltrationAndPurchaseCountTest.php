@@ -163,6 +163,96 @@ class CatalogFiltrationAndPurchaseCountTest extends TestCase
         $this->assertSame(102, $afterSave['purchase_count']);
     }
 
+    public function test_admin_can_manually_set_and_adjust_sales_base_count_and_real_purchases_increment_dynamically(): void
+    {
+        Queue::fake();
+        \Illuminate\Support\Facades\Notification::fake();
+
+        $admin = User::factory()->create([
+            'email' => 'manual-count-admin@example.com',
+            'display_name' => 'Manual Count Admin',
+            'status' => 'active',
+            'auth_provider' => 'google',
+            'email_verified_at' => now(),
+        ]);
+        $admin->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'bootstrap');
+        Sanctum::actingAs($admin);
+
+        // 1. Admin creates a course with manual starting purchase count = 200.
+        $createRes = $this->postJson('/api/v1/admin/courses', [
+            'title_ar' => 'دورة الصيانة اليدوية',
+            'title_en' => 'Manual Counter Test Course',
+            'slug' => 'manual-counter-test',
+            'description_ar' => 'وصف الدورة التدريبية.',
+            'description_en' => 'Course description.',
+            'bundle_price_cents' => 1000,
+            'bundle_promotional_tickets' => 12,
+            'sales_base_count' => 200,
+            'is_active' => true,
+        ])->assertStatus(201);
+
+        $courseId = $createRes->json('data.id');
+        $this->assertSame(200, $createRes->json('data.sales_base_count'));
+        $this->assertSame(0, $createRes->json('data.completed_purchases_count'));
+        $this->assertSame(200, $createRes->json('data.purchase_count'));
+
+        // Public catalog & course detail immediately show 200.
+        $publicBefore = $this->getJson('/api/v1/catalog/courses/manual-counter-test')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame(200, $publicBefore['purchase_count']);
+
+        // 2. Three real users buy the course -> dynamic count becomes 203.
+        $course = Course::findOrFail($courseId);
+        foreach (['u1', 'u2', 'u3'] as $suffix) {
+            $pendingOrder = $this->recordOrderForCourse($course, $this->createBuyer($suffix), 'pending');
+            app(OrderService::class)->fulfillOrder($pendingOrder);
+        }
+
+        $publicAfterOrders = $this->getJson('/api/v1/catalog/courses/manual-counter-test')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame(200, $publicAfterOrders['sales_base_count']);
+        $this->assertSame(3, $publicAfterOrders['completed_purchases_count']);
+        $this->assertSame(203, $publicAfterOrders['purchase_count']);
+
+        // 3. Admin adjusts manual base to 500 -> public card becomes 503 without spamming learner notifications.
+        \Illuminate\Support\Facades\Notification::fake();
+        $patchRes = $this->patchJson("/api/v1/admin/courses/{$courseId}", [
+            'sales_base_count' => 500,
+        ])->assertOk();
+
+        $this->assertSame(500, $patchRes->json('data.sales_base_count'));
+        $this->assertSame(3, $patchRes->json('data.completed_purchases_count'));
+        $this->assertSame(503, $patchRes->json('data.purchase_count'));
+
+        \Illuminate\Support\Facades\Notification::assertNothingSent();
+
+        $publicAfterAdjust = $this->getJson('/api/v1/catalog/courses/manual-counter-test')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame(503, $publicAfterAdjust['purchase_count']);
+
+        // 4. Admin sets manual base to 0 -> must stay 0 + 3 = 3 (never fall back to 2397).
+        $zeroRes = $this->patchJson("/api/v1/admin/courses/{$courseId}", [
+            'sales_base_count' => 0,
+        ])->assertOk();
+        $this->assertSame(0, $zeroRes->json('data.sales_base_count'));
+        $this->assertSame(3, $zeroRes->json('data.purchase_count'));
+
+        // 5. Omitting sales_base_count on another update leaves 0 intact.
+        $this->patchJson("/api/v1/admin/courses/{$courseId}", [
+            'description_en' => 'Updated description without touching base count.',
+        ])->assertOk()
+            ->assertJsonPath('data.sales_base_count', 0)
+            ->assertJsonPath('data.purchase_count', 3);
+
+        // 6. Negative or non-integer sales_base_count is rejected with 422.
+        $this->patchJson("/api/v1/admin/courses/{$courseId}", [
+            'sales_base_count' => -5,
+        ])->assertStatus(422);
+    }
+
     /**
      * @return array<string, array{0: string, 1: array<int, string>}>
      */

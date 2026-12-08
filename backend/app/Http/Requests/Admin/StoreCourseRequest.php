@@ -29,6 +29,7 @@ class StoreCourseRequest extends AdminFormRequest
             'cover_image_url' => ['nullable', 'string', 'max:1000', new SafeMediaUrl()],
             'bundle_price_cents' => ['required', 'integer', 'min:0'],
             'bundle_promotional_tickets' => ['nullable', 'integer', 'min:0'],
+            'sales_base_count' => ['nullable', 'integer', 'min:0', 'max:10000000'],
             'display_price_label' => ['nullable', 'string', 'max:255'],
             'compare_at_price_cents' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'sort_order' => ['nullable', 'integer', 'min:0'],

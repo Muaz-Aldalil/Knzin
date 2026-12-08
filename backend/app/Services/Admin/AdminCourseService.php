@@ -52,6 +52,9 @@ class AdminCourseService
             $this->syncFiltersIntoCmsRegistry($normalizedCategories, $actor);
 
             $bundlePriceCents = (int) ($data['bundle_price_cents'] ?? 1000);
+            $salesBaseCount = array_key_exists('sales_base_count', $data) && $data['sales_base_count'] !== null
+                ? max(0, (int) $data['sales_base_count'])
+                : Course::DEFAULT_SALES_BASE_COUNT;
             $defaultSortOrder = $bundlePriceCents === 0
                 ? 0
                 : ((int) Course::max('sort_order') + 1);
@@ -68,6 +71,7 @@ class AdminCourseService
                 'cover_image_url' => $data['cover_image_url'] ?? '',
                 'bundle_price_cents' => $bundlePriceCents,
                 'bundle_promotional_tickets' => (int) ($data['bundle_promotional_tickets'] ?? 15),
+                'sales_base_count' => $salesBaseCount,
                 'compare_at_price_cents' => max(0, (int) ($data['compare_at_price_cents'] ?? 0)),
                 'display_price_label' => $data['display_price_label'] ?? $this->formatIqdPrice($bundlePriceCents),
                 'sort_order' => isset($data['sort_order']) ? max(0, (int) $data['sort_order']) : $defaultSortOrder,
@@ -157,6 +161,10 @@ class AdminCourseService
                 $updateFields['bundle_promotional_tickets'] = max(0, (int) $data['bundle_promotional_tickets']);
             }
 
+            if (array_key_exists('sales_base_count', $data) && $data['sales_base_count'] !== null) {
+                $updateFields['sales_base_count'] = max(0, (int) $data['sales_base_count']);
+            }
+
             if (isset($data['display_price_label'])) {
                 $updateFields['display_price_label'] = $data['display_price_label'];
             }
@@ -208,7 +216,7 @@ class AdminCourseService
                 reasonCode: 'COURSE_UPDATED'
             );
 
-            $this->clearCatalogCache();
+            $this->clearCatalogCache($fresh->slug);
 
             if ($hasLearnerChanges) {
                 $changeType = ($priceChanged && $detailsChanged)
