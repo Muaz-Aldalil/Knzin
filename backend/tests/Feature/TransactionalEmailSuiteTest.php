@@ -363,5 +363,36 @@ class TransactionalEmailSuiteTest extends TestCase
         $this->assertEquals('USD', $payload['metadata']['currency']);
         $this->assertEquals('$10.00', $payload['metadata']['formatted_usd']);
         $this->assertEquals('emails.layout', $mail->view);
+
+        $renderedHtml = view($mail->view, array_merge($mail->toArray(), $mail->viewData))->render();
+        $this->assertStringContainsString('color-scheme', $renderedHtml);
+        $this->assertStringContainsString('$10.00 USD', $renderedHtml);
+        $this->assertStringNotContainsString('IQD', $renderedHtml);
+        $this->assertDoesNotMatchRegularExpression(
+            '/<table\b[^>]*width="100%"[^>]*style="[^"]*padding:\s*\d+px\s+[1-9]\d*px/i',
+            $renderedHtml,
+            'Outer full-width email tables must never carry horizontal padding (causes RTL mobile left-side overflow).'
+        );
+    }
+
+    public function test_otp_verification_email_renders_accessible_zero_overflow_template(): void
+    {
+        $mailable = new \App\Mail\OtpVerificationMail('894833', 'learner@example.com', 10);
+        $html = $mailable->render();
+
+        $this->assertStringContainsString('894833', $html);
+        $this->assertStringContainsString('learner@example.com', $html);
+        $this->assertStringContainsString('صالح لمدة 10 دقائق فقط', $html);
+        $this->assertStringContainsString('color-scheme', $html);
+        $this->assertStringContainsString('KNZiN', $html);
+        $this->assertStringContainsString('padding-left: 8px', $html);
+        $this->assertStringNotContainsString('border: 2px dashed', $html);
+        $this->assertStringNotContainsString('padding-right: 12px', $html);
+        $this->assertStringNotContainsString('IQD', $html);
+        $this->assertDoesNotMatchRegularExpression(
+            '/<table\b[^>]*width="100%"[^>]*style="[^"]*padding:\s*\d+px\s+[1-9]\d*px/i',
+            $html,
+            'Outer full-width OTP email table must never carry horizontal padding (causes RTL mobile left-side overflow).'
+        );
     }
 }
