@@ -90,6 +90,28 @@ export function LessonAudioPdfStage({
   const [pdfViewerKey, setPdfViewerKey] = useState<number>(0);
   const [pdfLoadError, setPdfLoadError] = useState<boolean>(false);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [isPdfBlobLoading, setIsPdfBlobLoading] = useState<boolean>(false);
+  const [isPdfCanvasLoading, setIsPdfCanvasLoading] = useState<boolean>(false);
+  const [isManualPdfRefreshing, setIsManualPdfRefreshing] = useState<boolean>(false);
+  const refreshSpinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (refreshSpinTimerRef.current) clearTimeout(refreshSpinTimerRef.current);
+    };
+  }, []);
+
+  const handleRefreshPdfViewer = () => {
+    setPdfLoadError(false);
+    setIsManualPdfRefreshing(true);
+    setPdfViewerKey((prev) => prev + 1);
+    if (refreshSpinTimerRef.current) clearTimeout(refreshSpinTimerRef.current);
+    refreshSpinTimerRef.current = setTimeout(() => {
+      setIsManualPdfRefreshing(false);
+    }, 550);
+  };
+
+  const isPdfRefreshing = isPdfBlobLoading || isPdfCanvasLoading || isManualPdfRefreshing;
 
   const { user } = useAuth();
   const { data: cmsData } = useSiteWideCms();
@@ -213,6 +235,7 @@ export function LessonAudioPdfStage({
 
     let isCancelled = false;
     let objectUrl: string | null = null;
+    setIsPdfBlobLoading(true);
 
     const token = localStorage.getItem('knzin_auth_token');
     const headers: Record<string, string> = {};
@@ -239,10 +262,16 @@ export function LessonAudioPdfStage({
         if (!isCancelled) {
           setPdfBlobUrl(null);
         }
+      })
+      .finally(() => {
+        if (!isCancelled) {
+          setIsPdfBlobLoading(false);
+        }
       });
 
     return () => {
       isCancelled = true;
+      setIsPdfBlobLoading(false);
       if (objectUrl && typeof URL.revokeObjectURL === 'function') {
         URL.revokeObjectURL(objectUrl);
       }
@@ -535,13 +564,13 @@ export function LessonAudioPdfStage({
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setPdfLoadError(false);
-                  setPdfViewerKey((prev) => prev + 1);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:border-border border border-border-subtle text-content-secondary hover:text-content-primary text-xs font-semibold transition-colors cursor-pointer"
+                data-testid="pdf-refresh-viewer-btn"
+                disabled={isPdfRefreshing}
+                aria-busy={isPdfRefreshing}
+                onClick={handleRefreshPdfViewer}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:border-border border border-border-subtle text-content-secondary hover:text-content-primary disabled:opacity-75 text-xs font-semibold transition-colors cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isPdfRefreshing ? 'animate-spin text-primary' : ''}`} />
                 <span>{isAr ? 'تحديث العارض' : 'Refresh Viewer'}</span>
               </button>
             </div>
@@ -558,6 +587,7 @@ export function LessonAudioPdfStage({
                 title={displayPdfTitle}
                 heightClassName="h-[65dvh] sm:h-[680px]"
                 onError={() => setPdfLoadError(true)}
+                onLoadingChange={setIsPdfCanvasLoading}
               />
             ) : (
               <div className="flex-1 min-h-[65dvh] sm:min-h-[680px] flex flex-col items-center justify-center p-6 text-center space-y-4">
@@ -576,13 +606,12 @@ export function LessonAudioPdfStage({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPdfLoadError(false);
-                    setPdfViewerKey((prev) => prev + 1);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors cursor-pointer"
+                  disabled={isPdfRefreshing}
+                  aria-busy={isPdfRefreshing}
+                  onClick={handleRefreshPdfViewer}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white disabled:opacity-75 text-xs font-bold transition-colors cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
+                  <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isPdfRefreshing ? 'animate-spin' : ''}`} />
                   <span>{isAr ? 'إعادة تحميل العارض' : 'Reload Viewer'}</span>
                 </button>
               </div>

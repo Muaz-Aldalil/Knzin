@@ -973,7 +973,7 @@ class LandingCmsService
                 'header_cta_label_ar' => 'ابدأ الآن',
                 'header_cta_label_en' => 'Get Started',
                 'header_cta_url' => '/courses',
-                'support_email' => 'support@knzin.com',
+                'support_email' => 'info@knzin.com',
                 'social_facebook_enabled' => true,
                 'social_facebook_url' => 'https://facebook.com',
                 'social_instagram_enabled' => true,

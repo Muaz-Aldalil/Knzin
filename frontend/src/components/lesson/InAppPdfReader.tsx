@@ -23,6 +23,7 @@ interface InAppPdfReaderProps {
   heightClassName?: string;
   viewerKey?: number;
   onError?: () => void;
+  onLoadingChange?: (loading: boolean) => void;
 }
 
 interface PdfPageProxy {
@@ -312,10 +313,16 @@ export function InAppPdfReader({
   heightClassName = 'h-[65dvh] sm:h-[680px]',
   viewerKey = 0,
   onError,
+  onLoadingChange,
 }: InAppPdfReaderProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const isMobileViewport = useMediaQuery('(max-width: 767px)', false);
+
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  const onLoadingChangeRef = useRef(onLoadingChange);
+  onLoadingChangeRef.current = onLoadingChange;
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const fullPreviewScrollRef = useRef<HTMLDivElement | null>(null);
@@ -516,6 +523,7 @@ export function InAppPdfReader({
         if (!isCancelled) {
           setIsLoadingCanvas(true);
           setCanvasLoadError(false);
+          onLoadingChangeRef.current?.(true);
         }
         return Promise.all([loadSelfHostedPdfJs(), fetchPdfBytes()]);
       })
@@ -544,24 +552,27 @@ export function InAppPdfReader({
         setNumPages(doc.numPages);
         setCurrentPage(1);
         setIsLoadingCanvas(false);
+        onLoadingChangeRef.current?.(false);
       })
       .catch(() => {
         if (!isCancelled) {
           setIsLoadingCanvas(false);
           setCanvasLoadError(true);
-          onError?.();
+          onLoadingChangeRef.current?.(false);
+          onErrorRef.current?.();
         }
       });
 
     return () => {
       isCancelled = true;
+      onLoadingChangeRef.current?.(false);
       if (loadedDoc?.destroy) {
         try {
           void loadedDoc.destroy();
         } catch {}
       }
     };
-  }, [cleanFetchUrl, viewerKey, internalReloadKey, onError]);
+  }, [cleanFetchUrl, viewerKey, internalReloadKey]);
 
   const handlePageVisible = useCallback((page: number) => {
     setCurrentPage(page);
@@ -679,14 +690,16 @@ export function InAppPdfReader({
                 </button>
                 <button
                   type="button"
+                  disabled={isLoadingCanvas}
+                  aria-busy={isLoadingCanvas}
                   onClick={() => {
                     setZoomScale(1);
                     setInternalReloadKey((prev) => prev + 1);
                   }}
                   aria-label={isAr ? 'إعادة ضبط العارض' : 'Reset viewer'}
-                  className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                  className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white disabled:opacity-70 cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className={`w-3.5 h-3.5 ${isLoadingCanvas ? 'animate-spin text-primary' : ''}`} />
                 </button>
 
                 <button
@@ -814,14 +827,16 @@ export function InAppPdfReader({
           </button>
           <button
             type="button"
+            disabled={isLoadingCanvas}
+            aria-busy={isLoadingCanvas}
             onClick={() => {
               setZoomScale(1);
               setInternalReloadKey((prev) => prev + 1);
             }}
             aria-label={isAr ? 'إعادة ضبط العارض' : 'Reset viewer'}
-            className="w-7 h-7 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle flex items-center justify-center text-content-secondary hover:text-content-primary ms-0.5 cursor-pointer"
+            className="w-7 h-7 rounded-lg bg-surface-secondary hover:bg-surface-elevated border border-border-subtle flex items-center justify-center text-content-secondary hover:text-content-primary disabled:opacity-70 ms-0.5 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className={`w-3.5 h-3.5 ${isLoadingCanvas ? 'animate-spin text-primary' : ''}`} />
           </button>
           <button
             type="button"

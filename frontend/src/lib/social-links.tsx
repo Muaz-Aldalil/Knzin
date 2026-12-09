@@ -1,7 +1,7 @@
 import React from 'react';
 import type { SiteShellSectionContent } from '@/types/cms';
 
-export const DEFAULT_SUPPORT_EMAIL = 'support@knzin.com';
+export const DEFAULT_SUPPORT_EMAIL = 'info@knzin.com';
 
 export type SocialPlatformId =
   | 'facebook'

@@ -85,4 +85,16 @@ describe('Dismissible CourseProgressBar, YouTube-Smooth Video Controls, Watermar
     assert.equal(enCollapsed.hasMore, false);
     assert.equal(enCollapsed.buttonLabel, 'Collapse (6)');
   });
+
+  it('5. PDF Refresh Viewer spins RefreshCw while loading and InAppPdfReader stabilizes onError via ref', () => {
+    const pdfReaderSrc = readFrontend('src/components/lesson/InAppPdfReader.tsx');
+    const audioPdfStageSrc = readFrontend('src/components/lesson/LessonAudioPdfStage.tsx');
+    const pdfStageSrc = readFrontend('src/components/lesson/LessonPdfStage.tsx');
+
+    assert.ok(pdfReaderSrc.includes('onLoadingChange?: (loading: boolean) => void'), 'InAppPdfReader must expose onLoadingChange callback');
+    assert.ok(pdfReaderSrc.includes('onErrorRef.current?.()'), 'InAppPdfReader must read onError via ref');
+    assert.ok(pdfReaderSrc.includes('}, [cleanFetchUrl, viewerKey, internalReloadKey]);'), 'InAppPdfReader useEffect must not depend on inline onError reference');
+    assert.ok(audioPdfStageSrc.includes('data-testid="pdf-refresh-viewer-btn"') && audioPdfStageSrc.includes("isPdfRefreshing ? 'animate-spin text-primary'"), 'LessonAudioPdfStage Refresh Viewer button must spin RefreshCw while refreshing');
+    assert.ok(pdfStageSrc.includes('data-testid="pdf-refresh-inline-viewer-btn"') && pdfStageSrc.includes("isRefreshing ? 'animate-spin text-primary'"), 'LessonPdfStage Refresh Inline Viewer button must spin RefreshCw while refreshing');
+  });
 });

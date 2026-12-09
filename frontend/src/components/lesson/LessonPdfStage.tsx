@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import {
   FileText,
@@ -42,6 +42,28 @@ export function LessonPdfStage({
   const [loadError, setLoadError] = useState(false);
   const [viewerKey, setViewerKey] = useState(0);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [isBlobLoading, setIsBlobLoading] = useState(false);
+  const [isCanvasLoading, setIsCanvasLoading] = useState(false);
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
+
+  const handleRefreshViewer = () => {
+    setLoadError(false);
+    setIsManualRefreshing(true);
+    setViewerKey((prev) => prev + 1);
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
+      setIsManualRefreshing(false);
+    }, 550);
+  };
+
+  const isRefreshing = isBlobLoading || isCanvasLoading || isManualRefreshing;
 
   // Normalize relative /storage URLs to full origin URL if running in browser
   const resolvedPdfUrl = React.useMemo(() => {
@@ -97,6 +119,7 @@ export function LessonPdfStage({
 
     let isCancelled = false;
     let objectUrl: string | null = null;
+    setIsBlobLoading(true);
     const token = localStorage.getItem('knzin_auth_token');
     const headers: Record<string, string> = {};
     if (token) {
@@ -122,10 +145,16 @@ export function LessonPdfStage({
         if (!isCancelled) {
           setPdfBlobUrl(null);
         }
+      })
+      .finally(() => {
+        if (!isCancelled) {
+          setIsBlobLoading(false);
+        }
       });
 
     return () => {
       isCancelled = true;
+      setIsBlobLoading(false);
       if (objectUrl && typeof URL.revokeObjectURL === 'function') {
         URL.revokeObjectURL(objectUrl);
       }
@@ -165,13 +194,13 @@ export function LessonPdfStage({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setLoadError(false);
-                setViewerKey((prev) => prev + 1);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-secondary hover:text-content-primary transition-colors shadow-xs cursor-pointer"
+              data-testid="pdf-refresh-inline-viewer-btn"
+              disabled={isRefreshing}
+              aria-busy={isRefreshing}
+              onClick={handleRefreshViewer}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-elevated border border-border-subtle text-xs font-semibold text-content-secondary hover:text-content-primary disabled:opacity-75 transition-colors shadow-xs cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isRefreshing ? 'animate-spin text-primary' : ''}`} />
               <span>{isAr ? 'تحديث العارض المدمج' : 'Refresh Inline Viewer'}</span>
             </button>
           </div>
@@ -272,6 +301,7 @@ export function LessonPdfStage({
                 heightClassName="h-[65dvh] sm:h-[680px]"
                 title={pdfTitle}
                 onError={() => setLoadError(true)}
+                onLoadingChange={setIsCanvasLoading}
               />
             ) : (
               <div className="w-full min-h-[65dvh] sm:min-h-[680px] flex flex-col items-center justify-center p-8 text-center space-y-4">
@@ -288,13 +318,12 @@ export function LessonPdfStage({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setLoadError(false);
-                    setViewerKey((prev) => prev + 1);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors cursor-pointer"
+                  disabled={isRefreshing}
+                  aria-busy={isRefreshing}
+                  onClick={handleRefreshViewer}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover disabled:opacity-75 transition-colors cursor-pointer"
                 >
-                  <RefreshCw className="w-4 h-4" />
+                  <RefreshCw className={`w-4 h-4 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`} />
                   <span>{isAr ? 'إعادة تحميل العارض المدمج' : 'Reload Inline Reader'}</span>
                 </button>
               </div>

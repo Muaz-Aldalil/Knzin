@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveSocialLinks } from '../lib/social-links';
+import { DEFAULT_SUPPORT_EMAIL, resolveSocialLinks, resolveSupportEmail } from '../lib/social-links';
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 
@@ -85,5 +85,11 @@ describe('Live VPS Audit Security, Cache Freshness, Pricing & UI Fixes Invariant
     assert.equal(filteredBare.length, 1);
     assert.equal(filteredBare[0].id, 'x');
     assert.equal(filteredBare[0].href, 'https://x.com/knzinofficial');
+
+    // Canonical support email must default to info@knzin.com across frontend and backend CMS defaults
+    assert.equal(DEFAULT_SUPPORT_EMAIL, 'info@knzin.com');
+    assert.equal(resolveSupportEmail(undefined), 'info@knzin.com');
+    const cmsService = readRepoFile('backend/app/Services/LandingCmsService.php');
+    assert.ok(cmsService.includes("'support_email' => 'info@knzin.com'"), 'LandingCmsService default support_email must be info@knzin.com');
   });
 });
