@@ -216,11 +216,44 @@ describe('DirectVideoPlayer (Full HTML5 + Vertical Reel 9:16) & Modularity Ceili
     assert.ok(playerSrc.includes('disablePictureInPicture'), 'Must disable Picture-in-Picture');
     assert.ok(playerSrc.includes('poster={resolvedPoster || undefined}'), 'Must apply video poster cover frame');
     assert.ok(playerSrc.includes('createPortal'), 'Must support smooth portal fullscreen for iOS/mobile Reel mode');
+    assert.ok(controlsSrc.includes('data-testid="video-center-transport"'), 'Must organize Play/Pause and +/-10s in centered transport cluster');
     assert.ok(controlsSrc.includes('data-testid="video-skip-back-btn"'), 'Must expose -10s seek control');
     assert.ok(controlsSrc.includes('data-testid="video-skip-forward-btn"'), 'Must expose +10s seek control');
     assert.ok(controlsSrc.includes('data-testid="video-progress-scrubber"'), 'Must expose draggable progress scrubber');
     assert.ok(controlsSrc.includes('data-testid="video-inline-speed-btn"'), 'Must expose inline playback speed control');
+    assert.ok(controlsSrc.includes('whitespace-nowrap shrink-0'), 'Video timestamp and buttons must never wrap onto multiple lines');
+    assert.ok(controlsSrc.includes('dir="ltr"'), 'Media transport controls must keep universal LTR physical geometry');
     assert.ok(controlsSrc.includes('<AppImage'), 'Must render video poster via AppImage');
+    assert.ok(playerSrc.includes('el.videoHeight > el.videoWidth'), 'Must auto-detect intrinsic portrait 9:16 videos from metadata');
+  });
+
+  it('mounts Video, Audio, and PDF players directly at full width without card-inside-card nesting across CoursePartList and Lesson views', () => {
+    const partListSrc = fs.readFileSync(
+      path.resolve(frontendRoot, 'src/components/catalog/CoursePartList.tsx'),
+      'utf8'
+    );
+    const lessonVideoSrc = fs.readFileSync(
+      path.resolve(frontendRoot, 'src/components/lesson/LessonVideoPlayer.tsx'),
+      'utf8'
+    );
+    const lessonAudioPdfSrc = fs.readFileSync(
+      path.resolve(frontendRoot, 'src/components/lesson/LessonAudioPdfStage.tsx'),
+      'utf8'
+    );
+
+    assert.ok(partListSrc.includes('-mx-4 sm:mx-0'), 'CoursePartList must expand edge-to-edge on mobile');
+    assert.ok(partListSrc.includes('AccordionContent className="px-0 pt-0 pb-0'), 'AccordionContent must not add inner card padding around players');
+    assert.ok(
+      !partListSrc.includes('p-4 rounded-xl bg-surface-secondary/60 border'),
+      'CoursePartList must NOT wrap media players in nested card-inside-card boxes'
+    );
+    assert.ok(partListSrc.includes('flush'), 'CoursePartList must mount DirectVideoPlayer flush on the stage');
+    assert.ok(partListSrc.includes('embedded'), 'CoursePartList must mount DirectAudioPlayer embedded without redundant card border');
+    assert.ok(lessonVideoSrc.includes('-mx-4 sm:mx-0') && lessonVideoSrc.includes('edgeToEdge'), 'LessonVideoPlayer must mount edge-to-edge on mobile');
+    assert.ok(
+      lessonAudioPdfSrc.includes('-mx-4 sm:mx-0') && lessonAudioPdfSrc.includes('embedded'),
+      'LessonAudioPdfStage must mount PDF edge-to-edge on mobile and Audio without double card borders'
+    );
   });
 
   it('DirectAudioPlayer provides draggable seeking, +/-10s skip, and anti-download across LessonAudioPdfStage and CoursePartList', () => {

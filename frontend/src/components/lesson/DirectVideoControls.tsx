@@ -94,6 +94,8 @@ export function DirectVideoStatusOverlays({
   isBuffering,
   hasActivated,
   hasError,
+  controlsVisible,
+  isPlaying,
   skipFeedback,
   onRetry,
 }: {
@@ -101,12 +103,15 @@ export function DirectVideoStatusOverlays({
   isBuffering: boolean;
   hasActivated: boolean;
   hasError: boolean;
+  controlsVisible?: boolean;
+  isPlaying?: boolean;
   skipFeedback: '-10s' | '+10s' | null;
   onRetry: () => void;
 }) {
+  const showControlsOverlay = Boolean(controlsVisible || !isPlaying);
   return (
     <>
-      {isBuffering && hasActivated && !hasError && (
+      {isBuffering && hasActivated && !hasError && !showControlsOverlay && (
         <div className="absolute inset-0 z-25 flex items-center justify-center pointer-events-none">
           <div className="p-3 rounded-full bg-black/70 text-white">
             <Loader2 className="w-7 h-7 animate-spin text-primary" />
@@ -115,10 +120,10 @@ export function DirectVideoStatusOverlays({
       )}
 
       {skipFeedback && (
-        <div className="absolute inset-0 z-25 flex items-center justify-center pointer-events-none">
+        <div className="absolute top-4 inset-x-0 z-35 flex items-center justify-center pointer-events-none">
           <bdi
             dir="ltr"
-            className="px-4 py-2 rounded-full bg-black/80 text-white font-mono text-sm font-extrabold tabular-nums shadow-lg"
+            className="px-4 py-1.5 rounded-full bg-black/80 text-white font-mono text-sm font-extrabold tabular-nums shadow-lg ring-1 ring-white/15"
           >
             {skipFeedback}
           </bdi>
@@ -150,6 +155,7 @@ export function DirectVideoStatusOverlays({
 interface DirectVideoControlsProps {
   isAr: boolean;
   isPlaying: boolean;
+  isBuffering?: boolean;
   controlsVisible: boolean;
   currentTime: number;
   effectiveDuration: number;
@@ -175,6 +181,7 @@ interface DirectVideoControlsProps {
 export function DirectVideoControls({
   isAr,
   isPlaying,
+  isBuffering = false,
   controlsVisible,
   currentTime,
   effectiveDuration,
@@ -196,67 +203,52 @@ export function DirectVideoControls({
   onRateCycle,
   onToggleFullscreen,
 }: DirectVideoControlsProps) {
+  const showControls = controlsVisible || !isPlaying;
+
   return (
     <div
       data-testid="direct-video-controls"
-      onClick={(e) => e.stopPropagation()}
-      className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-8 pb-2.5 px-3 sm:px-4 transition-opacity duration-200 ${
-        controlsVisible || !isPlaying ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      dir="ltr"
+      className={`absolute inset-0 z-30 flex flex-col justify-between pointer-events-none transition-opacity duration-200 ${
+        showControls ? 'opacity-100' : 'opacity-0'
       }`}
     >
-      {/* Draggable Progress Scrubber (Universal Left -> Right timeline) */}
-      <div dir="ltr" className="relative flex items-center h-9 w-full">
-        <div className="relative w-full h-1.5 rounded-full bg-white/25 overflow-hidden">
-          <div
-            className="absolute inset-y-0 left-0 bg-white/35 transition-[width] duration-150"
-            style={{ width: `${bufferedPercent}%` }}
-          />
-          <div
-            className="absolute inset-y-0 left-0 bg-primary"
-            style={{ width: `${playedPercent}%` }}
-          />
-        </div>
+      {/* Subtle Top Scrim & Center Transport Cluster (Rewind 10s / Play-Pause / Forward 10s) */}
+      <div className="flex-1 flex items-center justify-center px-3 pt-4">
         <div
-          className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-primary ring-2 ring-white shadow-md pointer-events-none"
-          style={{ left: `calc(${playedPercent}% - 7px)` }}
-        />
-        <input
-          type="range"
-          min={0}
-          max={Math.max(effectiveDuration, 1)}
-          step={0.1}
-          value={Math.min(currentTime, Math.max(effectiveDuration, 1))}
-          aria-label={isAr ? 'شريط التقدم' : 'Seek progress'}
-          data-testid="video-progress-scrubber"
-          onPointerDown={onScrubStart}
-          onPointerUp={onScrubEnd}
-          onChange={(e) => onSeekTo(Number(e.target.value))}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer touch-manipulation"
-        />
-      </div>
-
-      {/* Control Buttons Row */}
-      <div className="flex items-center justify-between gap-1.5 text-white">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={onTogglePlay}
-            data-testid="video-play-pause-btn"
-            aria-label={isPlaying ? (isAr ? 'إيقاف مؤقت' : 'Pause') : (isAr ? 'تشغيل' : 'Play')}
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
-          >
-            {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
-          </button>
-
+          data-testid="video-center-transport"
+          onClick={(e) => e.stopPropagation()}
+          className={`flex items-center justify-center gap-5 sm:gap-8 ${
+            showControls ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
           <button
             type="button"
             onClick={() => onSkipBy(-10)}
             data-testid="video-skip-back-btn"
             aria-label={isAr ? 'ترجيع 10 ثوانٍ' : 'Rewind 10 seconds'}
-            className="min-h-11 min-w-11 flex items-center justify-center gap-0.5 rounded-xl hover:bg-white/15 transition-colors cursor-pointer text-[11px] font-mono font-bold"
+            className="min-h-11 min-w-11 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-black/60 hover:bg-black/80 active:scale-95 backdrop-blur-xs ring-1 ring-white/15 text-white flex items-center justify-center gap-0.5 transition-all cursor-pointer touch-manipulation"
           >
-            <RotateCcw className="w-4 h-4" />
-            <bdi dir="ltr">10</bdi>
+            <RotateCcw className="w-4 h-4 shrink-0" />
+            <bdi dir="ltr" className="text-[11px] font-mono font-bold tabular-nums">
+              10
+            </bdi>
+          </button>
+
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            data-testid="video-play-pause-btn"
+            aria-label={isPlaying ? (isAr ? 'إيقاف مؤقت' : 'Pause') : isAr ? 'تشغيل' : 'Play'}
+            className="min-h-14 min-w-14 h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-black/70 hover:bg-primary/90 active:scale-95 backdrop-blur-xs ring-1 ring-white/20 text-white flex items-center justify-center shadow-xl transition-all cursor-pointer touch-manipulation"
+          >
+            {isBuffering ? (
+              <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 animate-spin text-primary" />
+            ) : isPlaying ? (
+              <Pause className="w-6 h-6 sm:w-7 sm:h-7 fill-current" />
+            ) : (
+              <Play className="w-6 h-6 sm:w-7 sm:h-7 fill-current translate-x-[1px]" />
+            )}
           </button>
 
           <button
@@ -264,64 +256,108 @@ export function DirectVideoControls({
             onClick={() => onSkipBy(10)}
             data-testid="video-skip-forward-btn"
             aria-label={isAr ? 'تقديم 10 ثوانٍ' : 'Forward 10 seconds'}
-            className="min-h-11 min-w-11 flex items-center justify-center gap-0.5 rounded-xl hover:bg-white/15 transition-colors cursor-pointer text-[11px] font-mono font-bold"
+            className="min-h-11 min-w-11 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-black/60 hover:bg-black/80 active:scale-95 backdrop-blur-xs ring-1 ring-white/15 text-white flex items-center justify-center gap-0.5 transition-all cursor-pointer touch-manipulation"
           >
-            <RotateCw className="w-4 h-4" />
-            <bdi dir="ltr">10</bdi>
+            <RotateCw className="w-4 h-4 shrink-0" />
+            <bdi dir="ltr" className="text-[11px] font-mono font-bold tabular-nums">
+              10
+            </bdi>
           </button>
+        </div>
+      </div>
 
+      {/* Compact Bottom Utility Bar: Scrubber + Single-Line Time / Volume / Speed / Fullscreen */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-5 pb-1.5 px-3 sm:px-4 ${
+          showControls ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
+      >
+        {/* Draggable Progress Scrubber (Universal Left -> Right timeline) */}
+        <div dir="ltr" className="relative flex items-center h-6 w-full">
+          <div className="relative w-full h-1.5 rounded-full bg-white/25 overflow-hidden">
+            <div
+              className="absolute inset-y-0 start-0 bg-white/40 transition-[width] duration-150"
+              style={{ width: `${bufferedPercent}%` }}
+            />
+            <div
+              className="absolute inset-y-0 start-0 bg-primary"
+              style={{ width: `${playedPercent}%` }}
+            />
+          </div>
+          <div
+            className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-primary ring-2 ring-white shadow-md pointer-events-none"
+            style={{ insetInlineStart: `calc(${playedPercent}% - 7px)` }}
+          />
+          <input
+            type="range"
+            min={0}
+            max={Math.max(effectiveDuration, 1)}
+            step={0.1}
+            value={Math.min(currentTime, Math.max(effectiveDuration, 1))}
+            aria-label={isAr ? 'شريط التقدم' : 'Seek progress'}
+            data-testid="video-progress-scrubber"
+            onPointerDown={onScrubStart}
+            onPointerUp={onScrubEnd}
+            onChange={(e) => onSeekTo(Number(e.target.value))}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer touch-manipulation"
+          />
+        </div>
+
+        {/* Clean Single-Line Utility Row (Never wraps or overflows even at 320px width) */}
+        <div className="flex items-center justify-between gap-2 text-white">
           <bdi
             dir="ltr"
             data-testid="video-time-display"
-            className="ms-1 text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-white/90"
+            className="text-xs font-mono font-semibold tabular-nums whitespace-nowrap shrink-0 text-white/95"
           >
             {formatTimestamp(currentTime)} / {formatTimestamp(effectiveDuration)}
           </bdi>
-        </div>
 
-        <div className="flex items-center gap-1">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={onToggleMute}
+                aria-label={isMuted ? (isAr ? 'إلغاء كتم الصوت' : 'Unmute') : isAr ? 'كتم الصوت' : 'Mute'}
+                className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-white/15 transition-colors cursor-pointer touch-manipulation"
+              >
+                {isMuted || volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+              {!compact && !isPortrait && (
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={isMuted ? 0 : volume}
+                  aria-label={isAr ? 'مستوى الصوت' : 'Volume'}
+                  onChange={(e) => onVolumeChange(Number(e.target.value))}
+                  className="hidden sm:block w-16 accent-primary cursor-pointer"
+                />
+              )}
+            </div>
+
             <button
               type="button"
-              onClick={onToggleMute}
-              aria-label={isMuted ? (isAr ? 'إلغاء كتم الصوت' : 'Unmute') : (isAr ? 'كتم الصوت' : 'Mute')}
-              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+              onClick={onRateCycle}
+              data-testid="video-inline-speed-btn"
+              aria-label={isAr ? 'سرعة التشغيل' : 'Playback speed'}
+              className="min-h-11 min-w-11 px-2 flex items-center justify-center rounded-xl hover:bg-white/15 font-mono text-xs font-bold tabular-nums whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
             >
-              {isMuted || volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              <bdi dir="ltr">{activeRate}x</bdi>
             </button>
-            {!compact && !isPortrait && (
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={isMuted ? 0 : volume}
-                aria-label={isAr ? 'مستوى الصوت' : 'Volume'}
-                onChange={(e) => onVolumeChange(Number(e.target.value))}
-                className="hidden sm:block w-16 accent-primary cursor-pointer"
-              />
-            )}
+
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              data-testid="video-fullscreen-btn"
+              aria-label={isFullscreen ? (isAr ? 'إنهاء ملء الشاشة' : 'Exit fullscreen') : isAr ? 'ملء الشاشة' : 'Fullscreen'}
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-white/15 transition-colors cursor-pointer touch-manipulation"
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={onRateCycle}
-            data-testid="video-inline-speed-btn"
-            aria-label={isAr ? 'سرعة التشغيل' : 'Playback speed'}
-            className="min-h-11 px-2.5 flex items-center justify-center rounded-xl hover:bg-white/15 font-mono text-xs font-bold tabular-nums cursor-pointer"
-          >
-            <bdi dir="ltr">{activeRate}x</bdi>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleFullscreen}
-            data-testid="video-fullscreen-btn"
-            aria-label={isFullscreen ? (isAr ? 'إنهاء ملء الشاشة' : 'Exit fullscreen') : (isAr ? 'ملء الشاشة' : 'Fullscreen')}
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
-          >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
         </div>
       </div>
     </div>

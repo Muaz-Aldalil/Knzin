@@ -37,6 +37,7 @@ export interface DirectAudioPlayerProps {
   onEnded?: (totalSeconds: number) => void;
   showInlineSpeed?: boolean;
   compact?: boolean;
+  embedded?: boolean;
 }
 
 export function DirectAudioPlayer({
@@ -52,6 +53,7 @@ export function DirectAudioPlayer({
   onEnded,
   showInlineSpeed = false,
   compact = false,
+  embedded = false,
 }: DirectAudioPlayerProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -160,7 +162,11 @@ export function DirectAudioPlayer({
     <div
       data-testid="direct-audio-player"
       onContextMenu={(e) => e.preventDefault()}
-      className="rounded-xl bg-surface-secondary border border-border-subtle p-3 space-y-2 select-none"
+      className={
+        embedded
+          ? 'space-y-2 select-none'
+          : 'rounded-xl bg-surface-secondary border border-border-subtle p-3 space-y-2 select-none'
+      }
     >
       <audio
         key={`${resolvedSrc}-${reloadNonce}`}
@@ -250,19 +256,19 @@ export function DirectAudioPlayer({
         <>
           {/* Draggable Progress Scrubber (Universal Left -> Right timeline) */}
           <div dir="ltr" className="relative flex items-center h-8 w-full">
-            <div className="relative w-full h-2 rounded-full bg-surface border border-border-subtle overflow-hidden">
+            <div className="relative w-full h-2 rounded-full bg-surface-secondary border border-border-subtle overflow-hidden">
               <div
-                className="absolute inset-y-0 left-0 bg-content-muted/30 transition-[width] duration-150"
+                className="absolute inset-y-0 start-0 bg-content-muted/30 transition-[width] duration-150"
                 style={{ width: `${bufferedPercent}%` }}
               />
               <div
-                className="absolute inset-y-0 left-0 bg-primary"
+                className="absolute inset-y-0 start-0 bg-primary"
                 style={{ width: `${playedPercent}%` }}
               />
             </div>
             <div
               className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-primary ring-2 ring-white shadow-md pointer-events-none"
-              style={{ left: `calc(${playedPercent}% - 8px)` }}
+              style={{ insetInlineStart: `calc(${playedPercent}% - 8px)` }}
             />
             <input
               type="range"
@@ -279,22 +285,22 @@ export function DirectAudioPlayer({
             />
           </div>
 
-          {/* Controls Row */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
+          {/* Controls Row (Universal Left -> Right Media Transport Geometry) */}
+          <div dir="ltr" className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={togglePlay}
                 data-testid="audio-play-pause-btn"
                 aria-label={isPlaying ? (isAr ? 'إيقاف مؤقت' : 'Pause') : isAr ? 'تشغيل' : 'Play'}
-                className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-primary hover:bg-primary-hover text-white transition-colors cursor-pointer"
+                className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-primary hover:bg-primary-hover text-white transition-colors cursor-pointer touch-manipulation"
               >
                 {isBuffering ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : isPlaying ? (
                   <Pause className="w-4 h-4 fill-current" />
                 ) : (
-                  <Play className="w-4 h-4 fill-current ms-0.5" />
+                  <Play className="w-4 h-4 fill-current translate-x-[1px]" />
                 )}
               </button>
 
@@ -303,9 +309,9 @@ export function DirectAudioPlayer({
                 onClick={() => skipBy(-10)}
                 data-testid="audio-skip-back-btn"
                 aria-label={isAr ? 'ترجيع 10 ثوانٍ' : 'Rewind 10 seconds'}
-                className="min-h-11 min-w-11 flex items-center justify-center gap-0.5 rounded-xl bg-surface hover:bg-surface-elevated border border-border-subtle text-content-primary text-[11px] font-mono font-bold transition-colors cursor-pointer"
+                className="min-h-11 min-w-11 flex items-center justify-center gap-0.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-[11px] font-mono font-bold transition-colors cursor-pointer touch-manipulation"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <bdi dir="ltr">10</bdi>
               </button>
 
@@ -314,27 +320,27 @@ export function DirectAudioPlayer({
                 onClick={() => skipBy(10)}
                 data-testid="audio-skip-forward-btn"
                 aria-label={isAr ? 'تقديم 10 ثوانٍ' : 'Forward 10 seconds'}
-                className="min-h-11 min-w-11 flex items-center justify-center gap-0.5 rounded-xl bg-surface hover:bg-surface-elevated border border-border-subtle text-content-primary text-[11px] font-mono font-bold transition-colors cursor-pointer"
+                className="min-h-11 min-w-11 flex items-center justify-center gap-0.5 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-primary text-[11px] font-mono font-bold transition-colors cursor-pointer touch-manipulation"
               >
-                <RotateCw className="w-3.5 h-3.5" />
+                <RotateCw className="w-3.5 h-3.5 shrink-0" />
                 <bdi dir="ltr">10</bdi>
               </button>
 
               <bdi
                 dir="ltr"
                 data-testid="audio-time-display"
-                className="ms-1.5 text-xs font-mono font-bold tabular-nums text-content-primary"
+                className="ms-1.5 text-xs font-mono font-bold tabular-nums whitespace-nowrap shrink-0 text-content-primary"
               >
                 {formatTimestamp(currentTime)} / {formatTimestamp(effectiveDuration)}
               </bdi>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={toggleMute}
                 aria-label={isMuted ? (isAr ? 'إلغاء الكتم' : 'Unmute') : isAr ? 'كتم الصوت' : 'Mute'}
-                className="min-h-10 min-w-10 flex items-center justify-center rounded-lg bg-surface border border-border-subtle text-content-secondary hover:text-content-primary transition-colors cursor-pointer"
+                className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-surface-secondary border border-border-subtle text-content-secondary hover:text-content-primary transition-colors cursor-pointer touch-manipulation"
               >
                 {isMuted || volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
@@ -357,7 +363,7 @@ export function DirectAudioPlayer({
                   type="button"
                   onClick={cycleRate}
                   data-testid="audio-inline-speed-btn"
-                  className="min-h-10 px-2.5 rounded-lg bg-surface border border-border-subtle font-mono text-xs font-bold tabular-nums text-content-primary hover:border-primary cursor-pointer"
+                  className="min-h-11 px-2.5 rounded-xl bg-surface-secondary border border-border-subtle font-mono text-xs font-bold tabular-nums whitespace-nowrap shrink-0 text-content-primary hover:border-primary cursor-pointer touch-manipulation"
                 >
                   <bdi dir="ltr">{activeRate}x</bdi>
                 </button>

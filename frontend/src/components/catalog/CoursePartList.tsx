@@ -224,8 +224,8 @@ export default function CoursePartList({
         </span>
       </div>
 
-      {/* Simplified Modular Parts List with Inline Non-Downloadable Stage */}
-      <div className="relative rounded-2xl border border-border-subtle bg-surface shadow-sm overflow-hidden divide-y divide-border-subtle">
+      {/* Flat Full-Width Parts List (Edge-to-Edge on Mobile, Single Clean Frame on Desktop — Zero Card-in-Card Nesting) */}
+      <div className="relative -mx-4 sm:mx-0 border-y sm:border border-border-subtle sm:rounded-2xl bg-surface shadow-xs sm:overflow-hidden divide-y divide-border-subtle">
         <Accordion type="multiple" defaultValue={['part-1']} className="w-full">
           {parts.map((part) => {
             const partTitle = isRtl ? part.title_ar : part.title_en;
@@ -406,8 +406,8 @@ export default function CoursePartList({
                   </div>
                 </div>
 
-                {/* Expandable Part Description & Inline Non-Downloadable Content */}
-                <AccordionTrigger className="px-5 py-2.5 text-xs font-bold text-content-secondary hover:text-content-primary hover:bg-transparent">
+                {/* Expandable Part Description & Direct Page-Mounted Media Stage (Zero Card-in-Card Nesting) */}
+                <AccordionTrigger className="px-4 sm:px-5 py-2.5 text-xs font-bold text-content-secondary hover:text-content-primary hover:bg-transparent">
                   <span>
                     {isPartAccessible
                       ? isRtl
@@ -419,14 +419,15 @@ export default function CoursePartList({
                   </span>
                 </AccordionTrigger>
 
-                <AccordionContent className="px-4 sm:px-5 pb-5 text-xs sm:text-sm text-content-secondary leading-relaxed">
+                <AccordionContent className="px-0 pt-0 pb-0 text-xs sm:text-sm text-content-secondary leading-relaxed">
                   <div
                     onContextMenu={(e) => e.preventDefault()}
-                    className="p-4 rounded-xl bg-surface-secondary/60 border border-border-subtle space-y-4 select-none"
+                    data-testid={`part-expanded-stage-${part.part_number}`}
+                    className="border-t border-border-subtle divide-y divide-border-subtle select-none"
                   >
-                    {/* 1. Admin Part Description */}
-                    <div className="space-y-1.5">
-                      <span className="text-[11px] font-extrabold text-primary block">
+                    {/* 1. Admin Part Description (Flat Hairline Band) */}
+                    <div className="px-4 sm:px-6 py-4 bg-surface-secondary/40 space-y-1.5">
+                      <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-extrabold text-primary">
                         {isRtl ? 'وصف ومحتوى هذا الجزء:' : 'Part Description & Overview:'}
                       </span>
                       <p className="font-medium text-content-primary leading-relaxed whitespace-pre-line">
@@ -434,14 +435,14 @@ export default function CoursePartList({
                       </p>
                     </div>
 
-                    {/* 2. Inline Protected Media Viewers (When Unlocked / Free / Admin / Influencer) */}
+                    {/* 2. Direct Full-Width Protected Media Viewers (When Unlocked / Free / Admin / Influencer) */}
                     {isPartAccessible ? (
-                      <div className="space-y-4 pt-2 border-t border-border-subtle">
-                        {/* Inline Audio Player (Non-downloadable) */}
+                      <>
+                        {/* Audio Player (Flat Full-Width Band, Zero Card-in-Card) */}
                         {resolvedAudio && (
                           <div
                             data-testid={`inline-part-audio-${part.part_number}`}
-                            className="p-3.5 rounded-xl bg-surface border border-border-subtle space-y-2"
+                            className="px-4 sm:px-6 py-4 bg-surface space-y-2.5"
                           >
                             <div className="flex items-center gap-2 text-xs font-extrabold text-primary">
                               <Headphones className="w-4 h-4 shrink-0" />
@@ -456,17 +457,18 @@ export default function CoursePartList({
                               title={partTitle}
                               showInlineSpeed
                               compact
+                              embedded
                             />
                           </div>
                         )}
 
-                        {/* Inline Video Player (Non-downloadable) */}
+                        {/* Video Player (Mounted Directly Edge-to-Edge on Mobile, Clean Theater Band on Desktop) */}
                         {resolvedVideo && (
                           <div
                             data-testid={`inline-part-video-${part.part_number}`}
-                            className="p-3.5 rounded-xl bg-surface border border-border-subtle space-y-2"
+                            className="bg-surface"
                           >
-                            <div className="flex items-center gap-2 text-xs font-extrabold text-primary">
+                            <div className="px-4 sm:px-6 py-2.5 flex items-center gap-2 text-xs font-extrabold text-primary">
                               <Video className="w-4 h-4 shrink-0" />
                               <span>
                                 {isRtl
@@ -475,47 +477,46 @@ export default function CoursePartList({
                               </span>
                             </div>
                             {parsedInlineVideo.provider !== 'direct' && parsedInlineVideo.embedUrl ? (
-                              <div
-                                className={
-                                  part.video_orientation === 'portrait'
-                                    ? 'w-full flex justify-center bg-black rounded-xl py-2'
-                                    : 'w-full'
-                                }
-                              >
+                              <div className="w-full bg-black flex justify-center sm:py-3">
                                 <iframe
                                   src={parsedInlineVideo.embedUrl.replace('autoplay=1', 'autoplay=0')}
                                   title={partTitle}
                                   className={
                                     part.video_orientation === 'portrait'
-                                      ? 'w-full max-w-[360px] aspect-[9/16] max-h-[75dvh] rounded-lg bg-black border-0 touch-manipulation'
-                                      : 'w-full aspect-video rounded-lg bg-black border-0 touch-manipulation'
+                                      ? 'w-full md:max-w-[390px] aspect-[9/16] max-h-[82dvh] md:rounded-xl bg-black border-0 touch-manipulation'
+                                      : 'w-full max-w-4xl aspect-video sm:rounded-xl bg-black border-0 touch-manipulation'
                                   }
                                   allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                                   allowFullScreen
                                 />
                               </div>
                             ) : (
-                              <DirectVideoPlayer
-                                src={resolvedVideo}
-                                posterUrl={part.video_poster_url}
-                                orientation={part.video_orientation || 'landscape'}
-                                title={partTitle}
-                                compact
-                              />
+                              <div className="w-full bg-black flex justify-center">
+                                <div className="w-full max-w-4xl">
+                                  <DirectVideoPlayer
+                                    src={resolvedVideo}
+                                    posterUrl={part.video_poster_url}
+                                    orientation={part.video_orientation || 'landscape'}
+                                    title={partTitle}
+                                    compact
+                                    flush
+                                  />
+                                </div>
+                              </div>
                             )}
                           </div>
                         )}
 
-                        {/* Inline PDF Reader (Non-downloadable) */}
+                        {/* PDF Reader (Mounted Directly Edge-to-Edge, Zero Nested Cards) */}
                         {resolvedPdf ? (
                           <div
                             data-testid={`inline-part-pdf-${part.part_number}`}
-                            className="rounded-xl bg-surface border border-border-subtle overflow-hidden"
+                            className="bg-surface"
                           >
-                            <div className="p-3 bg-surface-secondary border-b border-border-subtle flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 text-xs font-extrabold text-brand-gold">
+                            <div className="px-4 sm:px-6 py-3 bg-surface-secondary border-b border-border-subtle flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-xs font-extrabold text-brand-gold min-w-0">
                                 <FileText className="w-4 h-4 shrink-0" />
-                                <span>
+                                <span className="truncate">
                                   {isRtl
                                     ? part.pdf_title_ar || 'ملف الـ PDF التطبيقي (قراءة داخل التطبيق فقط)'
                                     : part.pdf_title_en || 'Practical PDF Guide (In-App Reading Only)'}
@@ -529,7 +530,7 @@ export default function CoursePartList({
                             />
                           </div>
                         ) : (
-                          <div className="flex items-center justify-between flex-wrap gap-3 pt-1">
+                          <div className="px-4 sm:px-6 py-3.5 bg-surface flex items-center justify-between flex-wrap gap-3">
                             <span className="text-xs text-content-secondary">
                               {isRtl
                                 ? 'افتح مشغل الدرس لعرض الحقيبة التطبيقية التفاعلية الكاملة (PDF + الصوت داخل التطبيق).'
@@ -544,9 +545,9 @@ export default function CoursePartList({
                             </Link>
                           </div>
                         )}
-                      </div>
+                      </>
                     ) : (
-                      <div className="pt-2 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="px-4 sm:px-6 py-4 bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <span className="text-xs text-content-muted">
                           {isRtl
                             ? 'ملف الـ PDF والمقطع الصوتي/المرئي متاحان للفتح داخل التطبيق فور شراء هذا الجزء أو الباقة الكاملة.'

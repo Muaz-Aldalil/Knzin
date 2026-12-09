@@ -365,11 +365,11 @@ export function LessonAudioPdfStage({
       onContextMenu={(e) => e.preventDefault()}
       className="space-y-4 select-none"
     >
-      {/* 1. Compact Static Audio Bar — Rendered ONLY when Audio modality is enabled & non-empty */}
+      {/* 1. Single-Level Audio Stage — Edge-to-Edge on Mobile, Clean Card on Desktop (Zero Card-in-Card) */}
       {showAudio && (
         <div
           data-testid="lesson-audio-stage"
-          className="relative rounded-2xl bg-surface border border-border-subtle p-3.5 sm:p-4 shadow-lg space-y-3"
+          className="relative -mx-4 sm:mx-0 rounded-none sm:rounded-2xl bg-surface border-y sm:border border-border-subtle px-4 py-3.5 sm:p-4 sm:shadow-sm space-y-3"
         >
           <div className="flex items-center justify-between flex-wrap gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -417,6 +417,7 @@ export function LessonAudioPdfStage({
             durationFallback={audioDurationSeconds || 0}
             playbackRate={playbackRate}
             onPlaybackRateChange={handleRateChange}
+            embedded
             onTimeUpdate={(sec, total) => persistAudioSeconds(sec, total, false)}
             onPause={(sec, total) => persistAudioSeconds(sec, total, true)}
             onEnded={(total) => {
@@ -497,11 +498,11 @@ export function LessonAudioPdfStage({
         )}
       </div>
 
-      {/* 3. Full-Viewport Embedded In-App PDF Stage — Rendered ONLY when PDF modality is enabled & non-empty */}
+      {/* 3. Full-Viewport Embedded In-App PDF Stage — Edge-to-Edge on Mobile, Single Clean Frame on Desktop */}
       {showPdf && (
         <div
           data-testid="lesson-pdf-stage"
-          className="rounded-2xl bg-surface border border-border-subtle overflow-hidden"
+          className="-mx-4 sm:mx-0 rounded-none sm:rounded-2xl bg-surface border-y sm:border border-border-subtle overflow-hidden"
         >
           <div className="p-4 bg-surface-secondary border-b border-border-subtle flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3 min-w-0">

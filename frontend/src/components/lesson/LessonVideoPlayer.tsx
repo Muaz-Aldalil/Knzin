@@ -324,53 +324,55 @@ export function LessonVideoPlayer({
       onContextMenu={(e) => e.preventDefault()}
       className="space-y-2.5 select-none"
     >
-      {!isExternalEmbed ? (
-        <DirectVideoPlayer
-          src={normalizedVideoUrl}
-          posterUrl={normalizedPosterUrl}
-          orientation={videoOrientation}
-          title={partTitle}
-          initialSeconds={effectiveStartSeconds}
-          durationFallback={durationSeconds}
-          playbackRate={playbackRate}
-          onPlaybackRateChange={handleRateChange}
-          onPlayStateChange={(playing) => {
-            setIsPlaying(playing);
-            if (playing) {
-              setHasActivatedVideo(true);
-              onVideoStart?.(effectiveStartSeconds);
-            }
-          }}
-          onTimeProgress={persistDirectProgress}
-          onEnded={(total) => {
-            const finalSec = total > 0 ? total : durationSeconds;
-            if (courseSlug && partNumber) {
-              saveLocalMediaResume(courseSlug, partNumber, 'video', finalSec, finalSec);
-              saveLessonProgress(courseSlug, partNumber, finalSec, 100);
-            }
-            setSavedResumeSeconds(0);
-            setIsPlaying(false);
-          }}
-          onTokenExpired={onTokenExpired}
-          watermarkSlot={watermarkElement}
-          completionSlot={completionElement}
-        />
-      ) : (
-        <div
-          className={
-            isPortrait
-              ? 'w-full md:rounded-2xl md:bg-black md:border md:border-border-subtle md:py-4 flex items-center justify-center'
-              : 'w-full'
-          }
-        >
+      <div className="-mx-4 sm:mx-0">
+        {!isExternalEmbed ? (
+          <DirectVideoPlayer
+            src={normalizedVideoUrl}
+            posterUrl={normalizedPosterUrl}
+            orientation={videoOrientation}
+            title={partTitle}
+            initialSeconds={effectiveStartSeconds}
+            durationFallback={durationSeconds}
+            playbackRate={playbackRate}
+            onPlaybackRateChange={handleRateChange}
+            onPlayStateChange={(playing) => {
+              setIsPlaying(playing);
+              if (playing) {
+                setHasActivatedVideo(true);
+                onVideoStart?.(effectiveStartSeconds);
+              }
+            }}
+            onTimeProgress={persistDirectProgress}
+            onEnded={(total) => {
+              const finalSec = total > 0 ? total : durationSeconds;
+              if (courseSlug && partNumber) {
+                saveLocalMediaResume(courseSlug, partNumber, 'video', finalSec, finalSec);
+                saveLessonProgress(courseSlug, partNumber, finalSec, 100);
+              }
+              setSavedResumeSeconds(0);
+              setIsPlaying(false);
+            }}
+            onTokenExpired={onTokenExpired}
+            watermarkSlot={watermarkElement}
+            completionSlot={completionElement}
+            edgeToEdge
+          />
+        ) : (
           <div
-            data-orientation={videoOrientation}
             className={
               isPortrait
-                ? 'relative w-full aspect-[9/16] max-h-[85dvh] md:max-w-[390px] md:max-h-[80dvh] rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl group'
-                : 'relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl group'
+                ? 'w-full bg-black sm:rounded-2xl sm:border sm:border-border-subtle md:py-4 flex items-center justify-center'
+                : 'w-full'
             }
           >
+            <div
+              data-orientation={videoOrientation}
+              className={
+                isPortrait
+                  ? 'relative w-full aspect-[9/16] max-h-[82dvh] md:max-w-[390px] md:max-h-[80dvh] rounded-none md:rounded-2xl overflow-hidden bg-black md:border md:border-slate-800 md:shadow-2xl group'
+                  : 'relative w-full aspect-video rounded-none sm:rounded-2xl overflow-hidden bg-black sm:border sm:border-slate-800 sm:shadow-2xl group'
+              }
+            >
             {watermarkElement}
 
             {hasActivatedVideo ? (
@@ -425,7 +427,8 @@ export function LessonVideoPlayer({
             {completionElement}
           </div>
         </div>
-      )}
+        )}
+      </div>
 
       {/* Video Playback Speed Controls Bar (1x, 1.25x, 1.5x, 2x) */}
       <div

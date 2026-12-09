@@ -34,6 +34,8 @@ export interface DirectVideoPlayerProps {
   watermarkSlot?: React.ReactNode;
   completionSlot?: React.ReactNode;
   compact?: boolean;
+  edgeToEdge?: boolean;
+  flush?: boolean;
 }
 
 export function DirectVideoPlayer({
@@ -52,10 +54,11 @@ export function DirectVideoPlayer({
   watermarkSlot,
   completionSlot,
   compact = false,
+  edgeToEdge = false,
+  flush = false,
 }: DirectVideoPlayerProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
-  const isPortrait = orientation === 'portrait';
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -65,6 +68,7 @@ export function DirectVideoPlayer({
   const retriedAuthRef = useRef(false);
   const portalResumeRef = useRef<{ time: number; wasPlaying: boolean } | null>(null);
 
+  const [detectedPortrait, setDetectedPortrait] = useState(false);
   const [hasActivated, setHasActivated] = useState(initialSeconds > 0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -82,6 +86,8 @@ export function DirectVideoPlayer({
   const [hasError, setHasError] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
+  const isPortrait = orientation === 'portrait' || detectedPortrait;
+  const effectiveOrientation: VideoOrientation = isPortrait ? 'portrait' : 'landscape';
   const activeRate = externalRate ?? internalRate;
   const isFullscreen = isNativeFullscreen || isPortalFullscreen;
   const resolvedSrc = normalizeDirectMediaUrl(src);
@@ -98,6 +104,7 @@ export function DirectVideoPlayer({
   useEffect(() => {
     hasRestoredRef.current = false;
     retriedAuthRef.current = false;
+    setDetectedPortrait(false);
     setHasError(false);
     setCurrentTime(initialSeconds);
     setHasActivated(initialSeconds > 0);
@@ -105,21 +112,16 @@ export function DirectVideoPlayer({
   }, [resolvedSrc, initialSeconds]);
 
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = activeRate;
-    }
+    if (videoRef.current) videoRef.current.playbackRate = activeRate;
   }, [activeRate, resolvedSrc]);
 
   useEffect(() => {
-    if (isPlaying && !isScrubbing) {
-      scheduleControlsHide();
-    } else {
+    if (isPlaying && !isScrubbing) scheduleControlsHide();
+    else {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
       setControlsVisible(true);
     }
-    return () => {
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    };
+    return () => { if (hideTimerRef.current) clearTimeout(hideTimerRef.current); };
   }, [isPlaying, isScrubbing, scheduleControlsHide]);
 
   useEffect(() => {
@@ -132,14 +134,9 @@ export function DirectVideoPlayer({
     if (!isPortalFullscreen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsPortalFullscreen(false);
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsPortalFullscreen(false); };
     window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKey);
-    };
+    return () => { document.body.style.overflow = prevOverflow; window.removeEventListener('keydown', onKey); };
   }, [isPortalFullscreen]);
 
   const togglePlay = useCallback(() => {
@@ -217,36 +214,24 @@ export function DirectVideoPlayer({
   const toggleFullscreen = async () => {
     const el = videoRef.current;
     if (isPortalFullscreen) {
-      if (el) {
-        portalResumeRef.current = { time: el.currentTime || 0, wasPlaying: !el.paused };
-      }
+      if (el) portalResumeRef.current = { time: el.currentTime || 0, wasPlaying: !el.paused };
       setIsPortalFullscreen(false);
       return;
     }
     if (document.fullscreenElement) {
-      try {
-        await document.exitFullscreen();
-      } catch {}
+      try { await document.exitFullscreen(); } catch {}
       return;
     }
     const container = containerRef.current;
     if (container && typeof container.requestFullscreen === 'function' && !isPortrait) {
-      try {
-        await container.requestFullscreen();
-        return;
-      } catch {}
+      try { await container.requestFullscreen(); return; } catch {}
     }
-    if (el) {
-      portalResumeRef.current = { time: el.currentTime || 0, wasPlaying: !el.paused };
-    }
+    if (el) portalResumeRef.current = { time: el.currentTime || 0, wasPlaying: !el.paused };
     setIsPortalFullscreen(true);
   };
 
   const handleStageTap = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!hasActivated) {
-      togglePlay();
-      return;
-    }
+    if (!hasActivated) { togglePlay(); return; }
     const rect = e.currentTarget.getBoundingClientRect();
     const ratioX = (e.clientX - rect.left) / Math.max(1, rect.width);
     const now = Date.now();
@@ -259,26 +244,25 @@ export function DirectVideoPlayer({
       }
       lastTapRef.current = { time: now, side };
     }
+    if (isPlaying) {
+      if (controlsVisible) {
+        if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+        setControlsVisible(false);
+      } else {
+        scheduleControlsHide();
+      }
+      return;
+    }
     togglePlay();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === ' ' || e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      togglePlay();
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      skipBy(-10);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      skipBy(10);
-    } else if (e.key.toLowerCase() === 'm') {
-      e.preventDefault();
-      toggleMute();
-    } else if (e.key.toLowerCase() === 'f') {
-      e.preventDefault();
-      void toggleFullscreen();
-    }
+    const key = e.key.toLowerCase();
+    if (key === ' ' || key === 'k') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); skipBy(-10); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); skipBy(10); }
+    else if (key === 'm') { e.preventDefault(); toggleMute(); }
+    else if (key === 'f') { e.preventDefault(); void toggleFullscreen(); }
   };
 
   const updateBuffered = () => {
@@ -294,8 +278,14 @@ export function DirectVideoPlayer({
   const viewportFrameClasses = isPortalFullscreen
     ? 'relative w-full h-full flex items-center justify-center bg-black'
     : isPortrait
-      ? 'relative w-full aspect-[9/16] max-h-[85dvh] md:max-w-[390px] md:max-h-[80dvh] rounded-2xl overflow-hidden bg-black shadow-2xl'
-      : 'relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-border-subtle shadow-2xl';
+      ? flush || edgeToEdge
+        ? 'relative w-full aspect-[9/16] max-h-[82dvh] md:max-w-[390px] md:max-h-[80dvh] rounded-none md:rounded-xl overflow-hidden bg-black'
+        : 'relative w-full aspect-[9/16] max-h-[85dvh] md:max-w-[390px] md:max-h-[80dvh] rounded-2xl overflow-hidden bg-black shadow-2xl'
+      : flush
+        ? 'relative w-full aspect-video rounded-none overflow-hidden bg-black'
+        : edgeToEdge
+          ? 'relative w-full aspect-video rounded-none sm:rounded-2xl overflow-hidden bg-black sm:border sm:border-border-subtle sm:shadow-xl'
+          : 'relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-border-subtle shadow-2xl';
 
   const playerCore = (
     <div
@@ -304,7 +294,7 @@ export function DirectVideoPlayer({
       role="region"
       aria-label={title}
       data-testid="direct-video-player"
-      data-orientation={orientation}
+      data-orientation={effectiveOrientation}
       onKeyDown={handleKeyDown}
       onMouseMove={scheduleControlsHide}
       onContextMenu={(e) => e.preventDefault()}
@@ -328,22 +318,16 @@ export function DirectVideoPlayer({
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
           el.playbackRate = activeRate;
-          if (Number.isFinite(el.duration) && el.duration > 0) {
-            setDuration(el.duration);
-          }
+          if (el.videoWidth > 0 && el.videoHeight > 0) setDetectedPortrait(el.videoHeight > el.videoWidth * 1.15);
+          if (Number.isFinite(el.duration) && el.duration > 0) setDuration(el.duration);
           if (portalResumeRef.current) {
             const { time, wasPlaying } = portalResumeRef.current;
             portalResumeRef.current = null;
             el.currentTime = time;
             setCurrentTime(time);
-            if (wasPlaying) {
-              void el.play().catch(() => {});
-            }
+            if (wasPlaying) void el.play().catch(() => {});
           } else if (!hasRestoredRef.current && initialSeconds > 0) {
-            const maxSeek =
-              Number.isFinite(el.duration) && el.duration > 2
-                ? Math.max(0, el.duration - 2)
-                : initialSeconds;
+            const maxSeek = Number.isFinite(el.duration) && el.duration > 2 ? Math.max(0, el.duration - 2) : initialSeconds;
             el.currentTime = Math.min(initialSeconds, maxSeek);
             setCurrentTime(el.currentTime);
             hasRestoredRef.current = true;
@@ -424,6 +408,8 @@ export function DirectVideoPlayer({
         isBuffering={isBuffering}
         hasActivated={hasActivated}
         hasError={hasError}
+        controlsVisible={controlsVisible}
+        isPlaying={isPlaying}
         skipFeedback={skipFeedback}
         onRetry={() => {
           setHasError(false);
@@ -436,6 +422,7 @@ export function DirectVideoPlayer({
         <DirectVideoControls
           isAr={isAr}
           isPlaying={isPlaying}
+          isBuffering={isBuffering}
           controlsVisible={controlsVisible}
           currentTime={currentTime}
           effectiveDuration={effectiveDuration}
@@ -483,7 +470,13 @@ export function DirectVideoPlayer({
     return (
       <div
         data-testid="reel-video-stage"
-        className="w-full md:rounded-2xl md:bg-black md:border md:border-border-subtle md:py-4 flex items-center justify-center"
+        className={
+          flush
+            ? 'w-full bg-black md:py-3 flex items-center justify-center'
+            : edgeToEdge
+              ? 'w-full bg-black sm:rounded-2xl sm:border sm:border-border-subtle md:py-4 flex items-center justify-center'
+              : 'w-full md:rounded-2xl md:bg-black md:border md:border-border-subtle md:py-4 flex items-center justify-center'
+        }
       >
         {playerCore}
       </div>

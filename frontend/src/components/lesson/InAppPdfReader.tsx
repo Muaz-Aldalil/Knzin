@@ -234,7 +234,8 @@ function SinglePdfPageCanvas({
     let isCancelled = false;
     let renderTask: { promise: Promise<void>; cancel?: () => void } | null = null;
 
-    const availableWidth = Math.max(240, containerWidth - 24);
+    const horizontalGutter = containerWidth < 640 ? 12 : 24;
+    const availableWidth = Math.max(240, containerWidth - horizontalGutter);
     const isDesktopViewport = containerWidth >= 1024;
     const baseFitWidth = isDesktopViewport ? Math.min(920, availableWidth) : availableWidth;
 
@@ -828,7 +829,7 @@ export function InAppPdfReader({
           data-testid="in-app-pdf-mobile-slide-container"
           onTouchStart={handleMobileSwipeStart}
           onTouchEnd={handleMobileSwipeEnd}
-          className={`w-full ${zoomScale > 1 ? 'overflow-x-auto' : 'overflow-x-hidden'} overflow-y-visible p-2.5 bg-slate-900/90`}
+          className={`w-full ${zoomScale > 1 ? 'overflow-x-auto' : 'overflow-x-hidden'} overflow-y-visible px-1.5 py-2.5 bg-slate-900/90`}
         >
           {isLoadingCanvas ? (
             <div className="w-full min-h-[280px] flex flex-col items-center justify-center gap-2 text-slate-300">
