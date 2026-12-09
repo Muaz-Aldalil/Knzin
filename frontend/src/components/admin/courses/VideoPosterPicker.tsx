@@ -122,6 +122,7 @@ async function captureVideoElementToFile(
 interface VideoPosterPickerProps {
   isAr: boolean;
   videoUrl: string;
+  previewVideoUrl?: string | null;
   localVideoFile: File | null;
   orientation: VideoOrientation;
   autoDetectedOrientation: VideoOrientation | null;
@@ -136,6 +137,7 @@ interface VideoPosterPickerProps {
 export function VideoPosterPicker({
   isAr,
   videoUrl,
+  previewVideoUrl,
   localVideoFile,
   orientation,
   autoDetectedOrientation,
@@ -166,9 +168,10 @@ export function VideoPosterPicker({
     return () => URL.revokeObjectURL(url);
   }, [localVideoFile]);
 
-  const parsedVideo = parseVideoUrl(normalizeDirectMediaUrl(videoUrl));
-  const isDirectVideo = Boolean(localBlobUrl) || (Boolean(videoUrl.trim()) && parsedVideo.provider === 'direct');
-  const scrubberSrc = localBlobUrl || (isDirectVideo ? normalizeDirectMediaUrl(videoUrl) : '');
+  const effectivePreviewUrl = previewVideoUrl?.trim() || videoUrl;
+  const parsedVideo = parseVideoUrl(normalizeDirectMediaUrl(effectivePreviewUrl));
+  const isDirectVideo = Boolean(localBlobUrl) || (Boolean(effectivePreviewUrl.trim()) && parsedVideo.provider === 'direct');
+  const scrubberSrc = localBlobUrl || (isDirectVideo ? normalizeDirectMediaUrl(effectivePreviewUrl) : '');
   const resolvedPosterPreview = normalizeDirectMediaUrl(posterUrl);
 
   const handleCaptureCurrentFrame = async () => {
@@ -374,7 +377,7 @@ export function VideoPosterPicker({
               <video
                 ref={previewVideoRef}
                 src={scrubberSrc}
-                crossOrigin="anonymous"
+                crossOrigin={scrubberSrc.includes('/api/v1/media/') ? 'use-credentials' : 'anonymous'}
                 muted
                 playsInline
                 preload="metadata"

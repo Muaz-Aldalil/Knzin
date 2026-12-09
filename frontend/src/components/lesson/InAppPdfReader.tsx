@@ -394,6 +394,11 @@ export function InAppPdfReader({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && ['s', 'p', 'u'].includes(event.key.toLowerCase())) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (event.key === 'Escape') {
         setIsFullPreviewOpen(false);
       }
@@ -625,6 +630,7 @@ export function InAppPdfReader({
       ? createPortal(
           <div
             data-testid="pdf-full-preview-modal"
+            data-protected-media="true"
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -752,7 +758,15 @@ export function InAppPdfReader({
   return (
     <div
       data-testid="in-app-pdf-mobile-reader"
-      className="w-full flex flex-col bg-surface-secondary"
+      data-protected-media="true"
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(e.key.toLowerCase())) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      className="w-full flex flex-col bg-surface-secondary select-none"
     >
       {/* Unified PDF Reader Toolbar (Page Counter + Zoom Controls + Full Preview) */}
       <div className="px-3 py-2 bg-surface border-b border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs">

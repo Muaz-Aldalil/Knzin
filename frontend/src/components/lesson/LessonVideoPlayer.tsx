@@ -159,14 +159,14 @@ export function LessonVideoPlayer({
     const paywallSubheadline =
       (isAr ? lessonCms?.paywall_subheadline_ar : lessonCms?.paywall_subheadline_en) ||
       (locale === 'ar'
-        ? `احصل على المحتوى الكامل، الفيديو بدقة عالية، والملفات المرفقة بـ ${((pricing?.part_price_cents ?? 200) / 100).toFixed(2)}$ فقط بدون أي اشتراكات دورية.`
-        : `Get full access, high-definition video, and downloadable resources for only $${((pricing?.part_price_cents ?? 200) / 100).toFixed(2)} with lifetime access.`);
+        ? `احصل على المحتوى الكامل، الفيديو بدقة عالية، والدليل التطبيقي داخل التطبيق بـ ${((pricing?.part_price_cents ?? 167) / 100).toFixed(2)}$ فقط بدون أي اشتراكات دورية.`
+        : `Get full in-app access to high-definition video, audio summary, and study guide for only $${((pricing?.part_price_cents ?? 167) / 100).toFixed(2)} with lifetime access.`);
 
     const unlockButtonLabel =
       (isAr ? lessonCms?.paywall_cta_label_ar : lessonCms?.paywall_cta_label_en) ||
       (locale === 'ar'
-        ? `فتح هذا الجزء (${((pricing?.part_price_cents ?? 200) / 100).toFixed(2)}$)`
-        : `Unlock This Part ($${((pricing?.part_price_cents ?? 200) / 100).toFixed(2)})`);
+        ? `فتح هذا الجزء (${((pricing?.part_price_cents ?? 167) / 100).toFixed(2)}$)`
+        : `Unlock This Part ($${((pricing?.part_price_cents ?? 167) / 100).toFixed(2)})`);
 
     return (
       <div

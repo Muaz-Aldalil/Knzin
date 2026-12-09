@@ -169,6 +169,16 @@ export function resolveSupportEmail(
   return candidate || DEFAULT_SUPPORT_EMAIL;
 }
 
+export function isBarePlaceholderSocialUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    return cleanPath === '' && parsed.search === '' && parsed.hash === '';
+  } catch {
+    return true;
+  }
+}
+
 export function resolveSocialLinks(
   siteShell?: Partial<SiteShellSectionContent> | null
 ): ResolvedSocialLink[] {
@@ -190,7 +200,7 @@ export function resolveSocialLinks(
         typeof siteShell?.[platform.cmsKey] === 'string'
           ? siteShell[platform.cmsKey]!.trim()
           : '';
-      if (!trimmedUrl) {
+      if (!trimmedUrl || isBarePlaceholderSocialUrl(trimmedUrl)) {
         continue;
       }
       resolved.push({

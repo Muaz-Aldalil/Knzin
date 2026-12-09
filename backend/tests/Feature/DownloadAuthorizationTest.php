@@ -92,10 +92,10 @@ class DownloadAuthorizationTest extends TestCase
         $this->assertNotEmpty($downloadUrl);
         $this->assertStringContainsString('signature=', $downloadUrl);
 
-        // Accessing signed download URL returns HTTP 200 attachment
+        // Accessing signed media URL returns HTTP 200 strictly inline (Law 6 forbids attachment downloads)
         $downloadResponse = $this->get($downloadUrl);
         $downloadResponse->assertStatus(200);
-        $downloadResponse->assertHeader('Content-Disposition', 'attachment; filename="schematic-v1.pdf"');
+        $downloadResponse->assertHeader('Content-Disposition', 'inline; filename="lesson.pdf"');
     }
 
     /**

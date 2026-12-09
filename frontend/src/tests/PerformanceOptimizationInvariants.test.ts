@@ -22,8 +22,7 @@ describe('6-Stage KNZiN Performance, Caching & Asset Upgrade Invariants', () => 
 
   it('Stage 4: server-catalog.ts attaches Next.js cache tags and /api/revalidate route validates x-revalidate-secret', () => {
     const serverCatalogSrc = readFrontendFile('src/lib/server-catalog.ts');
-    assert.ok(serverCatalogSrc.includes("tags: ['courses']"));
-    assert.ok(serverCatalogSrc.includes('`course-${slug}`'));
+    assert.ok(serverCatalogSrc.includes("cache: 'no-store'"));
     assert.ok(serverCatalogSrc.includes("tags: ['cms']"));
     assert.ok(serverCatalogSrc.includes("tags: ['draws']"));
 

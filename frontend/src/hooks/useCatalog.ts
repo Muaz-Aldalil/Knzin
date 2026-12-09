@@ -148,7 +148,7 @@ export function useCourseDetail(slug: string, initialCourse?: DetailedCourse | n
     enabled: !!normalizedSlug,
     initialData: initialCourse || undefined,
     placeholderData: (previousData) => previousData,
-    staleTime: 60 * 1000,
-    refetchOnWindowFocus: false,
+    staleTime: 15 * 1000,
+    refetchOnWindowFocus: true,
   });
 }

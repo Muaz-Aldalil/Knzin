@@ -359,6 +359,14 @@ export function LessonAudioPdfStage({
   }
 
   const effectivePdfSrc = pdfBlobUrl || resolvedPdfUrl;
+  const cleanedPdfTitle = (pdfTitle || '').replace(/_/g, ' ').trim();
+  const displayPdfTitle = !cleanedPdfTitle
+    ? isAr
+      ? partTitle
+      : `Part ${partNumber} Practical Study Guide`
+    : !isAr && /[\u0600-\u06FF]/.test(cleanedPdfTitle)
+      ? `Part ${partNumber} Practical Study Guide`
+      : cleanedPdfTitle;
 
   return (
     <div
@@ -514,7 +522,7 @@ export function LessonAudioPdfStage({
                   {isAr ? 'الحقيبة التطبيقية ودليل العمل (قراءة داخل المنصة)' : 'In-App Practical Study Guide (PDF)'}
                 </span>
                 <h3 className="text-sm sm:text-base font-extrabold text-content-primary truncate">
-                  {pdfTitle || partTitle}
+                  {displayPdfTitle}
                 </h3>
               </div>
             </div>
@@ -547,7 +555,7 @@ export function LessonAudioPdfStage({
               <InAppPdfReader
                 viewerKey={pdfViewerKey}
                 src={`${effectivePdfSrc}#toolbar=0&navpanes=0&scrollbar=1`}
-                title={pdfTitle || partTitle}
+                title={displayPdfTitle}
                 heightClassName="h-[65dvh] sm:h-[680px]"
                 onError={() => setPdfLoadError(true)}
               />

@@ -1249,7 +1249,7 @@ export default function CourseDetailPage() {
                           id: p.id,
                           partNumber: p.part_number,
                           label: (isAr ? p.title_ar : p.title_en) || p.title_ar || p.title_en,
-                          videoUrl: p.video_url || '',
+                          videoUrl: p.video_preview_url || p.video_url || '',
                         }))}
                       onCoverCaptured={(url) =>
                         persistCourseCoverUrl(
@@ -2306,6 +2306,11 @@ export default function CourseDetailPage() {
                   <VideoPosterPicker
                     isAr={isAr}
                     videoUrl={partVideoUrl}
+                    previewVideoUrl={
+                      editingPart && editingPart.video_url === partVideoUrl
+                        ? editingPart.video_preview_url
+                        : null
+                    }
                     localVideoFile={partLocalVideoFile}
                     orientation={partVideoOrientation}
                     autoDetectedOrientation={partAutoOrientation}

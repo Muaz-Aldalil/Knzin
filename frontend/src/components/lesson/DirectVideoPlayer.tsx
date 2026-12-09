@@ -258,6 +258,11 @@ export function DirectVideoPlayer({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const key = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (key === ' ' || key === 'k') { e.preventDefault(); togglePlay(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); skipBy(-10); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); skipBy(10); }
@@ -294,6 +299,7 @@ export function DirectVideoPlayer({
       role="region"
       aria-label={title}
       data-testid="direct-video-player"
+      data-protected-media="true"
       data-orientation={effectiveOrientation}
       onKeyDown={handleKeyDown}
       onMouseMove={scheduleControlsHide}
@@ -314,6 +320,7 @@ export function DirectVideoPlayer({
         controls={false}
         controlsList="nodownload"
         disablePictureInPicture
+        disableRemotePlayback
         onContextMenu={(e) => e.preventDefault()}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;

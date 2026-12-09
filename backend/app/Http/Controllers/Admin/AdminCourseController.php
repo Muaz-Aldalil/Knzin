@@ -73,6 +73,12 @@ class AdminCourseController extends ApiController
             ->orderBy('created_at', 'asc')
             ->paginate($perPage);
 
+        foreach ($paginated->items() as $item) {
+            if ($item->relationLoaded('parts')) {
+                $item->parts->each(fn ($p) => $p->setRelation('course', $item));
+            }
+        }
+
         return $this->successResponse([
             'items' => CourseResource::collection($paginated->items()),
             'pagination' => [
@@ -181,6 +187,8 @@ class AdminCourseController extends ApiController
             }])
             ->findOrFail($id);
 
+        $course->parts->each(fn ($p) => $p->setRelation('course', $course));
+
         return $this->successResponse(new CourseResource($course));
     }
 
@@ -203,6 +211,7 @@ class AdminCourseController extends ApiController
             ->load(['parts' => function ($q) {
                 $q->orderBy('part_number', 'asc');
             }]);
+        $updated->parts->each(fn ($p) => $p->setRelation('course', $updated));
 
         return $this->successResponse(new CourseResource($updated));
     }

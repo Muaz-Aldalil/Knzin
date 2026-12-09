@@ -43,8 +43,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 
-export const INITIAL_VISIBLE_COURSES = 5;
-export const COURSES_MORE_STEP = 5;
+export const INITIAL_VISIBLE_COURSES = 6;
+export const COURSES_MORE_STEP = 6;
 
 export interface CatalogPaginationState {
   visibleCount: number;

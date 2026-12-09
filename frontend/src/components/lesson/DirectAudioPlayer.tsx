@@ -161,6 +161,7 @@ export function DirectAudioPlayer({
   return (
     <div
       data-testid="direct-audio-player"
+      data-protected-media="true"
       onContextMenu={(e) => e.preventDefault()}
       className={
         embedded
@@ -170,7 +171,12 @@ export function DirectAudioPlayer({
     >
       <audio
         key={`${resolvedSrc}-${reloadNonce}`}
-        ref={audioRef}
+        ref={(node) => {
+          audioRef.current = node;
+          if (node) {
+            (node as HTMLAudioElement & { disableRemotePlayback?: boolean }).disableRemotePlayback = true;
+          }
+        }}
         src={resolvedSrc}
         preload="metadata"
         controls={false}

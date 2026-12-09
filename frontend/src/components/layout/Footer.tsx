@@ -9,7 +9,7 @@ import { HowItWorksModal } from '@/components/layout/HowItWorksModal';
 import { KnzinTreasureIcon } from '@/components/ui/knzin-treasure-icon';
 import { Sparkles } from 'lucide-react';
 import { HairlineShieldIcon as ShieldCheck } from '@/components/ui/hairline-icons';
-import { resolveSocialLinks } from '@/lib/social-links';
+import { isBarePlaceholderSocialUrl, resolveSocialLinks } from '@/lib/social-links';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 /* =========================================================================
@@ -49,7 +49,9 @@ export default function Footer() {
     (isAr ? siteShell?.footer_disclaimer_ar : siteShell?.footer_disclaimer_en) ||
     t('disclaimer');
 
-  const socialLinks = resolveSocialLinks(siteShell);
+  const socialLinks = resolveSocialLinks(siteShell).filter(
+    (link) => !isBarePlaceholderSocialUrl(link.href)
+  );
 
   return (
     <footer
@@ -96,6 +98,35 @@ export default function Footer() {
                 </div>
               )}
             </div>
+
+            {/* Legal & Contact Links inside Section 1 (Preserves 4-part footer sequence) */}
+            <nav
+              aria-label={isAr ? 'الروابط القانونية والتواصل' : 'Legal and Contact Links'}
+              data-testid="footer-legal-links"
+              className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold"
+            >
+              <Link
+                href="/terms"
+                data-testid="footer-link-terms"
+                className="text-slate-300 hover:text-white transition-colors"
+              >
+                {isAr ? 'الشروط والأحكام' : 'Terms & Conditions'}
+              </Link>
+              <Link
+                href="/privacy"
+                data-testid="footer-link-privacy"
+                className="text-slate-300 hover:text-white transition-colors"
+              >
+                {isAr ? 'سياسة الخصوصية' : 'Privacy Policy'}
+              </Link>
+              <Link
+                href="/contact"
+                data-testid="footer-link-contact"
+                className="text-slate-300 hover:text-white transition-colors"
+              >
+                {isAr ? 'تواصل معنا' : 'Contact Us'}
+              </Link>
+            </nav>
           </div>
 
           {/* 2. SOCIAL MEDIA SECTION (روابط وسائل التواصل الاجتماعي) — hidden cleanly when all platforms are disabled */}

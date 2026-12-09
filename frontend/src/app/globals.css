@@ -683,3 +683,11 @@ summary[data-state="closed"],
   flex-direction: column !important;
   align-items: stretch !important;
 }
+
+/* Anti-piracy print shield: hide protected video, audio, and PDF reader surfaces on Print / Save as PDF */
+@media print {
+  [data-protected-media="true"] {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}

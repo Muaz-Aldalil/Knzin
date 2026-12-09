@@ -194,9 +194,15 @@ class CatalogController extends ApiController
         $authUser = ($request->bearerToken() || app()->environment('testing'))
             ? ($request->user('sanctum') ?? auth('sanctum')->user())
             : null;
-        $cacheControl = ($authUser && $authUser->isAdmin())
+        if ($course->relationLoaded('parts')) {
+            $course->parts->each(fn ($part) => $part->setRelation('course', $course));
+        }
+
+        // Authenticated requests carry per-user signed media URLs so they must never be cached publicly;
+        // public guest requests use max-age=0, must-revalidate so Admin edits surface immediately.
+        $cacheControl = $authUser
             ? 'private, no-store, max-age=0'
-            : 'public, max-age=60, s-maxage=60, stale-while-revalidate=120';
+            : 'public, max-age=0, must-revalidate';
 
         return $this->successResponse(
             new CourseResource($course),

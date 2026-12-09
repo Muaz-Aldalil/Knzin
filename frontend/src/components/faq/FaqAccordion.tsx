@@ -8,7 +8,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { ShieldCheck, Download, Award, Users, FileCheck, HelpCircle } from 'lucide-react';
+import { ShieldCheck, BookOpen, Award, Users, FileCheck, HelpCircle } from 'lucide-react';
 import { WinnerKycCard } from '@/components/compliance/WinnerKycCard';
 import { usePublicLandingCms } from '@/hooks/admin/useAdminCms';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
@@ -83,12 +83,27 @@ export function FaqAccordion({ className = '', kycSlot }: FaqAccordionProps) {
     {
       id: 'downloads',
       title: t('categoryDownloads'),
-      icon: Download,
+      icon: BookOpen,
       items: [
         {
           id: 'faq-downloads-1',
           question: t('q_downloads_1'),
           answer: t('a_downloads_1'),
+        },
+        {
+          id: 'faq-downloads-2',
+          question: t('q_downloads_2'),
+          answer: t('a_downloads_2'),
+        },
+        {
+          id: 'faq-downloads-3',
+          question: t('q_downloads_3'),
+          answer: t('a_downloads_3'),
+        },
+        {
+          id: 'faq-downloads-4',
+          question: t('q_downloads_4'),
+          answer: t('a_downloads_4'),
         },
       ],
     },

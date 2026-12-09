@@ -315,10 +315,37 @@ class PlaybackAuthorizationTest extends TestCase
         $disk->delete($relativePath);
         $this->assertFalse($disk->exists($relativePath));
 
-        // Requesting /storage/course-materials/persistent-test-doc.pdf must automatically re-hydrate from DB and return exact bytes
-        $response = $this->get('/storage/' . $relativePath);
-        $response->assertStatus(200);
+        // Direct public /storage/course-materials/* access is strictly forbidden (anti-download boundary)
+        $directResponse = $this->get('/storage/' . $relativePath);
+        $directResponse->assertStatus(403);
+        $this->assertFalse($disk->exists($relativePath));
+
+        // Requesting the authorized protected media endpoint re-hydrates from DB and streams inline
+        $part1 = CoursePart::where('course_id', $this->course->id)->where('part_number', 1)->firstOrFail();
+        $part1->update(['pdf_url' => '/storage/' . $relativePath, 'resource_types' => ['video', 'pdf']]);
+
+        $signedPdfUrl = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'api.media.pdf',
+            now()->addMinutes(15),
+            ['courseSlug' => $this->course->slug, 'partNumber' => 1]
+        );
+
+        $protectedResponse = $this->get($signedPdfUrl);
+        $protectedResponse->assertStatus(200);
         $this->assertTrue($disk->exists($relativePath));
         $this->assertSame($pdfContent, $disk->get($relativePath));
+
+        // Public visual assets under /storage/courses/* still re-hydrate from DB on demand
+        $coverPath = 'courses/persistent-cover.jpg';
+        $jpgBytes = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xFF\xD9";
+        $disk->put($coverPath, $jpgBytes);
+        \App\Models\UploadedMediaAsset::persistFromFile($coverPath, $disk->path($coverPath), 'image/jpeg', 'persistent-cover.jpg');
+        $disk->delete($coverPath);
+        $this->assertFalse($disk->exists($coverPath));
+
+        $coverResponse = $this->get('/storage/' . $coverPath);
+        $coverResponse->assertStatus(200);
+        $this->assertTrue($disk->exists($coverPath));
+        $this->assertSame($jpgBytes, $disk->get($coverPath));
     }
 }

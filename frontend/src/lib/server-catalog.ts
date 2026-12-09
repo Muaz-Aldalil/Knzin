@@ -111,7 +111,7 @@ export async function getCourseDetailServer(slug: string): Promise<DetailedCours
     }
     const encodedSlug = encodeURIComponent(decodedSlug.trim());
     const res = await fetchBackendWithFallback(`/catalog/courses/${encodedSlug}`, {
-      next: { revalidate: 60, tags: ['courses', `course-${decodedSlug}`] },
+      cache: 'no-store',
       signal: AbortSignal.timeout(3000),
       headers: {
         'Accept': 'application/json',

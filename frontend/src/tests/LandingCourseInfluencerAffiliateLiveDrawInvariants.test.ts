@@ -47,9 +47,9 @@ describe('Feature 032 — Landing Reorder, Course Simplification, Influencer & P
     assert.ok(coursesIdx < partnerIdx, 'Courses catalog must appear before PartnerPromoDarkCard');
     assert.ok(partnerIdx < faqIdx, 'PartnerPromoDarkCard must appear above FaqAccordion');
 
-    // 5-at-a-time pagination with dynamic remaining count
-    assert.ok(catalog.includes('const INITIAL_VISIBLE_COURSES = 5;'), 'Courses must render 5 at a time initially');
-    assert.ok(catalog.includes('const COURSES_MORE_STEP = 5;'), 'Courses More button must expand 5 at a time');
+    // 6-at-a-time pagination (2 full 3-column desktop rows) with dynamic remaining count
+    assert.ok(catalog.includes('const INITIAL_VISIBLE_COURSES = 6;'), 'Courses must render 6 at a time initially for 3-column grid symmetry');
+    assert.ok(catalog.includes('const COURSES_MORE_STEP = 6;'), 'Courses More button must expand 6 at a time');
     assert.ok(catalog.includes('data-testid="catalog-courses-more-toggle"'), 'Catalog must render dynamic More/Collapse button');
 
     // Stacked draw tiers (Monthly, Weekly, Daily, Hourly)

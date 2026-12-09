@@ -21,16 +21,29 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ProtectedMediaStreamController extends Controller
 {
+    private const BLOCKED_DOWNLOADER_UA_PATTERN = '/\b(?:curl|wget|yt-dlp|youtube-dl|ffmpeg|ffprobe|aria2|internet\s+download\s+manager|idm|fdm|free\s+download\s+manager|jdownloader|python-requests|python-urllib|aiohttp|httpx|httpie|go-http-client|libwww-perl|scrapy|httrack|postmanruntime|insomnia|vlc|mpv|streamlink|axel)\b/i';
+
+    /**
+     * @return array<string, string>
+     */
+    private function baseProtectedHeaders(string $contentType, string $disposition = 'inline'): array
+    {
+        return [
+            'Content-Type' => $contentType,
+            'Cache-Control' => 'private, no-store, max-age=0, no-cache, must-revalidate',
+            'Pragma' => 'no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition' => $disposition,
+            'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+            'Cross-Origin-Resource-Policy' => 'same-site',
+        ];
+    }
+
     public function streamVideo(string $courseSlug, string|int $partNumber, Request $request): Response
     {
         [, $part] = $this->authorizeProtectedMedia($courseSlug, $partNumber, 'video', $request);
 
-        $headers = [
-            'Content-Type' => 'video/mp4',
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Disposition' => 'inline',
-        ];
+        $headers = $this->baseProtectedHeaders('video/mp4', 'inline');
 
         $relPath = $this->extractStorageRelPath($part?->video_url);
         if ($relPath && Storage::disk('public')->exists($relPath)) {
@@ -96,12 +109,7 @@ class ProtectedMediaStreamController extends Controller
     {
         [, $part] = $this->authorizeProtectedMedia($courseSlug, $partNumber, 'audio', $request);
 
-        $headers = [
-            'Content-Type' => 'audio/mpeg',
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Disposition' => 'inline',
-        ];
+        $headers = $this->baseProtectedHeaders('audio/mpeg', 'inline');
 
         $relPath = $this->extractStorageRelPath($part?->audio_url);
         if ($relPath && Storage::disk('public')->exists($relPath)) {
@@ -157,15 +165,19 @@ class ProtectedMediaStreamController extends Controller
     {
         [, $part] = $this->authorizeProtectedMedia($courseSlug, $partNumber, 'pdf', $request);
 
-        $headers = [
-            'Content-Type' => 'application/pdf',
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Disposition' => 'inline; filename="lesson.pdf"',
-        ];
+        $headers = $this->baseProtectedHeaders('application/pdf', 'inline; filename="lesson.pdf"');
 
         $relPath = $this->extractStorageRelPath($part?->pdf_url);
         if ($relPath && Storage::disk('public')->exists($relPath)) {
+            $headers['X-Accel-Buffering'] = 'no';
+            if ($accelResponse = $this->buildXAccelRedirectResponse($relPath, $headers)) {
+                return $accelResponse;
+            }
+            $absolutePath = Storage::disk('public')->path($relPath);
+            if (is_file($absolutePath)) {
+                return response()->file($absolutePath, $headers);
+            }
+
             return Storage::disk('public')->response($relPath, 'lesson.pdf', $headers);
         }
 
@@ -195,12 +207,7 @@ class ProtectedMediaStreamController extends Controller
         [$course, $part] = $this->authorizeProtectedMedia($courseSlug, $partNumber, 'resource', $request);
 
         // Downloading attachments is prohibited; always serve inline inside the app (Law 6)
-        $headers = [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="lesson.pdf"',
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-        ];
+        $headers = $this->baseProtectedHeaders('application/pdf', 'inline; filename="lesson.pdf"');
 
         $customUrl = $this->resolveCustomResourceUrl($course, $part, $resourceId);
         if ($customUrl === null && $part) {
@@ -232,6 +239,11 @@ class ProtectedMediaStreamController extends Controller
                 if ($ext === 'svg') {
                     $headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
                 }
+                $headers['X-Accel-Buffering'] = 'no';
+
+                if ($accelResponse = $this->buildXAccelRedirectResponse($customRelPath, $headers)) {
+                    return $accelResponse;
+                }
 
                 $absolutePath = Storage::disk('public')->path($customRelPath);
                 if (is_file($absolutePath)) {
@@ -248,6 +260,11 @@ class ProtectedMediaStreamController extends Controller
 
         $relPath = $this->extractStorageRelPath($part?->pdf_url);
         if ($relPath && Storage::disk('public')->exists($relPath)) {
+            $headers['X-Accel-Buffering'] = 'no';
+            if ($accelResponse = $this->buildXAccelRedirectResponse($relPath, $headers)) {
+                return $accelResponse;
+            }
+
             $absolutePath = Storage::disk('public')->path($relPath);
             if (is_file($absolutePath)) {
                 return response()->file($absolutePath, $headers);
@@ -308,16 +325,12 @@ class ProtectedMediaStreamController extends Controller
 
         $isFree = $part ? (bool) ($part->is_free ?? ((int) $partNumber === 1)) : ((int) $partNumber === 1);
 
+        // Enforce maximum anti-download / anti-hotlink / anti-ripper guards across ALL lesson parts (free & paid)
+        $this->enforceAntiDownloadGuards($request, $modality, $isFree);
+
         if (!$isFree) {
             if (!$request->hasValidSignature() && !$request->hasValidSignature(false)) {
                 abort(403, 'Invalid or expired media signature.');
-            }
-
-            // Block direct address-bar / Incognito tab navigation
-            $fetchMode = strtolower((string) $request->header('Sec-Fetch-Mode', ''));
-            $fetchDest = strtolower((string) $request->header('Sec-Fetch-Dest', ''));
-            if ($fetchMode === 'navigate' || $fetchDest === 'document') {
-                abort(403, 'Direct browser navigation to protected media is forbidden.');
             }
 
             $authUser = $request->user('sanctum') ?? auth('sanctum')->user();
@@ -329,8 +342,9 @@ class ProtectedMediaStreamController extends Controller
 
             $allowedMediaDests = in_array($modality, ['pdf', 'resource'], true)
                 ? ['video', 'audio', 'iframe', 'embed', 'object', 'image', 'empty']
-                : ['video', 'audio'];
-            if (!$authUser && !in_array($fetchDest, $allowedMediaDests, true)) {
+                : ['video', 'audio', 'empty'];
+            $fetchDest = strtolower((string) $request->header('Sec-Fetch-Dest', ''));
+            if (!$authUser && $fetchDest !== '' && !in_array($fetchDest, $allowedMediaDests, true)) {
                 abort(403, 'Unauthenticated or private-tab media access is forbidden.');
             }
 
@@ -341,6 +355,101 @@ class ProtectedMediaStreamController extends Controller
         }
 
         return [$course, $part, $isFree];
+    }
+
+    /**
+     * Multi-layer anti-download, anti-hotlink, and anti-CLI-downloader enforcement.
+     */
+    private function enforceAntiDownloadGuards(Request $request, string $modality, bool $isFree): void
+    {
+        // 1. Always block direct browser tab / Save-Link-As top-level document navigation
+        $fetchMode = strtolower((string) $request->header('Sec-Fetch-Mode', ''));
+        $fetchDest = strtolower((string) $request->header('Sec-Fetch-Dest', ''));
+        if ($fetchMode === 'navigate' || $fetchDest === 'document') {
+            abort(403, 'Direct browser navigation or saving protected media is forbidden.');
+        }
+
+        // 2. Block cross-site hotlinking and address-bar / detached bookmark requests (Sec-Fetch-Site: none or cross-site)
+        $fetchSite = strtolower((string) $request->header('Sec-Fetch-Site', ''));
+        if ($fetchSite !== '' && !in_array($fetchSite, ['same-origin', 'same-site'], true)) {
+            abort(403, 'Cross-site or detached direct access to protected media is forbidden.');
+        }
+
+        // 3. Block known CLI & automated media downloaders (curl, wget, yt-dlp, ffmpeg, IDM, aria2, etc.)
+        $userAgent = (string) $request->userAgent();
+        if ($userAgent !== '' && preg_match(self::BLOCKED_DOWNLOADER_UA_PATTERN, $userAgent) === 1) {
+            abort(403, 'Automated media download clients are blocked.');
+        }
+
+        // 4. Enforce strict Origin / Referer host allowlist whenever either header is sent
+        $allowedHosts = $this->resolveAllowedMediaHosts($request);
+        foreach (['Origin', 'Referer'] as $headerName) {
+            $headerVal = trim((string) $request->header($headerName, ''));
+            if ($headerVal === '' || strtolower($headerVal) === 'null') {
+                continue;
+            }
+            $parsedHost = strtolower((string) parse_url($headerVal, PHP_URL_HOST));
+            if ($parsedHost === '' || !in_array($parsedHost, $allowedHosts, true)) {
+                abort(403, 'External hotlinking to KNZiN media is forbidden.');
+            }
+        }
+
+        // 5. In production, require browser context (allowed Origin/Referer or same-origin/same-site Sec-Fetch-Site)
+        //    and block bare detached fetches (e.g. copied links pasted into external players/downloaders).
+        if (app()->isProduction()) {
+            $hasBrowserOrigin = trim((string) $request->header('Origin', '')) !== ''
+                || trim((string) $request->header('Referer', '')) !== ''
+                || in_array($fetchSite, ['same-origin', 'same-site'], true);
+
+            if (!$hasBrowserOrigin) {
+                abort(403, 'Protected media must be played strictly inside the KNZiN platform.');
+            }
+
+            if ($isFree && $request->has('signature') && !$request->hasValidSignature() && !$request->hasValidSignature(false)) {
+                abort(403, 'Invalid or expired media signature.');
+            }
+
+            if ($isFree && $modality !== 'resource') {
+                // Free preview URLs generated by MediaProtectionService/CoursePartResource are signed;
+                // block stale/unsigned scraping of /api/v1/media/* in production unless carrying a valid signature.
+                if (!$request->hasValidSignature() && !$request->hasValidSignature(false)) {
+                    abort(403, 'Signed in-app media session is required.');
+                }
+            }
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function resolveAllowedMediaHosts(Request $request): array
+    {
+        $candidates = array_merge(
+            [
+                (string) $request->getHost(),
+                (string) parse_url((string) config('app.url', ''), PHP_URL_HOST),
+                (string) parse_url((string) config('app.frontend_url', env('FRONTEND_URL', '')), PHP_URL_HOST),
+            ],
+            array_map(
+                static fn (string $origin): string => (string) parse_url(trim($origin), PHP_URL_HOST),
+                (array) config('cors.allowed_origins', [])
+            )
+        );
+
+        $hosts = [];
+        foreach ($candidates as $host) {
+            $clean = strtolower(trim($host));
+            if ($clean !== '') {
+                $hosts[] = $clean;
+                if (str_starts_with($clean, 'www.')) {
+                    $hosts[] = substr($clean, 4);
+                } elseif (!in_array($clean, ['localhost', '127.0.0.1'], true) && !str_contains($clean, 'api.')) {
+                    $hosts[] = 'www.' . $clean;
+                }
+            }
+        }
+
+        return array_values(array_unique($hosts));
     }
 
     /**

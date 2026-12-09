@@ -256,6 +256,7 @@ export interface AdminCoursePart {
   is_free: boolean;
   is_active: boolean;
   video_url?: string | null;
+  video_preview_url?: string | null;
   video_orientation?: VideoOrientation;
   video_poster_url?: string | null;
   video_storage_path?: string | null;

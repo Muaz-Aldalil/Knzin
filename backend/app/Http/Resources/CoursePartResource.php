@@ -50,6 +50,35 @@ class CoursePartResource extends JsonResource
             ));
         }
 
+        $courseModel = $this->relationLoaded('course') && $this->course
+            ? $this->course
+            : \App\Models\Course::query()->select(['id', 'slug', 'bundle_price_cents'])->find($this->course_id);
+
+        $mediaService = app(\App\Services\MediaProtectionService::class);
+        $resolvedVideoUrl = null;
+        $resolvedAudioUrl = null;
+        $resolvedPdfUrl = null;
+        $adminVideoPreviewUrl = null;
+
+        if ($isAdminRoute) {
+            $resolvedVideoUrl = $this->video_url;
+            $resolvedAudioUrl = $this->audio_url;
+            $resolvedPdfUrl = $this->pdf_url;
+            if ($courseModel && !empty($this->video_url)) {
+                $adminVideoPreviewUrl = $mediaService->buildSignedMediaUrl('video', $courseModel, $this->resource, $user, $isFree);
+            }
+        } elseif ($isUnlocked && $courseModel) {
+            $resolvedVideoUrl = $hasVideo
+                ? $mediaService->buildSignedMediaUrl('video', $courseModel, $this->resource, $user, $isFree)
+                : null;
+            $resolvedAudioUrl = $hasAudio
+                ? $mediaService->buildSignedMediaUrl('audio', $courseModel, $this->resource, $user, $isFree)
+                : null;
+            $resolvedPdfUrl = $hasPdf
+                ? $mediaService->buildSignedMediaUrl('pdf', $courseModel, $this->resource, $user, $isFree)
+                : null;
+        }
+
         return [
             'id' => $this->id,
             'course_id' => $this->course_id,
@@ -70,15 +99,16 @@ class CoursePartResource extends JsonResource
             'is_free' => $isFree,
             'is_unlocked' => $isUnlocked,
             'is_active' => (bool) $this->is_active,
-            'video_url' => ($isAdminRoute || ($isUnlocked && $hasVideo)) ? $this->video_url : null,
+            'video_url' => $resolvedVideoUrl,
+            'video_preview_url' => $adminVideoPreviewUrl,
             'video_orientation' => in_array($this->video_orientation, ['landscape', 'portrait'], true)
                 ? $this->video_orientation
                 : 'landscape',
             'video_poster_url' => $this->video_poster_url,
-            'audio_url' => ($isAdminRoute || ($isUnlocked && $hasAudio)) ? $this->audio_url : null,
+            'audio_url' => $resolvedAudioUrl,
             'audio_title_ar' => $this->audio_title_ar ?? $this->title_ar,
             'audio_title_en' => $this->audio_title_en ?? $this->title_en,
-            'pdf_url' => ($isAdminRoute || ($isUnlocked && $hasPdf)) ? $this->pdf_url : null,
+            'pdf_url' => $resolvedPdfUrl,
             'pdf_title_ar' => $this->pdf_title_ar,
             'pdf_title_en' => $this->pdf_title_en,
             'lesson_sections' => $lessonSections,

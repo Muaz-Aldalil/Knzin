@@ -242,7 +242,7 @@ export function LearningOutcomes({
     headerSubtitle ||
     (isAr
       ? 'مهارات عملية وتطبيقية مباشرة لسوق العمل الحر والمشاريع المهنية.'
-      : 'Practical, hands-on skills tailored directly for trade workshops and real market demand.');
+      : 'Practical, hands-on skills tailored directly for freelance careers and professional projects.');
 
   return (
     <section

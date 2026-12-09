@@ -136,12 +136,13 @@ class CatalogApiTest extends TestCase
         $parts = $response->json('data.parts');
         $this->assertCount(6, $parts);
 
-        // Verify parts are strictly in order 1..6
+        // Verify parts are strictly in order 1..6 and sum cleanly to the $10.00 (1000 cents) bundle
+        $expectedPartPrices = [167, 167, 167, 167, 166, 166];
         for ($i = 0; $i < 6; $i++) {
             $this->assertEquals($i + 1, $parts[$i]['part_number']);
-            $this->assertEquals(200, $parts[$i]['part_price_cents']);
+            $this->assertEquals($expectedPartPrices[$i], $parts[$i]['part_price_cents']);
             $this->assertEquals(1, $parts[$i]['part_promotional_tickets']);
-            $this->assertEquals('$2.00', $parts[$i]['display_price_label']);
+            $this->assertEquals('$' . number_format($expectedPartPrices[$i] / 100, 2), $parts[$i]['display_price_label']);
             $this->assertIsArray($parts[$i]['resource_types']);
         }
     }

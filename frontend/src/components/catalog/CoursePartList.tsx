@@ -31,6 +31,7 @@ import { parseVideoUrl } from '@/lib/video';
 import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
 import { DirectVideoPlayer } from '@/components/lesson/DirectVideoPlayer';
 import { DirectAudioPlayer } from '@/components/lesson/DirectAudioPlayer';
+import { LessonWatermarkOverlay } from '@/components/lesson/LessonWatermarkOverlay';
 import type { PartLessonSections, VideoOrientation } from '@/types/course-sections';
 import { toast } from 'sonner';
 
@@ -48,6 +49,7 @@ export interface CoursePartData {
   is_free?: boolean;
   is_unlocked?: boolean;
   video_url?: string | null;
+  video_preview_url?: string | null;
   video_orientation?: VideoOrientation;
   video_poster_url?: string | null;
   audio_url?: string | null;
@@ -229,7 +231,26 @@ export default function CoursePartList({
         <Accordion type="multiple" defaultValue={['part-1']} className="w-full">
           {parts.map((part) => {
             const partTitle = isRtl ? part.title_ar : part.title_en;
-            const syllabus = isRtl ? part.syllabus_ar : part.syllabus_en;
+            const syllabus = (isRtl ? part.syllabus_ar : part.syllabus_en || part.syllabus_ar || '').trim();
+            const hasSyllabus = syllabus.length > 0;
+            const cleanPdfTitleEn =
+              part.pdf_title_en && !/[\u0600-\u06FF]/.test(part.pdf_title_en)
+                ? part.pdf_title_en.replace(/_/g, ' ')
+                : `Practical PDF Guide — Part ${part.part_number}`;
+            const cleanPdfTitleAr = part.pdf_title_ar
+              ? part.pdf_title_ar.replace(/_/g, ' ')
+              : `ملف الـ PDF التطبيقي — الجزء ${part.part_number}`;
+            const inlineWatermark =
+              user?.email
+                ? {
+                    account_email: user.email,
+                    learner_code:
+                      (user as unknown as { learner_code?: string; learnerCode?: string })?.learner_code ||
+                      (user as unknown as { learner_code?: string; learnerCode?: string })?.learnerCode ||
+                      'KNZIN',
+                    rendered_at: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                  }
+                : null;
             const isFirstFree = part.is_free !== undefined ? part.is_free : part.part_number === 1;
             const isOwnedPart =
               isCourseEnrolled ||
@@ -410,12 +431,20 @@ export default function CoursePartList({
                 <AccordionTrigger className="px-4 sm:px-5 py-2.5 text-xs font-bold text-content-secondary hover:text-content-primary hover:bg-transparent">
                   <span>
                     {isPartAccessible
-                      ? isRtl
-                        ? 'عرض وصف الجزء والمحتوى (PDF / صوت / فيديو داخل التطبيق)'
-                        : 'View Part Description & In-App Content (PDF / Audio / Video)'
-                      : isRtl
-                        ? 'عرض وصف هذا الجزء'
-                        : 'View Part Description'}
+                      ? hasSyllabus
+                        ? isRtl
+                          ? 'عرض وصف الجزء والمحتوى (PDF / صوت / فيديو داخل التطبيق)'
+                          : 'View Part Description & In-App Content (PDF / Audio / Video)'
+                        : isRtl
+                          ? 'فتح محتوى هذا الجزء (فيديو / صوت / PDF داخل التطبيق)'
+                          : 'Open In-App Part Content (Video / Audio / PDF)'
+                      : hasSyllabus
+                        ? isRtl
+                          ? 'عرض وصف هذا الجزء'
+                          : 'View Part Description'
+                        : isRtl
+                          ? 'عرض محتويات هذا الجزء وخيار الاشتراك'
+                          : 'View Part Contents & Unlock Options'}
                   </span>
                 </AccordionTrigger>
 
@@ -425,15 +454,17 @@ export default function CoursePartList({
                     data-testid={`part-expanded-stage-${part.part_number}`}
                     className="border-t border-border-subtle divide-y divide-border-subtle select-none"
                   >
-                    {/* 1. Admin Part Description (Flat Hairline Band) */}
-                    <div className="px-4 sm:px-6 py-4 bg-surface-secondary/40 space-y-1.5">
-                      <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-extrabold text-primary">
-                        {isRtl ? 'وصف ومحتوى هذا الجزء:' : 'Part Description & Overview:'}
-                      </span>
-                      <p className="font-medium text-content-primary leading-relaxed whitespace-pre-line">
-                        {syllabus}
-                      </p>
-                    </div>
+                    {/* 1. Admin Part Description (Flat Hairline Band — only rendered when syllabus content exists) */}
+                    {hasSyllabus && (
+                      <div className="px-4 sm:px-6 py-4 bg-surface-secondary/40 space-y-1.5">
+                        <span className="inline-flex items-center bg-transparent border-0 p-0 text-[11px] font-extrabold text-primary">
+                          {isRtl ? 'وصف ومحتوى هذا الجزء:' : 'Part Description & Overview:'}
+                        </span>
+                        <p className="font-medium text-content-primary leading-relaxed whitespace-pre-line">
+                          {syllabus}
+                        </p>
+                      </div>
+                    )}
 
                     {/* 2. Direct Full-Width Protected Media Viewers (When Unlocked / Free / Admin / Influencer) */}
                     {isPartAccessible ? (
@@ -498,6 +529,7 @@ export default function CoursePartList({
                                     posterUrl={part.video_poster_url}
                                     orientation={part.video_orientation || 'landscape'}
                                     title={partTitle}
+                                    watermarkSlot={inlineWatermark ? <LessonWatermarkOverlay watermark={inlineWatermark} /> : undefined}
                                     compact
                                     flush
                                   />
@@ -518,8 +550,8 @@ export default function CoursePartList({
                                 <FileText className="w-4 h-4 shrink-0" />
                                 <span className="truncate">
                                   {isRtl
-                                    ? part.pdf_title_ar || 'ملف الـ PDF التطبيقي (قراءة داخل التطبيق فقط)'
-                                    : part.pdf_title_en || 'Practical PDF Guide (In-App Reading Only)'}
+                                    ? `${cleanPdfTitleAr} (قراءة داخل التطبيق فقط)`
+                                    : `${cleanPdfTitleEn} (In-App Reading Only)`}
                                 </span>
                               </div>
                             </div>

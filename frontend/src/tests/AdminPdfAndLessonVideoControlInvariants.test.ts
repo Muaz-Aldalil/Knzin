@@ -90,9 +90,11 @@ describe('Backend PDF & Audio Upload & Media State Invariants', () => {
     assert.ok(content.includes("$hasVideo = in_array('video', $types, true);"), 'Must derive hasVideo strictly from resource_types');
     assert.ok(content.includes("$hasAudio = in_array('audio', $types, true);"), 'Must derive hasAudio strictly from resource_types');
     assert.ok(content.includes("$hasPdf = in_array('pdf', $types, true);"), 'Must derive hasPdf strictly from resource_types');
-    assert.ok(content.includes("'video_url' => ($isAdminRoute || ($isUnlocked && $hasVideo)) ? $this->video_url : null"), 'Must strip raw video_url for locked/unentitled or disabled requests');
-    assert.ok(content.includes("'audio_url' => ($isAdminRoute || ($isUnlocked && $hasAudio)) ? $this->audio_url : null"), 'Must strip raw audio_url for locked/unentitled or disabled requests');
-    assert.ok(content.includes("'pdf_url' => ($isAdminRoute || ($isUnlocked && $hasPdf)) ? $this->pdf_url : null"), 'Must strip raw pdf_url for locked/unentitled or disabled requests');
+    assert.ok(content.includes('buildSignedMediaUrl('), 'CoursePartResource must sign local /storage/ media URLs via MediaProtectionService for non-admin requests');
+    assert.ok(content.includes("'video_url' => $resolvedVideoUrl"), 'Must resolve video_url via signed learner boundary');
+    assert.ok(content.includes("'audio_url' => $resolvedAudioUrl"), 'Must resolve audio_url via signed learner boundary');
+    assert.ok(content.includes("'pdf_url' => $resolvedPdfUrl"), 'Must resolve pdf_url via signed learner boundary');
+    assert.ok(content.includes("'video_preview_url' => $adminVideoPreviewUrl"), 'Must expose signed video_preview_url for admin frame pickers');
   });
 
   it('MediaProtectionService respects disabled modalities and suppresses stream/audio/pdf URL generation when disabled', () => {

@@ -19,7 +19,11 @@ import {
 } from '@/components/ui/hairline-icons';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
-import { resolveSocialLinks, resolveSupportEmail } from '@/lib/social-links';
+import {
+  isBarePlaceholderSocialUrl,
+  resolveSocialLinks,
+  resolveSupportEmail,
+} from '@/lib/social-links';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 
 interface MobileMoreDrawerProps {
@@ -120,7 +124,9 @@ export function MobileMoreDrawer({
   const offscreenTranslateClass = isRtl ? '-translate-x-full' : 'translate-x-full';
 
   const supportEmail = resolveSupportEmail(siteShell);
-  const socialLinks = resolveSocialLinks(siteShell);
+  const socialLinks = resolveSocialLinks(siteShell).filter(
+    (link) => !isBarePlaceholderSocialUrl(link.href)
+  );
 
   const topOptions: MoreOptionItem[] = [
     {

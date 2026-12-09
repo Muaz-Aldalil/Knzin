@@ -40,6 +40,63 @@ class MediaProtectionService
     }
 
     /**
+     * Build a short-lived, user-bound (when paid) signed media URL for local storage assets,
+     * keeping external embed URLs (YouTube/Vimeo) intact so raw /storage/ paths never leak to learners.
+     */
+    public function buildSignedMediaUrl(
+        string $modality,
+        Course $course,
+        CoursePart $part,
+        ?User $user = null,
+        bool $isFree = false
+    ): ?string {
+        $rawUrl = match ($modality) {
+            'video' => $part->video_url,
+            'audio' => $part->audio_url,
+            'pdf' => $part->pdf_url,
+            default => null,
+        };
+
+        if (empty($rawUrl)) {
+            return null;
+        }
+
+        if ($modality === 'video' && $this->isExternalEmbedVideoUrl($rawUrl)) {
+            return $rawUrl;
+        }
+
+        if (!$this->isLocalStorageUrl((string) $rawUrl)) {
+            return $rawUrl;
+        }
+
+        $routeName = match ($modality) {
+            'video' => 'api.media.stream',
+            'audio' => 'api.media.audio',
+            'pdf' => 'api.media.pdf',
+            default => null,
+        };
+
+        if ($routeName === null) {
+            return null;
+        }
+
+        $params = [
+            'courseSlug' => $course->slug,
+            'partNumber' => (int) $part->part_number,
+        ];
+
+        if ($user && (!$isFree || $user->canExploreAllCourses())) {
+            $params['uid'] = $user->id;
+        }
+
+        return URL::temporarySignedRoute(
+            $routeName,
+            Carbon::now('UTC')->addSeconds(self::TOKEN_VALIDITY_SECONDS),
+            $params
+        );
+    }
+
+    /**
      * Generate signed playback authorization response according to playback-auth.contract.md.
      */
     public function generatePlaybackToken(?User $user, Course $course, CoursePart $part): array
@@ -60,7 +117,10 @@ class MediaProtectionService
             if ($hasVideo) {
                 $streamUrl = (!empty($part->video_url) && !$this->isLocalStorageUrl($part->video_url))
                     ? $part->video_url
-                    : url("/api/v1/media/stream/{$course->slug}/{$partNumber}");
+                    : URL::temporarySignedRoute('api.media.stream', $expiresAt, [
+                        'courseSlug' => $course->slug,
+                        'partNumber' => $partNumber,
+                    ]);
             }
 
             $audioUrl = null;

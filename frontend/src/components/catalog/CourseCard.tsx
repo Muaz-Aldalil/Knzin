@@ -286,14 +286,14 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
               <div className="grid grid-cols-2 gap-2 pt-0.5">
                 {isPartOwned && enrolledCourse ? (
                   <Link
-                    href={`/courses/${course.slug}/learn?part=${resumePart}` as any}
+                    href={`/courses/${course.slug}` as any}
                     data-testid="course-card-continue-part-cta"
                     className="w-full py-2 px-3 rounded-lg bg-surface-secondary hover:bg-surface-elevated text-emerald-400 text-xs font-bold text-center transition-colors tabular-nums flex items-center justify-center gap-1"
                   >
                     <span>
                       {isAr
-                        ? `متابعة الجزء (${enrolledCourse.owned_parts_count}/${enrolledCourse.total_active_parts})`
-                        : `Continue Part (${enrolledCourse.owned_parts_count}/${enrolledCourse.total_active_parts})`}
+                        ? `متابعة التعلم (${enrolledCourse.owned_parts_count}/${enrolledCourse.total_active_parts})`
+                        : `Continue Learning (${enrolledCourse.owned_parts_count}/${enrolledCourse.total_active_parts})`}
                     </span>
                   </Link>
                 ) : (

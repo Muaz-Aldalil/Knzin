@@ -19,11 +19,19 @@ class PublicStorageFallbackController extends Controller
 {
     private const PUBLIC_VISUAL_PATH_PATTERN = '#^(?:courses|draws|prizes|general|avatars)/.+\.(?:webp|png|jpe?g|jfif|gif|svg|avif|ico|bmp|tiff?|heic|heif)$#i';
 
+    private const PROTECTED_MEDIA_PATH_PATTERN = '#^(?:course-videos|course-audio|course-materials)/|\.(?:pdf|mp4|m4v|webm|mov|mkv|avi|wmv|flv|ogv|ogg|3gp|3g2|mpeg|mpg|ts|mp3|wav|m4a|aac)$#i';
+
     public function serve(Request $request, string $path): Response
     {
         $cleanPath = ltrim(str_replace('\\', '/', $path), '/');
         if ($cleanPath === '' || str_contains($cleanPath, '..')) {
             abort(403, 'Forbidden storage path.');
+        }
+
+        // Maximum anti-download security: private course videos, audio, and PDFs MUST never be served
+        // directly from public /storage/ — they must stream exclusively through signed /api/v1/media/* routes.
+        if (preg_match(self::PROTECTED_MEDIA_PATH_PATTERN, $cleanPath) === 1) {
+            abort(403, 'Direct access to protected course media is forbidden.');
         }
 
         $disk = Storage::disk('public');

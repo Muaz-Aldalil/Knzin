@@ -270,7 +270,7 @@ export function CourseCoverVideoCapture({
               key={activeSourceUrl}
               ref={videoRef}
               src={activeSourceUrl}
-              crossOrigin="anonymous"
+              crossOrigin={activeSourceUrl.includes('/api/v1/media/') ? 'use-credentials' : 'anonymous'}
               muted
               playsInline
               preload="metadata"
