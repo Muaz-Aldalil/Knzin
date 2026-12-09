@@ -13,7 +13,6 @@ import {
 } from '@/lib/progress';
 import { Link } from '@/i18n/routing';
 import { useSiteWideCms } from '@/hooks/admin/useAdminCms';
-import { LessonWatermarkOverlay } from './LessonWatermarkOverlay';
 import { AppImage } from '@/components/ui/AppImage';
 import { DirectVideoPlayer, normalizeDirectMediaUrl } from './DirectVideoPlayer';
 import { WatermarkData, PaywallPricing } from '@/hooks/useLessonPlayback';
@@ -104,7 +103,6 @@ export function LessonVideoPlayer({
     if (!courseSlug || !partNumber) return;
     const effectiveTotal = total > 0 ? total : durationSeconds;
     saveLocalMediaResume(courseSlug, partNumber, 'video', current, effectiveTotal);
-    setSavedResumeSeconds(current);
 
     if (effectiveTotal > 0 && (forceServerSync || Math.abs(current - lastSavedVideoSecRef.current) >= 5)) {
       lastSavedVideoSecRef.current = current;
@@ -243,17 +241,8 @@ export function LessonVideoPlayer({
     );
   }
 
-  const watermarkElement = (
-    <>
-      <LessonWatermarkOverlay watermark={watermarkData ?? null} />
-      {!watermarkData && (
-        <div className="absolute top-4 start-4 z-20 pointer-events-none opacity-30 select-none text-[10px] font-mono text-white/70 bg-black/40 px-2 py-0.5 rounded backdrop-blur-xs">
-          {watermarkText} • {new Date().toISOString().slice(0, 10)}
-        </div>
-      )}
-    </>
-  );
-
+  // Visible text/date watermark intentionally omitted per Owner UX decision;
+  // server/Nginx signed-stream & anti-download protections remain strictly enforced.
   const completionElement =
     (isCompleted || depth >= 95) && !dismissCompletionCard ? (
       <div className="absolute inset-0 z-35 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in-0 duration-300">
@@ -353,7 +342,6 @@ export function LessonVideoPlayer({
               setIsPlaying(false);
             }}
             onTokenExpired={onTokenExpired}
-            watermarkSlot={watermarkElement}
             completionSlot={completionElement}
             edgeToEdge
           />
@@ -373,8 +361,6 @@ export function LessonVideoPlayer({
                   : 'relative w-full aspect-video rounded-none sm:rounded-2xl overflow-hidden bg-black sm:border sm:border-slate-800 sm:shadow-2xl group'
               }
             >
-            {watermarkElement}
-
             {hasActivatedVideo ? (
               <iframe
                 src={parsedVideo.embedUrl}

@@ -31,7 +31,6 @@ import { parseVideoUrl } from '@/lib/video';
 import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
 import { DirectVideoPlayer } from '@/components/lesson/DirectVideoPlayer';
 import { DirectAudioPlayer } from '@/components/lesson/DirectAudioPlayer';
-import { LessonWatermarkOverlay } from '@/components/lesson/LessonWatermarkOverlay';
 import type { PartLessonSections, VideoOrientation } from '@/types/course-sections';
 import { toast } from 'sonner';
 
@@ -240,17 +239,6 @@ export default function CoursePartList({
             const cleanPdfTitleAr = part.pdf_title_ar
               ? part.pdf_title_ar.replace(/_/g, ' ')
               : `ملف الـ PDF التطبيقي — الجزء ${part.part_number}`;
-            const inlineWatermark =
-              user?.email
-                ? {
-                    account_email: user.email,
-                    learner_code:
-                      (user as unknown as { learner_code?: string; learnerCode?: string })?.learner_code ||
-                      (user as unknown as { learner_code?: string; learnerCode?: string })?.learnerCode ||
-                      'KNZIN',
-                    rendered_at: new Date().toISOString().slice(0, 16).replace('T', ' '),
-                  }
-                : null;
             const isFirstFree = part.is_free !== undefined ? part.is_free : part.part_number === 1;
             const isOwnedPart =
               isCourseEnrolled ||
@@ -529,7 +517,6 @@ export default function CoursePartList({
                                     posterUrl={part.video_poster_url}
                                     orientation={part.video_orientation || 'landscape'}
                                     title={partTitle}
-                                    watermarkSlot={inlineWatermark ? <LessonWatermarkOverlay watermark={inlineWatermark} /> : undefined}
                                     compact
                                     flush
                                   />

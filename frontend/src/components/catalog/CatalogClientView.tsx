@@ -70,13 +70,26 @@ export function getCatalogPaginationState(
   const showButton = safeTotal > INITIAL_VISIBLE_COURSES;
   const hasMore = showButton && clampedVisible < safeTotal;
   const isFullyExpanded = showButton && clampedVisible >= safeTotal;
+  const nextBatchCount = Math.min(COURSES_MORE_STEP, remainingCount);
+  const arBatchPhrase =
+    nextBatchCount === 1
+      ? 'دورة واحدة أخرى'
+      : nextBatchCount === 2
+        ? 'دورتين أخريين'
+        : nextBatchCount <= 10
+          ? `${nextBatchCount} دورات أخرى`
+          : `${nextBatchCount} دورة أخرى`;
   const buttonLabel = hasMore
     ? isAr
-      ? `عرض المزيد (${remainingCount})`
-      : `More (${remainingCount})`
+      ? remainingCount > nextBatchCount
+        ? `عرض ${arBatchPhrase} (${remainingCount} متبقية)`
+        : `عرض ${arBatchPhrase}`
+      : remainingCount > nextBatchCount
+        ? `Show ${nextBatchCount} More (${remainingCount} left)`
+        : `Show ${nextBatchCount} More`
     : isAr
-    ? `عرض أقل (${INITIAL_VISIBLE_COURSES})`
-    : `Collapse (${INITIAL_VISIBLE_COURSES})`;
+      ? `عرض أقل (${INITIAL_VISIBLE_COURSES})`
+      : `Collapse (${INITIAL_VISIBLE_COURSES})`;
   const nextVisibleCount = hasMore
     ? Math.min(clampedVisible + COURSES_MORE_STEP, safeTotal)
     : INITIAL_VISIBLE_COURSES;

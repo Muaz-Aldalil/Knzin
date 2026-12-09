@@ -1,12 +1,21 @@
 'use client';
 
+/**
+ * Purpose: Dismissible sticky bottom course progress & quick-enroll bar on course detail pages.
+ * Reused In: CourseDetailClientView.tsx (Course Detail pages across AR/EN viewports).
+ * Key Inputs: courseTitle, courseSlug, percentComplete, bundlePriceUsd, isEnrolled, ownedPartsCount, onBuyBundle.
+ */
+
+import { useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Button } from '@/components/ui/button';
-import { Sparkles, PlayCircle } from 'lucide-react';
+import { Sparkles, PlayCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
+
+export const COURSE_PROGRESS_BAR_DISMISSED_KEY = 'knzin_course_progress_bar_dismissed_v1';
 
 interface CourseProgressBarProps {
   courseTitle: string;
@@ -41,6 +50,33 @@ export function CourseProgressBar({
   // Presentation-level visibility switchboard (hidden-by-default; strict === true).
   const featureFlags = useFeatureFlags();
 
+  const [isDismissed, setIsDismissed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage.getItem(COURSE_PROGRESS_BAR_DISMISSED_KEY) === '1') {
+        setIsDismissed(true);
+      }
+    } catch {
+      // Ignore restricted storage environments
+    }
+  }, []);
+
+  const handleDismiss = () => {
+    setIsDismissed(true);
+    try {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(COURSE_PROGRESS_BAR_DISMISSED_KEY, '1');
+      }
+    } catch {
+      // Ignore restricted storage environments
+    }
+  };
+
+  if (isDismissed) {
+    return null;
+  }
+
   const learnHref = `/courses/${courseSlug || 'course'}/learn?part=${resumePartNumber || 1}`;
   const hasPartialParts = !isEnrolled && ownedPartsCount > 0;
 
@@ -53,9 +89,9 @@ export function CourseProgressBar({
         className
       )}
     >
-      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-6">
-        {/* Progress & Course Info */}
-        <div className="w-full sm:w-auto flex-1 flex items-center gap-4">
+      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-5">
+        {/* Progress & Course Info (includes mobile dismiss button at logical end) */}
+        <div className="w-full sm:w-auto flex-1 flex items-center gap-3 sm:gap-4 min-w-0">
           <div className="hidden md:block max-w-xs truncate">
             <span className="text-xs font-bold text-content-primary block truncate">
               {courseTitle}
@@ -67,7 +103,7 @@ export function CourseProgressBar({
             </span>
           </div>
 
-          <div className="flex-1 max-w-md">
+          <div className="flex-1 max-w-md min-w-0">
             <ProgressBar
               value={percentComplete}
               label={
@@ -79,9 +115,20 @@ export function CourseProgressBar({
               size="sm"
             />
           </div>
+
+          <button
+            type="button"
+            onClick={handleDismiss}
+            data-testid="course-progress-bar-dismiss-btn-mobile"
+            aria-label={isAr ? 'إخفاء شريط التقدم' : 'Dismiss progress bar'}
+            title={isAr ? 'إخفاء' : 'Dismiss'}
+            className="sm:hidden min-h-9 min-w-9 h-9 w-9 shrink-0 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-secondary hover:text-content-primary inline-flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4 shrink-0" />
+          </button>
         </div>
 
-        {/* Action Controls */}
+        {/* Action Controls + Desktop Dismiss Button */}
         <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-3 shrink-0">
           {isEnrolled ? (
             <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -144,6 +191,17 @@ export function CourseProgressBar({
               </Button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={handleDismiss}
+            data-testid="course-progress-bar-dismiss-btn"
+            aria-label={isAr ? 'إخفاء شريط التقدم' : 'Dismiss progress bar'}
+            title={isAr ? 'إخفاء' : 'Dismiss'}
+            className="hidden sm:inline-flex min-h-9 min-w-9 h-9 w-9 shrink-0 rounded-xl bg-surface-secondary hover:bg-surface-elevated border border-border-subtle text-content-secondary hover:text-content-primary items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4 shrink-0" />
+          </button>
         </div>
       </div>
     </aside>
