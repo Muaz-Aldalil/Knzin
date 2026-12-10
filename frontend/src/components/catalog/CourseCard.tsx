@@ -129,12 +129,75 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
   };
 
   return (
-    <div className="group flex flex-col bg-surface border border-border-subtle hover:border-border rounded-xl p-4 sm:p-5 transition-colors duration-150">
-      <div className="flex-1 flex flex-col justify-between">
+    <div className="group flex flex-col h-full bg-surface border border-border-subtle hover:border-border rounded-xl overflow-hidden transition-colors duration-150">
+      {/* Full-bleed descending cover image fading smoothly behind the course title */}
+      <div className="relative w-full min-h-[240px] flex flex-col justify-end overflow-hidden bg-surface-secondary">
+        {/* Floating Save & Share actions at top-end corner */}
+        <div className="absolute top-3 end-3 z-10 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggleSave}
+            data-testid={`course-card-save-${course.slug}`}
+            aria-label={isAr ? 'حفظ الدورة' : 'Save course'}
+            className={`w-8 h-8 rounded-lg inline-flex items-center justify-center backdrop-blur-md border transition-colors cursor-pointer ${
+              isSaved
+                ? 'bg-primary border-primary text-white'
+                : 'bg-[#0a0d14]/72 border-white/20 text-white hover:bg-[#0a0d14]/90'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5" fill={isSaved ? 'currentColor' : 'none'} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShareCourse}
+            data-testid={`course-card-share-${course.slug}`}
+            aria-label={isAr ? 'مشاركة رابط الإحالة للدورة' : 'Share course affiliate link'}
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center backdrop-blur-md bg-[#0a0d14]/72 border border-white/20 text-white hover:bg-[#0a0d14]/90 transition-colors cursor-pointer"
+          >
+            {copiedShare ? (
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
+            ) : (
+              <Share2 className="w-3.5 h-3.5" />
+            )}
+          </button>
+        </div>
+
+        <Link
+          href={`/courses/${course.slug}`}
+          className="group/link relative flex-1 flex flex-col justify-end cursor-pointer focus:outline-hidden"
+        >
+          <AppImage
+            src={course.cover_image_url}
+            alt={title}
+            loading="lazy"
+            fill
+            className="object-cover object-[center_35%] transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transform-none"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/45 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 knzin-course-cover-fade"
+          />
+          <div className="relative z-[2] px-4 sm:px-5 pt-16 pb-3">
+            <h2 className="text-[15px] sm:text-base font-bold text-content-primary leading-snug group-hover/link:text-primary transition-colors line-clamp-2">
+              {title}
+            </h2>
+            <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] text-content-muted font-medium mt-0.5">
+              {course.parts_count || 6} {isAr ? 'أجزاء تطبيقية (PDF + صوت)' : 'parts (PDF + Audio)'}
+            </span>
+          </div>
+        </Link>
+      </div>
+
+      <div className="flex-1 flex flex-col justify-between px-4 sm:px-5 pt-2.5 pb-4 sm:pb-5">
         <div>
           {/* Metadata Row — Borderless inline typography per Law 1 (NO-TEXT-BADGES).
               When the user has already purchased the course (bundle or part), hide "Purchased X+ times" and keep only the tickets. */}
-          <div className="flex items-center justify-between gap-2 mb-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2 mb-2 text-xs min-h-[18px]">
             {isFreeCourse ? (
               <span
                 data-testid="course-card-free-badge"
@@ -150,67 +213,20 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
               <span />
             )}
 
-            <div className="flex items-center gap-2">
-              {/* Ticket inclusion chip (hidden while tickets-from-courses is deactivated) */}
-              {featureFlags.tickets_from_courses && (
-                <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
-                  <Ticket className="w-3.5 h-3.5 shrink-0" />
-                  <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
-                </span>
-              )}
-
-              <button
-                type="button"
-                onClick={handleToggleSave}
-                data-testid={`course-card-save-${course.slug}`}
-                aria-label={isAr ? 'حفظ الدورة' : 'Save course'}
-                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                  isSaved
-                    ? 'bg-primary/15 border-primary/40 text-primary'
-                    : 'bg-surface-secondary border-border-subtle text-content-secondary hover:text-content-primary'
-                }`}
-              >
-                <Bookmark className="w-3.5 h-3.5" fill={isSaved ? 'currentColor' : 'none'} />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleShareCourse}
-                data-testid={`course-card-share-${course.slug}`}
-                aria-label={isAr ? 'مشاركة رابط الإحالة للدورة' : 'Share course affiliate link'}
-                className="p-1.5 rounded-lg bg-surface-secondary border border-border-subtle text-content-secondary hover:text-primary transition-colors cursor-pointer"
-              >
-                {copiedShare ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <Share2 className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
+            {/* Ticket inclusion chip (hidden while tickets-from-courses is deactivated) */}
+            {featureFlags.tickets_from_courses && (
+              <span className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-brand-gold font-bold tabular-nums">
+                <Ticket className="w-3.5 h-3.5 shrink-0" />
+                <span>{course.bundle_promotional_tickets} {tCommon('ticket')}</span>
+              </span>
+            )}
           </div>
 
-          {/* Title & Description as Interactive Link */}
           <Link
             href={`/courses/${course.slug}`}
-            className="block group/link cursor-pointer focus:outline-hidden"
+            className="block cursor-pointer focus:outline-hidden"
           >
-            <div className="flex items-start gap-3">
-              <AppImage
-                src={course.cover_image_url}
-                alt={title}
-                loading="lazy"
-                className="w-11 h-11 rounded-lg object-cover bg-surface-secondary shrink-0 mt-0.5 border border-border-subtle/50"
-              />
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] sm:text-base font-bold text-content-primary leading-snug group-hover/link:text-primary transition-colors line-clamp-2">
-                  {title}
-                </h2>
-                <span className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-[11px] text-content-muted font-medium mt-0.5">
-                  {course.parts_count || 6} {isAr ? 'أجزاء تطبيقية (PDF + صوت)' : 'parts (PDF + Audio)'}
-                </span>
-              </div>
-            </div>
-            <p className="mt-2.5 text-xs text-content-secondary line-clamp-2 leading-relaxed">
+            <p className="text-xs text-content-secondary line-clamp-2 leading-relaxed">
               {description}
             </p>
           </Link>

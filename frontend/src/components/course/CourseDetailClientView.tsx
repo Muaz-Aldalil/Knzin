@@ -34,6 +34,7 @@ import {
   shareOrCopyReferralMessage,
 } from '@/lib/referral-share';
 import { getStoredReferralCode } from '@/lib/referral-cookie';
+import { AppImage } from '@/components/ui/AppImage';
 
 interface CourseDetailClientViewProps {
   slug: string;
@@ -305,9 +306,21 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
         </div>
       </div>
 
-      {/* Hero Header & Bundle Feature Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Course Info (8 cols) */}
+      {/* Hero Header & Bundle Feature Section — Variant B 12-Col Panoramic Descending Cover */}
+      <div className="relative rounded-2xl bg-surface border border-border-subtle overflow-hidden">
+        <div className="relative min-h-[200px] flex flex-col justify-end">
+          <AppImage
+            src={course.cover_image_url}
+            alt={title}
+            fill
+            className="object-cover object-[center_32%]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 knzin-course-detail-cover-fade"
+          />
+          <div className="relative z-[2] pt-28 pb-6 px-5 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-end">
+            {/* Course Info (8 cols) */}
         <div className="lg:col-span-8 space-y-3">
           {/* Borderless inline social proof counter (Law 1: NO-TEXT-BADGES) */}
           <div className="flex flex-wrap items-center gap-4 text-xs">
@@ -511,6 +524,8 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
             )}
           </div>
         )}
+          </div>
+        </div>
       </div>
 
       {/* Curriculum Syllabus & Simplified Modular Parts Explorer (Placed right after top package per screenshot) */}

@@ -66,6 +66,7 @@
 
   /* Light Mode Semantic Roles */
   --bg-app: #f8fafc;
+  --surface-primary-rgb: 255, 255, 255;
   --surface-primary: #ffffff;
   --surface-secondary: #f1f5f9;
   --surface-elevated: #ffffff;
@@ -118,6 +119,7 @@
 .dark {
   /* Dark Mode Semantic Roles (AMOLED Black & Obsidian Surface Hierarchy) */
   --bg-app: #000000;
+  --surface-primary-rgb: 10, 13, 20;
   --surface-primary: #0a0d14;
   --surface-secondary: #121622;
   --surface-elevated: #161c28;
@@ -690,4 +692,28 @@ summary[data-state="closed"],
     display: none !important;
     visibility: hidden !important;
   }
+}
+
+/* Descending cover fade overlay for CourseCard (height: 240px, fadeStart: 50%, scrim: 0.70) */
+.knzin-course-cover-fade {
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--surface-primary-rgb), 0) 0%,
+    rgba(var(--surface-primary-rgb), 0) 50%,
+    rgba(var(--surface-primary-rgb), 0.58) 72%,
+    rgba(var(--surface-primary-rgb), 0.70) 78%,
+    rgba(var(--surface-primary-rgb), 1) 100%
+  );
+}
+
+/* Descending panoramic cover fade overlay for CourseDetailClientView (Variant B | height: 200px, fadeStart: 46%, scrim: 0.66) */
+.knzin-course-detail-cover-fade {
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--surface-primary-rgb), 0) 0%,
+    rgba(var(--surface-primary-rgb), 0) 46%,
+    rgba(var(--surface-primary-rgb), 0.58) 66%,
+    rgba(var(--surface-primary-rgb), 0.66) 78%,
+    rgba(var(--surface-primary-rgb), 1) 100%
+  );
 }
