@@ -77,6 +77,12 @@ class LandingCmsService
      * Legacy 3-track default strings that auto-upgrade to 4-track defaults when untouched by Admin.
      */
     private const LEGACY_THREE_TRACK_STRINGS = [
+        'hero' => [
+            'hero_image_url' => [
+                '/images/hero/hero-direction-1-architectural-stage.jpg',
+                '/images/hero/hero-direction-1-architectural-stage-mobile.jpg',
+            ],
+        ],
         'promotional_banner' => [
             'headline_ar' => ['سحوبات كنزين النقدية: يومي $6,000 | أسبوعي $30,000 | شهري $100,000'],
             'headline_en' => ['KNZiN Cash Draws: Daily $6,000 | Weekly $30,000 | Monthly $100,000'],
@@ -613,7 +619,7 @@ class LandingCmsService
                 'latest_winners_title_en' => 'Recent Draw Winners',
                 'latest_winners_cta_ar' => 'استكشف جميع الفائزين',
                 'latest_winners_cta_en' => 'Explore all',
-                'hero_image_url' => '/images/hero/hero-direction-1-architectural-stage.jpg',
+                'hero_image_url' => '',
             ],
             'skill_capital' => [
                 'title_ar' => 'المهارة هي رأس المال الحقيقي',

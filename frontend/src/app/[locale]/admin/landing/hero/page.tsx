@@ -196,7 +196,7 @@ export default function AdminHeroCmsPage() {
                 type="text"
                 value={formData.hero_image_url || ''}
                 onChange={(e) => handleChange('hero_image_url', e.target.value)}
-                placeholder="/images/hero/hero-direction-1-architectural-stage.jpg"
+                placeholder="https://..."
                 className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border-subtle text-sm text-content-primary focus:border-primary outline-none font-mono"
                 dir="ltr"
               />

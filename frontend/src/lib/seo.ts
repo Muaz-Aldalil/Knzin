@@ -5,6 +5,7 @@ import arMessages from '../../messages/ar.json';
 import enMessages from '../../messages/en.json';
 
 export const DEFAULT_PRODUCTION_SITE_URL = 'https://knzin.com';
+export const DEFAULT_OG_IMAGE_PATH = '/icons/icon-maskable-512x512.png';
 
 /**
  * Resolves the canonical public origin for KNZiN.
@@ -33,8 +34,8 @@ export function getSiteUrl(): string {
  */
 export function toAbsoluteSiteUrl(pathOrUrl?: string | null): string {
   const siteUrl = getSiteUrl();
-  if (!pathOrUrl || typeof pathOrUrl !== 'string') {
-    return `${siteUrl}/images/hero/hero-direction-1-architectural-stage.jpg`;
+  if (!pathOrUrl || typeof pathOrUrl !== 'string' || !pathOrUrl.trim()) {
+    return `${siteUrl}${DEFAULT_OG_IMAGE_PATH}`;
   }
   const trimmed = pathOrUrl.trim();
   if (/^https?:\/\//i.test(trimmed)) {
@@ -257,6 +258,7 @@ export function buildLocalizedMetadata(input: LocalizedMetadataInput): Metadata 
   const keywords = isAr
     ? input.keywordsAr ?? DEFAULT_KEYWORDS_AR
     : input.keywordsEn ?? DEFAULT_KEYWORDS_EN;
+  const hasCustomOgImage = Boolean(typeof input.ogImage === 'string' && input.ogImage.trim());
   const ogImageUrl = toAbsoluteSiteUrl(input.ogImage);
   const siteName = isAr ? 'كنزين | KNZiN' : 'KNZiN | كنزين';
 
@@ -287,14 +289,14 @@ export function buildLocalizedMetadata(input: LocalizedMetadataInput): Metadata 
       images: [
         {
           url: ogImageUrl,
-          width: 1200,
-          height: 630,
+          width: hasCustomOgImage ? 1200 : 512,
+          height: hasCustomOgImage ? 630 : 512,
           alt: rawTitle,
         },
       ],
     },
     twitter: {
-      card: 'summary_large_image',
+      card: hasCustomOgImage ? 'summary_large_image' : 'summary',
       title: rawTitle,
       description: seoDescription,
       images: [ogImageUrl],

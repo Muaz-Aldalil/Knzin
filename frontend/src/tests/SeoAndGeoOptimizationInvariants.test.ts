@@ -5,6 +5,7 @@ import path from 'node:path';
 import robots from '../app/robots';
 import {
   DEFAULT_PRODUCTION_SITE_URL,
+  DEFAULT_OG_IMAGE_PATH,
   DEFAULT_KEYWORDS_AR,
   DEFAULT_KEYWORDS_EN,
   getSiteUrl,
@@ -35,6 +36,15 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
       delete process.env.NEXT_PUBLIC_SITE_URL;
       assert.equal(getSiteUrl(), DEFAULT_PRODUCTION_SITE_URL);
       assert.equal(getSiteUrl(), 'https://knzin.com');
+      assert.equal(DEFAULT_OG_IMAGE_PATH, '/icons/icon-maskable-512x512.png');
+      assert.equal(
+        toAbsoluteSiteUrl(null),
+        'https://knzin.com/icons/icon-maskable-512x512.png'
+      );
+      assert.equal(
+        toAbsoluteSiteUrl('   '),
+        'https://knzin.com/icons/icon-maskable-512x512.png'
+      );
 
       process.env.NEXT_PUBLIC_SITE_URL = 'https://staging.knzin.com///';
       assert.equal(getSiteUrl(), 'https://staging.knzin.com');
@@ -92,6 +102,31 @@ describe('SEO & GEO (Generative Engine Optimization + Geo-Regional SEO) Invarian
       descriptionEn: 'Description',
     });
     assert.equal(drawsEnMeta.alternates?.canonical, 'https://knzin.com/en/raffle');
+    assert.deepEqual((drawsEnMeta.openGraph as any)?.images?.[0], {
+      url: 'https://knzin.com/icons/icon-maskable-512x512.png',
+      width: 512,
+      height: 512,
+      alt: 'Draws Arena',
+    });
+    assert.equal((drawsEnMeta.twitter as any)?.card, 'summary');
+    assert.deepEqual((drawsEnMeta.twitter as any)?.images, [
+      'https://knzin.com/icons/icon-maskable-512x512.png',
+    ]);
+    assert.equal(
+      fs.existsSync(
+        path.join(FRONTEND_ROOT, 'public/images/hero/hero-direction-1-architectural-stage.jpg')
+      ),
+      false
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          FRONTEND_ROOT,
+          'public/images/hero/hero-direction-1-architectural-stage-mobile.jpg'
+        )
+      ),
+      false
+    );
   });
 
   it('T003: formatSeoTitle, formatSeoDescription & buildCourseKeywords enforce Google Search Central length budgets and cover all 8 vocational verticals', () => {
