@@ -306,22 +306,25 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
         </div>
       </div>
 
-      {/* Hero Header & Bundle Feature Section — Variant B 12-Col Panoramic Descending Cover */}
+      {/* Hero Header & Bundle Feature Section — Variant B Panoramic Cover + Frosted Course Info Plate */}
       <div className="relative rounded-2xl bg-surface border border-border-subtle overflow-hidden">
         <div className="relative min-h-[200px] flex flex-col justify-end">
-          <AppImage
-            src={course.cover_image_url}
-            alt={title}
-            fill
-            className="object-cover object-[center_32%]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 knzin-course-detail-cover-fade"
-          />
-          <div className="relative z-[2] pt-28 pb-6 px-5 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-end">
+          {/* Responsive cover backdrop: compact 176px/210px height on mobile/tablet so it never zooms tall, full panoramic height on lg+ */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[176px] sm:h-[210px] lg:inset-0 lg:h-full overflow-hidden">
+            <AppImage
+              src={course.cover_image_url}
+              alt={title}
+              fill
+              className="object-cover object-center lg:object-[center_32%]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 knzin-course-detail-cover-fade"
+            />
+          </div>
+          <div className="relative z-[2] pt-28 sm:pt-32 lg:pt-36 pb-5 sm:pb-6 px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-end">
             {/* Course Info (8 cols) */}
-        <div className="lg:col-span-8 space-y-3">
+        <div className="lg:col-span-8 space-y-3 bg-surface/90 backdrop-blur-md border border-border-subtle/70 rounded-2xl p-4 sm:p-5">
           {/* Borderless inline social proof counter (Law 1: NO-TEXT-BADGES) */}
           <div className="flex flex-wrap items-center gap-4 text-xs">
             {!isBundleEnrolled && ownedPartIds.length === 0 && (
