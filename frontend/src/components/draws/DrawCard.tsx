@@ -81,7 +81,11 @@ export function DrawCard({
           ? isAr
             ? raffleCms?.daily_badge_ar
             : raffleCms?.daily_badge_en
-          : undefined;
+          : draw.tier === 'hourly'
+            ? isAr
+              ? raffleCms?.hourly_badge_ar
+              : raffleCms?.hourly_badge_en
+            : undefined;
   void cmsTierBadge;
 
   const cmsTierDescription =
@@ -97,7 +101,11 @@ export function DrawCard({
           ? isAr
             ? raffleCms?.daily_description_ar
             : raffleCms?.daily_description_en
-          : undefined;
+          : draw.tier === 'hourly'
+            ? isAr
+              ? raffleCms?.hourly_description_ar
+              : raffleCms?.hourly_description_en
+            : undefined;
 
   const ctaLabel =
     (isAr ? raffleCms?.cta_label_ar : raffleCms?.cta_label_en) || t('browseCoursesToEnter');

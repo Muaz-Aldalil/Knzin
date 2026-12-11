@@ -71,10 +71,12 @@ class SiteWideCmsTest extends TestCase
         $this->assertCount(4, $sections['site_shell']['how_it_works_steps']);
         $this->assertEquals('40% Partners — Instant Cash Commission', $sections['site_shell']['how_it_works_steps'][3]['title_en']);
         $this->assertEquals('Watch the 4 Live Programmatic Draw Tracks', $sections['site_shell']['how_it_works_steps'][2]['title_en']);
-        $this->assertEquals('Licensed Promotional Draws', $sections['raffle_arena']['hero_badge_en']);
+        $this->assertEquals('Promotional Cash Draws', $sections['raffle_arena']['hero_badge_en']);
         $this->assertEquals('KNZiN 4-Track Programmatic Draw Arena', $sections['raffle_arena']['hero_title_en']);
-        $this->assertStringContainsString('Hourly Violet Track ($100), Daily Blue Track ($6,000)', $sections['raffle_arena']['hero_description_en']);
+        $this->assertStringContainsString('Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green Track ($30,000), and Monthly Gold Track ($100,000)', $sections['raffle_arena']['hero_description_en']);
         $this->assertStringContainsString('المسار الساعي البنفسجي ($100)، المسار اليومي الأزرق ($6,000)', $sections['raffle_arena']['hero_description_ar']);
+        $this->assertEquals('Hourly Cash Draw', $sections['raffle_arena']['hourly_badge_en']);
+        $this->assertStringContainsString('$100', $sections['raffle_arena']['hourly_description_en']);
         $this->assertEquals('KNZiN Certified Vocational Guarantee', $sections['course_detail']['guarantee_badge_en']);
         $this->assertEquals('This Lesson Part Is Locked', $sections['lesson_player']['paywall_headline_en']);
     }
@@ -288,9 +290,9 @@ class SiteWideCmsTest extends TestCase
         $raffleArena = $response->json('data.sections.raffle_arena');
         $this->assertEquals('Custom Admin Badge', $raffleArena['hero_badge_en']);
         $this->assertEquals('KNZiN 4-Track Programmatic Draw Arena', $raffleArena['hero_title_en']);
-        $this->assertEquals('مسارات السحب البرمجي الأربعة المباشرة كنزين', $raffleArena['hero_title_ar']);
+        $this->assertEquals('مسارات السحب البرمجي الأربعة المباشرة في كنزين', $raffleArena['hero_title_ar']);
         $this->assertStringContainsString(
-            'Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000)',
+            'Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green Track ($30,000), and Monthly Gold Track ($100,000)',
             $raffleArena['hero_description_en']
         );
         $this->assertStringContainsString(
@@ -338,5 +340,110 @@ class SiteWideCmsTest extends TestCase
         $this->assertStringNotContainsString('90 days', strtolower($portal['coprize_rules_desc_en']));
         $this->assertStringContainsString('حفظ دائم للكود والكوكيز', $portal['onboarding_points_ar'][1]);
         $this->assertStringNotContainsString('90-day', strtolower($portal['onboarding_points_en'][1]));
+    }
+
+    public function test_cms_copy_audit_normalization_auto_upgrades_legacy_strings_while_preserving_custom_admin_edits(): void
+    {
+        PlatformSetting::create([
+            'key' => 'landing.hero',
+            'value' => [
+                'heading_ar' => 'كنزين : حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي',
+                'subheading_ar' => 'نحن نؤمن بأن الشباب يحتاجون إلى المهارة ورأس المال معاً. لذلك في كنزين، نمنحك التدريب التطبيقي وندعمك بفرصة ربح تمويل مالي حقيقي لتبدأ رحلتك الخاصة.',
+                'latest_winners_cta_en' => 'Explore all',
+                'badge_en' => 'Custom Admin Hero Badge',
+            ],
+            'description' => 'Site-Wide CMS section: hero',
+        ]);
+
+        PlatformSetting::create([
+            'key' => 'landing.legal_compliance',
+            'value' => [
+                'legal_statement_en' => 'I agree to the Terms, Conditions, and Privacy Policy, acknowledging that I am purchasing educational digital content, and the attached draw tickets are free non-refundable promotional gifts.',
+                'kyc_notice_ar' => 'تُسحب الجوائز النقدية بالدولار الأمريكي ($100 ساعياً، $6,000 يومياً، $30,000 أسبوعياً، $100,000 شهرياً) لحاملي التذاكر الفعالة.',
+                'kyc_notice_en' => 'Cash prizes in USD ($100 Hourly, $6,000 Daily, $30,000 Weekly, $100,000 Monthly) are drawn for active ticket holders.',
+            ],
+            'description' => 'Site-Wide CMS section: legal_compliance',
+        ]);
+
+        PlatformSetting::create([
+            'key' => 'landing.referral_faq',
+            'value' => [
+                'items' => [
+                    [
+                        'id' => 'faq-1',
+                        'question_ar' => 'هل أنا أشتري تذكرة سحب أم دورة تدريبية؟',
+                        'question_en' => 'Am I buying a lottery ticket or a training course?',
+                        'answer_ar' => 'أنت تشتري محتوى تعليمياً ومهنياً 100%.',
+                        'answer_en' => 'You are 100% purchasing educational vocational content. Sweepstakes tickets are free promotional gifts attached to motivate learners and have no independent purchase value.',
+                    ],
+                    [
+                        'id' => 'faq-2',
+                        'question_ar' => 'كيف يتم تحديد الفائز في السحوبات؟',
+                        'question_en' => 'How is the winner determined in promotional draws?',
+                        'answer_ar' => 'إجابة مخصصة من الإدارة',
+                        'answer_en' => 'Custom admin answer',
+                    ],
+                    [
+                        'id' => 'faq-3',
+                        'question_ar' => 'متى وكيف أستلم أرباحي من برنامج شركاء الـ 40%؟',
+                        'question_en' => 'When and how do I receive my 40% partner earnings?',
+                        'answer_ar' => 'تُضاف عمولة الـ 40% فور إتمام الطلب ($4.00 للباقة الكاملة و $0.67 للجزء)، ويمكنك طلب السحب اليدوي عبر ويسترن يونيون بمجرد بلوغ رصيدك $15.',
+                        'answer_en' => 'Your 40% commission is credited upon order completion.',
+                    ],
+                ],
+            ],
+            'description' => 'Site-Wide CMS section: referral_faq',
+        ]);
+
+        PlatformSetting::create([
+            'key' => 'landing.free_referral_card',
+            'value' => [
+                'card_text_ar' => 'شارك رابط الإحالة الخاص بك؛ عند تسجيل 5 أصدقاء عبر رابطك تحصل على تذكرة سحب مجانية إضافية تلقائياً.',
+                'card_text_en' => 'Share your referral link; when 5 friends register via your link, you automatically receive 1 bonus draw ticket.',
+            ],
+            'description' => 'Site-Wide CMS section: free_referral_card',
+        ]);
+
+        PlatformSetting::create([
+            'key' => 'landing.affiliate_portal',
+            'value' => [
+                'badge_ar' => 'برنامج شركاء كنزيْن الرسمي',
+                'policy_notice_text_en' => 'The minimum payout threshold is $15.00. Transfers are settled manually via Western Union or direct contact.',
+                'share_message_template_en' => "My friend, don't miss this opportunity! The \"KNZiN\" platform has opened its doors to offer you two real treasures: the \"Treasure of Knowledge\" to build your business from scratch, and the \"Treasure of the Prize\" to win $100,000 in funding for your project!\nGet the course and your free draw ticket now via this link:\n[رابط_الإحالة_هنا]",
+            ],
+            'description' => 'Site-Wide CMS section: affiliate_portal',
+        ]);
+
+        $response = $this->getJson('/api/v1/content/site-wide');
+        $response->assertStatus(200);
+        $sections = $response->json('data.sections');
+
+        // Hero: normalized spacing/parity, custom admin badge preserved
+        $this->assertEquals('Custom Admin Hero Badge', $sections['hero']['badge_en']);
+        $this->assertStringStartsWith('كنزين: حيث', $sections['hero']['heading_ar']);
+        $this->assertStringContainsString('الشباب الطموح', $sections['hero']['subheading_ar']);
+        $this->assertEquals('Explore all winners', $sections['hero']['latest_winners_cta_en']);
+
+        // Legal compliance: real KYC notice & non-exchangeable parity
+        $this->assertStringContainsString('non-exchangeable', $sections['legal_compliance']['legal_statement_en']);
+        $this->assertStringContainsString('KYC', $sections['legal_compliance']['kyc_notice_ar']);
+        $this->assertStringContainsString('government-issued ID', $sections['legal_compliance']['kyc_notice_en']);
+
+        // FAQ: no "lottery", enrollment FAQ #4 appended, custom faq-2 preserved
+        $this->assertCount(4, $sections['referral_faq']['items']);
+        $this->assertStringNotContainsString('lottery', strtolower($sections['referral_faq']['items'][0]['question_en']));
+        $this->assertEquals('إجابة مخصصة من الإدارة', $sections['referral_faq']['items'][1]['answer_ar']);
+        $this->assertStringContainsString('الـ40%', $sections['referral_faq']['items'][2]['question_ar']);
+        $this->assertEquals('faq-4', $sections['referral_faq']['items'][3]['id']);
+
+        // Free referral card: aligned with 3 referred course buyers rule (DEC-028)
+        $this->assertStringContainsString('شراء 3 مستخدمين', $sections['free_referral_card']['card_text_ar']);
+        $this->assertStringContainsString('3 referred users purchase', $sections['free_referral_card']['card_text_en']);
+
+        // Affiliate portal: tashkeel removed, EN payout reset parity, EN {referral_url} placeholder
+        $this->assertEquals('برنامج شركاء كنزين الرسمي', $sections['affiliate_portal']['badge_ar']);
+        $this->assertStringContainsString('reset to zero', $sections['affiliate_portal']['policy_notice_text_en']);
+        $this->assertStringContainsString('{referral_url}', $sections['affiliate_portal']['share_message_template_en']);
+        $this->assertStringNotContainsString('[رابط_الإحالة_هنا]', $sections['affiliate_portal']['share_message_template_en']);
     }
 }

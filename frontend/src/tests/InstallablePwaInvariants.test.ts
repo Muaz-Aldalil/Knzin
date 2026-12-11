@@ -5,6 +5,7 @@ import path from 'node:path';
 import manifest from '../app/manifest';
 import {
   REFERRAL_PLACEHOLDER_TOKEN,
+  REFERRAL_PLACEHOLDER_TOKEN_EN,
   DEFAULT_REFERRAL_SHARE_TEMPLATE_AR,
   DEFAULT_REFERRAL_SHARE_TEMPLATE_EN,
   buildReferralShareMessage,
@@ -156,6 +157,7 @@ describe('Feature 020: Installable PWA, In-App Media Protection & 40% Referral S
     assert.ok(defaultEnMsg.includes('$100,000'));
     assert.ok(defaultEnMsg.includes(testUrl));
     assert.ok(!defaultEnMsg.includes(REFERRAL_PLACEHOLDER_TOKEN));
+    assert.ok(!defaultEnMsg.includes(REFERRAL_PLACEHOLDER_TOKEN_EN));
 
     // Legacy {url} and {referral_url} token substitution
     const legacyMsg = buildReferralShareMessage(
@@ -186,7 +188,7 @@ describe('Feature 020: Installable PWA, In-App Media Protection & 40% Referral S
     assert.ok(htmlInjectedMsg.includes(testUrl));
 
     assert.ok(DEFAULT_REFERRAL_SHARE_TEMPLATE_AR.includes(REFERRAL_PLACEHOLDER_TOKEN));
-    assert.ok(DEFAULT_REFERRAL_SHARE_TEMPLATE_EN.includes(REFERRAL_PLACEHOLDER_TOKEN));
+    assert.ok(DEFAULT_REFERRAL_SHARE_TEMPLATE_EN.includes(REFERRAL_PLACEHOLDER_TOKEN_EN));
   });
 
   it('T005, T016 & T017: Service worker enforces NetworkOnly bypass on sensitive/media paths and offline.html is bilingual RTL/LTR', () => {

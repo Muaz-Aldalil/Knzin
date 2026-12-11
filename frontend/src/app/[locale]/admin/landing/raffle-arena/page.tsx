@@ -291,14 +291,71 @@ export default function AdminRaffleArenaCmsPage() {
           <div className="border-b border-border-subtle pb-3">
             <h2 className="text-base font-bold text-content-primary">
               {isAr
-                ? 'تخصيص بطاقات فئات السحوبات (اليومي، الأسبوعي، الشهري) وزر الإجراء'
-                : 'Per-Tier Draw Card Badges, Descriptions & CTA Button'}
+                ? 'تخصيص بطاقات فئات السحوبات (الساعي، اليومي، الأسبوعي، الشهري) وزر الإجراء'
+                : 'Per-Tier Draw Card Badges, Descriptions & CTA Button (Hourly, Daily, Weekly, Monthly)'}
             </h2>
             <p className="text-xs text-content-secondary mt-0.5">
               {isAr
-                ? 'تحكم في شارات ووصف بطاقات السحب اليومي والأسبوعي والشهري وزر التصفح أسفل كل بطاقة.'
-                : 'Customize the tier badge, description copy, and CTA button rendered on each active DrawCard.'}
+                ? 'تحكم في شارات ووصف بطاقات السحب الساعي واليومي والأسبوعي والشهري وزر التصفح أسفل كل بطاقة.'
+                : 'Customize the tier badge, description copy, and CTA button rendered on each active DrawCard across all 4 tiers.'}
             </p>
+          </div>
+
+          {/* Hourly Tier */}
+          <div className="p-4 rounded-xl bg-surface-secondary/50 border border-border-subtle space-y-3">
+            <h3 className="text-xs font-extrabold text-violet-500">
+              {isAr ? 'بطاقة السحب الساعي ($100)' : 'Hourly Draw Card ($100)'}
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'شارة السحب الساعي (عربي)' : 'Hourly Badge (AR)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.hourly_badge_ar || ''}
+                  onChange={(e) => handleChange('hourly_badge_ar', e.target.value)}
+                  dir="rtl"
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'شارة السحب الساعي (إنجليزي)' : 'Hourly Badge (EN)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.hourly_badge_en || ''}
+                  onChange={(e) => handleChange('hourly_badge_en', e.target.value)}
+                  dir="ltr"
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'وصف السحب الساعي (عربي)' : 'Hourly Description (AR)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.hourly_description_ar || ''}
+                  onChange={(e) => handleChange('hourly_description_ar', e.target.value)}
+                  dir="rtl"
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-content-secondary mb-1">
+                  {isAr ? 'وصف السحب الساعي (إنجليزي)' : 'Hourly Description (EN)'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.hourly_description_en || ''}
+                  onChange={(e) => handleChange('hourly_description_en', e.target.value)}
+                  dir="ltr"
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Daily Tier */}

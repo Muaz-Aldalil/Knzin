@@ -168,7 +168,7 @@ const ALL_CMS_SECTIONS: CmsHubSection[] = [
     descAr:
       'التحكم في جميع العناوين، الأوصاف، شارة 40%، بطاقة رابط الإحالة، شريط التقدم، سياسة السحب، وقالب رسالة المشاركة الجاهزة.',
     descEn:
-      'Control all titles, subtitles, 40% co-prize rules, referral link card copy, signup bonus tracker, and share templates.',
+      'Control all titles, subtitles, permanent referral cookie guarantee, referral link card copy, bonus ticket tracker, and share templates.',
     icon: Users,
     category: 'page3_partners',
   },

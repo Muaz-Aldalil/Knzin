@@ -1,10 +1,11 @@
 export const REFERRAL_PLACEHOLDER_TOKEN = '[رابط_الإحالة_هنا]';
+export const REFERRAL_PLACEHOLDER_TOKEN_EN = '{referral_url}';
 
 export const DEFAULT_REFERRAL_SHARE_TEMPLATE_AR =
-  'صديقي، لا تفوت هذه الفرصة! منصة "كَنزَين" فتحت أبوابها لتقدم لك كنزين حقيقيين: "كنز المعرفة" لتأسيس مشروعك من الصفر، و"كنز الجائزة" لتربح تمويلاً لمشروعك بقيمة 100,000 دولار!\nاحصل على الكورس وتذكرة السحب المجانية الآن عبر هذا الرابط:\n[رابط_الإحالة_هنا]';
+  'صديقي، لا تفوت هذه الفرصة! منصة "كنزين" فتحت أبوابها لتقدم لك كنزين حقيقيين: "كنز المعرفة" لتأسيس مشروعك من الصفر، و"كنز الجائزة" لتربح تمويلاً لمشروعك بقيمة 100,000 دولار!\nاشترك الآن في الدورة التدريبية واحصل مع شرائك على هدية تذاكر السحب المجانية (تذكرة للجزء و12 تذكرة للدورة الكاملة) عبر هذا الرابط:\n[رابط_الإحالة_هنا]';
 
 export const DEFAULT_REFERRAL_SHARE_TEMPLATE_EN =
-  'My friend, don\'t miss this opportunity! The "KNZiN" platform has opened its doors to offer you two real treasures: the "Treasure of Knowledge" to build your business from scratch, and the "Treasure of the Prize" to win $100,000 in funding for your project!\nGet the course and your free draw ticket now via this link:\n[رابط_الإحالة_هنا]';
+  'My friend, don\'t miss this opportunity! The "KNZiN" platform has opened its doors to offer you two real treasures: the "Treasure of Knowledge" to build your business from scratch, and the "Treasure of the Prize" to win $100,000 in funding for your project!\nEnroll in a training course now and receive complimentary draw tickets with your purchase (1 ticket per part, or 12 tickets for the full course) via this link:\n{referral_url}';
 
 const SUPPORTED_PLACEHOLDERS = [
   '[رابط_الإحالة_هنا]',

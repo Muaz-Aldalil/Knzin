@@ -11,6 +11,7 @@ import {
   DEFAULT_REFERRAL_SHARE_TEMPLATE_AR,
   DEFAULT_REFERRAL_SHARE_TEMPLATE_EN,
   REFERRAL_PLACEHOLDER_TOKEN,
+  REFERRAL_PLACEHOLDER_TOKEN_EN,
 } from '@/lib/referral-share';
 import { Users, Loader2, RotateCcw, MessageSquareShare } from 'lucide-react';
 
@@ -384,11 +385,13 @@ export default function AdminAffiliatePortalCmsPage() {
           </div>
         </div>
 
-        {/* Co-Prize Rules Explanation */}
+        {/* Permanent Code & Cookie Guarantee */}
         <div className="p-6 rounded-2xl bg-surface border border-border-subtle space-y-4">
           <div className="flex items-center justify-between border-b border-border-subtle pb-3">
             <h2 className="text-base font-bold text-content-primary">
-              {isAr ? 'توضيح مشاركة الجائزة الكبرى 40% (Co-Prize Explanation)' : 'Co-Prize (40%) Explanation'}
+              {isAr
+                ? 'ضمان الحفظ الدائم للكود والكوكيز (Permanent Code & Cookie Guarantee)'
+                : 'Permanent Code & Cookie Guarantee'}
             </h2>
             <input
               type="checkbox"
@@ -401,23 +404,25 @@ export default function AdminAffiliatePortalCmsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-content-secondary mb-1">
-                {isAr ? 'عنوان مشاركة الجائزة (عربي)' : 'Co-Prize Title (AR)'}
+                {isAr ? 'عنوان ضمان الحفظ الدائم (عربي)' : 'Guarantee Title (AR)'}
               </label>
               <input
                 type="text"
                 value={formData.coprize_rules_title_ar}
                 onChange={(e) => handleChange('coprize_rules_title_ar', e.target.value)}
+                dir="rtl"
                 className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-content-secondary mb-1">
-                {isAr ? 'عنوان مشاركة الجائزة (إنجليزي)' : 'Co-Prize Title (EN)'}
+                {isAr ? 'عنوان ضمان الحفظ الدائم (إنجليزي)' : 'Guarantee Title (EN)'}
               </label>
               <input
                 type="text"
                 value={formData.coprize_rules_title_en}
                 onChange={(e) => handleChange('coprize_rules_title_en', e.target.value)}
+                dir="ltr"
                 className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
               />
             </div>
@@ -426,23 +431,25 @@ export default function AdminAffiliatePortalCmsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-content-secondary mb-1">
-                {isAr ? 'شرح آلية المكافأة (عربي)' : 'Rules Explanation (AR)'}
+                {isAr ? 'شرح آلية الحفظ الدائم والربط (عربي)' : 'Persistence Explanation (AR)'}
               </label>
               <textarea
                 rows={2}
                 value={formData.coprize_rules_desc_ar}
                 onChange={(e) => handleChange('coprize_rules_desc_ar', e.target.value)}
+                dir="rtl"
                 className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-content-secondary mb-1">
-                {isAr ? 'شرح آلية المكافأة (إنجليزي)' : 'Rules Explanation (EN)'}
+                {isAr ? 'شرح آلية الحفظ الدائم والربط (إنجليزي)' : 'Persistence Explanation (EN)'}
               </label>
               <textarea
                 rows={2}
                 value={formData.coprize_rules_desc_en}
                 onChange={(e) => handleChange('coprize_rules_desc_en', e.target.value)}
+                dir="ltr"
                 className="w-full px-3 py-2 rounded-lg bg-surface border border-border-subtle text-xs text-content-primary"
               />
             </div>
@@ -493,15 +500,23 @@ export default function AdminAffiliatePortalCmsPage() {
                 <code className="font-mono font-bold text-brand-gold px-1.5 py-0.5 rounded bg-surface border border-border-subtle">
                   {REFERRAL_PLACEHOLDER_TOKEN}
                 </code>{' '}
-                في المكان الذي تريد أن يظهر فيه رابط الإحالة الخاص بالعميل. في حال عدم كتابة الرمز، سيقوم النظام بإضافة رابط الإحالة تلقائياً في نهاية الرسالة.
+                (للعربية) أو{' '}
+                <code className="font-mono font-bold text-brand-gold px-1.5 py-0.5 rounded bg-surface border border-border-subtle">
+                  {REFERRAL_PLACEHOLDER_TOKEN_EN}
+                </code>{' '}
+                (للإنجليزية) في المكان الذي تريد أن يظهر فيه رابط الإحالة الخاص بالعميل. في حال عدم كتابة الرمز، سيقوم النظام بإضافة رابط الإحالة تلقائياً في نهاية الرسالة.
               </>
             ) : (
               <>
                 Include the placeholder{' '}
                 <code className="font-mono font-bold text-brand-gold px-1.5 py-0.5 rounded bg-surface border border-border-subtle">
+                  {REFERRAL_PLACEHOLDER_TOKEN_EN}
+                </code>{' '}
+                (EN) or{' '}
+                <code className="font-mono font-bold text-brand-gold px-1.5 py-0.5 rounded bg-surface border border-border-subtle">
                   {REFERRAL_PLACEHOLDER_TOKEN}
                 </code>{' '}
-                where the learner&apos;s live referral URL should be inserted. If omitted, the referral URL is automatically appended at the end.
+                (AR) where the learner&apos;s live referral URL should be inserted. If omitted, the referral URL is automatically appended at the end.
               </>
             )}
           </div>

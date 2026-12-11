@@ -72,7 +72,7 @@ export default function Footer() {
               <KnzinTreasureIcon variant="dark-surface" className="w-9 h-9 shrink-0" />
               <div className="flex items-baseline gap-2">
                 <span className="font-extrabold text-xl tracking-tight text-white group-hover:text-primary transition-colors">
-                  {isAr ? 'كنزين' : 'KNZIN'}
+                  {isAr ? 'كنزين' : 'KNZiN'}
                 </span>
               </div>
             </Link>
@@ -85,7 +85,7 @@ export default function Footer() {
               <div className="flex items-center gap-2 text-slate-300">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="text-[11px] font-medium">
-                  {isAr ? 'ترخيص مهني متوافق مع قوانين حماية المستهلك' : 'Licensed under Consumer Protection Laws'}
+                  {isAr ? 'متوافق مع معايير وقوانين حماية المستهلك' : 'Compliant with Consumer Protection Standards'}
                 </span>
               </div>
               {/* Draws trust-blurb: hidden while draws section is deactivated */}

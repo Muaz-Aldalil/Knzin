@@ -65,7 +65,12 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
 
     assert.ok(drawsArenaSource.includes('raffle_arena'), 'DrawsArena reads raffle_arena CMS section');
     assert.ok(drawsArenaSource.includes('draw_content'), 'DrawsArena reads draw_content CMS section');
-    assert.ok(drawCardSource.includes('daily_badge_ar'), 'DrawCard supports per-tier CMS card copy');
+    assert.ok(
+      drawCardSource.includes('hourly_badge_ar') &&
+        drawCardSource.includes('hourly_description_ar') &&
+        drawCardSource.includes('daily_badge_ar'),
+      'DrawCard supports per-tier CMS card copy across all 4 tiers including hourly'
+    );
     assert.ok(drawsArenaSource.includes('hall_of_fame_title_ar'), 'DrawsArena supports Hall of Fame CMS headings');
 
     assert.ok(affiliateViewSource.includes('affiliate_portal'), 'AffiliateDashboardView reads affiliate_portal CMS section');
@@ -193,7 +198,13 @@ describe('Unified 3-Page CMS Studio, Live Preview & Draw/Winner Switchboard Inva
     assert.ok(howItWorksModalSource.includes('how_it_works_steps'), 'HowItWorksModal renders dynamic 4-step guide from site_shell CMS');
     assert.ok(footerSource.includes('#how-it-works'), 'Footer opens HowItWorksModal when Hero secondary CTA #how-it-works is triggered');
     assert.ok(siteShellAdmin.includes('handleUpdateStepItem'), 'Admin Site Shell editor provides full 4-step How It Works form controls');
-    assert.ok(raffleArenaAdmin.includes('daily_badge_ar') && raffleArenaAdmin.includes('monthly_description_ar'), 'Admin Raffle Arena editor exposes per-tier card badges, descriptions, and CTA inputs');
+    assert.ok(
+      raffleArenaAdmin.includes('hourly_badge_ar') &&
+        raffleArenaAdmin.includes('hourly_description_ar') &&
+        raffleArenaAdmin.includes('daily_badge_ar') &&
+        raffleArenaAdmin.includes('monthly_description_ar'),
+      'Admin Raffle Arena editor exposes per-tier card badges, descriptions (including hourly), and CTA inputs'
+    );
     assert.ok(promoBannerAdmin.includes('badge_ar') && promoBannerAdmin.includes('badge_en'), 'Admin Promotional Banner editor exposes badge_ar and badge_en inputs');
     assert.ok(legalComplianceAdmin.includes('is_visible') && legalComplianceAdmin.includes('/#legal-compliance-shield'), 'Admin Legal Compliance editor exposes visibility toggle and #legal-compliance-shield preview target');
   });

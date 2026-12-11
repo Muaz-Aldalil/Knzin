@@ -269,6 +269,10 @@ export interface RaffleArenaSectionContent {
   empty_draws_title_en?: string;
   empty_draws_desc_ar?: string;
   empty_draws_desc_en?: string;
+  hourly_badge_ar?: string;
+  hourly_badge_en?: string;
+  hourly_description_ar?: string;
+  hourly_description_en?: string;
   daily_badge_ar?: string;
   daily_badge_en?: string;
   daily_description_ar?: string;

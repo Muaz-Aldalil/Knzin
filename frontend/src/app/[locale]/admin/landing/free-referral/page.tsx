@@ -51,8 +51,8 @@ export default function AdminFreeReferralCmsPage() {
         title={isAr ? 'بطاقة التذكرة الترويجية المجانية' : 'Free Referral Reward Card'}
         description={
           isAr
-            ? 'تعديل نصوص ورسائل الحصول على تذكرة سحب مجانية عند دعوة 3 أصدقاء للتسجيل.'
-            : 'Configure promotional copy for free sweepstakes ticket incentives on referring friends.'
+            ? 'تعديل نصوص ورسائل الحصول على تذكرة سحب مجانية عند شراء 3 مستخدمين للدورات عبر رابط الإحالة.'
+            : 'Configure promotional copy for free draw ticket incentives awarded when 3 referred learners purchase courses via a referral link.'
         }
         icon={Gift}
         targetRoute="/#referral-card"

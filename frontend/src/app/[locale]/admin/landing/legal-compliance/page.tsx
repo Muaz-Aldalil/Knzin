@@ -48,11 +48,11 @@ export default function AdminLegalComplianceCmsPage() {
   return (
     <AdminGuard requiredCapability="manage_platform_settings">
       <CmsFormLayout
-        title={isAr ? 'النصوص القانونية والامتثال العراقي' : 'Legal & Iraqi Compliance Statements'}
+        title={isAr ? 'النصوص القانونية وحماية المستهلك' : 'Legal & Consumer Protection Statements'}
         description={
           isAr
-            ? 'إدارة صياغة إقرارات الشراء وحماية المستهلك العراقي رقم (1) لسنة 2010 وإشعارات التحقق من الهوية (KYC).'
-            : 'Configure educational purchase disclosure, Iraqi Consumer Protection Law No. (1) of 2010 citation, and KYC verification notice.'
+            ? 'إدارة صياغة إقرارات شراء المحتوى التعليمي، وإشعار الهدايا الترويجية وحماية المستهلك، وإشعارات التحقق من الهوية للفائزين (KYC).'
+            : 'Configure educational purchase disclosure, consumer protection & promotional gift statement, and winner KYC verification notice.'
         }
         icon={ShieldCheck}
         targetRoute="/#legal-compliance-shield"
@@ -115,15 +115,15 @@ export default function AdminLegalComplianceCmsPage() {
             </div>
           </div>
 
-          {/* Consumer Protection Law */}
+          {/* Consumer Protection & Promotional Gift Statement */}
           <div className="p-5 rounded-2xl bg-surface border border-border-subtle space-y-4">
             <h3 className="text-sm font-bold text-content-primary">
-              {isAr ? 'صيغة قانون حماية المستهلك العراقي' : 'Iraqi Consumer Protection Law Citation'}
+              {isAr ? 'صيغة حماية المستهلك والهدايا الترويجية' : 'Consumer Protection & Promotional Gift Statement'}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'الصيغة بالعربية' : 'Arabic Law Citation'}
+                  {isAr ? 'الصيغة بالعربية' : 'Arabic Statement'}
                 </label>
                 <input
                   type="text"
@@ -135,7 +135,7 @@ export default function AdminLegalComplianceCmsPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-content-secondary mb-1">
-                  {isAr ? 'الصيغة بالإنجليزية' : 'English Law Citation'}
+                  {isAr ? 'الصيغة بالإنجليزية' : 'English Statement'}
                 </label>
                 <input
                   type="text"

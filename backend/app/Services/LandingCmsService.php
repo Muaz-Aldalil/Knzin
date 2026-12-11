@@ -82,38 +82,102 @@ class LandingCmsService
                 '/images/hero/hero-direction-1-architectural-stage.jpg',
                 '/images/hero/hero-direction-1-architectural-stage-mobile.jpg',
             ],
+            'heading_ar' => [
+                'كنزين : حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي',
+            ],
+            'subheading_ar' => [
+                'نحن نؤمن بأن الشباب يحتاجون إلى المهارة ورأس المال معاً. لذلك في كنزين، نمنحك التدريب التطبيقي وندعمك بفرصة ربح تمويل مالي حقيقي لتبدأ رحلتك الخاصة.',
+            ],
+            'latest_winners_cta_en' => [
+                'Explore all',
+            ],
+        ],
+        'courses_display' => [
+            'section_subtitle_ar' => [
+                'اختر الدورة المهنية التي تناسب طموحك — الجزء بـ $1.67 أو الكورس كامل 6 أجزاء بـ $10.',
+            ],
+            'bundle_badge_text_ar' => [
+                'الكورس كامل 6 أجزاء بـ $10',
+            ],
         ],
         'promotional_banner' => [
             'headline_ar' => ['سحوبات كنزين النقدية: يومي $6,000 | أسبوعي $30,000 | شهري $100,000'],
             'headline_en' => ['KNZiN Cash Draws: Daily $6,000 | Weekly $30,000 | Monthly $100,000'],
+            'subheadline_ar' => [
+                'كل جزء تدريبي بـ $1.67 يمنحك تذكرة سحب واحدة، وعند شراء الكورس كاملاً (6 أجزاء بـ $10) تحصل على 12 تذكرة سحب!',
+            ],
+        ],
+        'free_referral_card' => [
+            'card_text_ar' => [
+                'شارك رابط الإحالة الخاص بك؛ عند تسجيل 5 أصدقاء عبر رابطك تحصل على تذكرة سحب مجانية إضافية تلقائياً.',
+            ],
+            'card_text_en' => [
+                'Share your referral link; when 5 friends register via your link, you automatically receive 1 bonus draw ticket.',
+            ],
         ],
         'legal_compliance' => [
-            'kyc_notice_ar' => ['تُسحب الجوائز النقدية بالدولار الأمريكي ($6,000 يومياً، $30,000 أسبوعياً، $100,000 شهرياً) لحاملي التذاكر الفعالة.'],
-            'kyc_notice_en' => ['Cash prizes in USD ($6,000 Daily, $30,000 Weekly, $100,000 Monthly) are drawn for active ticket holders.'],
+            'legal_statement_en' => [
+                'I agree to the Terms, Conditions, and Privacy Policy, acknowledging that I am purchasing educational digital content, and the attached draw tickets are free non-refundable promotional gifts.',
+            ],
+            'kyc_notice_ar' => [
+                'تُسحب الجوائز النقدية بالدولار الأمريكي ($6,000 يومياً، $30,000 أسبوعياً، $100,000 شهرياً) لحاملي التذاكر الفعالة.',
+                'تُسحب الجوائز النقدية بالدولار الأمريكي ($100 ساعياً، $6,000 يومياً، $30,000 أسبوعياً، $100,000 شهرياً) لحاملي التذاكر الفعالة.',
+            ],
+            'kyc_notice_en' => [
+                'Cash prizes in USD ($6,000 Daily, $30,000 Weekly, $100,000 Monthly) are drawn for active ticket holders.',
+                'Cash prizes in USD ($100 Hourly, $6,000 Daily, $30,000 Weekly, $100,000 Monthly) are drawn for active ticket holders.',
+            ],
+        ],
+        'ticket_ladder' => [
+            'bundle_rate_text_ar' => [
+                '12 تذكرة سحب مع الكورس الكامل 6 أجزاء ($10) — مضاعفة الفرص!',
+            ],
         ],
         'draw_content' => [
             'hall_of_fame_subtitle_ar' => ['قائمة أحدث الفائزين في السحب اليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000).'],
             'hall_of_fame_subtitle_en' => ['Latest verified winners across the Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) cash draws.'],
             'podcast_title_en' => ['In-Platform 3-Track Programmatic Draw System'],
             'podcast_description_ar' => ['تابع حركة المؤشر البرمجي المباشر على المسار الأزرق اليومي، المسار الأخضر الأسبوعي، والمسار الذهبي الشهري.'],
-            'podcast_description_en' => ['Follow the live programmatic pointer across the Daily Blue Track, Weekly Green U-Track, and Monthly Gold U-Track.'],
+            'podcast_description_en' => [
+                'Follow the live programmatic pointer across the Daily Blue Track, Weekly Green U-Track, and Monthly Gold U-Track.',
+                'Follow the live programmatic pointer across the Hourly Violet Track, Daily Blue Track, Weekly Green U-Track, and Monthly Gold U-Track.',
+            ],
         ],
         'raffle_arena' => [
+            'hero_badge_ar' => ['نظام السحوبات القانوني المرخص'],
+            'hero_badge_en' => ['Licensed Promotional Draws'],
             'hero_title_ar' => [
                 'مسارات السحب البرمجي المباشر كنزين',
                 'مسارات السحب البرمجي المباشر — كنزين',
+                'مسارات السحب البرمجي الأربعة المباشرة كنزين',
             ],
             'hero_title_en' => ['KNZiN 3-Track Programmatic Draw Arena'],
             'hero_description_ar' => ['تابع تذكرتك مباشرة داخل مسارات السحب الثلاثة: المسار اليومي الأزرق ($6,000)، المسار الأسبوعي الأخضر ($30,000)، والمسار الشهري الذهبي الكبير ($100,000) مع قائمة آخر 10 فائزين.'],
-            'hero_description_en' => ['Track your ticket live across the 3 Programmatic Draw Tracks: Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.'],
+            'hero_description_en' => [
+                'Track your ticket live across the 3 Programmatic Draw Tracks: Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.',
+                'Track your ticket live across the 4 Programmatic Draw Tracks: Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.',
+            ],
+            'bundle_title_ar' => ['شراء الكورس الكامل (6 أجزاء بـ $10)'],
+        ],
+        'course_detail' => [
+            'bundle_promo_title_ar' => ['الكورس كامل (6 أجزاء) بـ $10 + 12 تذكرة سحب'],
+        ],
+        'lesson_player' => [
+            'paywall_subheadline_ar' => ['اشترك في هذا الجزء بـ $1.67 فقط، أو احصل على الكورس الكامل 6 أجزاء بـ $10.'],
+        ],
+        'learner_dashboard' => [
+            'empty_desc_ar' => ['ابدأ باكتساب مهارات عملية بـ $1.67 فقط للجزء (+ 1 تذكرة) أو $10 للكورس الكامل (+ 12 تذكرة سحب).'],
         ],
         'checkout_cart' => [
+            'trust_headline_ar' => ['دفع إلكتروني فوري ومضمون بالدولار ($1.67 للجزء | $10 للكورس الكامل)'],
             'order_ticket_reassurance_ar' => ['يمكنك معاينة تذاكرك ومراقبتها في مسارات السحب الثلاثة في أي وقت.'],
             'order_ticket_reassurance_en' => ['You can view and track your minted tickets across the 3 Draw Tracks anytime.'],
         ],
         'promotional_referral' => [
+            'title_ar' => ['شركاء الـ 40% — برنامج الإحالة الترويجي'],
             'description_ar' => [
                 'شارك رابط إحالتك واكسب 40% عمولة نقدية فورية بالدولار ($4.00 عن كل باقة $10 و $0.80 عن كل جزء $2) مع كوكيز ذكي محفوظ لمدة 90 يوماً!',
+                'شارك رابط إحالتك واكسب 40% عمولة نقدية فورية بالدولار ($4.00 عن كل باقة $10 و $0.67 عن كل جزء $1.67) مع حفظ دائم للكود والكوكيز!',
             ],
             'description_en' => [
                 'Share your referral link and earn 40% instant USD cash commission ($4.00 per $10 bundle and $0.80 per $2 part) backed by a 90-day persistent cookie!',
@@ -124,8 +188,10 @@ class LandingCmsService
             'coprize_badge_en' => [
                 '90-Day Smart Referral Persistence',
             ],
+            'cta_label_ar' => ['انضم إلى شركاء الـ 40%'],
         ],
         'affiliate_referral' => [
+            'hero_title_ar' => ['شركاء الـ 40%: شارك المعرفة واكسب بالدولار'],
             'hero_subtitle_ar' => [
                 'اربح عمولة نقدية مباشرة 40% عن كل مشترك يشتري عبر رابطك — حتى لو اشترى بعد أيام أو أسابيع بفضل الكوكيز الذكي المحفوظ لمدة 90 يوماً.',
             ],
@@ -140,11 +206,17 @@ class LandingCmsService
             ],
         ],
         'affiliate_portal' => [
+            'badge_ar' => ['برنامج شركاء كنزيْن الرسمي'],
+            'onboarding_title_ar' => ['شركاء الـ 40% — بوابة المروجين وصناع المحتوى'],
+            'banner_title_ar' => ['برنامج شركاء الـ 40% الرسمي'],
             'banner_subtitle_ar' => [
                 'شارك المعرفة التطبيقية واكسب 40% من قيمة كل دورة أو جزء يشتريه متابعوك مع حفظ الكود لمدة 90 يوماً.',
             ],
             'banner_subtitle_en' => [
                 'Share applied skills and earn 40% of every course or part purchased by your audience with 90-day referral persistence.',
+            ],
+            'policy_notice_text_en' => [
+                'The minimum payout threshold is $15.00. Transfers are settled manually via Western Union or direct contact.',
             ],
             'coprize_rules_title_ar' => [
                 'ضمان الكوكيز الذكي لمدة 90 يوماً',
@@ -154,6 +226,7 @@ class LandingCmsService
             ],
             'coprize_rules_desc_ar' => [
                 'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يحفظ النظام كودك في متصفحه لمدة 90 يوماً ويربطه بحسابه عند التسجيل لضمان حصولك على نسبة الـ 40% حتى لو اشترى بعد أسابيع!',
+                'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يتم حفظ دائم للكود والكوكيز في متصفحه وربطه بحسابه مدى الحياة عند التسجيل أو الشراء لضمان حصولك على نسبة الـ 40% حتى لو اشترى بعد سنة أو أكثر!',
             ],
             'coprize_rules_desc_en' => [
                 'When a visitor lands via your referral link, your code is stored for 90 days and bound to their account on signup/login so you always earn your 40% commission even if they buy weeks later!',
@@ -165,6 +238,12 @@ class LandingCmsService
             'bonus_progress_hint_en' => [
                 'Automatically receive 1 free bonus draw ticket for every 5 verified signups via your link.',
                 'Automatically receive 1 free bonus draw ticket for every 3 verified signups via your link.',
+            ],
+            'share_message_template_ar' => [
+                "صديقي، لا تفوت هذه الفرصة! منصة \"كَنزَين\" فتحت أبوابها لتقدم لك كنزين حقيقيين: \"كنز المعرفة\" لتأسيس مشروعك من الصفر، و\"كنز الجائزة\" لتربح تمويلاً لمشروعك بقيمة 100,000 دولار!\nاحصل على الكورس وتذكرة السحب المجانية الآن عبر هذا الرابط:\n[رابط_الإحالة_هنا]",
+            ],
+            'share_message_template_en' => [
+                "My friend, don't miss this opportunity! The \"KNZiN\" platform has opened its doors to offer you two real treasures: the \"Treasure of Knowledge\" to build your business from scratch, and the \"Treasure of the Prize\" to win $100,000 in funding for your project!\nGet the course and your free draw ticket now via this link:\n[رابط_الإحالة_هنا]",
             ],
         ],
     ];
@@ -379,7 +458,18 @@ class LandingCmsService
                         continue;
                     }
                     $id = $item['id'] ?? null;
-                    if ($id === 'rf-2' && $defaultById->has('rf-2')) {
+                    if ($id === 'rf-1' && $defaultById->has('rf-1')) {
+                        $defItem = $defaultById->get('rf-1');
+                        if (($item['question_ar'] ?? '') === 'كم تذكرة أحصل عليها عند شراء الكورس الكامل مقارنة بالجزء الواحد؟') {
+                            $merged['faq_items'][$idx]['question_ar'] = $defItem['question_ar'];
+                        }
+                        if (($item['answer_ar'] ?? '') === 'يتكون كل كورس من 6 أجزاء: شراء جزء واحد ($2) يمنحك تذكرة سحب واحدة (1)، أما شراء الكورس كاملاً (6 أجزاء دفعة واحدة بـ $10 بدلاً من $12) فيمنحك 12 تذكرة سحب بدلاً من 6.') {
+                            $merged['faq_items'][$idx]['answer_ar'] = $defItem['answer_ar'];
+                        }
+                        if (($item['answer_en'] ?? '') === 'Each course has 6 parts: buying 1 part ($2) grants 1 draw ticket, whereas buying all 6 parts at once ($10 instead of $12) grants 12 draw tickets instead of 6.') {
+                            $merged['faq_items'][$idx]['answer_en'] = $defItem['answer_en'];
+                        }
+                    } elseif ($id === 'rf-2' && $defaultById->has('rf-2')) {
                         $defItem = $defaultById->get('rf-2');
                         if (($item['question_ar'] ?? '') === 'كيف تعمل مسارات السحب الثلاثة؟') {
                             $merged['faq_items'][$idx]['question_ar'] = $defItem['question_ar'];
@@ -387,10 +477,16 @@ class LandingCmsService
                         if (($item['question_en'] ?? '') === 'How do the 3 Programmatic Draw Tracks work?') {
                             $merged['faq_items'][$idx]['question_en'] = $defItem['question_en'];
                         }
-                        if (($item['answer_ar'] ?? '') === 'تضم المنصة 3 مسارات سحب برمجية: المسار الأزرق اليومي ($6,000)، المسار الأخضر الأسبوعي على شكل حرف U ($30,000)، والمسار الذهبي الشهري الكبير ($100,000) حيث يتحرك المؤشر البرمجي ويستقر على التذكرة الفائزة.') {
+                        if (in_array($item['answer_ar'] ?? '', [
+                            'تضم المنصة 3 مسارات سحب برمجية: المسار الأزرق اليومي ($6,000)، المسار الأخضر الأسبوعي على شكل حرف U ($30,000)، والمسار الذهبي الشهري الكبير ($100,000) حيث يتحرك المؤشر البرمجي ويستقر على التذكرة الفائزة.',
+                            'تضم المنصة 4 مسارات سحب برمجية: المسار الساعي البنفسجي ($100)، المسار الأزرق اليومي ($6,000)، المسار الأخضر الأسبوعي على شكل حرف U ($30,000)، والمسار الذهبي الشهري الكبير ($100,000) حيث يتحرك المؤشر البرمجي ويستقر على التذكرة الفائزة.',
+                        ], true)) {
                             $merged['faq_items'][$idx]['answer_ar'] = $defItem['answer_ar'];
                         }
-                        if (($item['answer_en'] ?? '') === 'The arena features 3 tracks: Daily Blue Straight Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) where the pointer locks onto the winning ticket.') {
+                        if (in_array($item['answer_en'] ?? '', [
+                            'The arena features 3 tracks: Daily Blue Straight Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) where the pointer locks onto the winning ticket.',
+                            'The arena features 4 tracks: Hourly Violet Track ($100), Daily Blue Straight Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) where the pointer locks onto the winning ticket.',
+                        ], true)) {
                             $merged['faq_items'][$idx]['answer_en'] = $defItem['answer_en'];
                         }
                     } elseif ($id === 'rf-3' && $defaultById->has('rf-3')) {
@@ -406,42 +502,158 @@ class LandingCmsService
             }
         }
 
-        if ($section === 'site_shell' && isset($merged['how_it_works_steps']) && is_array($merged['how_it_works_steps'])) {
-            $defStep3 = collect($default['how_it_works_steps'] ?? [])->firstWhere('step', 3);
-            if (is_array($defStep3)) {
-                foreach ($merged['how_it_works_steps'] as $idx => $stepItem) {
-                    if (!is_array($stepItem) || (int) ($stepItem['step'] ?? 0) !== 3) {
+        if ($section === 'site_shell') {
+            if (isset($merged['ticker_announcements']) && is_array($merged['ticker_announcements'])) {
+                $defaultTickersById = collect($default['ticker_announcements'] ?? [])->keyBy('id');
+                foreach ($merged['ticker_announcements'] as $idx => $tickerItem) {
+                    if (!is_array($tickerItem)) {
                         continue;
                     }
-                    if (($stepItem['title_ar'] ?? '') === 'تابع مسارات السحب الثلاثة المباشرة') {
-                        $merged['how_it_works_steps'][$idx]['title_ar'] = $defStep3['title_ar'];
+                    $tid = $tickerItem['id'] ?? null;
+                    if ($tid === 'ticker-join-2' && $defaultTickersById->has('ticker-join-2')) {
+                        if (($tickerItem['text_ar'] ?? '') === 'انضمام ريم ح. وتفعيل حسابها في برنامج شركاء الـ 40%') {
+                            $merged['ticker_announcements'][$idx]['text_ar'] = $defaultTickersById->get('ticker-join-2')['text_ar'];
+                        }
+                    } elseif ($tid === 'ticker-join-3' && $defaultTickersById->has('ticker-join-3')) {
+                        $defTicker = $defaultTickersById->get('ticker-join-3');
+                        if (($tickerItem['text_ar'] ?? '') === 'انضمام طارق ب. وحصوله على تذكرة سحب إضافية مجانية لدعوة الأصدقاء') {
+                            $merged['ticker_announcements'][$idx]['text_ar'] = $defTicker['text_ar'];
+                        }
+                        if (($tickerItem['text_en'] ?? '') === 'Tariq B. joined KNZiN and earned a bonus draw ticket via friend referrals') {
+                            $merged['ticker_announcements'][$idx]['text_en'] = $defTicker['text_en'];
+                        }
+                    } elseif ($tid === 'ticker-win-4' && $defaultTickersById->has('ticker-win-4')) {
+                        $defTicker = $defaultTickersById->get('ticker-win-4');
+                        if (($tickerItem['highlight_label_ar'] ?? '') === 'مكافأة الشريك 40%') {
+                            $merged['ticker_announcements'][$idx]['highlight_label_ar'] = $defTicker['highlight_label_ar'];
+                        }
+                        if (($tickerItem['highlight_label_en'] ?? '') === '40% Partner Win') {
+                            $merged['ticker_announcements'][$idx]['highlight_label_en'] = $defTicker['highlight_label_en'];
+                        }
+                        if (($tickerItem['text_ar'] ?? '') === 'خالد ر. حصل على مكافأة الشريك ($2,400) لفوز تذكرة صديقه المُحال #KNZ-8492 في السحب اليومي') {
+                            $merged['ticker_announcements'][$idx]['text_ar'] = $defTicker['text_ar'];
+                        }
+                        if (($tickerItem['text_en'] ?? '') === 'Khaled R. earned a $2,400 (40% Co-Prize) after his referred learner won with #KNZ-8492') {
+                            $merged['ticker_announcements'][$idx]['text_en'] = $defTicker['text_en'];
+                        }
+                    } elseif ($tid === 'ticker-join-4' && $defaultTickersById->has('ticker-join-4')) {
+                        $defTicker = $defaultTickersById->get('ticker-join-4');
+                        if (($tickerItem['highlight_label_ar'] ?? '') === 'انضمام جديد') {
+                            $merged['ticker_announcements'][$idx]['highlight_label_ar'] = $defTicker['highlight_label_ar'];
+                        }
+                        if (($tickerItem['text_ar'] ?? '') === 'انضمام ليلى ع. و 18 متدرباً جديداً إلى منصة كنزين خلال الساعة الماضية') {
+                            $merged['ticker_announcements'][$idx]['text_ar'] = $defTicker['text_ar'];
+                        }
                     }
-                    if (($stepItem['title_en'] ?? '') === 'Watch the 3 Live Programmatic Draw Tracks') {
-                        $merged['how_it_works_steps'][$idx]['title_en'] = $defStep3['title_en'];
+                }
+            }
+
+            if (isset($merged['how_it_works_steps']) && is_array($merged['how_it_works_steps'])) {
+                $defStepsByNum = collect($default['how_it_works_steps'] ?? [])->keyBy('step');
+                foreach ($merged['how_it_works_steps'] as $idx => $stepItem) {
+                    if (!is_array($stepItem)) {
+                        continue;
                     }
-                    if (($stepItem['desc_ar'] ?? '') === 'تدخل تذاكرك تلقائياً في المسار اليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000) مع إعلان آخر 10 فائزين بشفافية.') {
-                        $merged['how_it_works_steps'][$idx]['desc_ar'] = $defStep3['desc_ar'];
+                    $stepNum = (int) ($stepItem['step'] ?? 0);
+                    $defStep = $defStepsByNum->get($stepNum);
+                    if (!is_array($defStep)) {
+                        continue;
                     }
-                    if (($stepItem['desc_en'] ?? '') === 'Your tickets automatically enter the Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) tracks.') {
-                        $merged['how_it_works_steps'][$idx]['desc_en'] = $defStep3['desc_en'];
+                    if ($stepNum === 1) {
+                        if (($stepItem['desc_ar'] ?? '') === 'الجزء الأول مجاني، ويمكنك شراء أي جزء بـ $1.67 أو شراء الكورس كاملاً (6 أجزاء دفعة واحدة) بـ $10.') {
+                            $merged['how_it_works_steps'][$idx]['desc_ar'] = $defStep['desc_ar'];
+                        }
+                        if (($stepItem['badge_ar'] ?? '') === '$1.67 للجزء أو $10 للكورس الكامل') {
+                            $merged['how_it_works_steps'][$idx]['badge_ar'] = $defStep['badge_ar'];
+                        }
+                    } elseif ($stepNum === 2) {
+                        if (($stepItem['desc_ar'] ?? '') === 'شراء جزء واحد يمنحك تذكرة سحب واحدة، بينما شراء الكورس الكامل (6 أجزاء بـ $10) يمنحك 12 تذكرة سحب بدلاً من 6 تذاكر!') {
+                            $merged['how_it_works_steps'][$idx]['desc_ar'] = $defStep['desc_ar'];
+                        }
+                    } elseif ($stepNum === 3) {
+                        if (($stepItem['title_ar'] ?? '') === 'تابع مسارات السحب الثلاثة المباشرة') {
+                            $merged['how_it_works_steps'][$idx]['title_ar'] = $defStep['title_ar'];
+                        }
+                        if (($stepItem['title_en'] ?? '') === 'Watch the 3 Live Programmatic Draw Tracks') {
+                            $merged['how_it_works_steps'][$idx]['title_en'] = $defStep['title_en'];
+                        }
+                        if (($stepItem['desc_ar'] ?? '') === 'تدخل تذاكرك تلقائياً في المسار اليومي ($6,000) والأسبوعي ($30,000) والشهري الكبير ($100,000) مع إعلان آخر 10 فائزين بشفافية.') {
+                            $merged['how_it_works_steps'][$idx]['desc_ar'] = $defStep['desc_ar'];
+                        }
+                        if (($stepItem['desc_en'] ?? '') === 'Your tickets automatically enter the Daily ($6,000), Weekly ($30,000), and Monthly Grand ($100,000) tracks.') {
+                            $merged['how_it_works_steps'][$idx]['desc_en'] = $defStep['desc_en'];
+                        }
                     }
                 }
             }
         }
 
         if ($section === 'referral_faq' && isset($merged['items']) && is_array($merged['items'])) {
-            $defFaq2 = collect($default['items'] ?? [])->firstWhere('id', 'faq-2');
-            if (is_array($defFaq2)) {
-                foreach ($merged['items'] as $idx => $item) {
-                    if (!is_array($item) || ($item['id'] ?? '') !== 'faq-2') {
-                        continue;
+            $defaultFaqById = collect($default['items'] ?? [])->keyBy('id');
+            $existingIds = [];
+            foreach ($merged['items'] as $idx => $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $faqId = (string) ($item['id'] ?? '');
+                $existingIds[] = $faqId;
+
+                if ($faqId === 'faq-1' && $defaultFaqById->has('faq-1')) {
+                    $defFaq1 = $defaultFaqById->get('faq-1');
+                    if (($item['question_en'] ?? '') === 'Am I buying a lottery ticket or a training course?') {
+                        $merged['items'][$idx]['question_en'] = $defFaq1['question_en'];
                     }
+                    if (($item['answer_en'] ?? '') === 'You are 100% purchasing educational vocational content. Sweepstakes tickets are free promotional gifts attached to motivate learners and have no independent purchase value.') {
+                        $merged['items'][$idx]['answer_en'] = $defFaq1['answer_en'];
+                    }
+                } elseif ($faqId === 'faq-2' && $defaultFaqById->has('faq-2')) {
+                    $defFaq2 = $defaultFaqById->get('faq-2');
                     if (($item['answer_ar'] ?? '') === 'يتم الاختيار عبر شريط المسار البرمجي التفاعلي (اليومي والأسبوعي والشهري) حيث يتحرك المؤشر البرمجي ويستقر على رقم التذكرة الفائزة أمام جميع المشتركين.') {
                         $merged['items'][$idx]['answer_ar'] = $defFaq2['answer_ar'];
                     }
                     if (($item['answer_en'] ?? '') === 'Winners are selected via the interactive 3-Track Programmatic Draw Arena (Daily, Weekly, Monthly) where the pointer sweeps active tickets and locks onto the winning serial.') {
                         $merged['items'][$idx]['answer_en'] = $defFaq2['answer_en'];
                     }
+                } elseif ($faqId === 'faq-3' && $defaultFaqById->has('faq-3')) {
+                    $defFaq3 = $defaultFaqById->get('faq-3');
+                    if (($item['question_ar'] ?? '') === 'متى وكيف أستلم أرباحي من برنامج شركاء الـ 40%؟') {
+                        $merged['items'][$idx]['question_ar'] = $defFaq3['question_ar'];
+                    }
+                    if (($item['answer_ar'] ?? '') === 'تُضاف عمولة الـ 40% فور إتمام الطلب ($4.00 للباقة الكاملة و $0.67 للجزء)، ويمكنك طلب السحب اليدوي عبر ويسترن يونيون بمجرد بلوغ رصيدك $15.') {
+                        $merged['items'][$idx]['answer_ar'] = $defFaq3['answer_ar'];
+                    }
+                }
+            }
+
+            // Append canonical enrollment/payment FAQ (faq-4) only when untouched default 3-item FAQ list is present.
+            if ($existingIds === ['faq-1', 'faq-2', 'faq-3'] && $defaultFaqById->has('faq-4')) {
+                $merged['items'][] = $defaultFaqById->get('faq-4');
+            }
+        }
+
+        if ($section === 'lesson_player') {
+            if (isset($merged['paywall_perks_ar']) && is_array($merged['paywall_perks_ar'])) {
+                foreach ($merged['paywall_perks_ar'] as $idx => $perk) {
+                    if ($perk === 'تذكرة سحب فورية للجزء أو 12 تذكرة للكورس الكامل') {
+                        $merged['paywall_perks_ar'][$idx] = $default['paywall_perks_ar'][1] ?? $perk;
+                    } elseif ($perk === 'دخول تلقائي في السحوبات اليومية والأسبوعية والشهرية') {
+                        $merged['paywall_perks_ar'][$idx] = $default['paywall_perks_ar'][2] ?? $perk;
+                    }
+                }
+            }
+            if (isset($merged['paywall_perks_en']) && is_array($merged['paywall_perks_en'])) {
+                foreach ($merged['paywall_perks_en'] as $idx => $perk) {
+                    if ($perk === 'Automatic entry into Daily, Weekly, and Monthly cash draws') {
+                        $merged['paywall_perks_en'][$idx] = $default['paywall_perks_en'][2] ?? $perk;
+                    }
+                }
+            }
+        }
+
+        if ($section === 'search_page' && isset($merged['search_tips_items_ar']) && is_array($merged['search_tips_items_ar'])) {
+            foreach ($merged['search_tips_items_ar'] as $idx => $tip) {
+                if ($tip === 'استخدم أسماء الأعطال الشائعة في السوق العراقي للوصول لأدق الحلول.') {
+                    $merged['search_tips_items_ar'][$idx] = $default['search_tips_items_ar'][0] ?? $tip;
                 }
             }
         }
@@ -449,7 +661,12 @@ class LandingCmsService
         if ($section === 'affiliate_portal') {
             if (isset($merged['onboarding_points_ar']) && is_array($merged['onboarding_points_ar'])) {
                 foreach ($merged['onboarding_points_ar'] as $idx => $point) {
-                    if ($point === 'كوكيز ذكي محفوظ لمدة 90 يوماً يضمن نسبتك حتى لو اشترى الزائر لاحقاً') {
+                    if (in_array($point, [
+                        'عمولة نقدية مباشرة 40% ($4.00 عن كل باقة $10 و $0.80 عن كل جزء $2)',
+                        'عمولة نقدية مباشرة 40% ($4.00 عن كل باقة $10 و $0.67 عن كل جزء $1.67)',
+                    ], true)) {
+                        $merged['onboarding_points_ar'][$idx] = $default['onboarding_points_ar'][0] ?? $point;
+                    } elseif ($point === 'كوكيز ذكي محفوظ لمدة 90 يوماً يضمن نسبتك حتى لو اشترى الزائر لاحقاً') {
                         $merged['onboarding_points_ar'][$idx] = $default['onboarding_points_ar'][1]
                             ?? 'حفظ دائم للكود والكوكيز وربط مدى الحياة بالحساب يضمن نسبتك حتى لو اشترى الزائر بعد سنة أو أكثر';
                     }
@@ -457,7 +674,9 @@ class LandingCmsService
             }
             if (isset($merged['onboarding_points_en']) && is_array($merged['onboarding_points_en'])) {
                 foreach ($merged['onboarding_points_en'] as $idx => $point) {
-                    if ($point === '90-day smart referral cookie guarantees your commission on delayed purchases') {
+                    if ($point === 'Direct 40% USD cash commission ($4.00 per $10 bundle, $0.80 per $2 part)') {
+                        $merged['onboarding_points_en'][$idx] = $default['onboarding_points_en'][0] ?? $point;
+                    } elseif ($point === '90-day smart referral cookie guarantees your commission on delayed purchases') {
                         $merged['onboarding_points_en'][$idx] = $default['onboarding_points_en'][1]
                             ?? 'Permanent code & cookie persistence with lifetime account lock guarantees your commission even a year or more later';
                     }
@@ -591,9 +810,9 @@ class LandingCmsService
                 'is_visible' => true,
                 'badge_ar' => 'سحوبات نقدية مرافقة للتعلم التطبيقي',
                 'badge_en' => 'Applied Learning & Cash Funding Draws',
-                'heading_ar' => 'كنزين : حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي',
+                'heading_ar' => 'كنزين: حيث تلتقي خبرة المستشارين الاقتصاديين بفرصة الفوز لتمويل مشروعك الشخصي',
                 'heading_en' => 'KNZiN: Where Economic Advisors\' Expertise Meets the Opportunity to Fund Your Venture',
-                'subheading_ar' => 'نحن نؤمن بأن الشباب يحتاجون إلى المهارة ورأس المال معاً. لذلك في كنزين، نمنحك التدريب التطبيقي وندعمك بفرصة ربح تمويل مالي حقيقي لتبدأ رحلتك الخاصة.',
+                'subheading_ar' => 'نحن نؤمن بأن الشباب الطموح يحتاجون إلى المهارة ورأس المال معاً. لذلك في كنزين، نمنحك التدريب التطبيقي وندعمك بفرصة ربح تمويل مالي حقيقي لتبدأ رحلتك الخاصة.',
                 'subheading_en' => 'We believe ambitious youth need both applied skill and capital. At KNZiN, we give you practical training and back you with a real chance to win cash funding to launch your own venture.',
                 'primary_cta_label_ar' => 'تصفح الدورات وابدأ الآن',
                 'primary_cta_label_en' => 'Explore Courses & Start',
@@ -618,7 +837,7 @@ class LandingCmsService
                 'latest_winners_title_ar' => 'آخر الفائزين في السحوبات',
                 'latest_winners_title_en' => 'Recent Draw Winners',
                 'latest_winners_cta_ar' => 'استكشف جميع الفائزين',
-                'latest_winners_cta_en' => 'Explore all',
+                'latest_winners_cta_en' => 'Explore all winners',
                 'hero_image_url' => '',
             ],
             'skill_capital' => [
@@ -637,11 +856,11 @@ class LandingCmsService
                 'section_badge_en' => 'Certified Training Curricula',
                 'section_title_ar' => 'المناهج والدورات التدريبية المعتمدة',
                 'section_title_en' => 'Certified Curricula & Courses',
-                'section_subtitle_ar' => 'اختر الدورة المهنية التي تناسب طموحك — الجزء بـ $1.67 أو الكورس كامل 6 أجزاء بـ $10.',
+                'section_subtitle_ar' => 'اختر الدورة المهنية التي تناسب طموحك — الجزء بـ $1.67 أو الدورة الكاملة (6 أجزاء) بـ $10.',
                 'section_subtitle_en' => 'Choose the course that fits your ambition — $1.67 per part or $10 for the full 6-part bundle.',
                 'featured_course_id' => null,
                 'show_bundle_discount_badge' => true,
-                'bundle_badge_text_ar' => 'الكورس كامل 6 أجزاء بـ $10',
+                'bundle_badge_text_ar' => 'الدورة الكاملة (6 أجزاء) بـ $10',
                 'bundle_badge_text_en' => 'Full 6-Part Course for $10',
                 'show_category_filter' => true,
                 'all_filter_label_ar' => 'جميع الدورات',
@@ -659,7 +878,7 @@ class LandingCmsService
                 'badge_en' => 'Grand USD Cash Prizes',
                 'headline_ar' => 'سحوبات كنزين النقدية: ساعي $100 | يومي $6,000 | أسبوعي $30,000 | شهري $100,000',
                 'headline_en' => 'KNZiN Cash Draws: Hourly $100 | Daily $6,000 | Weekly $30,000 | Monthly $100,000',
-                'subheadline_ar' => 'كل جزء تدريبي بـ $1.67 يمنحك تذكرة سحب واحدة، وعند شراء الكورس كاملاً (6 أجزاء بـ $10) تحصل على 12 تذكرة سحب!',
+                'subheadline_ar' => 'كل جزء تدريبي بـ $1.67 يمنحك تذكرة سحب واحدة، وعند شراء الدورة الكاملة (6 أجزاء بـ $10) تحصل على 12 تذكرة سحب!',
                 'subheadline_en' => 'Every $1.67 course part grants 1 draw ticket, and buying the full 6-part course ($10) grants 12 draw tickets!',
                 'banner_image_url' => '',
                 'cta_label_ar' => 'احجز دورتك وادخل السحب',
@@ -668,15 +887,15 @@ class LandingCmsService
             ],
             'promotional_referral' => [
                 'is_visible' => true,
-                'title_ar' => 'شركاء الـ 40% — برنامج الإحالة الترويجي',
+                'title_ar' => 'شركاء الـ40% — برنامج الإحالة الترويجي',
                 'title_en' => '40% Partners — Promotional Referral Program',
-                'description_ar' => 'شارك رابط إحالتك واكسب 40% عمولة نقدية فورية بالدولار ($4.00 عن كل باقة $10 و $0.67 عن كل جزء $1.67) مع حفظ دائم للكود والكوكيز!',
+                'description_ar' => 'شارك رابط إحالتك واكسب 40% عمولة نقدية فورية بالدولار ($4.00 عن كل باقة $10 و$0.67 عن كل جزء $1.67) مع حفظ دائم للكود والكوكيز!',
                 'description_en' => 'Share your referral link and earn 40% instant USD cash commission ($4.00 per $10 bundle and $0.67 per $1.67 part) backed by permanent code & cookie persistence!',
                 'commission_badge_ar' => '40% عمولة نقدية فورية',
                 'commission_badge_en' => '40% Instant Cash Commission',
                 'coprize_badge_ar' => 'حفظ دائم للكود والكوكيز',
                 'coprize_badge_en' => 'Permanent Code & Cookie Persistence',
-                'cta_label_ar' => 'انضم إلى شركاء الـ 40%',
+                'cta_label_ar' => 'انضم إلى شركاء الـ40%',
                 'cta_label_en' => 'Join 40% Partners',
                 'cta_url' => '/affiliate',
             ],
@@ -684,19 +903,19 @@ class LandingCmsService
                 'is_visible' => true,
                 'card_title_ar' => 'تذكرتك المجانية بانتظارك',
                 'card_title_en' => 'Your Free Ticket Awaits',
-                'card_text_ar' => 'شارك رابط الإحالة الخاص بك؛ عند تسجيل 5 أصدقاء عبر رابطك تحصل على تذكرة سحب مجانية إضافية تلقائياً.',
-                'card_text_en' => 'Share your referral link; when 5 friends register via your link, you automatically receive 1 bonus draw ticket.',
+                'card_text_ar' => 'شارك رابط الإحالة الخاص بك؛ عند شراء 3 مستخدمين للدورات عبر رابطك تحصل على تذكرة سحب مجانية إضافية تلقائياً.',
+                'card_text_en' => 'Share your referral link; when 3 referred users purchase courses via your link, you automatically receive 1 bonus draw ticket.',
                 'badge_text_ar' => 'مكافأة مجانية',
                 'badge_text_en' => 'Free Reward',
             ],
             'legal_compliance' => [
                 'is_visible' => true,
                 'legal_statement_ar' => 'أوافق على الشروط والأحكام وسياسة الخصوصية، وأقر بأنني أقوم بشراء محتوى رقمي تعليمي، وأن تذاكر السحب المرفقة هي هدايا ترويجية مجانية غير مستردة أو قابلة للتبديل.',
-                'legal_statement_en' => 'I agree to the Terms, Conditions, and Privacy Policy, acknowledging that I am purchasing educational digital content, and the attached draw tickets are free non-refundable promotional gifts.',
+                'legal_statement_en' => 'I agree to the Terms, Conditions, and Privacy Policy, acknowledging that I am purchasing educational digital content, and the attached draw tickets are free non-refundable and non-exchangeable promotional gifts.',
                 'consumer_protection_law_ar' => 'جميع تذاكر السحب هدايا ترويجية مجانية مرافقة لشراء الدورات التعليمية.',
                 'consumer_protection_law_en' => 'All draw tickets are complimentary promotional gifts accompanying educational course purchases.',
-                'kyc_notice_ar' => 'تُسحب الجوائز النقدية بالدولار الأمريكي ($100 ساعياً، $6,000 يومياً، $30,000 أسبوعياً، $100,000 شهرياً) لحاملي التذاكر الفعالة.',
-                'kyc_notice_en' => 'Cash prizes in USD ($100 Hourly, $6,000 Daily, $30,000 Weekly, $100,000 Monthly) are drawn for active ticket holders.',
+                'kyc_notice_ar' => 'لضمان شفافية تسليم الجوائز النقدية، يُطلب من الفائزين استكمال التحقق من الهوية (KYC) عبر تقديم وثيقة هوية رسمية سارية قبل تحويل الجائزة.',
+                'kyc_notice_en' => 'To ensure transparent cash prize disbursement, winners are required to complete identity verification (KYC) by submitting a valid government-issued ID before prize transfer.',
             ],
             'referral_faq' => [
                 'is_visible' => true,
@@ -710,9 +929,9 @@ class LandingCmsService
                     [
                         'id' => 'faq-1',
                         'question_ar' => 'هل أنا أشتري تذكرة سحب أم دورة تدريبية؟',
-                        'question_en' => 'Am I buying a lottery ticket or a training course?',
+                        'question_en' => 'Am I buying a promotional draw ticket or a training course?',
                         'answer_ar' => 'أنت تشتري محتوى تعليمياً ومهنياً 100%. تذاكر السحب هي هدية ترويجية مجانية ملحقة بالدورة لتشجيع المتدربين، وليس لها أي قيمة مالية منفصلة.',
-                        'answer_en' => 'You are 100% purchasing educational vocational content. Sweepstakes tickets are free promotional gifts attached to motivate learners and have no independent purchase value.',
+                        'answer_en' => 'You are 100% purchasing educational vocational content. Promotional draw tickets are free complimentary gifts attached to motivate learners and have no independent purchase value.',
                     ],
                     [
                         'id' => 'faq-2',
@@ -723,10 +942,17 @@ class LandingCmsService
                     ],
                     [
                         'id' => 'faq-3',
-                        'question_ar' => 'متى وكيف أستلم أرباحي من برنامج شركاء الـ 40%؟',
+                        'question_ar' => 'متى وكيف أستلم أرباحي من برنامج شركاء الـ40%؟',
                         'question_en' => 'When and how do I receive my 40% partner earnings?',
-                        'answer_ar' => 'تُضاف عمولة الـ 40% فور إتمام الطلب ($4.00 للباقة الكاملة و $0.67 للجزء)، ويمكنك طلب السحب اليدوي عبر ويسترن يونيون بمجرد بلوغ رصيدك $15.',
+                        'answer_ar' => 'تُضاف عمولة الـ40% فور إتمام الطلب ($4.00 للباقة الكاملة و$0.67 للجزء)، ويمكنك طلب السحب اليدوي عبر ويسترن يونيون بمجرد بلوغ رصيدك $15.',
                         'answer_en' => 'Your 40% commission is credited upon order completion ($4.00 per bundle, $0.67 per part), and you can request manual Western Union payout once your balance reaches $15.',
+                    ],
+                    [
+                        'id' => 'faq-4',
+                        'question_ar' => 'ما هي طرق الدفع والاشتراك في الدورات التدريبية؟',
+                        'question_en' => 'How do I enroll and what payment methods are supported?',
+                        'answer_ar' => 'اختر الدورة التدريبية التي تناسبك ثم اختر شراء جزء واحد بـ $1.67 أو الدورة الكاملة (6 أجزاء) بـ $10، وأتمم الدفع بأمان عبر البطاقات البنكية العالمية (Visa / Mastercard) أو Apple Pay وGoogle Pay ليُفتح المحتوى وتصدر تذاكر السحب الترويجية فوراً.',
+                        'answer_en' => 'Choose your preferred course, select either a single part ($1.67) or the complete 6-part course ($10), and complete checkout securely via international debit/credit cards (Visa / Mastercard), Apple Pay, or Google Pay for instant access and automatic promotional draw tickets.',
                     ],
                 ],
             ],
@@ -736,13 +962,13 @@ class LandingCmsService
                 'title_en' => 'Promotional Tickets Ladder',
                 'part_rate_text_ar' => 'تذكرة سحب واحدة (1) مع كل جزء تدريبي فردي ($1.67)',
                 'part_rate_text_en' => '1 draw ticket with each individual course part ($1.67)',
-                'bundle_rate_text_ar' => '12 تذكرة سحب مع الكورس الكامل 6 أجزاء ($10) — مضاعفة الفرص!',
+                'bundle_rate_text_ar' => '12 تذكرة سحب مع الدورة الكاملة (6 أجزاء بـ $10) — مضاعفة الفرص!',
                 'bundle_rate_text_en' => '12 draw tickets with the complete 6-part course ($10) — Double Your Chances!',
                 'disclaimer_ar' => 'التذاكر هدايا ترويجية قانونية تصدر تلقائياً مع تأكيد الدفع.',
                 'disclaimer_en' => 'Tickets are lawful promotional gifts issued automatically upon payment confirmation.',
             ],
             'affiliate_referral' => [
-                'hero_title_ar' => 'شركاء الـ 40%: شارك المعرفة واكسب بالدولار',
+                'hero_title_ar' => 'شركاء الـ40%: شارك المعرفة واكسب بالدولار',
                 'hero_title_en' => '40% Partners: Share Knowledge & Earn in USD',
                 'hero_subtitle_ar' => 'اربح عمولة نقدية مباشرة 40% عن كل مشترك يشتري عبر رابطك — حتى لو اشترى بعد سنة أو أكثر بفضل الحفظ الدائم للكود والكوكيز والربط مدى الحياة.',
                 'hero_subtitle_en' => 'Earn 40% direct USD cash commission on every learner who buys via your link — even a year or more later thanks to permanent code & cookie persistence and lifetime account locking.',
@@ -764,7 +990,7 @@ class LandingCmsService
                 'podcast_title_ar' => 'مسارات السحب البرمجي المباشر داخل المنصة',
                 'podcast_title_en' => 'In-Platform 4-Track Programmatic Draw System',
                 'podcast_description_ar' => 'تابع حركة المؤشر البرمجي المباشر على المسار البنفسجي الساعي، المسار الأزرق اليومي، المسار الأخضر الأسبوعي، والمسار الذهبي الشهري.',
-                'podcast_description_en' => 'Follow the live programmatic pointer across the Hourly Violet Track, Daily Blue Track, Weekly Green U-Track, and Monthly Gold U-Track.',
+                'podcast_description_en' => 'Follow the live programmatic pointer across the Hourly Violet Track, Daily Blue Track, Weekly Green Track, and Monthly Gold Track.',
                 'live_stream_url' => '',
                 'latest_podcast_url' => '',
                 'winner_name_format' => 'first_and_starred_rest',
@@ -837,7 +1063,7 @@ class LandingCmsService
                         'country_code' => 'JO',
                         'highlight_label_ar' => 'انضمام جديد',
                         'highlight_label_en' => 'New Member',
-                        'text_ar' => 'انضمام ريم ح. وتفعيل حسابها في برنامج شركاء الـ 40%',
+                        'text_ar' => 'انضمام ريم ح. وتفعيل حسابها في برنامج شركاء الـ40%',
                         'text_en' => 'Reem H. joined KNZiN and activated her 40% Partner referral link',
                     ],
                     [
@@ -864,8 +1090,8 @@ class LandingCmsService
                         'country_code' => 'BH',
                         'highlight_label_ar' => 'انضمام جديد',
                         'highlight_label_en' => 'New Member',
-                        'text_ar' => 'انضمام طارق ب. وحصوله على تذكرة سحب إضافية مجانية لدعوة الأصدقاء',
-                        'text_en' => 'Tariq B. joined KNZiN and earned a bonus draw ticket via friend referrals',
+                        'text_ar' => 'حصول طارق ب. على تذكرة سحب إضافية مجانية بعد شراء 3 مستخدمين للدورات عبر رابط إحالته',
+                        'text_en' => 'Tariq B. earned a bonus draw ticket after 3 referred learners purchased courses via his link',
                     ],
                     [
                         'id' => 'ticker-enr-4',
@@ -880,10 +1106,10 @@ class LandingCmsService
                         'id' => 'ticker-win-4',
                         'type' => 'winner',
                         'country_code' => 'AE',
-                        'highlight_label_ar' => 'مكافأة الشريك 40%',
-                        'highlight_label_en' => '40% Partner Win',
-                        'text_ar' => 'خالد ر. حصل على مكافأة الشريك ($2,400) لفوز تذكرة صديقه المُحال #KNZ-8492 في السحب اليومي',
-                        'text_en' => 'Khaled R. earned a $2,400 (40% Co-Prize) after his referred learner won with #KNZ-8492',
+                        'highlight_label_ar' => 'فائز بالسحب الساعي',
+                        'highlight_label_en' => 'Hourly Winner',
+                        'text_ar' => 'خالد ر. فاز بجائزة $100 كاش في السحب الساعي المباشر — تذكرة #KNZ-8492',
+                        'text_en' => 'Khaled R. won the $100 Hourly Cash Prize — Ticket #KNZ-8492',
                     ],
                     [
                         'id' => 'ticker-enr-5',
@@ -898,9 +1124,9 @@ class LandingCmsService
                         'id' => 'ticker-join-4',
                         'type' => 'joined',
                         'country_code' => 'KW',
-                        'highlight_label_ar' => 'انضمام جديد',
+                        'highlight_label_ar' => 'انضمامات جديدة',
                         'highlight_label_en' => 'New Members',
-                        'text_ar' => 'انضمام ليلى ع. و 18 متدرباً جديداً إلى منصة كنزين خلال الساعة الماضية',
+                        'text_ar' => 'انضمام ليلى ع. و18 متدرباً جديداً إلى منصة كنزين خلال الساعة الماضية',
                         'text_en' => 'Layla A. and 18 new learners joined KNZiN in the past hour',
                     ],
                     [
@@ -937,16 +1163,16 @@ class LandingCmsService
                         'step' => 1,
                         'title_ar' => 'اختر دورتك التطبيقية (6 أجزاء)',
                         'title_en' => 'Select Your 6-Part Applied Course',
-                        'desc_ar' => 'الجزء الأول مجاني، ويمكنك شراء أي جزء بـ $1.67 أو شراء الكورس كاملاً (6 أجزاء دفعة واحدة) بـ $10.',
+                        'desc_ar' => 'الجزء الأول مجاني، ويمكنك شراء أي جزء بـ $1.67 أو شراء الدورة الكاملة (6 أجزاء دفعة واحدة) بـ $10.',
                         'desc_en' => 'Part 1 is free; unlock any single part for $1.67 or get all 6 parts at once for $10.',
-                        'badge_ar' => '$1.67 للجزء أو $10 للكورس الكامل',
+                        'badge_ar' => '$1.67 للجزء أو $10 للدورة الكاملة',
                         'badge_en' => '$1.67 per part or $10 full course',
                     ],
                     [
                         'step' => 2,
                         'title_ar' => 'استلم 12 تذكرة سحب مع الباقة الكاملة',
                         'title_en' => 'Receive 12 Draw Tickets with Full Bundle',
-                        'desc_ar' => 'شراء جزء واحد يمنحك تذكرة سحب واحدة، بينما شراء الكورس الكامل (6 أجزاء بـ $10) يمنحك 12 تذكرة سحب بدلاً من 6 تذاكر!',
+                        'desc_ar' => 'شراء جزء واحد يمنحك تذكرة سحب واحدة، بينما شراء الدورة الكاملة (6 أجزاء بـ $10) يمنحك 12 تذكرة سحب بدلاً من 6 تذاكر!',
                         'desc_en' => 'Buying 1 part grants 1 ticket, while buying the full 6-part course ($10) grants 12 draw tickets instead of 6!',
                         'badge_ar' => '12 تذكرة سحب مرفقة',
                         'badge_en' => '12 Included Draw Tickets',
@@ -995,12 +1221,12 @@ class LandingCmsService
             ],
 
             'raffle_arena' => [
-                'hero_badge_ar' => 'نظام السحوبات القانوني المرخص',
-                'hero_badge_en' => 'Licensed Promotional Draws',
-                'hero_title_ar' => 'مسارات السحب البرمجي الأربعة المباشرة كنزين',
+                'hero_badge_ar' => 'السحوبات النقدية الترويجية',
+                'hero_badge_en' => 'Promotional Cash Draws',
+                'hero_title_ar' => 'مسارات السحب البرمجي الأربعة المباشرة في كنزين',
                 'hero_title_en' => 'KNZiN 4-Track Programmatic Draw Arena',
                 'hero_description_ar' => 'تابع تذكرتك مباشرة داخل مسارات السحب الأربعة: المسار الساعي البنفسجي ($100)، المسار اليومي الأزرق ($6,000)، المسار الأسبوعي الأخضر ($30,000)، والمسار الشهري الذهبي الكبير ($100,000) مع قائمة آخر 10 فائزين.',
-                'hero_description_en' => 'Track your ticket live across the 4 Programmatic Draw Tracks: Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) plus the Last 10 Winners.',
+                'hero_description_en' => 'Track your ticket live across the 4 Programmatic Draw Tracks: Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green Track ($30,000), and Monthly Gold Track ($100,000) plus the Last 10 Winners.',
                 'active_draws_title_ar' => 'السحوبات النقدية المباشرة والعداد التنازلي',
                 'active_draws_title_en' => 'Active Cash Draws & Live Countdowns',
                 'active_draws_subtitle_ar' => 'جميع تذاكرك الفعالة تدخل تلقائياً في السحوبات المنشورة أدناه حسب توقيتها المباشر.',
@@ -1009,6 +1235,10 @@ class LandingCmsService
                 'empty_draws_title_en' => 'No Active Draws Currently',
                 'empty_draws_desc_ar' => 'يتم تجهيز دورة السحب القادمة من قبل الإدارة. تصفح الدورات التدريبية لاكتساب مهارة جديدة وتذاكر سحب مجانية.',
                 'empty_draws_desc_en' => 'The next draw cycle is being prepared. Explore courses to gain practical skills and complimentary draw tickets.',
+                'hourly_badge_ar' => 'سحب ساعي مباشر',
+                'hourly_badge_en' => 'Hourly Cash Draw',
+                'hourly_description_ar' => 'سحب نقدي ساعي بقيمة $100 لحاملي تذاكر كنزين الفعالة.',
+                'hourly_description_en' => 'Hourly $100 USD cash draw for active KNZiN ticket holders.',
                 'daily_badge_ar' => 'سحب يومي منتظم',
                 'daily_badge_en' => 'Daily Cash Draw',
                 'daily_description_ar' => 'سحب نقدي يومي بقيمة $6,000 لحاملي تذاكر كنزين الفعالة.',
@@ -1044,7 +1274,7 @@ class LandingCmsService
                     'Permanent access to video, audio & PDF summary',
                     'Verified serial displayed on the draw track',
                 ],
-                'bundle_title_ar' => 'شراء الكورس الكامل (6 أجزاء بـ $10)',
+                'bundle_title_ar' => 'شراء الدورة الكاملة (6 أجزاء بـ $10)',
                 'bundle_title_en' => 'Full 6-Part Course Bundle ($10)',
                 'bundle_desc_ar' => 'احصل على جميع الأجزاء الستة بـ $10 + 12 تذكرة سحب (بدل 6 تذاكر)',
                 'bundle_desc_en' => 'Get all 6 parts for $10 + 12 draw tickets (instead of 6)',
@@ -1063,17 +1293,17 @@ class LandingCmsService
                 'faq_items' => [
                     [
                         'id' => 'rf-1',
-                        'question_ar' => 'كم تذكرة أحصل عليها عند شراء الكورس الكامل مقارنة بالجزء الواحد؟',
+                        'question_ar' => 'كم تذكرة أحصل عليها عند شراء الدورة الكاملة مقارنة بالجزء الواحد؟',
                         'question_en' => 'How many tickets do I get with the full course vs a single part?',
-                        'answer_ar' => 'يتكون كل كورس من 6 أجزاء: شراء جزء واحد ($2) يمنحك تذكرة سحب واحدة (1)، أما شراء الكورس كاملاً (6 أجزاء دفعة واحدة بـ $10 بدلاً من $12) فيمنحك 12 تذكرة سحب بدلاً من 6.',
-                        'answer_en' => 'Each course has 6 parts: buying 1 part ($2) grants 1 draw ticket, whereas buying all 6 parts at once ($10 instead of $12) grants 12 draw tickets instead of 6.',
+                        'answer_ar' => 'تتكون كل دورة من 6 أجزاء: شراء جزء واحد ($1.67) يمنحك تذكرة سحب واحدة (1)، أما شراء الدورة الكاملة (6 أجزاء دفعة واحدة بـ $10) فيمنحك 12 تذكرة سحب بدلاً من 6.',
+                        'answer_en' => 'Each course has 6 parts: buying 1 part ($1.67) grants 1 draw ticket, whereas buying all 6 parts at once ($10) grants 12 draw tickets instead of 6.',
                     ],
                     [
                         'id' => 'rf-2',
                         'question_ar' => 'كيف تعمل مسارات السحب الأربعة؟',
                         'question_en' => 'How do the 4 Programmatic Draw Tracks work?',
-                        'answer_ar' => 'تضم المنصة 4 مسارات سحب برمجية: المسار الساعي البنفسجي ($100)، المسار الأزرق اليومي ($6,000)، المسار الأخضر الأسبوعي على شكل حرف U ($30,000)، والمسار الذهبي الشهري الكبير ($100,000) حيث يتحرك المؤشر البرمجي ويستقر على التذكرة الفائزة.',
-                        'answer_en' => 'The arena features 4 tracks: Hourly Violet Track ($100), Daily Blue Straight Track ($6,000), Weekly Green U-Track ($30,000), and Monthly Gold U-Track ($100,000) where the pointer locks onto the winning ticket.',
+                        'answer_ar' => 'تضم المنصة 4 مسارات سحب برمجية: المسار الساعي البنفسجي ($100)، المسار الأزرق اليومي ($6,000)، المسار الأخضر الأسبوعي ($30,000)، والمسار الذهبي الشهري الكبير ($100,000) حيث يتحرك المؤشر البرمجي ويستقر على التذكرة الفائزة.',
+                        'answer_en' => 'The arena features 4 tracks: Hourly Violet Track ($100), Daily Blue Track ($6,000), Weekly Green Track ($30,000), and Monthly Gold Track ($100,000) where the pointer locks onto the winning ticket.',
                     ],
                     [
                         'id' => 'rf-3',
@@ -1095,7 +1325,7 @@ class LandingCmsService
                 'guarantee_description_en' => 'Every course is structured into 6 focused practical parts with PDF guides, audio lessons, and video walkthroughs.',
                 'bundle_promo_badge_ar' => 'العرض الترويجي الشامل',
                 'bundle_promo_badge_en' => 'All-Inclusive Bundle Offer',
-                'bundle_promo_title_ar' => 'الكورس كامل (6 أجزاء) بـ $10 + 12 تذكرة سحب',
+                'bundle_promo_title_ar' => 'الدورة الكاملة (6 أجزاء) بـ $10 + 12 تذكرة سحب',
                 'bundle_promo_title_en' => 'Complete 6-Part Course for $10 + 12 Draw Tickets',
                 'bundle_promo_desc_ar' => 'احصل على الأجزاء الستة كاملة بسعر $10 فقط، واستلم 12 تذكرة سحب ترويجية (بدلاً من 6 تذاكر) فوراً.',
                 'bundle_promo_desc_en' => 'Acquire all 6 course parts for just $10, and receive 12 promotional draw tickets (instead of 6) instantly.',
@@ -1107,17 +1337,17 @@ class LandingCmsService
             'lesson_player' => [
                 'paywall_headline_ar' => 'هذا الدرس مخصص للمشتركين',
                 'paywall_headline_en' => 'This Lesson Part Is Locked',
-                'paywall_subheadline_ar' => 'اشترك في هذا الجزء بـ $1.67 فقط، أو احصل على الكورس الكامل 6 أجزاء بـ $10.',
+                'paywall_subheadline_ar' => 'اشترك في هذا الجزء بـ $1.67 فقط، أو احصل على الدورة الكاملة (6 أجزاء) بـ $10.',
                 'paywall_subheadline_en' => 'Unlock this part for only $1.67, or get the full 6-part course for $10.',
                 'paywall_perks_ar' => [
                     'مشاهدة غير محدودة للفيديو + الشرح الصوتي + ملف PDF',
-                    'تذكرة سحب فورية للجزء أو 12 تذكرة للكورس الكامل',
-                    'دخول تلقائي في السحوبات اليومية والأسبوعية والشهرية',
+                    'تذكرة سحب فورية للجزء أو 12 تذكرة للدورة الكاملة',
+                    'دخول تلقائي في السحوبات الساعية واليومية والأسبوعية والشهرية',
                 ],
                 'paywall_perks_en' => [
                     'Unlimited playback of video + audio lesson + PDF guide',
                     '1 instant ticket per part or 12 tickets for the full course',
-                    'Automatic entry into Daily, Weekly, and Monthly cash draws',
+                    'Automatic entry into Hourly, Daily, Weekly, and Monthly cash draws',
                 ],
                 'paywall_cta_label_ar' => 'فتح الجزء الآن بـ $1.67',
                 'paywall_cta_label_en' => 'Unlock Part for $1.67',
@@ -1129,14 +1359,14 @@ class LandingCmsService
             ],
 
             'affiliate_portal' => [
-                'badge_ar' => 'برنامج شركاء كنزيْن الرسمي',
+                'badge_ar' => 'برنامج شركاء كنزين الرسمي',
                 'badge_en' => 'Official KNZiN Partners Program',
-                'onboarding_title_ar' => 'شركاء الـ 40% — بوابة المروجين وصناع المحتوى',
+                'onboarding_title_ar' => 'شركاء الـ40% — بوابة المروجين وصناع المحتوى',
                 'onboarding_title_en' => '40% Partners — Promoters & Creators Portal',
                 'onboarding_desc_ar' => 'سجّل الدخول للحصول على رابط الإحالة الخاص بك واكسب 40% عمولة نقدية فورية بالدولار عن كل عملية شراء تتم عبر رابطك.',
                 'onboarding_desc_en' => 'Sign in to get your unique referral link and earn 40% instant USD cash commission on every purchase made through your link.',
                 'onboarding_points_ar' => [
-                    'عمولة نقدية مباشرة 40% ($4.00 عن كل باقة $10 و $0.67 عن كل جزء $1.67)',
+                    'عمولة نقدية مباشرة 40% ($4.00 عن كل باقة $10 و$0.67 عن كل جزء $1.67)',
                     'حفظ دائم للكود والكوكيز وربط مدى الحياة بالحساب يضمن نسبتك حتى لو اشترى الزائر بعد سنة أو أكثر',
                     'سحب أرباح ميسر عبر ويسترن يونيون والتواصل المباشر عند بلوغ $15',
                 ],
@@ -1145,7 +1375,7 @@ class LandingCmsService
                     'Permanent code & cookie persistence with lifetime account lock guarantees your commission even a year or more later',
                     'Easy manual payouts via Western Union / direct contact starting at $15',
                 ],
-                'banner_title_ar' => 'برنامج شركاء الـ 40% الرسمي',
+                'banner_title_ar' => 'برنامج شركاء الـ40% الرسمي',
                 'banner_title_en' => 'Official 40% Partner Program',
                 'banner_subtitle_ar' => 'شارك المعرفة التطبيقية واكسب 40% من قيمة كل دورة أو جزء يشتريه متابعوك مع حفظ دائم للكود والكوكيز مدى الحياة.',
                 'banner_subtitle_en' => 'Share applied skills and earn 40% of every course or part purchased by your audience with permanent code & cookie persistence.',
@@ -1160,13 +1390,13 @@ class LandingCmsService
                 'policy_notice_title_ar' => 'سياسة السحب والتحويل اليدوي (Western Union)',
                 'policy_notice_title_en' => 'Manual Withdrawal Policy (Western Union)',
                 'policy_notice_text_ar' => 'الحد الأدنى لطلب السحب هو $15.00. يتم التحويل يدوياً عبر ويسترن يونيون أو التواصل المباشر وتصفير الرصيد فور التحويل.',
-                'policy_notice_text_en' => 'The minimum payout threshold is $15.00. Transfers are settled manually via Western Union or direct contact.',
+                'policy_notice_text_en' => 'The minimum payout threshold is $15.00. Transfers are settled manually via Western Union or direct contact, and your balance is reset to zero upon transfer.',
                 'coprize_rules_title_ar' => 'ضمان الحفظ الدائم للكود والكوكيز',
                 'coprize_rules_title_en' => 'Permanent Code & Cookie Guarantee',
-                'coprize_rules_desc_ar' => 'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يتم حفظ دائم للكود والكوكيز في متصفحه وربطه بحسابه مدى الحياة عند التسجيل أو الشراء لضمان حصولك على نسبة الـ 40% حتى لو اشترى بعد سنة أو أكثر!',
+                'coprize_rules_desc_ar' => 'عند دخول أي زائر عبر رابط الإحالة الخاص بك، يتم حفظ دائم للكود والكوكيز في متصفحه وربطه بحسابه مدى الحياة عند التسجيل أو الشراء لضمان حصولك على نسبة الـ40% حتى لو اشترى بعد سنة أو أكثر!',
                 'coprize_rules_desc_en' => 'When a visitor lands via your referral link, your code and cookie are saved permanently in their browser and locked to their account for life on signup or purchase so you earn your 40% commission even if they buy a year or more later!',
-                'share_message_template_ar' => "صديقي، لا تفوت هذه الفرصة! منصة \"كَنزَين\" فتحت أبوابها لتقدم لك كنزين حقيقيين: \"كنز المعرفة\" لتأسيس مشروعك من الصفر، و\"كنز الجائزة\" لتربح تمويلاً لمشروعك بقيمة 100,000 دولار!\nاحصل على الكورس وتذكرة السحب المجانية الآن عبر هذا الرابط:\n[رابط_الإحالة_هنا]",
-                'share_message_template_en' => "My friend, don't miss this opportunity! The \"KNZiN\" platform has opened its doors to offer you two real treasures: the \"Treasure of Knowledge\" to build your business from scratch, and the \"Treasure of the Prize\" to win $100,000 in funding for your project!\nGet the course and your free draw ticket now via this link:\n[رابط_الإحالة_هنا]",
+                'share_message_template_ar' => "صديقي، لا تفوت هذه الفرصة! منصة \"كنزين\" فتحت أبوابها لتقدم لك كنزين حقيقيين: \"كنز المعرفة\" لتأسيس مشروعك من الصفر، و\"كنز الجائزة\" لتربح تمويلاً لمشروعك بقيمة 100,000 دولار!\nاشترك الآن في الدورة التدريبية واحصل مع شرائك على هدية تذاكر السحب المجانية (تذكرة للجزء و12 تذكرة للدورة الكاملة) عبر هذا الرابط:\n[رابط_الإحالة_هنا]",
+                'share_message_template_en' => "My friend, don't miss this opportunity! The \"KNZiN\" platform has opened its doors to offer you two real treasures: the \"Treasure of Knowledge\" to build your business from scratch, and the \"Treasure of the Prize\" to win $100,000 in funding for your project!\nEnroll in a training course now and receive complimentary draw tickets with your purchase (1 ticket per part, or 12 tickets for the full course) via this link:\n{referral_url}",
                 'is_visible' => true,
             ],
 
@@ -1177,7 +1407,7 @@ class LandingCmsService
                 'welcome_subtitle_en' => 'Track your courses, view your active raffle tickets, and master vocational trades.',
                 'empty_headline_ar' => 'لم تشترك في أي دورة مهنية بعد',
                 'empty_headline_en' => 'No Enrolled Courses Yet',
-                'empty_desc_ar' => 'ابدأ باكتساب مهارات عملية بـ $1.67 فقط للجزء (+ 1 تذكرة) أو $10 للكورس الكامل (+ 12 تذكرة سحب).',
+                'empty_desc_ar' => 'ابدأ باكتساب مهارات عملية بـ $1.67 فقط للجزء (+ 1 تذكرة) أو $10 للدورة الكاملة (+ 12 تذكرة سحب).',
                 'empty_desc_en' => 'Start learning practical skills for $1.67 per part (+ 1 ticket) or $10 for a full bundle (+ 12 draw tickets).',
                 'empty_cta_label_ar' => 'تصفح دليل الدورات المتاحة',
                 'empty_cta_label_en' => 'Explore Available Trade Courses',
@@ -1191,7 +1421,7 @@ class LandingCmsService
             'checkout_cart' => [
                 'trust_badge_ar' => 'شراء آمن ومحمي 100%',
                 'trust_badge_en' => '100% Secure & Protected Purchase',
-                'trust_headline_ar' => 'دفع إلكتروني فوري ومضمون بالدولار ($1.67 للجزء | $10 للكورس الكامل)',
+                'trust_headline_ar' => 'دفع إلكتروني فوري ومضمون بالدولار ($1.67 للجزء | $10 للدورة الكاملة)',
                 'trust_headline_en' => 'Instant & Guaranteed USD Checkout ($1.67 per Part | $10 Full Course)',
                 'trust_description_ar' => 'تصلك محتويات الدورة فور تأكيد الدفع مع تذاكر السحب الترويجية المجانية مباشرة في حسابك.',
                 'trust_description_en' => 'Course access and your free promotional sweepstakes tickets are credited instantly upon payment confirmation.',
@@ -1236,7 +1466,7 @@ class LandingCmsService
                 'search_tips_title_ar' => 'نصائح للبحث الفعال',
                 'search_tips_title_en' => 'Tips for Effective Searching',
                 'search_tips_items_ar' => [
-                    'استخدم أسماء الأعطال الشائعة في السوق العراقي للوصول لأدق الحلول.',
+                    'استخدم أسماء الأعطال والمصطلحات العملية الشائعة للوصول لأدق الحلول.',
                     'يمكنك البحث بالإنجليزية أو العربية، ومحرك البحث يدعم المصطلحات الفنية.',
                     'اضغط على النتيجة للانتقال المباشر للدقيقة المحددة في الفيديو.',
                 ],
