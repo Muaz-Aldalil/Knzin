@@ -1,10 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import { DetailedCourse, isCourseDetailBlockingError, useCourseDetail } from '@/hooks/useCatalog';
 import CoursePartList from '@/components/catalog/CoursePartList';
-import CheckoutBottomSheet, { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
+import type { CheckoutItemData } from '@/components/checkout/CheckoutBottomSheet';
+
+const CheckoutBottomSheet = dynamic(
+  () => import('@/components/checkout/CheckoutBottomSheet'),
+  { ssr: false }
+);
 import { LearningOutcomes } from '@/components/course/LearningOutcomes';
 import { CourseProgressBar } from '@/components/course/CourseProgressBar';
 import { useCourseProgress } from '@/lib/progress';
@@ -314,6 +320,11 @@ export default function CourseDetailClientView({ slug, initialCourse }: CourseDe
             <AppImage
               src={course.cover_image_url}
               alt={title}
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
+              width={1200}
+              height={400}
               fill
               className="object-cover object-center lg:object-[center_32%]"
             />

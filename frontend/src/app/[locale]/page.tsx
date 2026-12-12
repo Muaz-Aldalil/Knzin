@@ -38,12 +38,15 @@ export default async function CatalogPage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const [courses, siteWideCms, activeDraws, concludedDraws] = await Promise.all([
+  const [courses, siteWideCms] = await Promise.all([
     getCatalogCoursesServer(),
     getSiteWideCmsServer(),
-    getActiveDrawsServer(),
-    getConcludedDrawsServer(),
   ]);
+
+  const drawsEnabled = siteWideCms?.sections?.feature_toggles?.draws_section === true;
+  const [activeDraws, concludedDraws] = drawsEnabled
+    ? await Promise.all([getActiveDrawsServer(), getConcludedDrawsServer()])
+    : [null, null];
 
   const queryClient = new QueryClient();
   if (Array.isArray(courses)) {
@@ -72,7 +75,7 @@ export default async function CatalogPage({
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
       <JsonLdScript id="knzin-platform-jsonld" data={jsonLd} />
-      <CatalogClientView initialCourses={courses} />
+      <CatalogClientView />
     </HydrationBoundary>
   );
 }

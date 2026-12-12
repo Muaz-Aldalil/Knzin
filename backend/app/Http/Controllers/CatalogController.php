@@ -98,10 +98,21 @@ class CatalogController extends ApiController
             $courses = $courses->take($limit)->values();
         }
 
+        $etag = 'W/"cat-v' . $version . '-' . md5($sort . '|' . $category . '|' . (string) $limit . '|' . $courses->count()) . '"';
+        if ($request->headers->get('If-None-Match') === $etag) {
+            return response()->json(null, Response::HTTP_NOT_MODIFIED, [
+                'Cache-Control' => 'public, max-age=0, must-revalidate',
+                'ETag' => $etag,
+            ]);
+        }
+
         return $this->successResponse(
             CourseResource::collection($courses),
             Response::HTTP_OK,
-            ['Cache-Control' => 'public, max-age=0, must-revalidate']
+            [
+                'Cache-Control' => 'public, max-age=0, must-revalidate',
+                'ETag' => $etag,
+            ]
         );
     }
 
@@ -191,11 +202,35 @@ class CatalogController extends ApiController
             );
         }
 
-        $authUser = ($request->bearerToken() || app()->environment('testing'))
-            ? ($request->user('sanctum') ?? auth('sanctum')->user())
-            : null;
+        $authUser = $request->user('sanctum') ?? $request->user()
+            ?? (($request->bearerToken() || app()->environment('testing')) ? auth('sanctum')->user() : null);
         if ($course->relationLoaded('parts')) {
             $course->parts->each(fn ($part) => $part->setRelation('course', $course));
+        }
+
+        // Batch-prefetch this user's active entitlements for the course in 1 query so
+        // CoursePartResource never issues an N+1 query per paid part.
+        if ($authUser && !$authUser->canExploreAllCourses()) {
+            $entitlementPartIds = \App\Models\CourseEntitlement::query()
+                ->where('user_id', $authUser->id)
+                ->where('course_id', $course->id)
+                ->where('status', 'active')
+                ->pluck('course_part_id')
+                ->all();
+
+            $hasBundleEntitlement = false;
+            $ownedPartIdMap = [];
+            foreach ($entitlementPartIds as $partId) {
+                if ($partId === null) {
+                    $hasBundleEntitlement = true;
+                } else {
+                    $ownedPartIdMap[(string) $partId] = true;
+                }
+            }
+
+            $course->setAttribute('_prefetched_entitlement_user_id', (string) $authUser->id);
+            $course->setAttribute('_prefetched_entitlement_bundle', $hasBundleEntitlement);
+            $course->setAttribute('_prefetched_entitlement_part_ids', $ownedPartIdMap);
         }
 
         // Authenticated requests carry per-user signed media URLs so they must never be cached publicly;

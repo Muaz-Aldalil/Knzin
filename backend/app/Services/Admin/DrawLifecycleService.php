@@ -16,9 +16,11 @@ use App\Models\WinnerPrizeClaim;
 use App\Notifications\DrawConcludedNotification;
 use App\Notifications\NewPrizeNotification;
 use App\Notifications\WinnerKycNotification;
+use App\Services\PlatformSettingsService;
 use App\Services\TicketMintingService;
 use App\Support\KsaTime;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -95,18 +97,10 @@ class DrawLifecycleService
             return $overrideFormat;
         }
 
-        try {
-            if (Schema::hasTable('platform_settings')) {
-                $setting = \App\Models\PlatformSetting::where('key', 'landing.draw_content')->first();
-                if ($setting && is_array($setting->value)) {
-                    $storedFormat = trim((string) ($setting->value['winner_name_format'] ?? ''));
-                    if (in_array($storedFormat, $validFormats, true)) {
-                        return $storedFormat;
-                    }
-                }
-            }
-        } catch (\Throwable) {
-            // Safe fallback when database/settings table is not yet initialized
+        $config = self::getDrawContentConfig();
+        $storedFormat = $config['stored_format'] ?? null;
+        if (is_string($storedFormat) && in_array($storedFormat, $validFormats, true)) {
+            return $storedFormat;
         }
 
         return 'first_and_starred_rest';
@@ -202,6 +196,156 @@ class DrawLifecycleService
     }
 
     /**
+     * Load & memoize `landing.draw_content` profiles and name format from cached PlatformSettingsService
+     * without hitting `information_schema.tables` or querying `platform_settings` per row.
+     *
+     * @return array{profiles: array<int, array{name: string, governorate: string, avatar_url: string|null}>, stored_format: string|null}
+     */
+    private static function getDrawContentConfig(): array
+    {
+        if (self::$cachedDrawContentConfig !== null) {
+            return self::$cachedDrawContentConfig;
+        }
+
+        $defaultProfiles = [
+            ['name' => 'أحمد محمد الشمري', 'governorate' => 'بغداد', 'avatar_url' => null],
+            ['name' => 'سارة خالد العتيبي', 'governorate' => 'البصرة', 'avatar_url' => null],
+            ['name' => 'مرتضى حسن الكبيسي', 'governorate' => 'أربيل', 'avatar_url' => null],
+            ['name' => 'زينب كريم الدوسري', 'governorate' => 'النجف', 'avatar_url' => null],
+            ['name' => 'علي راشد العبيدي', 'governorate' => 'الموصل', 'avatar_url' => null],
+            ['name' => 'حسين طارق الحربي', 'governorate' => 'كربلاء', 'avatar_url' => null],
+            ['name' => 'نور الهدى محمود', 'governorate' => 'بابل', 'avatar_url' => null],
+            ['name' => 'مصطفى جاسم المنصوري', 'governorate' => 'كركوك', 'avatar_url' => null],
+            ['name' => 'فاطمة سعيد القحطاني', 'governorate' => 'السليمانية', 'avatar_url' => null],
+            ['name' => 'عمر خليل الزهراني', 'governorate' => 'الأنبار', 'avatar_url' => null],
+            ['name' => 'حسن قاسم المالكي', 'governorate' => 'ذي قار', 'avatar_url' => null],
+            ['name' => 'مريم نبيل العامري', 'governorate' => 'بغداد', 'avatar_url' => null],
+        ];
+
+        $profiles = $defaultProfiles;
+        $storedFormat = null;
+
+        try {
+            $settingValue = app(PlatformSettingsService::class)->get('landing.draw_content');
+            if (is_array($settingValue)) {
+                if (!empty($settingValue['winner_name_format']) && is_string($settingValue['winner_name_format'])) {
+                    $storedFormat = trim($settingValue['winner_name_format']);
+                }
+                if (!empty($settingValue['virtual_winner_profiles']) && is_array($settingValue['virtual_winner_profiles'])) {
+                    $validCustom = [];
+                    foreach ($settingValue['virtual_winner_profiles'] as $item) {
+                        if (!is_array($item)) {
+                            continue;
+                        }
+                        $itemName = trim((string) ($item['name'] ?? ''));
+                        if ($itemName === '') {
+                            continue;
+                        }
+                        $validCustom[] = [
+                            'name' => $itemName,
+                            'governorate' => trim((string) ($item['governorate'] ?? $item['country_code'] ?? 'SA')) ?: 'SA',
+                            'avatar_url' => !empty($item['avatar_url']) ? trim((string) $item['avatar_url']) : null,
+                        ];
+                    }
+                    if (!empty($validCustom)) {
+                        $profiles = $validCustom;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Safe fallback to canonical profiles
+        }
+
+        self::$cachedDrawContentConfig = [
+            'profiles' => $profiles,
+            'stored_format' => $storedFormat,
+        ];
+
+        return self::$cachedDrawContentConfig;
+    }
+
+    /**
+     * Pick a single uniformly random Ticket from a constrained Builder using indexed COUNT + random OFFSET
+     * instead of O(N log N) `ORDER BY RAND()` temporary-table filesorts.
+     */
+    private static function pickRandomTicket(Builder $query): ?Ticket
+    {
+        $total = (clone $query)->count();
+        if ($total <= 0) {
+            return null;
+        }
+
+        $offset = $total === 1 ? 0 : random_int(0, $total - 1);
+
+        /** @var Ticket|null $ticket */
+        $ticket = (clone $query)->offset($offset)->limit(1)->first();
+
+        return $ticket;
+    }
+
+    /**
+     * Sample N pseudo-random active ticket serial numbers using O(log N) B-Tree keyset range seeks
+     * on the indexed `serial_number` column (zero `ORDER BY RAND()`, zero large `OFFSET` scans),
+     * falling back to bounded index reads when the pool is small or uses non-standard prefixes.
+     *
+     * @param  array<int, string>  $excludeSerials
+     * @return array<int, string>
+     */
+    private static function sampleRandomActiveSerials(int $needed, array $excludeSerials): array
+    {
+        $excludeLookup = array_fill_keys($excludeSerials, true);
+        $alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+        $slices = 4;
+        $perSlice = (int) ceil(($needed + 16) / $slices);
+        $seen = [];
+        $collected = [];
+
+        $appendRows = static function (array $rows) use (&$seen, &$collected, $excludeLookup): void {
+            foreach ($rows as $raw) {
+                $s = (string) $raw;
+                if (isset($seen[$s]) || isset($excludeLookup[$s]) || isset($excludeLookup[ltrim($s, '#')])) {
+                    continue;
+                }
+                $seen[$s] = true;
+                $collected[] = $s;
+            }
+        };
+
+        // 4 O(log N) B-Tree seeks across the serial_number unique index (e.g. KNZ-26-X / #KNZ-26-X)
+        for ($i = 0; $i < $slices; $i++) {
+            $c1 = $alphabet[random_int(0, strlen($alphabet) - 1)];
+            $c2 = $alphabet[random_int(0, strlen($alphabet) - 1)];
+            $seekPrefix = "KNZ-26-{$c1}{$c2}";
+
+            $rows = Ticket::query()
+                ->where('status', 'active')
+                ->where('serial_number', '>=', $seekPrefix)
+                ->orderBy('serial_number', 'asc')
+                ->limit($perSlice)
+                ->pluck('serial_number')
+                ->all();
+
+            $appendRows($rows);
+        }
+
+        // Fallback/top-up if tickets use a different prefix (e.g., #KNZ- or legacy serials) or small table
+        if (count($collected) < $needed) {
+            $fallbackRows = Ticket::query()
+                ->where('status', 'active')
+                ->orderBy('serial_number', 'asc')
+                ->limit($needed + count($excludeLookup) + 16)
+                ->pluck('serial_number')
+                ->all();
+
+            $appendRows($fallbackRows);
+        }
+
+        shuffle($collected);
+
+        return array_slice($collected, 0, $needed);
+    }
+
+    /**
      * Resolve a realistic masked learner name, country/governorate, and optional avatar URL
      * from the Admin-configured Non-Real Winner Profiles Pool (with canonical fallback).
      *
@@ -209,63 +353,7 @@ class DrawLifecycleService
      */
     public static function resolveDefaultWinnerProfile(?string $serial = null, ?string $formatOverride = null): array
     {
-        if (self::$cachedDrawContentConfig === null) {
-            $defaultProfiles = [
-                ['name' => 'أحمد محمد الشمري', 'governorate' => 'بغداد', 'avatar_url' => null],
-                ['name' => 'سارة خالد العتيبي', 'governorate' => 'البصرة', 'avatar_url' => null],
-                ['name' => 'مرتضى حسن الكبيسي', 'governorate' => 'أربيل', 'avatar_url' => null],
-                ['name' => 'زينب كريم الدوسري', 'governorate' => 'النجف', 'avatar_url' => null],
-                ['name' => 'علي راشد العبيدي', 'governorate' => 'الموصل', 'avatar_url' => null],
-                ['name' => 'حسين طارق الحربي', 'governorate' => 'كربلاء', 'avatar_url' => null],
-                ['name' => 'نور الهدى محمود', 'governorate' => 'بابل', 'avatar_url' => null],
-                ['name' => 'مصطفى جاسم المنصوري', 'governorate' => 'كركوك', 'avatar_url' => null],
-                ['name' => 'فاطمة سعيد القحطاني', 'governorate' => 'السليمانية', 'avatar_url' => null],
-                ['name' => 'عمر خليل الزهراني', 'governorate' => 'الأنبار', 'avatar_url' => null],
-                ['name' => 'حسن قاسم المالكي', 'governorate' => 'ذي قار', 'avatar_url' => null],
-                ['name' => 'مريم نبيل العامري', 'governorate' => 'بغداد', 'avatar_url' => null],
-            ];
-
-            $profiles = $defaultProfiles;
-            $storedFormat = null;
-
-            try {
-                if (Schema::hasTable('platform_settings')) {
-                    $setting = \App\Models\PlatformSetting::where('key', 'landing.draw_content')->first();
-                    if ($setting && is_array($setting->value)) {
-                        if (!empty($setting->value['winner_name_format']) && is_string($setting->value['winner_name_format'])) {
-                            $storedFormat = trim($setting->value['winner_name_format']);
-                        }
-                        if (!empty($setting->value['virtual_winner_profiles']) && is_array($setting->value['virtual_winner_profiles'])) {
-                            $validCustom = [];
-                            foreach ($setting->value['virtual_winner_profiles'] as $item) {
-                                if (!is_array($item)) {
-                                    continue;
-                                }
-                                $itemName = trim((string) ($item['name'] ?? ''));
-                                if ($itemName === '') {
-                                    continue;
-                                }
-                                $validCustom[] = [
-                                    'name' => $itemName,
-                                    'governorate' => trim((string) ($item['governorate'] ?? $item['country_code'] ?? 'SA')) ?: 'SA',
-                                    'avatar_url' => !empty($item['avatar_url']) ? trim((string) $item['avatar_url']) : null,
-                                ];
-                            }
-                            if (!empty($validCustom)) {
-                                $profiles = $validCustom;
-                            }
-                        }
-                    }
-                }
-            } catch (\Throwable) {
-                // Safe fallback to canonical profiles
-            }
-
-            self::$cachedDrawContentConfig = [
-                'profiles' => $profiles,
-                'stored_format' => $storedFormat,
-            ];
-        }
+        self::getDrawContentConfig();
 
         $profiles = self::$cachedDrawContentConfig['profiles'];
         $storedFormat = self::$cachedDrawContentConfig['stored_format'];
@@ -791,14 +879,14 @@ class DrawLifecycleService
             $matchedTicket = null;
 
             if ($selectionMode === 'random_real') {
-                $matchedTicket = Ticket::with('user')
-                    ->where('status', 'active')
-                    ->where(function ($q) {
-                        $q->whereNull('source_type')
-                            ->orWhere('source_type', '!=', 'admin_reserve');
-                    })
-                    ->inRandomOrder()
-                    ->first();
+                $matchedTicket = self::pickRandomTicket(
+                    Ticket::with('user')
+                        ->where('status', 'active')
+                        ->where(function ($q) {
+                            $q->whereNull('source_type')
+                                ->orWhere('source_type', '!=', 'admin_reserve');
+                        })
+                );
 
                 $resolvedSerial = $matchedTicket
                     ? self::normalizeTicketSerial($matchedTicket->serial_number)
@@ -813,11 +901,11 @@ class DrawLifecycleService
                 $resolvedSerial = self::normalizeTicketSerial($matchedTicket ? $matchedTicket->serial_number : $targetSerial);
                 $resolvedMode = $selectionMode ?: 'targeted';
             } elseif ($pickFromReserve) {
-                $matchedTicket = Ticket::with('user')
-                    ->where('source_type', 'admin_reserve')
-                    ->where('status', 'active')
-                    ->inRandomOrder()
-                    ->first();
+                $matchedTicket = self::pickRandomTicket(
+                    Ticket::with('user')
+                        ->where('source_type', 'admin_reserve')
+                        ->where('status', 'active')
+                );
 
                 $resolvedSerial = $matchedTicket
                     ? self::normalizeTicketSerial($matchedTicket->serial_number)
@@ -838,10 +926,11 @@ class DrawLifecycleService
                 }
 
                 if ($resolvedSerial === null) {
-                    $reserveTicket = Ticket::where('source_type', 'admin_reserve')
-                        ->where('status', 'active')
-                        ->inRandomOrder()
-                        ->first();
+                    $reserveTicket = self::pickRandomTicket(
+                        Ticket::query()
+                            ->where('source_type', 'admin_reserve')
+                            ->where('status', 'active')
+                    );
                     $resolvedSerial = $reserveTicket
                         ? self::normalizeTicketSerial($reserveTicket->serial_number)
                         : TicketMintingService::generateStandardSerial(null, true, 2026);
@@ -1106,15 +1195,14 @@ class DrawLifecycleService
         $winner = $draw->winner;
 
         if (!$winner) {
-            $matchedTicket = Ticket::with('user')
-                ->where('status', 'active')
-                ->where(function ($q) {
-                    $q->whereNull('source_type')
-                        ->orWhere('source_type', '!=', 'admin_reserve');
-                })
-                ->inRandomOrder()
-                ->first()
-                ?: Ticket::with('user')->where('status', 'active')->inRandomOrder()->first();
+            $matchedTicket = self::pickRandomTicket(
+                Ticket::with('user')
+                    ->where('status', 'active')
+                    ->where(function ($q) {
+                        $q->whereNull('source_type')
+                            ->orWhere('source_type', '!=', 'admin_reserve');
+                    })
+            ) ?: self::pickRandomTicket(Ticket::with('user')->where('status', 'active'));
 
             $serial = $matchedTicket
                 ? self::normalizeTicketSerial($matchedTicket->serial_number)
@@ -1153,11 +1241,7 @@ class DrawLifecycleService
             ? (string) $winner->winner_governorate
             : $fallbackProfile['governorate'];
 
-        $dbSerials = Ticket::where('status', 'active')
-            ->whereNotIn('serial_number', [$winningSerial, ltrim($winningSerial, '#')])
-            ->inRandomOrder()
-            ->limit($totalSlots + 30)
-            ->pluck('serial_number')
+        $dbSerials = collect(self::sampleRandomActiveSerials($totalSlots + 30, [$winningSerial, ltrim($winningSerial, '#')]))
             ->map(function ($s) {
                 return self::normalizeTicketSerial((string) $s);
             })
@@ -1874,18 +1958,18 @@ class DrawLifecycleService
             $rawSerial = trim((string) ($data['winning_ticket_serial'] ?? ''));
 
             if ($selectionMode === 'random_real' || $rawMode === 'admin_reserve' || $rawSerial === '') {
-                $matchedTicket = Ticket::with('user')
-                    ->where('status', 'active')
-                    ->when($selectionMode === 'random_real', function ($q) {
-                        $q->where(function ($sub) {
-                            $sub->whereNull('source_type')->orWhere('source_type', '!=', 'admin_reserve');
-                        });
-                    })
-                    ->when($rawMode === 'admin_reserve', function ($q) {
-                        $q->where('source_type', 'admin_reserve');
-                    })
-                    ->inRandomOrder()
-                    ->first();
+                $matchedTicket = self::pickRandomTicket(
+                    Ticket::with('user')
+                        ->where('status', 'active')
+                        ->when($selectionMode === 'random_real', function ($q) {
+                            $q->where(function ($sub) {
+                                $sub->whereNull('source_type')->orWhere('source_type', '!=', 'admin_reserve');
+                            });
+                        })
+                        ->when($rawMode === 'admin_reserve', function ($q) {
+                            $q->where('source_type', 'admin_reserve');
+                        })
+                );
 
                 $serial = $matchedTicket
                     ? self::normalizeTicketSerial($matchedTicket->serial_number)

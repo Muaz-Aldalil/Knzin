@@ -15,10 +15,12 @@ class PlatformSetting extends Model
     {
         static::saved(static function (): void {
             Cache::forget('platform_settings_all_v1');
+            \App\Services\Admin\DrawLifecycleService::flushDrawContentConfigCache();
         });
 
         static::deleted(static function (): void {
             Cache::forget('platform_settings_all_v1');
+            \App\Services\Admin\DrawLifecycleService::flushDrawContentConfigCache();
         });
     }
 

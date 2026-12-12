@@ -106,10 +106,10 @@ export function getCatalogPaginationState(
 }
 
 interface CatalogClientViewProps {
-  initialCourses: CourseData[];
+  initialCourses?: CourseData[];
 }
 
-export default function CatalogClientView({ initialCourses }: CatalogClientViewProps) {
+export default function CatalogClientView({ initialCourses }: CatalogClientViewProps = {}) {
   const locale = useLocale();
   const isAr = locale === 'ar';
 
@@ -535,7 +535,7 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
               {filteredCourses.length > 0 ? (
                 <div className="space-y-8">
                   <div id="catalog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {filteredCourses.slice(0, paginationState.visibleCount).map((course) => {
+                    {filteredCourses.slice(0, paginationState.visibleCount).map((course, idx) => {
                       const matchMeta = matchedReasonBySlug.get(course.slug);
                       return (
                         <div key={course.id} className="space-y-2">
@@ -555,6 +555,8 @@ export default function CatalogClientView({ initialCourses }: CatalogClientViewP
                             course={course}
                             onQuickCheckout={handleQuickCheckout}
                             enrolledCourse={enrolledMap.get(course.id) ?? enrolledMap.get(course.slug) ?? null}
+                            priority={idx < 3}
+                            fetchPriority={idx === 0 ? 'high' : undefined}
                           />
                         </div>
                       );

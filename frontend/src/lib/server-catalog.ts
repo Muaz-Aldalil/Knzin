@@ -1,7 +1,28 @@
+import { cache } from 'react';
 import { CourseData } from '@/components/catalog/CourseCard';
 import { DetailedCourse } from '@/hooks/useCatalog';
 import type { FeatureTogglesSectionContent, SiteWideCmsData } from '@/types/cms';
 import type { ActiveDrawsData, ConcludedDrawsData } from '@/types/draws';
+
+// Process-level in-flight request coalescing (singleflight) so concurrent SSR bursts
+// share a single loopback fetch without introducing any stale-TTL drift.
+const inFlightRequests = new Map<string, Promise<unknown>>();
+
+function coalesceInFlight<T>(key: string, factory: () => Promise<T>): Promise<T> {
+  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
+  if (existing) {
+    return existing;
+  }
+
+  const pending = factory().finally(() => {
+    if (inFlightRequests.get(key) === pending) {
+      inFlightRequests.delete(key);
+    }
+  });
+
+  inFlightRequests.set(key, pending);
+  return pending;
+}
 
 const rawPublicApiUrl = process.env.NEXT_PUBLIC_API_URL || '';
 const internalBackendOrigin = (process.env.BACKEND_API_URL || 'http://127.0.0.1:8000')
@@ -65,103 +86,113 @@ async function fetchBackendWithFallback(
  * Returns real courses if available, or an empty list if empty or unreachable.
  * Never falls back to mock or archived reference courses.
  */
-export async function getCatalogCoursesServer(): Promise<CourseData[]> {
+export const getCatalogCoursesServer = cache(async (): Promise<CourseData[]> => {
+  return coalesceInFlight('catalog:courses', async () => {
+    try {
+      const res = await fetchBackendWithFallback(
+        '/catalog/courses',
+        {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(3000),
+          headers: {
+            'Accept': 'application/json',
+          },
+        },
+        { retryOnNotFound: true }
+      );
+
+      if (!res.ok) {
+        console.warn(`[server-catalog] Catalog API returned HTTP ${res.status}`);
+        return [];
+      }
+
+      const json = await res.json();
+      if (json.status === 'success' && Array.isArray(json.data)) {
+        return json.data;
+      }
+
+      return [];
+    } catch (error) {
+      console.warn('[server-catalog] Catalog fetch error:', error);
+      return [];
+    }
+  });
+});
+
+/**
+ * Fetch detailed course by slug on the server with React per-request deduplication
+ * and in-flight singleflight coalescing across generateMetadata + page render.
+ * Returns null if the course does not exist or backend is unavailable.
+ * Never falls back to mock or archived reference courses.
+ */
+export const getCourseDetailServer = cache(async (slug: string): Promise<DetailedCourse | null> => {
+  let decodedSlug = slug;
   try {
-    const res = await fetchBackendWithFallback(
-      '/catalog/courses',
-      {
+    decodedSlug = decodeURIComponent(slug);
+  } catch {
+    decodedSlug = slug;
+  }
+  const normalizedSlug = decodedSlug.trim();
+  const encodedSlug = encodeURIComponent(normalizedSlug);
+
+  return coalesceInFlight(`catalog:course:${encodedSlug}`, async () => {
+    try {
+      const res = await fetchBackendWithFallback(`/catalog/courses/${encodedSlug}`, {
         cache: 'no-store',
         signal: AbortSignal.timeout(3000),
         headers: {
           'Accept': 'application/json',
         },
-      },
-      { retryOnNotFound: true }
-    );
+      });
 
-    if (!res.ok) {
-      console.warn(`[server-catalog] Catalog API returned HTTP ${res.status}`);
-      return [];
-    }
+      if (!res.ok) {
+        return null;
+      }
 
-    const json = await res.json();
-    if (json.status === 'success' && Array.isArray(json.data)) {
-      return json.data;
-    }
+      const json = await res.json();
+      if (json.status === 'success' && json.data) {
+        return json.data;
+      }
 
-    return [];
-  } catch (error) {
-    console.warn('[server-catalog] Catalog fetch error:', error);
-    return [];
-  }
-}
-
-/**
- * Fetch detailed course by slug on the server with Next.js Data Cache.
- * Returns null if the course does not exist or backend is unavailable.
- * Never falls back to mock or archived reference courses.
- */
-export async function getCourseDetailServer(slug: string): Promise<DetailedCourse | null> {
-  try {
-    let decodedSlug = slug;
-    try {
-      decodedSlug = decodeURIComponent(slug);
-    } catch {
-      decodedSlug = slug;
-    }
-    const encodedSlug = encodeURIComponent(decodedSlug.trim());
-    const res = await fetchBackendWithFallback(`/catalog/courses/${encodedSlug}`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(3000),
-      headers: {
-        'Accept': 'application/json',
-      },
-    });
-
-    if (!res.ok) {
+      return null;
+    } catch (error) {
+      console.warn(`[server-catalog] Course detail fetch error for "${slug}":`, error);
       return null;
     }
-
-    const json = await res.json();
-    if (json.status === 'success' && json.data) {
-      return json.data;
-    }
-
-    return null;
-  } catch (error) {
-    console.warn(`[server-catalog] Course detail fetch error for "${slug}":`, error);
-    return null;
-  }
-}
+  });
+});
 
 /**
  * Fetch published site-wide CMS sections on the server for zero-waterfall SSR hydration.
+ * Deduplicated via React cache() across layout.tsx and page.tsx within a single request.
  * Returns null if unreachable so failed server fetches are never hydrated as empty state.
  */
-export async function getSiteWideCmsServer(): Promise<SiteWideCmsData | null> {
-  try {
-    const res = await fetchBackendWithFallback('/content/site-wide', {
-      next: { revalidate: 15, tags: ['cms'] },
-      signal: AbortSignal.timeout(3000),
-      headers: {
-        'Accept': 'application/json',
-      },
-    });
+export const getSiteWideCmsServer = cache(async (): Promise<SiteWideCmsData | null> => {
+  return coalesceInFlight('cms:site-wide', async () => {
+    try {
+      const res = await fetchBackendWithFallback('/content/site-wide', {
+        next: { revalidate: 15, tags: ['cms'] },
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          'Accept': 'application/json',
+        },
+      });
 
-    if (!res.ok) {
+      if (!res.ok) {
+        return null;
+      }
+
+      const json = await res.json();
+      if (json?.status === 'success' && json?.data?.sections) {
+        return json.data as SiteWideCmsData;
+      }
+
+      return null;
+    } catch {
       return null;
     }
-
-    const json = await res.json();
-    if (json?.status === 'success' && json?.data?.sections) {
-      return json.data as SiteWideCmsData;
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
-}
+  });
+});
 
 /**
  * Fetch uncached (`no-store`) feature visibility toggles on the server for route

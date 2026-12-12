@@ -30,11 +30,16 @@ class AdminCourseController extends ApiController
      */
     public function index(Request $request): JsonResponse
     {
+        $includeParts = $request->boolean('include_parts', false);
         $query = Course::withCount('parts')
             ->withCompletedPurchasesCount()
-            ->with(['parts' => function ($q) {
+            ->withMax('parts as part_price_cents', 'part_price_cents');
+
+        if ($includeParts) {
+            $query->with(['parts' => function ($q) {
                 $q->orderBy('part_number', 'asc');
             }]);
+        }
 
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
@@ -61,8 +66,11 @@ class AdminCourseController extends ApiController
             $query->where('is_active', filter_var($request->input('is_active'), FILTER_VALIDATE_BOOLEAN));
         }
 
-        $totalCourses = Course::count();
-        $activeCourses = Course::where('is_active', true)->count();
+        $courseStats = Course::query()
+            ->selectRaw('COUNT(*) as total_courses, COALESCE(SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END), 0) as active_courses')
+            ->first();
+        $totalCourses = (int) ($courseStats->total_courses ?? 0);
+        $activeCourses = (int) ($courseStats->active_courses ?? 0);
         $totalParts = CoursePart::count();
 
         $perPage = max(1, min(100, (int) $request->input('per_page', 20)));

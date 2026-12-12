@@ -351,6 +351,65 @@ class User extends Authenticatable
     }
 
     /**
+     * Per-instance memoized active capability names, keyed to AdminCapability::$mutationVersion
+     * to eliminate N+1 `admin_capabilities` queries without serving stale reads after mutations.
+     *
+     * @var array<int, string>|null
+     */
+    private ?array $resolvedActiveCapabilities = null;
+
+    private ?int $resolvedCapabilitiesVersion = null;
+
+    /**
+     * Clear any memoized active capability state on this User instance.
+     */
+    public function clearCapabilityCache(): void
+    {
+        $this->resolvedActiveCapabilities = null;
+        $this->resolvedCapabilitiesVersion = null;
+    }
+
+    /**
+     * Resolve all active capability names for this user in at most 1 query (or 0 when eager-loaded).
+     *
+     * @return array<int, string>
+     */
+    private function getActiveCapabilityNames(): array
+    {
+        $version = AdminCapability::$mutationVersion;
+
+        if ($this->resolvedActiveCapabilities !== null && $this->resolvedCapabilitiesVersion === $version) {
+            return $this->resolvedActiveCapabilities;
+        }
+
+        if ($this->relationLoaded('adminCapabilities')) {
+            $caps = $this->adminCapabilities
+                ->filter(static fn (AdminCapability $c): bool => $c->status === 'active' && $c->revoked_at === null)
+                ->pluck('capability')
+                ->map(static fn ($v): string => (string) $v)
+                ->values()
+                ->all();
+
+            $this->resolvedActiveCapabilities = $caps;
+            $this->resolvedCapabilitiesVersion = $version;
+
+            return $caps;
+        }
+
+        $caps = $this->adminCapabilities()
+            ->active()
+            ->pluck('capability')
+            ->map(static fn ($v): string => (string) $v)
+            ->values()
+            ->all();
+
+        $this->resolvedActiveCapabilities = $caps;
+        $this->resolvedCapabilitiesVersion = $version;
+
+        return $caps;
+    }
+
+    /**
      * Check if user possesses an active persistent administrative capability.
      */
     public function hasCapability(string $capability): bool
@@ -359,10 +418,7 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->adminCapabilities()
-            ->active()
-            ->where('capability', $capability)
-            ->exists();
+        return in_array($capability, $this->getActiveCapabilityNames(), true);
     }
 
     /**
@@ -374,7 +430,7 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->adminCapabilities()->active()->exists();
+        return count($this->getActiveCapabilityNames()) > 0;
     }
 
     /**
@@ -415,10 +471,12 @@ class User extends Authenticatable
                 'revoked_by_user_id' => null,
                 'revocation_reason' => null,
             ]);
+            $this->clearCapabilityCache();
+            $this->unsetRelation('adminCapabilities');
             return $existing->fresh();
         }
 
-        return AdminCapability::create([
+        $created = AdminCapability::create([
             'user_id' => $this->id,
             'capability' => $capability,
             'status' => 'active',
@@ -426,6 +484,11 @@ class User extends Authenticatable
             'granted_at' => now(),
             'granted_by_user_id' => $grantedBy?->id,
         ]);
+
+        $this->clearCapabilityCache();
+        $this->unsetRelation('adminCapabilities');
+
+        return $created;
     }
 
     /**
@@ -453,7 +516,11 @@ class User extends Authenticatable
             return false;
         }
 
-        return $existing->revoke($revokedBy, $reason);
+        $revoked = $existing->revoke($revokedBy, $reason);
+        $this->clearCapabilityCache();
+        $this->unsetRelation('adminCapabilities');
+
+        return $revoked;
     }
 }
 

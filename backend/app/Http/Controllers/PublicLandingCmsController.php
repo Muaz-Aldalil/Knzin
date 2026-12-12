@@ -49,10 +49,21 @@ class PublicLandingCmsController extends ApiController
             $contentMap[$sectionKey] = $data['content'];
         }
 
+        $etag = 'W/"sw-' . md5((string) json_encode($contentMap, JSON_UNESCAPED_UNICODE)) . '"';
+        if ($request->headers->get('If-None-Match') === $etag) {
+            return response()->json(null, \Symfony\Component\HttpFoundation\Response::HTTP_NOT_MODIFIED, [
+                'Cache-Control' => 'no-cache, max-age=0, must-revalidate',
+                'ETag' => $etag,
+            ]);
+        }
+
         return $this->successResponse(
             ['sections' => $contentMap],
             \Symfony\Component\HttpFoundation\Response::HTTP_OK,
-            ['Cache-Control' => 'no-cache, max-age=0, must-revalidate']
+            [
+                'Cache-Control' => 'no-cache, max-age=0, must-revalidate',
+                'ETag' => $etag,
+            ]
         );
     }
 }

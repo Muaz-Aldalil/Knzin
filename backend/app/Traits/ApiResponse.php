@@ -15,7 +15,7 @@ trait ApiResponse
         return response()->json([
             'status' => 'success',
             'data' => $data,
-        ], $code, $headers);
+        ], $code, $headers, JSON_UNESCAPED_UNICODE);
     }
 
     /**
@@ -33,7 +33,7 @@ trait ApiResponse
             $payload['errors'] = $errors;
         }
 
-        return response()->json($payload, $httpStatus);
+        return response()->json($payload, $httpStatus, [], JSON_UNESCAPED_UNICODE);
     }
 
     /**
@@ -45,6 +45,6 @@ trait ApiResponse
             'status' => 'error',
             'code' => $code,
             'message' => $message,
-        ], $httpStatus);
+        ], $httpStatus, [], JSON_UNESCAPED_UNICODE);
     }
 }

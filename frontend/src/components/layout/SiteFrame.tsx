@@ -1,13 +1,22 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import HeaderHUD from '@/components/layout/HeaderHUD';
-import { ActivityTicker } from '@/components/layout/ActivityTicker';
 import { HowItWorksBottomBar } from '@/components/layout/HowItWorksBottomBar';
 import Footer from '@/components/layout/Footer';
-import { LiveDrawImminentNotifier } from '@/components/draws/LiveDrawImminentNotifier';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
+
+const ActivityTicker = dynamic(
+  () => import('@/components/layout/ActivityTicker').then((m) => m.ActivityTicker),
+  { ssr: false }
+);
+
+const LiveDrawImminentNotifier = dynamic(
+  () => import('@/components/draws/LiveDrawImminentNotifier').then((m) => m.LiveDrawImminentNotifier),
+  { ssr: false }
+);
 import {
   captureReferralFromUrl,
   refreshReferralCookiePersistence,

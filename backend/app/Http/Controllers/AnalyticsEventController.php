@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\AnalyticsPageview;
 use App\Models\AnalyticsSession;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -18,11 +21,14 @@ use Illuminate\Support\Str;
  */
 class AnalyticsEventController extends ApiController
 {
+    private const TABLES_READY_CACHE_KEY = 'knzin_analytics_tables_ready_v1';
+
     private static ?bool $telemetryTablesExist = null;
 
     public static function resetTableCacheForTesting(): void
     {
         self::$telemetryTablesExist = null;
+        Cache::forget(self::TABLES_READY_CACHE_KEY);
     }
 
     private static function hasTelemetryTables(): bool
@@ -31,10 +37,18 @@ class AnalyticsEventController extends ApiController
             return true;
         }
 
+        if (!app()->environment('testing') && Cache::get(self::TABLES_READY_CACHE_KEY) === true) {
+            self::$telemetryTablesExist = true;
+            return true;
+        }
+
         try {
             $exists = Schema::hasTable('analytics_sessions') && Schema::hasTable('analytics_pageviews');
             if ($exists) {
                 self::$telemetryTablesExist = true;
+                if (!app()->environment('testing')) {
+                    Cache::put(self::TABLES_READY_CACHE_KEY, true, 3600);
+                }
             }
             return $exists;
         } catch (\Throwable) {
@@ -85,34 +99,54 @@ class AnalyticsEventController extends ApiController
         $quotedReferrer = $referrerDomain !== null ? $pdo->quote($referrerDomain) : 'NULL';
         $quotedUtm = $utmSource !== null ? $pdo->quote($utmSource) : 'NULL';
 
+        $updatePayload = [
+            'user_id' => DB::raw("COALESCE(user_id, {$quotedUserId})"),
+            'pageviews_count' => DB::raw('pageviews_count + 1'),
+            'is_bounce' => false,
+            'last_activity_at' => $now,
+            'referrer_domain' => DB::raw("COALESCE(referrer_domain, {$quotedReferrer})"),
+            'utm_source' => DB::raw("COALESCE(utm_source, {$quotedUtm})"),
+        ];
+
         $updatedRows = AnalyticsSession::query()
             ->where('id', $sessionId)
-            ->update([
-                'user_id' => DB::raw("COALESCE(user_id, {$quotedUserId})"),
-                'pageviews_count' => DB::raw('pageviews_count + 1'),
-                'is_bounce' => false,
-                'last_activity_at' => $now,
-                'referrer_domain' => DB::raw("COALESCE(referrer_domain, {$quotedReferrer})"),
-                'utm_source' => DB::raw("COALESCE(utm_source, {$quotedUtm})"),
-            ]);
+            ->update($updatePayload);
 
         if ($updatedRows === 0) {
-            AnalyticsSession::query()->create([
-                'id' => $sessionId,
-                'user_id' => $userId,
-                'country_code' => $countryCode,
-                'device_type' => $uaMeta['device_type'],
-                'os' => $uaMeta['os'],
-                'browser' => $uaMeta['browser'],
-                'referrer_domain' => $referrerDomain,
-                'utm_source' => $utmSource,
-                'entry_path' => $path,
-                'locale' => $locale,
-                'pageviews_count' => 1,
-                'is_bounce' => $durationMs < 10000,
-                'started_at' => $now,
-                'last_activity_at' => $now,
-            ]);
+            try {
+                AnalyticsSession::query()->create([
+                    'id' => $sessionId,
+                    'user_id' => $userId,
+                    'country_code' => $countryCode,
+                    'device_type' => $uaMeta['device_type'],
+                    'os' => $uaMeta['os'],
+                    'browser' => $uaMeta['browser'],
+                    'referrer_domain' => $referrerDomain,
+                    'utm_source' => $utmSource,
+                    'entry_path' => $path,
+                    'locale' => $locale,
+                    'pageviews_count' => 1,
+                    'is_bounce' => $durationMs < 10000,
+                    'started_at' => $now,
+                    'last_activity_at' => $now,
+                ]);
+            } catch (UniqueConstraintViolationException|QueryException $e) {
+                $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+                $msg = $e->getMessage();
+                $isDuplicateKey = $e instanceof UniqueConstraintViolationException
+                    || $sqlState === '23000'
+                    || str_contains($msg, 'Duplicate entry')
+                    || str_contains($msg, 'UNIQUE constraint failed');
+
+                if (!$isDuplicateKey) {
+                    throw $e;
+                }
+
+                // Concurrent sibling request created the session first; fold this hit into it atomically.
+                AnalyticsSession::query()
+                    ->where('id', $sessionId)
+                    ->update($updatePayload);
+            }
         }
 
         AnalyticsPageview::query()->create([

@@ -41,9 +41,17 @@ interface CourseCardProps {
   course: CourseData;
   onQuickCheckout?: (item: CheckoutItemData) => void;
   enrolledCourse?: EnrolledCourseItem | null;
+  priority?: boolean;
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
-export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: CourseCardProps) {
+export default function CourseCard({
+  course,
+  onQuickCheckout,
+  enrolledCourse,
+  priority = false,
+  fetchPriority,
+}: CourseCardProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
 
@@ -170,7 +178,11 @@ export default function CourseCard({ course, onQuickCheckout, enrolledCourse }: 
           <AppImage
             src={course.cover_image_url}
             alt={title}
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
+            decoding={priority ? 'sync' : 'async'}
+            fetchPriority={fetchPriority}
+            width={640}
+            height={360}
             fill
             className="object-cover object-[center_35%] transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transform-none"
           />

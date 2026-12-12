@@ -17,16 +17,25 @@ class CoursePartResource extends JsonResource
         $user = $request->user('sanctum') ?? $request->user();
         $isAdminRoute = (bool) $request->is('api/v1/admin/*');
         $canExploreAll = (bool) ($user && method_exists($user, 'canExploreAllCourses') && $user->canExploreAllCourses());
-        $isFreeCourse = $this->relationLoaded('course') && $this->course
-            ? ((int) $this->course->bundle_price_cents === 0)
+        $courseModel = $this->relationLoaded('course') && $this->course
+            ? $this->course
+            : null;
+        $isFreeCourse = $courseModel
+            ? ((int) $courseModel->bundle_price_cents === 0)
             : false;
         $isFree = (bool) ($this->is_free || ((int) $this->part_number === 1) || $isFreeCourse);
 
         $hasEntitlement = false;
         if ($user && !$canExploreAll && !$isFree) {
-            $hasEntitlement = \App\Models\CourseEntitlement::query()
-                ->effective($user->id, $this->course_id, $this->id)
-                ->exists();
+            if ($courseModel && (string) $courseModel->getAttribute('_prefetched_entitlement_user_id') === (string) $user->id) {
+                $hasBundle = (bool) $courseModel->getAttribute('_prefetched_entitlement_bundle');
+                $partMap = $courseModel->getAttribute('_prefetched_entitlement_part_ids');
+                $hasEntitlement = $hasBundle || (is_array($partMap) && isset($partMap[(string) $this->id]));
+            } else {
+                $hasEntitlement = \App\Models\CourseEntitlement::query()
+                    ->effective($user->id, $this->course_id, $this->id)
+                    ->exists();
+            }
         }
 
         $isUnlocked = $isAdminRoute || $canExploreAll || $isFree || $hasEntitlement;
@@ -50,9 +59,8 @@ class CoursePartResource extends JsonResource
             ));
         }
 
-        $courseModel = $this->relationLoaded('course') && $this->course
-            ? $this->course
-            : \App\Models\Course::query()->select(['id', 'slug', 'bundle_price_cents'])->find($this->course_id);
+        $courseModel = $courseModel
+            ?? \App\Models\Course::query()->select(['id', 'slug', 'bundle_price_cents'])->find($this->course_id);
 
         $mediaService = app(\App\Services\MediaProtectionService::class);
         $resolvedVideoUrl = null;

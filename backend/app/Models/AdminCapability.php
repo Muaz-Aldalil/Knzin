@@ -16,10 +16,24 @@ class AdminCapability extends Model
     use HasFactory;
 
     /**
+     * In-process mutation counter incremented on every capability write so User::hasCapability()
+     * and User::isAdmin() memoization never serve stale reads after mid-request mutations.
+     */
+    public static int $mutationVersion = 0;
+
+    /**
      * Model boot hooks to protect the system owner's capabilities from deletion or revocation.
      */
     protected static function booted(): void
     {
+        static::saved(static function (): void {
+            self::$mutationVersion++;
+        });
+
+        static::deleted(static function (): void {
+            self::$mutationVersion++;
+        });
+
         static::deleting(function (AdminCapability $capability) {
             if ($capability->belongsToProtectedOwner()) {
                 throw new AuthorizationException('Cannot delete administrative capabilities belonging to the protected system owner (muazaldalil@gmail.com).');

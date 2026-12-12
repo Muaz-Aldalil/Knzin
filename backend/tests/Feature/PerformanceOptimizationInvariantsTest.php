@@ -235,4 +235,122 @@ class PerformanceOptimizationInvariantsTest extends TestCase
             ->assertJsonPath('data.wallet.available_cents', 2750)
             ->assertJsonPath('data.wallet.available_formatted', '$27.50');
     }
+
+    public function test_user_capability_memoization_avoids_n_plus_one_and_invalidates_on_mutation(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $user->grantCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS, null, 'test_bootstrap');
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        for ($i = 0; $i < 10; $i++) {
+            $this->assertTrue($user->isAdmin());
+            $this->assertTrue($user->hasCapability(AdminCapabilities::MANAGE_PLATFORM_SETTINGS));
+            $this->assertFalse($user->hasCapability(AdminCapabilities::SETTLE_AFFILIATE_PAYOUT));
+        }
+        $readQueries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertLessThanOrEqual(1, count($readQueries));
+
+        // Granting a new capability must invalidate the memoized cache immediately on the same instance
+        $user->grantCapability(AdminCapabilities::SETTLE_AFFILIATE_PAYOUT, null, 'test_bootstrap');
+        $this->assertTrue($user->hasCapability(AdminCapabilities::SETTLE_AFFILIATE_PAYOUT));
+
+        $user->revokeCapability(AdminCapabilities::SETTLE_AFFILIATE_PAYOUT, null, 'test_revoke');
+        $this->assertFalse($user->hasCapability(AdminCapabilities::SETTLE_AFFILIATE_PAYOUT));
+    }
+
+    public function test_authenticated_course_detail_batches_entitlements_without_per_part_n_plus_one(): void
+    {
+        $course = Course::factory()->create([
+            'slug' => 'batched-entitlement-course',
+            'is_active' => true,
+            'bundle_price_cents' => 1000,
+        ]);
+
+        for ($partNum = 1; $partNum <= 6; $partNum++) {
+            \App\Models\CoursePart::create([
+                'course_id' => $course->id,
+                'part_number' => $partNum,
+                'title_ar' => "الجزء {$partNum}",
+                'title_en' => "Part {$partNum}",
+                'syllabus_ar' => 'محتوى تجريبي',
+                'syllabus_en' => 'Sample syllabus',
+                'is_free' => $partNum === 1,
+                'is_active' => true,
+                'part_price_cents' => $partNum === 1 ? 0 : 200,
+                'part_promotional_tickets' => $partNum === 1 ? 0 : 1,
+                'display_price_label' => $partNum === 1 ? '$0.00' : '$2.00',
+            ]);
+        }
+
+        $learner = User::factory()->create(['status' => 'active']);
+        $token = $learner->createToken('learner_perf_test')->plainTextToken;
+
+        CatalogController::flushCatalogCache('batched-entitlement-course');
+        // Warm public catalog cache first so we isolate per-user auth/entitlement queries
+        $this->getJson('/api/v1/catalog/courses/batched-entitlement-course')->assertOk();
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/v1/catalog/courses/batched-entitlement-course');
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $response->assertOk();
+
+        $capQueries = collect($queries)->filter(fn (array $q) => str_contains($q['query'], 'admin_capabilities'));
+        $entitlementQueries = collect($queries)->filter(fn (array $q) => str_contains($q['query'], 'course_entitlements'));
+
+        $this->assertLessThanOrEqual(1, $capQueries->count());
+        $this->assertLessThanOrEqual(1, $entitlementQueries->count());
+    }
+
+    public function test_admin_courses_list_avoids_capability_n_plus_one_and_omits_parts_by_default(): void
+    {
+        [, $headers] = $this->createAuthorizedAdmin();
+
+        $courses = Course::factory()->count(4)->create(['is_active' => true]);
+        foreach ($courses as $course) {
+            for ($p = 1; $p <= 4; $p++) {
+                \App\Models\CoursePart::create([
+                    'course_id' => $course->id,
+                    'part_number' => $p,
+                    'title_ar' => "الجزء {$p}",
+                    'title_en' => "Part {$p}",
+                    'syllabus_ar' => 'محتوى',
+                    'syllabus_en' => 'Syllabus',
+                    'is_free' => $p === 1,
+                    'is_active' => true,
+                    'part_price_cents' => $p === 1 ? 0 : 200,
+                    'part_promotional_tickets' => 1,
+                    'display_price_label' => '$2.00',
+                ]);
+            }
+        }
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $response = $this->withHeaders($headers)->getJson('/api/v1/admin/courses');
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $response->assertOk();
+        $capQueries = collect($queries)->filter(fn (array $q) => str_contains($q['query'], 'admin_capabilities'));
+        $this->assertLessThanOrEqual(2, $capQueries->count());
+        $this->assertArrayNotHasKey('parts', $response->json('data.items.0') ?? []);
+    }
+
+    public function test_new_performance_lookup_indexes_exist(): void
+    {
+        $activityIndexes = collect(Schema::getIndexes('admin_activity_logs'))->pluck('name')->all();
+        $approvalIndexes = collect(Schema::getIndexes('approval_records'))->pluck('name')->all();
+        $claimIndexes = collect(Schema::getIndexes('winner_prize_claims'))->pluck('name')->all();
+
+        $this->assertContains('idx_admin_activity_logs_request_id', $activityIndexes);
+        $this->assertContains('idx_approval_records_superseded_by', $approvalIndexes);
+        $this->assertContains('idx_winner_prize_claims_responded_by', $claimIndexes);
+    }
 }

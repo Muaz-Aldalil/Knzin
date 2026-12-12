@@ -200,19 +200,25 @@ class DrawController extends ApiController
             }
         }
 
-        $fetchImminentDraw = static function () use ($now): ?Draw {
-            return Draw::with(['prize', 'winner.ticket.user'])
+        $fetchImminentDraw = static function () use ($now): array {
+            $found = Draw::with(['prize', 'winner.ticket.user'])
                 ->where('is_published', true)
                 ->whereIn('status', ['upcoming', 'active'])
                 ->whereNull('seed_revealed_at')
                 ->whereBetween('ends_at', [$now, $now->copy()->addSeconds(60)])
                 ->orderBy('ends_at', 'asc')
                 ->first();
+
+            // Wrap nullable result in an array sentinel because Cache::remember() treats bare null as a cache miss.
+            return ['draw' => $found];
         };
 
-        $imminentDraw = app()->environment('testing')
+        $cachedImminent = app()->environment('testing')
             ? $fetchImminentDraw()
             : Cache::remember(self::CACHE_KEY_IMMINENT_60S, 3, $fetchImminentDraw);
+        $imminentDraw = is_array($cachedImminent)
+            ? ($cachedImminent['draw'] ?? null)
+            : ($cachedImminent instanceof Draw ? $cachedImminent : null);
         if (
             $imminentDraw &&
             (

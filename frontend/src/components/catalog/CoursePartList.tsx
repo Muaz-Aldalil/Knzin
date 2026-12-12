@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import {
@@ -28,11 +29,81 @@ import { useAuth } from '@/hooks/useAuth';
 import { useFeatureFlags } from '@/components/layout/FeatureFlagsProvider';
 import { shareOrCopyAffiliateUrl } from '@/lib/affiliate-share';
 import { parseVideoUrl } from '@/lib/video';
-import { InAppPdfReader } from '@/components/lesson/InAppPdfReader';
-import { DirectVideoPlayer } from '@/components/lesson/DirectVideoPlayer';
-import { DirectAudioPlayer } from '@/components/lesson/DirectAudioPlayer';
 import type { PartLessonSections, VideoOrientation } from '@/types/course-sections';
 import { toast } from 'sonner';
+
+const InAppPdfReader = dynamic(
+  () => import('@/components/lesson/InAppPdfReader').then((m) => m.InAppPdfReader),
+  { ssr: false }
+);
+
+const DirectVideoPlayer = dynamic(
+  () => import('@/components/lesson/DirectVideoPlayer').then((m) => m.DirectVideoPlayer),
+  { ssr: false }
+);
+
+const DirectAudioPlayer = dynamic(
+  () => import('@/components/lesson/DirectAudioPlayer').then((m) => m.DirectAudioPlayer),
+  { ssr: false }
+);
+
+/**
+ * Defers heavy inline media engines (1.37 MB PDF.js worker + YouTube iframe) until the
+ * stage enters near-viewport (or the learner taps to load), preventing >10s initial onload
+ * blocking on /courses/[slug] while keeping in-app reading seamless on scroll.
+ */
+function DeferredMediaStage({
+  minHeightClass,
+  label,
+  children,
+}: {
+  minHeightClass: string;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [activated, setActivated] = useState(false);
+
+  useEffect(() => {
+    if (activated) return;
+    const node = hostRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setActivated(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setActivated(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '150px 0px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [activated]);
+
+  if (activated) {
+    return <>{children}</>;
+  }
+
+  return (
+    <div
+      ref={hostRef}
+      className={`w-full ${minHeightClass} bg-surface-secondary/40 flex items-center justify-center p-6`}
+    >
+      <button
+        type="button"
+        onClick={() => setActivated(true)}
+        className="inline-flex items-center gap-2 px-4 py-2.5 min-h-11 rounded-xl bg-surface border border-border-subtle hover:border-primary/40 text-xs font-bold text-content-primary hover:text-primary transition-colors cursor-pointer"
+      >
+        <span>{label}</span>
+      </button>
+    </div>
+  );
+}
 
 export interface CoursePartData {
   id: string;
@@ -496,19 +567,25 @@ export default function CoursePartList({
                               </span>
                             </div>
                             {parsedInlineVideo.provider !== 'direct' && parsedInlineVideo.embedUrl ? (
-                              <div className="w-full bg-black flex justify-center sm:py-3">
-                                <iframe
-                                  src={parsedInlineVideo.embedUrl.replace('autoplay=1', 'autoplay=0')}
-                                  title={partTitle}
-                                  className={
-                                    part.video_orientation === 'portrait'
-                                      ? 'w-full md:max-w-[390px] aspect-[9/16] max-h-[82dvh] md:rounded-xl bg-black border-0 touch-manipulation'
-                                      : 'w-full max-w-4xl aspect-video sm:rounded-xl bg-black border-0 touch-manipulation'
-                                  }
-                                  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                  allowFullScreen
-                                />
-                              </div>
+                              <DeferredMediaStage
+                                minHeightClass="aspect-video max-w-4xl mx-auto"
+                                label={isRtl ? 'تحميل الفيديو التطبيقي' : 'Load Training Video'}
+                              >
+                                <div className="w-full bg-black flex justify-center sm:py-3">
+                                  <iframe
+                                    src={parsedInlineVideo.embedUrl.replace('autoplay=1', 'autoplay=0')}
+                                    title={partTitle}
+                                    loading="lazy"
+                                    className={
+                                      part.video_orientation === 'portrait'
+                                        ? 'w-full md:max-w-[390px] aspect-[9/16] max-h-[82dvh] md:rounded-xl bg-black border-0 touch-manipulation'
+                                        : 'w-full max-w-4xl aspect-video sm:rounded-xl bg-black border-0 touch-manipulation'
+                                    }
+                                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                    allowFullScreen
+                                  />
+                                </div>
+                              </DeferredMediaStage>
                             ) : (
                               <div className="w-full bg-black flex justify-center">
                                 <div className="w-full max-w-4xl">
@@ -542,11 +619,16 @@ export default function CoursePartList({
                                 </span>
                               </div>
                             </div>
-                            <InAppPdfReader
-                              src={`${resolvedPdf}#toolbar=0&navpanes=0&scrollbar=1`}
-                              title={partTitle}
-                              heightClassName="h-[460px] sm:h-[560px]"
-                            />
+                            <DeferredMediaStage
+                              minHeightClass="h-[460px] sm:h-[560px]"
+                              label={isRtl ? 'فتح قارئ الـ PDF داخل التطبيق' : 'Open In-App PDF Reader'}
+                            >
+                              <InAppPdfReader
+                                src={`${resolvedPdf}#toolbar=0&navpanes=0&scrollbar=1`}
+                                title={partTitle}
+                                heightClassName="h-[460px] sm:h-[560px]"
+                              />
+                            </DeferredMediaStage>
                           </div>
                         ) : (
                           <div className="px-4 sm:px-6 py-3.5 bg-surface flex items-center justify-between flex-wrap gap-3">
